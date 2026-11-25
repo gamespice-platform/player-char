@@ -30,8 +30,10 @@ func _ready() -> void:
 		var f := GSHumanoidFigure.new()
 		add_child(f)
 		f.build(GSHumanoidLook.stock(i * 31 + 7), 1.8)
-		var ring := 4.0 + float(i % 8) * 6.5
+		var ring := (4.0 + float(i % 8) * 2.5) if _arg("front", 0) == 1 else 4.0 + float(i % 8) * 6.5
 		var angle := float(i) * 0.7
+		if _arg("front", 0) == 1:
+			angle = (float(i) / float(COUNT) - 0.5) * 1.0
 		f.position = Vector3(sin(angle) * ring, 0, -cos(angle) * ring)
 		f.set_hold(GSHumanoidFigure.Hold.GUN)
 		_people.append(f)
