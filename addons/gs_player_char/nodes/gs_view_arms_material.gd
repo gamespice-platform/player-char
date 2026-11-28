@@ -45,6 +45,12 @@ float gs_noise(vec3 x) {
 		mix(mix(gs_hash(i + vec3(0, 0, 1)), gs_hash(i + vec3(1, 0, 1)), f.x), mix(gs_hash(i + vec3(0, 1, 1)), gs_hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+// 1 while a pattern of freq radians per metre of rest has pixels to show it (fw: rest metres per pixel), 0 well before
+// it aliases into moire.
+float gs_fine(float fw, float freq) {
+	return 1.0 - smoothstep(0.25, 0.5, fw * freq / 6.2832);
+}
+
 void vertex() {
 	rest = CUSTOM0.xyz;
 	region = CUSTOM0.w;
@@ -78,13 +84,14 @@ void fragment() {
 		}
 	}
 	float h;
+	float fw = length(fwidth(rest));
 	if (region > 1.5) {
 		// A tactical glove: knit back with a hard knuckle pad, grippy leather palm with a dot pattern, an elastic cuff in the
 		// sleeve's colour, creases dark where the segments meet. Fabric and pads are a different surface to the arms' skin.
-		float knit = sin(rest.x * 1100.0 + rest.z * 300.0) * sin(rest.y * 1100.0 - rest.x * 400.0) * 0.5 + 0.5;
+		float knit = mix(0.5, sin(rest.x * 1100.0 + rest.z * 300.0) * sin(rest.y * 1100.0 - rest.x * 400.0) * 0.5 + 0.5, gs_fine(fw, 1100.0));
 		vec2 cell = fract(rest.xy * vec2(420.0, 420.0)) - 0.5;
-		float dots = 1.0 - smoothstep(0.18, 0.34, length(cell));
-		float stitch = smoothstep(0.42, 0.5, abs(fract(rest.y * 90.0) - 0.5)) * (1.0 - mark.g);
+		float dots = mix(0.25, 1.0 - smoothstep(0.18, 0.34, length(cell)), gs_fine(fw, 420.0 * 6.2832));
+		float stitch = smoothstep(0.42, 0.5, abs(fract(rest.y * 90.0) - 0.5)) * (1.0 - mark.g) * gs_fine(fw, 90.0 * 6.2832);
 		vec3 back = glove_colour.rgb * (0.82 + 0.3 * knit) * (1.0 + 0.55 * mark.a);
 		vec3 palm = glove_colour.rgb * (0.85 + 0.45 * dots);
 		c = mix(back, palm, mark.g);
@@ -95,7 +102,7 @@ void fragment() {
 		SPECULAR = 0.2 + 0.2 * mark.a;
 	} else if (hit >= 0 && hit < skin_swaps && bare_arms < 0.5) {
 		// The wrist and forearm below the sleeve: the glove's gauntlet, so the sleeve, the glove and the arm are one outfit.
-		float knit = sin(rest.x * 1100.0 + rest.z * 300.0) * sin(rest.y * 1100.0 - rest.x * 400.0) * 0.5 + 0.5;
+		float knit = mix(0.5, sin(rest.x * 1100.0 + rest.z * 300.0) * sin(rest.y * 1100.0 - rest.x * 400.0) * 0.5 + 0.5, gs_fine(fw, 1100.0));
 		c = glove_colour.rgb * (0.82 + 0.3 * knit);
 		h = knit * 0.0004;
 		ROUGHNESS = 0.85;
@@ -112,7 +119,7 @@ void fragment() {
 	} else {
 		// Cloth: a twill weave a few millimetres across, and wear patches.
 		vec3 p = rest * weave_scale;
-		float weave = sin(p.x + p.z) * sin(p.y * 1.3 - p.z) * 0.5 + 0.5;
+		float weave = mix(0.5, sin(p.x + p.z) * sin(p.y * 1.3 - p.z) * 0.5 + 0.5, gs_fine(fw, weave_scale * 1.3));
 		float wear = gs_noise(rest * 22.0);
 		c *= (0.9 + 0.12 * weave * detail) * (1.0 - 0.1 * wear * detail);
 		h = weave * weave_depth;
@@ -127,7 +134,8 @@ void fragment() {
 	float det = dot(dpdx, r1);
 	vec3 grad = sign(det) * (dFdx(h * detail) * r1 + dFdy(h * detail) * r2);
 	NORMAL = normalize(abs(det) * NORMAL - grad);
-	ALBEDO = c;
+	// Drawn both sides: where a pose opens a seam between two sleeve segments, the inside shows, in shadow.
+	ALBEDO = FRONT_FACING ? c : c * 0.45;
 	EMISSION = vec3(flash * 0.35, flash * 0.05, flash * 0.03);
 }
 """
@@ -190,16 +198,18 @@ static func _dye_trim(material: ShaderMaterial, look: GSHumanoidLook) -> void:
 	material.set_shader_parameter(&"swaps", used)
 
 
-## The crowd shader with its fragment replaced by the detailed one and specular turned on.
+## The crowd shader with its fragment replaced by the detailed one, specular on and both sides drawn (the kit's
+## segments are open tubes, so a bent or scaled joint would show the background through the seam).
 static func shader_code() -> String:
 	var crowd := GSHumanoidAssets.SHADER
-	var head := crowd.substr(0, crowd.find("void fragment()")).replace("specular_disabled", "specular_schlick_ggx")
+	var head := crowd.substr(0, crowd.find("void fragment()")).replace("specular_disabled", "specular_schlick_ggx").replace("cull_back", "cull_disabled")
 	return head + DETAIL + FRAGMENT
 
 
-## The glove: a dark neutral that goes with any outfit, a little toward the look's trousers so it reads as issue gear.
+## The glove: a dark neutral that goes with any outfit, a little toward the look's trousers so it reads as issue gear. Light
+## enough that the creases and the gaps between the fingers still show (darker, the hand reads as one mitten).
 static func glove_colour(look: GSHumanoidLook) -> Color:
-	var base := Color(0.14, 0.145, 0.13)
+	var base := Color(0.22, 0.225, 0.2)
 	return base.lerp(look.bottom, 0.08)
 
 

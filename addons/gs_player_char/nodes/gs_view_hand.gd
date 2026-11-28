@@ -11,21 +11,22 @@ extends Node3D
 ## The fingers in pose order; a pose gives each three joint curls (degrees).
 const FINGERS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pinky"]
 ## Each finger's knuckle in the hand frame (metres, a right hand) and its three segment lengths, base to tip.
-const KNUCKLES: Array[Vector3] = [Vector3(0.024, 0.022, 0.006), Vector3(0.029, 0.088, 0.0), Vector3(0.009, 0.092, 0.0),
-	Vector3(-0.011, 0.088, 0.0), Vector3(-0.029, 0.079, 0.0)]
+const KNUCKLES: Array[Vector3] = [Vector3(0.031, 0.022, 0.007), Vector3(0.037, 0.088, 0.0), Vector3(0.012, 0.092, 0.0),
+	Vector3(-0.014, 0.088, 0.0), Vector3(-0.037, 0.079, 0.0)]
 const SEGMENTS: Array[Vector3] = [Vector3(0.042, 0.032, 0.026), Vector3(0.042, 0.025, 0.021), Vector3(0.046, 0.029, 0.022),
 	Vector3(0.043, 0.027, 0.021), Vector3(0.034, 0.021, 0.019)]
-## Segment radius at the knuckle and at the tip, per finger.
-const RADII: Array[Vector2] = [Vector2(0.0125, 0.0085), Vector2(0.0098, 0.0076), Vector2(0.0102, 0.0078),
-	Vector2(0.0096, 0.0074), Vector2(0.0086, 0.0066)]
+## Segment radius at the knuckle and at the tip, per finger. A gloved hand, about a third broader than a bare one
+## (the palm and the knuckle spacing too): at life size the hand read as a narrow claw on the end of the sleeve.
+const RADII: Array[Vector2] = [Vector2(0.0158, 0.0108), Vector2(0.0125, 0.0097), Vector2(0.013, 0.01),
+	Vector2(0.0123, 0.0095), Vector2(0.011, 0.0085)]
 ## How the fingers fan out at rest (degrees about the palm normal; + toward the thumb).
 const SPLAY: Array[float] = [0.0, 4.0, 0.0, -4.0, -9.0]
 ## The thumb's rest direction from its base, and the way its joints bend (across the palm).
 const THUMB_DIR := Vector3(0.62, 0.72, 0.3)
 const THUMB_BEND := Vector3(-0.55, 0.15, 0.82)
 ## The palm's cross sections from the wrist to the knuckles: y, half width, half thickness (metres).
-const PALM: Array[Vector3] = [Vector3(-0.03, 0.026, 0.019), Vector3(0.0, 0.029, 0.018), Vector3(0.03, 0.039, 0.017),
-	Vector3(0.065, 0.043, 0.015), Vector3(0.088, 0.041, 0.012), Vector3(0.097, 0.036, 0.01)]
+const PALM: Array[Vector3] = [Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.051, 0.022),
+	Vector3(0.065, 0.056, 0.019), Vector3(0.088, 0.053, 0.016), Vector3(0.097, 0.047, 0.013)]
 ## Vertices around each ring of a capsule or the palm, and rings in each rounded end.
 const AROUND := 12
 const CAP_RINGS := 3
@@ -162,7 +163,7 @@ func _build_mesh() -> ArrayMesh:
 			var r0 := lerpf(radii.x, radii.y, along / total)
 			along += lengths[j]
 			var r1 := lerpf(radii.x, radii.y, along / total)
-			_capsule(_skeleton.get_bone_global_rest(bone), lengths[j], r0, r1, bone, j)
+			_capsule(_skeleton.get_bone_global_rest(bone), lengths[j], r0, r1, bone, j, f > 0)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _v
@@ -214,7 +215,8 @@ func _tri(a: int, b: int, c: int) -> void:
 
 
 ## A capsule from the bone's origin along its +Y for [param length], radius [param r0] to [param r1], round both ends.
-func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int, joint: int = 1) -> void:
+## [param sided]: a finger with neighbours, whose sides are shaded.
+func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int, joint: int = 1, sided: bool = false) -> void:
 	var first := _v.size()
 	var rings: Array[Vector3] = []  # (y, radius, normal tilt toward +Y)
 	for k in CAP_RINGS:
@@ -229,13 +231,17 @@ func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int
 		for a in AROUND:
 			var angle := TAU * a / AROUND
 			var dir := Vector3(cos(angle), 0.0, sin(angle))
-			# Fingers are a little flatter front to back than side to side.
-			var local := Vector3(dir.x * ring.y, ring.x, dir.z * ring.y * 0.88)
+			# Fingers are a little flatter front to back than side to side, and a little narrower than their knuckle spacing so
+			# a gap shows between neighbours (touching, they read as one mitten at first-person size).
+			var local := Vector3(dir.x * ring.y * 0.86, ring.x, dir.z * ring.y * 0.88)
 			var normal := dir * sqrt(maxf(1.0 - ring.z * ring.z, 0.0)) + Vector3.UP * ring.z
 			# Creases where the segments meet (not at the fingertip); the knuckle is the back of the first segment.
 			var t := clampf(ring.x / length, 0.0, 1.0)
 			var crease := minf(t, 1.0 - t) if joint < 2 or t < 0.5 else 0.5
 			var open := 1.0 - 0.55 * smoothstep(0.3, 0.0, crease) * lerpf(0.6, 1.0, clampf(dir.z * 0.5 + 0.5, 0.0, 1.0))
+			# The sides that face a neighbouring finger are shaded, so each finger keeps its own outline (the thumb has none).
+			if sided and absf(dir.x) > 0.5:
+				open *= lerpf(1.0, 0.5, smoothstep(0.55, 0.95, absf(dir.x)))
 			var back := clampf(-dir.z * 2.0, 0.0, 1.0)
 			var knuckle := back * (1.0 - smoothstep(0.1, 0.6, t)) if joint == 0 else 0.0
 			_vertex(frame * local, frame.basis * normal, bone, Color(open, smoothstep(-0.2, 0.3, dir.z), 0.0, knuckle))
