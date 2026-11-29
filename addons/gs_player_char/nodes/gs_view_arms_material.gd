@@ -67,9 +67,9 @@ void vertex() {
 
 const FRAGMENT := """
 void fragment() {
-	// The shoulder cap (open sleeve end, shared with the torso's weights) stretches into a torn flap when the arm reaches
-	// out to a grip; only the sleeve below it is drawn.
-	if (region < 1.5 && abs(rest.x) > 0.12 && abs(rest.x) < 0.30 && rest.y > 0.78) {
+	// The shoulder cap (open sleeve end, shared with the torso's weights) and the cut collar beside it stretch into torn
+	// flaps and a dark arc when the arm reaches out to a grip; only the sleeve below them is drawn.
+	if (region < 1.5 && abs(rest.x) < 0.30 && rest.y > 0.78) {
 		discard;
 	}
 	vec3 c = texture(atlas, UV).rgb;

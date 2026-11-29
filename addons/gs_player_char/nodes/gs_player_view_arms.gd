@@ -44,6 +44,8 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 					if f >= 0:
 						_fingers.append(f)
 		_strip_gear(figure)
+		if figure.mesh() != null:
+			figure.mesh().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if detailed and figure.mesh() != null:
 			figure.mesh().material_override = GSViewArmsMaterial.for_look(look)
 			_detail_on = true
