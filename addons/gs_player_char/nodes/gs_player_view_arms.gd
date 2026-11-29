@@ -251,9 +251,11 @@ func _scale_left(skeleton: Skeleton3D, fore: float) -> void:
 			var folded: bool = hide and not (swap and n == 0)
 			var size := Vector3.ONE * (0.001 if folded else (fore if n == 1 else 1.0))
 			# The bone runs along its Y: the girth thins X and Z only, so the hand still lands on its grip.
-			if n == 2 and not folded and holding_two:
-				var girth := clampf(support_forearm_girth, 0.2, 1.0) if is_finite(support_forearm_girth) else 1.0
-				size = Vector3(girth, 1.0, girth)
+			var girth := clampf(support_forearm_girth, 0.2, 1.0) if is_finite(support_forearm_girth) else 1.0
+			if n == 1 and not folded and holding_two:
+				# The upper arm thins about its length too (the sleeve block that filled the frame on a reload or a stretch to the support grip).
+				size = Vector3(fore * girth, fore, fore * girth)
+			# The forearm inherits the upper arm's thinning, so its own scale stays 1 (the same total girth as before).
 			skeleton.set_bone_pose_scale(i, size)
 
 	if _arm_upper_r >= 0:
