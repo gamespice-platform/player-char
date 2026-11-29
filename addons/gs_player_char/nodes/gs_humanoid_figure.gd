@@ -74,6 +74,8 @@ func _prepare_animation() -> void:
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
 	var library := GSHumanoidAssets.library_for(look.body, _skeleton)
+	_own_library = library
+	anim_override_key = ""
 	if library != null:
 		for name in _anim.get_animation_library_list():
 			_anim.remove_animation_library(name)
@@ -595,6 +597,40 @@ func add_action_scene(id: StringName, scene: Node, clip: String, loop: bool = fa
 	if err != OK:
 		return GSResult.failure(GSError.from_engine(err, "adding an uploaded action"))
 	return GSResult.success(true)
+
+
+## The cosmetic set playing over this body's own clips, or empty for none (see [method set_anim_override]).
+var anim_override_key: String = ""
+var _own_library: AnimationLibrary = null
+
+
+## Plays [param cosmetic]'s clips (named [param key], shared by every figure wearing it) over the body's own when
+## [param base_allows] and [param game_allows] both hold; gameplay clips stay the body's
+## ([constant GSHumanoidAnimOverride.GAME_OWNED]). A null set, an empty key or either refusal puts the body's own back.
+## False when nothing changed or the figure has no clips.
+func set_anim_override(cosmetic: AnimationLibrary, key: String, base_allows: bool, game_allows: bool) -> bool:
+	if _anim == null or _own_library == null:
+		return false
+	var on := cosmetic != null and key != "" and GSHumanoidAnimOverride.allowed(base_allows, game_allows)
+	var want := key if on else ""
+	if want == anim_override_key:
+		return false
+	var library := GSHumanoidAnimOverride.library_for(_own_library, cosmetic, want) if on else _own_library
+	var was := clip
+	var native := _clips != null
+	if native:
+		_drop_native_clips()
+	_anim.stop()
+	_anim.remove_animation_library(&"")
+	var _err := _anim.add_animation_library(&"", library)
+	anim_override_key = want
+	_strides.clear()
+	if native:
+		_start_native_clips()
+	clip = &""
+	if was != &"":
+		_play(was, _clip_rate())
+	return true
 
 
 ## The node a held weapon hangs from: "right_hand" or "hand" ([constant HAND_BONE]), turned so its

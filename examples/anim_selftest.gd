@@ -3,8 +3,8 @@ extends Node
 ## Exercises gs-player-char's animation half with no rig, no sheet and no renderer.
 ## godot --headless --path . res://examples/anim_selftest.tscn
 
-const SECTIONS := 7
-const CHECKS := 109
+const SECTIONS := 8
+const CHECKS := 125
 
 var _passed := 0
 var _failed := 0
@@ -27,6 +27,7 @@ func _run() -> void:
 	await _test_driver()
 	await _test_sinks()
 	_test_foot_plant()
+	_test_clip_families()
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])
@@ -585,6 +586,50 @@ func _test_foot_plant() -> void:
 	reached = GSHumanoidIk.two_bone_to(skeleton, 0, 1, Vector3(0, -0.5, 0), Vector3(0, -3, 0), Vector3(0, 0, 1), 1.0)
 	_check(absf(reached.length() - 1.0) < 0.01 and reached.y < -0.99, "and straightens toward one out of reach")
 	skeleton.free()
+
+
+## A body missing clips plays the nearest of each family; a cosmetic set plays over the rest only when the base and the
+## game allow it, and never over the gameplay clips.
+func _test_clip_families() -> void:
+	_section("clip families and the animation override")
+	var only := func(names: Array) -> Callable: return func(c: StringName) -> bool: return names.has(c)
+	var lean: Callable = only.call([GSHumanoidClips.IDLE, GSHumanoidClips.WALK])
+	_check(GSHumanoidClipFamilies.resolve(GSHumanoidClips.RUN_GUN, lean) == GSHumanoidClips.WALK, "a missing gun run plays the walk")
+	_check(GSHumanoidClipFamilies.resolve(GSHumanoidClips.SPRINT, lean) == GSHumanoidClips.WALK, "a missing sprint falls through run to walk")
+	_check(GSHumanoidClipFamilies.resolve(GSHumanoidClips.SWIM, lean) == GSHumanoidClips.IDLE, "a family with nothing there stands idle")
+	_check(GSHumanoidClipFamilies.resolve(GSHumanoidClips.WAVE, lean) == GSHumanoidClips.IDLE, "a clip with no family stands idle")
+	_check(GSHumanoidClipFamilies.resolve(GSHumanoidClips.WALK, lean) == GSHumanoidClips.WALK, "a clip that is there plays itself")
+	_check(GSHumanoidClipFamilies.resolve(GSHumanoidClips.RUN, only.call([])) == &"", "a body with no clips plays nothing")
+	var missing := GSHumanoidClipFamilies.missing_required(lean)
+	_check(missing.size() == 5 and missing.has("death") and not missing.has("walk"), "the required families a base lacks are listed")
+	_check(GSHumanoidAnimOverride.allowed(true, true) and not GSHumanoidAnimOverride.allowed(true, false) and not GSHumanoidAnimOverride.allowed(false, true), "the base and the game must both allow an override")
+	var base := AnimationLibrary.new()
+	var cosmetic := AnimationLibrary.new()
+	for c: StringName in [GSHumanoidClips.IDLE, GSHumanoidClips.WALK, GSHumanoidClips.DEATH]:
+		base.add_animation(c, Animation.new())
+	var swagger := Animation.new()
+	for c: StringName in [GSHumanoidClips.WALK, GSHumanoidClips.DEATH, GSHumanoidClips.RUN]:
+		cosmetic.add_animation(c, swagger)
+	GSHumanoidAnimOverride.clear()
+	var made := GSHumanoidAnimOverride.library_for(base, cosmetic, "swagger")
+	_check(made.get_animation(GSHumanoidClips.WALK) == swagger and made.get_animation(GSHumanoidClips.RUN) == swagger, "the cosmetic walk replaces the base's and fills its missing run")
+	_check(made.get_animation(GSHumanoidClips.DEATH) == base.get_animation(GSHumanoidClips.DEATH), "a death clip stays the game's")
+	_check(base.get_animation(GSHumanoidClips.WALK) != swagger, "the base library is untouched")
+	_check(GSHumanoidAnimOverride.library_for(base, cosmetic, "swagger") == made, "one merged library per set, shared")
+	_check(GSHumanoidAnimOverride.replaced(base, cosmetic) == PackedStringArray(["walk"]), "what it replaces is listed")
+	var fig := GSHumanoidFigure.new()
+	add_child(fig)
+	fig.build(GSHumanoidLook.stock(0), 1.8)
+	var player := fig.body_node().find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var own := player.get_animation_library(&"")
+	var bounce := AnimationLibrary.new()
+	bounce.add_animation(GSHumanoidClips.IDLE, swagger)
+	_check(not fig.set_anim_override(bounce, "bounce", true, false) and player.get_animation_library(&"") == own, "a game that forbids it keeps the body's clips")
+	_check(fig.set_anim_override(bounce, "bounce", true, true) and player.get_animation(GSHumanoidClips.IDLE) == swagger and fig.anim_override_key == "bounce", "allowed, the figure plays the cosmetic idle")
+	fig.set_anim_override(null, "", true, true)
+	_check(player.get_animation_library(&"") == own and fig.anim_override_key == "", "and puts its own back")
+	fig.free()
+	GSHumanoidAnimOverride.clear()
 
 
 func _section(title: String) -> void:

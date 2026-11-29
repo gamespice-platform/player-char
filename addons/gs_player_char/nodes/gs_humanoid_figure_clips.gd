@@ -126,8 +126,9 @@ func _play(wanted: StringName, rate: float) -> void:
 	if _clips != null and _anim.has_animation(wanted) and not bool(_clips.call(&"has_animation", wanted)):
 		_drop_native_clips()
 	if not _anim.has_animation(wanted):
-		wanted = GSHumanoidClips.IDLE
-		if not _anim.has_animation(wanted):
+		# A body without the clip (an avatar base, an uploaded rig) plays the nearest of its family.
+		wanted = GSHumanoidClipFamilies.resolve(wanted, _anim.has_animation)
+		if wanted == &"":
 			return
 	_set_clip_rate(rate)
 	if clip == wanted:
