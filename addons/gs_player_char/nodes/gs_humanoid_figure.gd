@@ -5,6 +5,12 @@ extends "gs_humanoid_figure_ticking.gd"
 ## [GSHumanoidClips] from how it moves, holding a weapon, and handing its skeleton to [GSPlayerRagdoll] on death.
 ## Client side only. The upper body is written over the locomotion pose after the clip (LOD rates in docs/people.md).
 
+## Whether the body is an assembled model's one merged mesh, whose materials the figure leaves alone.
+var _merged_mesh := false
+## The rig an assembled model's clips are retargeted for.
+var _skeleton_key: StringName = &"avatar"
+
+
 ## Builds the figure for [param p_look], [param p_height] metres tall, feet at this node's origin,
 ## facing -Z.
 func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
@@ -41,6 +47,58 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 	_advance_clip(0.0)
 
 
+## Builds the figure from a model assembled elsewhere, [param p_model] being a root with a `Skeleton3D` below it that carries
+## the one merged, skinned mesh (what gs-user-avatar's `GSAvatarAssembler.assemble` returns; taken by shape, not by type, so
+## this addon needs nothing from it). The figure owns the model from here. Its materials stay as assembled (the look's
+## colours are baked in), the clips are retargeted to its skeleton ([param skeleton_key] names that rig, one retarget
+## per key), and a cosmetic set plays over them when [param base_allows] and [param game_allows] both say so
+## ([method set_anim_override]). A model with no skeleton or no mesh is drawn as a capsule, never as nothing.
+func build_from_model(p_model: Node3D, p_height: float = 1.8, p_skeleton_key: StringName = &"avatar", cosmetic: AnimationLibrary = null,
+		cosmetic_key: String = "", base_allows: bool = false, game_allows: bool = false) -> void:
+	look = GSHumanoidLook.stock(0)
+	height = p_height
+	_forget_body()
+	var skeleton: Skeleton3D = null
+	var meshes: Array[Node] = []
+	if p_model != null:
+		var found := p_model.find_children("*", "Skeleton3D", true, false)
+		if not found.is_empty():
+			skeleton = found.front() as Skeleton3D
+			meshes = skeleton.find_children("*", "MeshInstance3D", true, false)
+	if skeleton == null or meshes.is_empty():
+		GSLog.warn(CHANNEL, "assembled model has no skinned mesh; drawing a capsule")
+		if p_model != null:
+			p_model.queue_free()
+		_model = GSHumanoidFrames.capsule(height, look.top)
+		add_child(_model)
+		from_art = false
+		return
+
+	_model = p_model
+	_model.name = "Body"
+	add_child(_model)
+	# The clips' tracks name `CharacterArmature/Skeleton3D`, under the node the player plays from.
+	var armature := Node3D.new()
+	armature.name = "CharacterArmature"
+	_model.add_child(armature)
+	skeleton.name = "Skeleton3D"
+	skeleton.reparent(armature, false)
+	_skeleton = skeleton
+	_mesh = meshes.front() as MeshInstance3D
+	_details.clear()
+	_detail = 0
+	_merged_mesh = true
+	_skeleton_key = p_skeleton_key
+	from_art = true
+	_prepare_animation()
+	_fit_to_height()
+	_index_bones()
+	_start_native_clips()
+	_play(GSHumanoidClips.IDLE, 1.0)
+	_advance_clip(0.0)
+	var _changed := set_anim_override(cosmetic, cosmetic_key, base_allows, game_allows)
+
+
 ## Finds the skeleton and meshes of the new body and folds the detail meshes into one instance.
 func _find_parts() -> void:
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
@@ -73,7 +131,7 @@ func _prepare_animation() -> void:
 	# Advanced here, not by the engine: see the class note.
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
-	var library := GSHumanoidAssets.library_for(look.body, _skeleton)
+	var library := GSHumanoidAssets.library_for(_skeleton_key if _merged_mesh else look.body, _skeleton)
 	_own_library = library
 	anim_override_key = ""
 	if library != null:
@@ -82,7 +140,8 @@ func _prepare_animation() -> void:
 		var _err := _anim.add_animation_library(&"", library)
 
 	if _mesh != null:
-		_mesh.material_override = material_for(look)
+		if not _merged_mesh:
+			_mesh.material_override = material_for(look)
 		_mesh.lod_bias = lod_bias
 		_mesh.visibility_range_end = draw_range
 
@@ -116,6 +175,7 @@ func _index_bones() -> void:
 
 ## Drops the body built before and everything cached from it, for [method build] to start over.
 func _forget_body() -> void:
+	_merged_mesh = false
 	clip = &""
 	overlay = &""
 	_ease.clear()

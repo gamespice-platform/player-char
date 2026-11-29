@@ -3,8 +3,8 @@ extends Node
 ## Exercises gs-player-char's animation half with no rig, no sheet and no renderer.
 ## godot --headless --path . res://examples/anim_selftest.tscn
 
-const SECTIONS := 8
-const CHECKS := 125
+const SECTIONS := 9
+const CHECKS := 137
 
 var _passed := 0
 var _failed := 0
@@ -28,6 +28,7 @@ func _run() -> void:
 	await _test_sinks()
 	_test_foot_plant()
 	_test_clip_families()
+	_test_assembled_model()
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])
@@ -629,6 +630,84 @@ func _test_clip_families() -> void:
 	fig.set_anim_override(null, "", true, true)
 	_check(player.get_animation_library(&"") == own and fig.anim_override_key == "", "and puts its own back")
 	fig.free()
+	GSHumanoidAnimOverride.clear()
+
+## A model shaped like gs-user-avatar's assembler output (a root, one skeleton, one merged mesh), made from the stock body.
+func _assembled_model() -> Node3D:
+	var src := GSHumanoidAssets.scene(GSHumanoidAssets.body_path(GSHumanoidAssets.CLIP_BODY)).instantiate() as Node3D
+	var skeleton := src.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
+	var meshes := skeleton.find_children("*", "MeshInstance3D", true, false)
+	var root := Node3D.new()
+	root.name = "Avatar"
+	skeleton.get_parent().remove_child(skeleton)
+	skeleton.name = "Skeleton3D"
+	root.add_child(skeleton)
+	for i in range(1, meshes.size()):
+		meshes[i].get_parent().remove_child(meshes[i])
+		meshes[i].free()
+	meshes[0].name = "Mesh"
+	src.free()
+	return root
+
+
+func _test_assembled_model() -> void:
+	_section("a figure from an assembled model")
+	GSHumanoidAnimOverride.clear()
+	var model := _assembled_model()
+	var mesh := model.find_child("Mesh", true, false) as MeshInstance3D
+	var baked := StandardMaterial3D.new()
+	mesh.set_surface_override_material(0, baked)
+	var fig := GSHumanoidFigure.new()
+	add_child(fig)
+	fig.build_from_model(model, 1.8, &"selftest_rig")
+	_check(fig.from_art and fig.body_node() == model and fig.mesh() == mesh, "the figure draws the assembled model, not a capsule")
+	_check(mesh.material_override == null and mesh.get_surface_override_material(0) == baked, "the baked materials are left as assembled")
+	var tall := (GSHumanoidFrames.to_model(mesh, model) * mesh.mesh.get_aabb()).size.y * model.transform.basis.get_scale().y
+	_check(absf(tall - 1.8) < 0.02, "it is scaled to the height asked for")
+	var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_check(player != null and player.has_animation(GSHumanoidClips.WALK), "the clips are on the model")
+	var skeleton := fig.skeleton()
+	_check(model.get_node_or_null(NodePath("CharacterArmature/Skeleton3D")) == skeleton, "the clips' track paths reach its skeleton")
+	var rest := skeleton.get_bone_pose(skeleton.find_bone("head") if skeleton.find_bone("head") >= 0 else 1)
+	fig.animate(4.0, 0.2)
+	fig.animate(4.0, 0.2)
+	var moved := false
+	for b in skeleton.get_bone_count():
+		if skeleton.get_bone_pose(b) != skeleton.get_bone_rest(b):
+			moved = true
+			break
+	_check(moved and rest is Transform3D, "a walk moves its bones")
+	var swagger := Animation.new()
+	var bounce := AnimationLibrary.new()
+	bounce.add_animation(GSHumanoidClips.IDLE, swagger)
+	_check(not fig.set_anim_override(bounce, "bounce", true, false), "a game that forbids the override keeps the base clips")
+	_check(fig.set_anim_override(bounce, "bounce", true, true) and player.get_animation(GSHumanoidClips.IDLE) == swagger, "allowed, the cosmetic idle plays")
+	fig.free()
+
+	var first := GSHumanoidFigure.new()
+	var second := GSHumanoidFigure.new()
+	add_child(first)
+	add_child(second)
+	first.build_from_model(_assembled_model(), 1.8, &"selftest_rig", bounce, "bounce", true, true)
+	second.build_from_model(_assembled_model(), 1.8, &"selftest_rig")
+	_check(first.anim_override_key == "bounce" and second.anim_override_key == "", "the override can be asked for at build time")
+	var a := first.body_node().find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var b := second.body_node().find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_check(a.get_animation(GSHumanoidClips.WALK) == b.get_animation(GSHumanoidClips.WALK), "two figures of one rig share one retargeted clip set")
+	first.free()
+	second.free()
+
+	var bare := GSHumanoidFigure.new()
+	add_child(bare)
+	var empty := Node3D.new()
+	bare.build_from_model(empty, 1.8)
+	_check(not bare.from_art and bare.body_node() != null, "a model with no skinned mesh is drawn as a capsule")
+	bare.free()
+	var none := GSHumanoidFigure.new()
+	add_child(none)
+	none.build_from_model(null, 1.8)
+	_check(not none.from_art and none.body_node() != null, "no model at all is a capsule too")
+	none.free()
 	GSHumanoidAnimOverride.clear()
 
 
