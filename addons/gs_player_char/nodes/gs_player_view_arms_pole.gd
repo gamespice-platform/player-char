@@ -32,6 +32,9 @@ const CROSS_STEP := 40.0
 ## How deep (metres) into the weapon's box an elbow turn may be and still be held by [member hold_clear_turn]; a turn buried more is free to move.
 const HOLD_DEPTH := 0.02
 
+## How deep (metres) the elbow turn it had must be buried before the turn may move at [constant CROSS_STEP] rather than [constant MAX_TURN_STEP].
+const BURIED_DEPTH := 0.03
+
 ## Keep the elbow turn it had when the next step would take a clear arm into the weapon (an unwind after a reload). Off only to measure what it prevents.
 var hold_clear_turn := true
 
@@ -113,6 +116,11 @@ func _clear_pole(skeleton: Skeleton3D, bones: Array[int], target: Vector3, pole:
 	if turn * prev < 0.0:
 		step = CROSS_STEP
 		want = prev + (turn - prev) / GSViewArmsClear.EASE
+	elif absf(turn - prev) > step and depth < HOLD_DEPTH:
+		# A forearm buried in the weapon (a fire kick moves the hands in 2-3 frames) must not lag at the slow cap: free it at the crossing rate.
+		var buried := GSViewArmsClear.arm_depth(to_anchor, box, shoulder, GSViewArmsClear.elbow_for(shoulder, target, lengths, pole.rotated(dir, deg_to_rad(prev))), target)
+		if buried > BURIED_DEPTH:
+			step = CROSS_STEP
 	if absf(want - prev) > step:
 		turn = prev + signf(want - prev) * step
 		turned = pole.rotated(dir, deg_to_rad(turn))
