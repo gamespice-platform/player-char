@@ -1,0 +1,208 @@
+extends "gs_humanoid_figure_ticking.gd"
+
+## [GSHumanoidFigure]'s body: the skinned model built from `people/` for a [GSHumanoidLook] (parts found, skeleton quieted,
+## clips and material wired, scaled to height, bones indexed), dropped again before a rebuild, and the shared asset lookups
+## behind it ([GSHumanoidAssets]).
+
+
+## Builds the figure for [param p_look], [param p_height] metres tall, feet at this node's origin,
+## facing -Z.
+func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
+	look = p_look if p_look != null else GSHumanoidLook.stock(0)
+	height = p_height
+	_forget_body()
+
+	# A body whose file is absent or unreadable (a pack without the people, a native build that never imported them) is drawn as the next stock person, never as nothing.
+	var body := GSHumanoidAssets.available_body(look.body)
+	if body != &"" and body != look.body:
+		GSLog.warn(CHANNEL, "body unavailable; drawing a stock person instead", {"body": String(look.body), "instead": String(body)})
+		look = GSHumanoidLook.make(body, look.skin, look.hair, look.top, look.bottom)
+	if body != &"":
+		_model = GSHumanoidAssets.scene(body_path(body)).instantiate() as Node3D
+
+	if _model == null:
+		# A capsule rather than nothing: an invisible player is worse than a grey one.
+		GSLog.warn(CHANNEL, "no body model; drawing a capsule", {"body": String(look.body)})
+		_model = GSHumanoidFrames.capsule(height, look.top)
+		add_child(_model)
+		from_art = false
+		return
+
+	_model.name = "Body"
+	add_child(_model)
+	from_art = true
+	_find_parts()
+	_quiet_skeleton()
+	_prepare_animation()
+	_fit_to_height()
+	_index_bones()
+	_start_native_clips()
+
+	_play(GSHumanoidClips.IDLE, 1.0)
+	_advance_clip(0.0)
+
+
+## Finds the skeleton and meshes of the new body and folds the detail meshes into one instance.
+## The engine's skeleton looks for modifiers in its own process every frame by default. A figure writes its own pose, so a
+## skeleton with no [SkeletonModifier3D] under it is set to manual ([member skeleton_self_process] keeps the default); a
+## modifier added under it later turns the per-frame process back on, as the engine would have run it.
+func _quiet_skeleton() -> void:
+	if _skeleton == null or skeleton_self_process:
+		return
+	for child: Node in _skeleton.get_children():
+		if child is SkeletonModifier3D:
+			return
+	_skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	if not _skeleton.child_entered_tree.is_connected(_on_skeleton_child):
+		_skeleton.child_entered_tree.connect(_on_skeleton_child)
+
+
+func _on_skeleton_child(node: Node) -> void:
+	var skeleton := node.get_parent() as Skeleton3D
+	if node is SkeletonModifier3D and skeleton != null:
+		skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+
+
+func _find_parts() -> void:
+	_skeleton = _model.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
+	var meshes := _model.find_children("*", "MeshInstance3D", true, false)
+	_mesh = meshes.front() as MeshInstance3D if not meshes.is_empty() else null
+	_details.clear()
+	_detail = 0
+	if GSHumanoidLook.registered.has(look.body):
+		_details = GSHumanoidAssets.detail_meshes(_model)
+	if not _details.is_empty():
+		# One instance swaps its mesh by distance, so the ragdoll, the gibs and the own view see one body, not three.
+		_mesh = _model.find_child("LOD0", true, false) as MeshInstance3D
+		for other: MeshInstance3D in meshes:
+			if other != _mesh:
+				other.get_parent().remove_child(other)
+				other.free()
+		# The clips' tracks name `CharacterArmature/Skeleton3D`; a body from another exporter has its own names.
+		_skeleton.name = "Skeleton3D"
+		if _skeleton.get_parent() != _model:
+			_skeleton.get_parent().name = "CharacterArmature"
+
+
+## Wires the clips and the material of the new body.
+func _prepare_animation() -> void:
+	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _anim == null:
+		_anim = AnimationPlayer.new()
+		_anim.name = "AnimationPlayer"
+		_model.add_child(_anim)
+	# Advanced here, not by the engine: see the class note.
+	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+
+	var library := GSHumanoidAssets.library_for(look.body, _skeleton)
+	if library != null:
+		for name in _anim.get_animation_library_list():
+			_anim.remove_animation_library(name)
+		var _err := _anim.add_animation_library(&"", library)
+		_idle_gun = null
+
+	if _mesh != null:
+		_mesh.material_override = material_for(look)
+		_mesh.lod_bias = lod_bias
+		_mesh.visibility_range_end = draw_range
+
+
+## Scales the body to the height asked for and measures where its ankles rest.
+func _fit_to_height() -> void:
+	# The kit faces +Z and this family's forward is -Z; scaled to the height asked for, measured
+	# from the mesh rather than assumed.
+	var tall := GSHumanoidFrames.measure(_mesh, _model)
+	var s := height / maxf(tall, 0.01)
+	_model_basis = Basis(Vector3.UP, PI).scaled(Vector3.ONE * s)
+	_model_origin = Vector3.ZERO
+	_model.transform = Transform3D(_model_basis, _model_origin)
+	_floor_ankles.clear()
+	if _skeleton != null:
+		_skel_to_model = GSHumanoidFrames.to_model(_skeleton, _model)
+		for names: Array in GSHumanoidLegs.LEGS:
+			var foot := _skeleton.find_bone(names[2])
+			if foot >= 0:
+				_floor_ankles.append((_model.transform * _skel_to_model * _skeleton.get_bone_global_rest(foot).origin).y)
+
+
+## Remembers the upper-body bones the aim and overlay clips drive.
+func _index_bones() -> void:
+	for bone in GSHumanoidClips.UPPER_BONES:
+		var i := _skeleton.find_bone(bone) if _skeleton != null else -1
+		if i >= 0:
+			_upper[bone] = i
+			_upper_paths[bone] = NodePath("%s:%s" % [String(_model.get_path_to(_skeleton)), bone])
+
+
+## Drops the body built before and everything cached from it, for [method build] to start over.
+func _forget_body() -> void:
+	clip = &""
+	overlay = &""
+	_ease.clear()
+	_turn_limit.clear()
+	_stride_limit.clear()
+	_hand = null
+	_crown = null
+	_upper.clear()
+	_upper_paths.clear()
+	_support_cache.clear()
+	_support_chains.clear()
+	_overlay_tracks.clear()
+	_overlay_first.clear()
+	_idle_gun = null
+	_aim_plans.clear()
+	_strides.clear()
+	_machine.forget_state()
+	if _model != null:
+		remove_child(_model)
+		_model.queue_free()
+		_model = null
+		_skeleton = null
+		_mesh = null
+		_anim = null
+		_clips = null
+	_lift_at = Vector3.INF
+
+
+## The directory the people's files are in.
+static func directory() -> String:
+	return GSHumanoidAssets.directory()
+
+
+## Every file a figure may load, for a preloader or a pack manifest.
+static func content_paths() -> PackedStringArray:
+	return GSHumanoidAssets.content_paths()
+
+
+## The baked real clips' path; a figure without the file plays the made ones.
+static func real_clips_path() -> String:
+	return GSHumanoidAssets.real_clips_path()
+
+
+static func body_path(id: StringName) -> String:
+	return GSHumanoidAssets.body_path(id)
+
+
+## A model by path, imported or not (see [method GSHumanoidAssets.load_model]).
+static func load_model(path: String) -> PackedScene:
+	return GSHumanoidAssets.load_model(path)
+
+
+## A texture by path, imported or not.
+static func load_texture(path: String) -> Texture2D:
+	return GSHumanoidAssets.load_texture(path)
+
+
+## One material per look: people with the same colours share it.
+static func material_for(p_look: GSHumanoidLook) -> ShaderMaterial:
+	return GSHumanoidAssets.material_for(p_look)
+
+
+## How many distinct materials the looks drawn so far made: a crowd's draw-state cost.
+static func material_count() -> int:
+	return GSHumanoidAssets.material_count()
+
+
+## Drops every shared scene, library, material, shader and atlas so a process can exit without leaking them.
+static func clear_cache() -> void:
+	GSHumanoidAssets.clear_cache()

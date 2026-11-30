@@ -25,6 +25,7 @@ addons/gs_player_char/nodes/gs_humanoid_carry.gd
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd
 addons/gs_player_char/nodes/gs_humanoid_crawl.gd
 addons/gs_player_char/nodes/gs_humanoid_figure.gd
+addons/gs_player_char/nodes/gs_humanoid_figure_body.gd
 addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd
