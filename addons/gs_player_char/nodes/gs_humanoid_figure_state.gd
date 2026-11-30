@@ -302,7 +302,7 @@ var _support_chains: Dictionary = {}
 var _overlay_tracks: Dictionary = {}
 ## Per Animation: its upper-body rotations at time 0, in [member _overlay_tracks]' order. The held-gun arms read a gun clip's
 ## first frame on every drawn frame; sampled once, they are read back instead.
-var _overlay_first: Dictionary = {}
+var _overlay_first: Dictionary[Animation, Array] = {}
 ## The held-gun arms' clip, looked up once per build (cleared with the clips).
 var _idle_gun: Animation = null
 ## Per Animation: [GSHumanoidAim.plan] without and with the arm.
@@ -315,6 +315,8 @@ var _carry_n: RefCounted = _pose_n if _pose_n != null and GSHumanoidNativeLegs.c
 var _crown: Node3D = null
 var _machine := GSPlayerAnimState.new()
 var _motion: Dictionary = {}
+## The auto-animate copy of [member _motion]: refilled when [method set_motion] hands in a new one.
+var _auto_motion: Dictionary = {}  # perf-lint: allow untyped_array same mixed-key shape as _motion, reused each frame
 var _speed: float = 0.0
 var _overlay_time: float = 0.0
 var _overlay_rate: float = 1.0

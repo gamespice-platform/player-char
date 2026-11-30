@@ -202,10 +202,14 @@ func _tick(delta: float) -> void:
 	var step := _auto_pending
 	_auto_pending = 0.0
 	var moved := _auto_velocity
-	var motion := _motion.duplicate()
-	motion["vertical"] = moved.y
-	motion["on_floor"] = absf(moved.y) < 1.5
-	_motion = motion
+	# Written into the figure's own copy, never the caller's set_motion Dictionary; copied once per
+	# set_motion instead of per frame.
+	if not is_same(_motion, _auto_motion):
+		_auto_motion.clear()
+		_auto_motion.merge(_motion)
+		_motion = _auto_motion
+	_motion["vertical"] = moved.y
+	_motion["on_floor"] = absf(moved.y) < 1.5
 	var ground := Vector2(moved.x, moved.z).length()
 	if auto_smooth_time > 0.0:
 		ground = lerpf(_speed, ground, 1.0 - exp(-step / auto_smooth_time))
@@ -813,13 +817,12 @@ func _apply_overlays() -> void:
 	var w := clampf(weight, 0.0, 1.0)
 	if t == 0.0:
 		# A clip's first frame never changes: sampled once per clip, not per bone on every drawn frame.
-		var first: Array[Quaternion] = []
-		if _overlay_first.has(source):
-			first = _overlay_first[source]
-		else:
+		if not _overlay_first.has(source):
+			var built: Array[Quaternion] = []  # perf-lint: allow alloc once per clip, kept until the clips are cleared
 			for k in range(0, pairs.size(), 2):
-				first.append(source.rotation_track_interpolate(pairs[k + 1], 0.0))
-			_overlay_first[source] = first
+				built.append(source.rotation_track_interpolate(pairs[k + 1], 0.0))
+			_overlay_first[source] = built
+		var first: Array[Quaternion] = _overlay_first[source]
 		for k in range(0, pairs.size(), 2):
 			var at := pairs[k]
 			_skeleton.set_bone_pose_rotation(at, GSHumanoidBlend.toward(_skeleton.get_bone_pose_rotation(at), first[k >> 1], w, _overlay_gain))
