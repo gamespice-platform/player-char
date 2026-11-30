@@ -1,6 +1,7 @@
 extends "gs_player_view_arms_state.gd"
 
 const _SMOOTH := preload("gs_view_arms_smooth.gd")
+const _CAP := preload("gs_view_arms_cap.gd")
 
 ## The build-time half of [GSPlayerViewArms]: stripping the figure's mesh down to arms and hands.
 
@@ -72,6 +73,8 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		# triangles blended onto the head or a leg stretched into a skin wedge across the lower view (PLAYLOT).
 		arrays[Mesh.ARRAY_INDEX] = _keep_off(arrays, skeleton, instance.skin, HIDDEN_BONES)
 		arrays = _SMOOTH.subdivide(arrays, sleeve_smooth_levels)
+		# The shoulder cut leaves each sleeve end open; a cap closes it (a hollow ring on the support arm of a two-handed gun otherwise).
+		arrays = _CAP.cut_and_cap(arrays)
 		out.add_surface_from_arrays(old.surface_get_primitive_type(s), arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
 		out.surface_set_material(s, old.surface_get_material(s))
 		var one := arrays.duplicate()
