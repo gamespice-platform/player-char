@@ -7,6 +7,20 @@ extends "gs_player_view_arms_pole.gd"
 
 
 
+## The bone-name prefixes of the arms and hands in the stock and registered kits.
+const ARM_BONES: Array[String] = ["Shoulder.", "UpperArm.", "LowerArm.", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky"]
+
+
+## A [member hide_vertex_fn] that keeps only the arms and hands: a team body's chest rig, pouches and helmet strap
+## never cross the view.
+static func not_arm(bone_name: StringName, _rest: Vector3) -> bool:
+	var named := String(bone_name)
+	for prefix: String in ARM_BONES:
+		if named.begins_with(prefix):
+			return false
+	return true
+
+
 ## Builds the arms (once; a new [param p_look] rebuilds). Hidden until [method set_downed] says otherwise.
 func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 	own_look = p_look if p_look != null else GSHumanoidLook.stock(0)
@@ -47,7 +61,7 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 		if figure.mesh() != null:
 			figure.mesh().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if detailed and figure.mesh() != null:
-			figure.mesh().material_override = GSViewArmsMaterial.for_look(look)
+			figure.mesh().material_override = GSViewArmsMaterial.for_look(look, long_sleeves, glove_colour)
 			_detail_on = true
 		if real_hands and skeleton != null and figure.mesh() != null:
 			_make_hands(figure)

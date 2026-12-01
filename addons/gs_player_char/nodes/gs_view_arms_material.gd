@@ -20,6 +20,9 @@ uniform float detail = 1.0;
 // 1 (the default) draws the arms' skin swatches as bare skin; 0 as a glove's gauntlet. A gauntlet in the glove's own
 // colour merged hand and forearm into one tube (judged zz_m4): bare skin sets the glove off at its cuff.
 uniform float bare_arms = 1.0;
+// 1 draws the arms' skin swatches as the sleeve (cuff_colour, the cloth weave and folds): a long-sleeved shirt to the glove's cuff.
+// The stock body's short sleeve left a flat bare forearm across the view (judged zz_m4).
+uniform float long_sleeves = 0.0;
 uniform vec4 glove_colour : source_color = vec4(0.16, 0.17, 0.14, 1.0);
 uniform vec4 cuff_colour : source_color = vec4(0.2, 0.25, 0.4, 1.0);
 varying vec3 rest;
@@ -89,6 +92,10 @@ void fragment() {
 			hit = i;
 			break;
 		}
+	}
+	if (region < 1.5 && hit >= 0 && hit < skin_swaps && long_sleeves > 0.5) {
+		c = cuff_colour.rgb;
+		hit = -1;
 	}
 	float h;
 	float fw = length(fwidth(rest));
@@ -163,29 +170,31 @@ static var _shader: Shader = null
 static var _materials: Dictionary = {}
 
 
-## The real hands' material for [param look]. A registered body's texture has no glove in it (the hand's one texel drew as a flat dark
+## The real hands' material for [param look] ([param sleeves] and [param glove] as in [method for_look]). A registered body's texture has no glove in it (the hand's one texel drew as a flat dark
 ## paddle), so its hands take the detailed glove of the stock body, in the look's colours: knit back, dotted palm, cuff, creases.
-static func for_hands(look: GSHumanoidLook) -> ShaderMaterial:
+static func for_hands(look: GSHumanoidLook, sleeves: bool = false, glove: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
 	if not GSHumanoidLook.registered.has(look.body):
-		return for_look(look)
-	var key := "hands:" + look.key()  # perf-lint: allow string_build once per look, cached
+		return for_look(look, sleeves, glove)
+	var key := "hands:" + _key(look, sleeves, glove)  # perf-lint: allow string_build once per look, cached
 	if _materials.has(key):
 		return _materials[key]
 	var stock := look.copy()  # perf-lint: allow alloc once per look, cached
 	stock.body = &"matt"
-	var material := for_look(stock).duplicate() as ShaderMaterial  # perf-lint: allow alloc once per look, cached
+	var material := for_look(stock, sleeves, glove).duplicate() as ShaderMaterial  # perf-lint: allow alloc once per look, cached
 	# Lit under the first-person light, the stock glove's near-black reads as a silhouette: a tan leather tactical glove instead.
-	material.set_shader_parameter(&"glove_colour", HAND_GLOVE.lerp(look.top, 0.12))
+	material.set_shader_parameter(&"glove_colour", glove if glove.a > 0.0 else HAND_GLOVE.lerp(look.top, 0.12))
 	_materials[key] = material
 	return material
 
 
-## The arms' material for [param look]: [GSHumanoidAssets]' swap for it, with the detail on top. One per look.
-static func for_look(look: GSHumanoidLook) -> ShaderMaterial:
+## The arms' material for [param look]: [GSHumanoidAssets]' swap for it, with the detail on top. One per look and dress.
+## [param sleeves] draws the forearms in the look's top (a long-sleeved shirt to the glove) instead of bare skin;
+## [param glove] is the gloves' colour (alpha 0: [method glove_colour] of the look).
+static func for_look(look: GSHumanoidLook, sleeves: bool = false, glove: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
 	# A registered body brings its own painted texture: there are no swatches for the detail to read.
 	if GSHumanoidLook.registered.has(look.body):
 		return GSHumanoidAssets.material_for(look)
-	var key := look.key()
+	var key := _key(look, sleeves, glove)
 	if _materials.has(key):
 		return _materials[key]
 	var base := GSHumanoidAssets.material_for(look)
@@ -198,10 +207,18 @@ static func for_look(look: GSHumanoidLook) -> ShaderMaterial:
 		material.set_shader_parameter(uniform, base.get_shader_parameter(uniform))
 	_dye_trim(material, look)
 	material.set_shader_parameter(&"skin_swaps", skin_swaps(look))
-	material.set_shader_parameter(&"glove_colour", glove_colour(look))
+	material.set_shader_parameter(&"glove_colour", glove if glove.a > 0.0 else glove_colour(look))
 	material.set_shader_parameter(&"cuff_colour", look.top)
+	material.set_shader_parameter(&"long_sleeves", 1.0 if sleeves else 0.0)
 	_materials[key] = material
 	return material
+
+
+# The cache key of a look in a dress: the plain look's own key when undressed, so existing callers share their material.
+static func _key(look: GSHumanoidLook, sleeves: bool, glove: Color) -> String:
+	if not sleeves and glove.a <= 0.0:
+		return look.key()
+	return "%s|%s|%s" % [look.key(), "long" if sleeves else "short", glove.to_html(false) if glove.a > 0.0 else "-"]  # perf-lint: allow string_build once per look, cached
 
 
 ## The kit's dark trim swatches: the outline colour on cuffs and hems. A person's body keeps them (shoes, eyes), but

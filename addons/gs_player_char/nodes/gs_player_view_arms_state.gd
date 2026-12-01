@@ -116,6 +116,12 @@ var max_lean: float = 0.4
 ## Draw [GSViewHand]s, five jointed fingers closed on the weapon with a [GSViewHandPoses] grip, in place of the
 ## kit's mitts while a weapon is held (false: the mitts and [member palm_offset], as before). Read by [method build].
 var real_hands: bool = true
+## Draw the stock body's bare forearms as the shirt's sleeve, down to the glove (cloth weave in the look's top colour).
+## A soldier's arms in first person: the kit's short sleeve leaves a flat bare forearm across the view. Read by [method build].
+var long_sleeves: bool = false
+## The gloves' colour, real hands included; alpha 0 keeps [method GSViewArmsMaterial.glove_colour] of the look. Pick one
+## that stands off the weapon (a tan glove on a black rifle), or the hands vanish into it. Read by [method build].
+var glove_colour: Color = Color(0, 0, 0, 0)
 ## The grips the real hands close into, by [member GSViewGrip.kind] ([method GSViewHandPoses.table]; edit or add kinds).
 var hand_poses: Dictionary = GSViewHandPoses.table()
 ## The real hands' size against life size on the held arms (it follows [member held_scale] and [member hand_scale]

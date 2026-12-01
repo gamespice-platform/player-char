@@ -62,9 +62,27 @@ func run() -> void:
 	custom.arms_factory = func(_l, _h): return Node3D.new()
 	custom.build()
 	suite._check(custom.describe()["custom"] and custom.arms().get_class() == "Node3D", "a game supplies its own arms")
+	_sleeves()
 	await _lens(arms)
 	arms.queue_free()
 	custom.queue_free()
+
+
+## long_sleeves and glove_colour reach the arms' material; the plain look keeps its own cached material; not_arm keeps arms only.
+func _sleeves() -> void:
+	var dressed := GSPlayerViewArms.new()
+	dressed.long_sleeves = true
+	dressed.glove_colour = Color(0.62, 0.52, 0.36)
+	suite.add_child(dressed)
+	var look := GSHumanoidLook.stock(3)
+	dressed.build(look, 1.8)
+	var mat := (dressed.arms() as GSHumanoidFigure).mesh().material_override as ShaderMaterial
+	var plain := GSViewArmsMaterial.for_look(look)
+	var glove: Variant = mat.get_shader_parameter(&"glove_colour") if mat != null else null
+	suite._check(mat != null and float(mat.get_shader_parameter(&"long_sleeves")) == 1.0 and glove is Color and (glove as Color).is_equal_approx(dressed.glove_colour) and mat != plain and float(plain.get_shader_parameter(&"long_sleeves")) == 0.0, "long sleeves and a glove colour reach the arms' material, the plain look keeps its own (%s)" % glove)
+	suite._check(GSViewArmsMaterial.shader_code().contains("long_sleeves > 0.5"), "the shader draws the skin swatches as the sleeve when asked")
+	suite._check(not GSPlayerViewArms.not_arm(&"LowerArm.L", Vector3.ZERO) and not GSPlayerViewArms.not_arm(&"Index2.R", Vector3.ZERO) and GSPlayerViewArms.not_arm(&"Spine", Vector3.ZERO), "not_arm keeps the arms and fingers and hides the rest")
+	dressed.queue_free()
 
 
 ## viewmodel_fov on the arms: the lens maths, what is worn follows it, and the material always writes its position.
