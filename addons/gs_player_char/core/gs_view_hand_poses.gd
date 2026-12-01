@@ -42,6 +42,8 @@ const SHIELD: StringName = &"shield"
 const BOW: StringName = &"bow"
 ## A crossbow: the right hand on its grip, the index on the trigger, the left under the stock ahead of it.
 const CROSSBOW: StringName = &"crossbow"
+## A magazine in the support hand during a reload (support only, named by [member GSViewGrip.support_kind]).
+const MAGAZINE: StringName = &"magazine"
 ## The fingers a hand pose curls, in [GSViewHand]'s order.
 const FINGERS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pinky"]
 
@@ -106,6 +108,11 @@ static func table() -> Dictionary:
 	out[FISTS] = {&"firing": {&"fingers": Vector3(0.0, 0.0, 1.0), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.02),
 		&"thumb": Vector3(32.0, 40.0, 26.0), &"index": Vector3(86.0, 100.0, 62.0), &"middle": Vector3(88.0, 102.0, 62.0),
 		&"ring": Vector3(88.0, 102.0, 62.0), &"pinky": Vector3(88.0, 100.0, 60.0), &"spread": 0.0}}
+	# A magazine clasped from the left by its body below the well: palm in, fingers forward and down its far side, thumb on
+	# its back edge. Only a support hand: GSViewReload names it while the hand carries a magazine.
+	out[MAGAZINE] = {&"support": {&"fingers": Vector3(0.0, -0.3, 0.95), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.02),
+		&"thumb": Vector3(20.0, 24.0, 14.0), &"index": Vector3(54.0, 66.0, 40.0), &"middle": Vector3(58.0, 70.0, 42.0),
+		&"ring": Vector3(60.0, 72.0, 42.0), &"pinky": Vector3(62.0, 70.0, 40.0), &"spread": 0.0}}
 	_add_melee(out)
 	return out
 

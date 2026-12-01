@@ -15,6 +15,9 @@ var bounds: AABB = AABB()
 ## What kind of weapon it is, the key into [member GSPlayerViewArms.hand_poses] ([GSViewHandPoses]: rifle, pistol,
 ## shotgun, launcher, sniper, grenade, knife, fists); an unknown kind is held as a rifle.
 var kind: StringName = &"rifle"
+## A [member GSPlayerViewArms.hand_poses] key whose support pose the support hand takes instead of [member kind]'s
+## (a reload's [constant GSViewHandPoses.MAGAZINE], set by [GSViewReload]); empty keeps the kind's.
+var support_kind: StringName = &""
 ## The weapon's forward (toward the muzzle) and up in [member anchor]'s space, which the hands close round.
 var forward: Vector3 = Vector3.FORWARD
 var up: Vector3 = Vector3.UP

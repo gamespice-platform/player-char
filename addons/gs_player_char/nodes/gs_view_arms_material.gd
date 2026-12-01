@@ -17,8 +17,9 @@ uniform int skin_swaps = 0;
 uniform float weave_scale = 900.0;
 uniform float weave_depth = 0.0004;
 uniform float detail = 1.0;
-// 1 draws the arms' skin swatches as bare skin; 0 (the default) as a glove's gauntlet, matching the hand.
-uniform float bare_arms = 0.0;
+// 1 (the default) draws the arms' skin swatches as bare skin; 0 as a glove's gauntlet. A gauntlet in the glove's own
+// colour merged hand and forearm into one tube (judged zz_m4): bare skin sets the glove off at its cuff.
+uniform float bare_arms = 1.0;
 uniform vec4 glove_colour : source_color = vec4(0.16, 0.17, 0.14, 1.0);
 uniform vec4 cuff_colour : source_color = vec4(0.2, 0.25, 0.4, 1.0);
 varying vec3 rest;
@@ -98,11 +99,16 @@ void fragment() {
 		vec2 cell = fract(rest.xy * vec2(420.0, 420.0)) - 0.5;
 		float dots = mix(0.25, 1.0 - smoothstep(0.18, 0.34, length(cell)), gs_fine(fw, 420.0 * 6.2832));
 		float stitch = smoothstep(0.42, 0.5, abs(fract(rest.y * 90.0) - 0.5)) * (1.0 - mark.g) * gs_fine(fw, 90.0 * 6.2832);
-		vec3 back = glove_colour.rgb * (0.82 + 0.3 * knit) * (1.0 + 0.55 * mark.a);
+		vec3 back = glove_colour.rgb * (0.82 + 0.3 * knit);
+		// Moulded rubber pads on the knuckles, much darker than the knit: each finger's first segment reads on its own.
+		back = mix(back, glove_colour.rgb * 0.32, smoothstep(0.3, 0.6, mark.a));
 		vec3 palm = glove_colour.rgb * (0.85 + 0.45 * dots);
 		c = mix(back, palm, mark.g);
 		c = mix(c, cuff_colour.rgb * 0.45 * (0.85 + 0.2 * knit), mark.b);
-		c *= mix(0.4, 1.0, mark.r) * (1.0 - 0.25 * stitch);
+		c *= mix(0.25, 1.0, mark.r) * (1.0 - 0.25 * stitch);
+		// Each finger darkens toward its own silhouette, so neighbours part even a few pixels wide (a flat tone read as a mitt).
+		float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
+		c *= 1.0 - 0.55 * pow(edge, 1.5);
 		h = mix(knit * 0.0004, dots * 0.0006, mark.g) + mark.a * 0.0007;
 		ROUGHNESS = mix(0.85, 0.65, mark.g);
 		SPECULAR = 0.2 + 0.2 * mark.a;

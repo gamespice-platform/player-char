@@ -72,6 +72,7 @@ func run() -> void:
 	await _check_grenade(arms, weapon, grip, hands)
 	await _check_knife(arms, weapon, grip, hands)
 	await _check_extended_reach(arms, grip)
+	await _check_reload(arms, weapon, grip, fore, hands)
 
 	arms.real_hands = false
 	arms.set_held(rifle)
@@ -169,6 +170,41 @@ func _check_extended_reach(arms: GSPlayerViewArms, grip: Vector3) -> void:
 	suite._check(errors[0] > 0.05, "a long forend is out of the arm's plain reach (%.3f m short; the check can fail)" % errors[0])
 	suite._check(errors[1] < 0.03 and arms.describe()["reach_extended"] > 0.0, "extend_reach moves the shoulder out so the support hand lands on it (%.3f m, moved %.3f)" % [errors[1], arms.describe()["reach_extended"]])
 	far.queue_free()
+
+
+## GSViewReload: the support hand clasps the magazine, which leaves the well and comes back fresh; then all is put back.
+func _check_reload(arms: GSPlayerViewArms, weapon: Node3D, grip: Vector3, fore: Vector3, hands: Array) -> void:
+	var well := Vector3(0.0, -0.1, -0.06)
+	var mag := Node3D.new()
+	weapon.add_child(mag)
+	mag.position = well
+	var reload := GSViewReload.for_magazine(well, 0.12, mag)
+	var rifle := GSViewGrip.two_hand(weapon, grip, fore)
+	arms.set_held(rifle)
+	var errors := []
+	var kinds := []
+	var drops := []
+	for t: float in [0.25, 0.37, 0.65]:
+		reload.apply(rifle, t)
+		await _settle(arms, 8)
+		errors.append(snappedf(arms.hand_error(rifle), 0.001))
+		kinds.append(rifle.support_kind)
+		drops.append(snappedf(well.y - mag.position.y, 0.01))
+	var fresh := reload.fresh
+	suite._check(errors.max() < 0.03 and kinds.count(GSViewHandPoses.MAGAZINE) == 3, "a reload's support hand clasps the magazine all the way (hand off %s m, poses %s)" % [errors, kinds])
+	suite._check(drops[0] > 0.05 and drops[1] > drops[0] and drops[2] > 0.05 and fresh, "the magazine leaves the well and a fresh one comes up into it (%s m below)" % [drops])
+	reload.apply(rifle, 1.0)
+	suite._check(rifle.support == fore and rifle.support_kind == &"" and mag.position == well and not reload.is_running(), "the end of the reload puts the hand back on the handguard and seats the magazine")
+	var pistol := GSViewGrip.one_hand(weapon, grip)
+	pistol.kind = GSViewHandPoses.PISTOL
+	arms.set_held(pistol)
+	reload.apply(pistol, 0.37)
+	await _settle(arms, 8)
+	var both: bool = hands[1].visible and arms.hand_error(pistol) < 0.03
+	reload.finish(pistol)
+	await _settle(arms, 3)
+	suite._check(both and not hands[1].visible and not pistol.is_two_hand(), "a pistol's free hand comes up for its magazine and goes again (%.3f m)" % arms.hand_error(pistol))
+	mag.queue_free()
 
 
 ## hide_until_fitted: undrawn after a change of mode until fitted and posed; off, drawn at once.
