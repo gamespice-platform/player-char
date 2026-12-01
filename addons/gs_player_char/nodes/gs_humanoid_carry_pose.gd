@@ -67,6 +67,7 @@ var switching := false
 var support_grip := Vector3.INF
 
 var _fire_hold := 0.0
+var _was_raised := false
 var _stepped := false
 var _kick := 0.0
 var _bolt := 0.0
@@ -136,6 +137,10 @@ func step(delta: float, active: bool) -> void:
 		if active and style != null:
 			weight = 1.0
 	weight = move_toward(weight, 1.0 if active and style != null else 0.0, delta / EASE)
+	# Letting go of aim ends the post-shot hold, so the body lowers with the view.
+	if _was_raised and not raised:
+		_fire_hold = 0.0
+	_was_raised = raised
 	_fire_hold = maxf(_fire_hold - delta, 0.0)
 	var up := raised or _fire_hold > 0.0
 	aim = move_toward(aim, 1.0 if up else 0.0, delta / (AIM_IN if up else AIM_OUT))

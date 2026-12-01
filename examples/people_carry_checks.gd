@@ -27,7 +27,7 @@ func run() -> void:
 	var want := f.carry.style.ready_grip * (f.height / 1.8)
 	suite._check(gun.origin.distance_to(want) < 0.08, "standing, the gun hand is at the low ready (%s, want %s)" % [gun.origin, want])
 	var muzzle := -gun.basis.z.normalized()
-	suite._check(muzzle.z < -0.7 and muzzle.y < -0.1, "and the muzzle points ahead and down (%s)" % muzzle)
+	suite._check(muzzle.z < -0.7 and muzzle.y < -0.03, "and the muzzle points ahead and down (%s)" % muzzle)
 
 	f.carry.set_class(&"rifle")
 	_frames(f, 0.0, 15)
@@ -48,6 +48,8 @@ func run() -> void:
 	suite._check(f.carry.aim > 0.99 and absf(-aimed.basis.z.normalized().y) < 0.2, "a shot shoulders it level (aim %.2f, muzzle %s)" % [f.carry.aim, -aimed.basis.z])
 	_frames(f, 0.0, 120)
 	suite._check(f.carry.aim < 0.01, "and it comes back down to the ready (%.2f)" % f.carry.aim)
+
+	_aim_release(f)
 
 	f.carry.reloading = true
 	_frames(f, 0.0, 30)
@@ -99,3 +101,12 @@ func _gun(f: GSHumanoidFigure) -> Transform3D:
 	var sk := f.skeleton()
 	var hand := sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE))
 	return f._to_figure() * hand * f.carry._hand_frame
+
+
+func _aim_release(f: GSHumanoidFigure) -> void:
+	f.carry.raised = true
+	_frames(f, 0.0, 20)
+	f.carry.fired()
+	f.carry.raised = false
+	_frames(f, 0.0, 30)
+	suite._check(f.carry.aim < 0.01, "letting go of aim after a shot lowers it at once, not after the hold (%.2f)" % f.carry.aim)

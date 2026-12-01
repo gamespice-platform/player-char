@@ -140,7 +140,12 @@ void fragment() {
 		vec3 p = rest * weave_scale;
 		float weave = mix(0.5, sin(p.x + p.z) * sin(p.y * 1.3 - p.z) * 0.5 + 0.5, gs_fine(fw, weave_scale * 1.3));
 		float wear = gs_noise(rest * 22.0);
-		c *= (0.9 + 0.12 * weave * detail) * (1.0 - 0.1 * wear * detail);
+		c *= (0.82 + 0.26 * weave * detail) * (1.0 - 0.16 * wear * detail);
+		// A stitched seam down the sleeve's length and a ribbed cuff band, so the cloth reads as sewn fabric at arm's length.
+		float seam = smoothstep(0.42, 0.5, abs(fract(rest.x * 38.0) - 0.5)) * gs_fine(fw, 38.0 * 6.2832);
+		float rib = 0.5 + 0.5 * sin(rest.y * 520.0);
+		c *= 1.0 - 0.28 * seam * detail;
+		c *= mix(1.0, 0.8 + 0.3 * rib, mark.b * detail);
 		// Soft folds a few centimetres across and a darker rim where the sleeve turns away from the eye: form instead of a flat tube.
 		float fold = gs_noise(vec3(rest.x * 14.0, rest.y * 5.0, rest.z * 14.0));
 		float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
