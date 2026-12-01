@@ -101,7 +101,7 @@ void fragment() {
 		vec3 back = glove_colour.rgb * (0.82 + 0.3 * knit) * (1.0 + 0.55 * mark.a);
 		vec3 palm = glove_colour.rgb * (0.85 + 0.45 * dots);
 		c = mix(back, palm, mark.g);
-		c = mix(c, cuff_colour.rgb * (0.85 + 0.2 * knit), mark.b);
+		c = mix(c, cuff_colour.rgb * 0.45 * (0.85 + 0.2 * knit), mark.b);
 		c *= mix(0.4, 1.0, mark.r) * (1.0 - 0.25 * stitch);
 		h = mix(knit * 0.0004, dots * 0.0006, mark.g) + mark.a * 0.0007;
 		ROUGHNESS = mix(0.85, 0.65, mark.g);
@@ -128,7 +128,11 @@ void fragment() {
 		float weave = mix(0.5, sin(p.x + p.z) * sin(p.y * 1.3 - p.z) * 0.5 + 0.5, gs_fine(fw, weave_scale * 1.3));
 		float wear = gs_noise(rest * 22.0);
 		c *= (0.9 + 0.12 * weave * detail) * (1.0 - 0.1 * wear * detail);
-		h = weave * weave_depth;
+		// Soft folds a few centimetres across and a darker rim where the sleeve turns away from the eye: form instead of a flat tube.
+		float fold = gs_noise(vec3(rest.x * 14.0, rest.y * 5.0, rest.z * 14.0));
+		float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
+		c *= (0.78 + 0.34 * fold * detail) * (1.0 - 0.45 * rim);
+		h = weave * weave_depth + fold * 0.0012;
 		ROUGHNESS = 0.95;
 		SPECULAR = 0.1;
 	}
@@ -235,7 +239,7 @@ static func shader_code() -> String:
 ## The glove: a dark neutral that goes with any outfit, a little toward the look's trousers so it reads as issue gear. Light
 ## enough that the creases and the gaps between the fingers still show (darker, the hand reads as one mitten).
 static func glove_colour(look: GSHumanoidLook) -> Color:
-	var base := Color(0.22, 0.225, 0.2)
+	var base := Color(0.36, 0.34, 0.28)
 	return base.lerp(look.bottom, 0.08)
 
 
