@@ -186,3 +186,12 @@ static func frame(hand: Dictionary, forward: Vector3, up: Vector3) -> Basis:
 	if not fingers.is_normalized():
 		fingers = (f - palm * f.dot(palm)).normalized()
 	return Basis(fingers.cross(palm), fingers, palm)
+
+
+## The support hand's pose for a held part named [param kind] (a reload's magazine), or [param fallback] when no pose is named or known.
+static func support_for(poses: Dictionary, kind: StringName, fallback: Dictionary) -> Dictionary:
+	var entry: Dictionary = poses.get(kind, {})
+	if entry.is_empty():
+		return fallback
+	var support: Dictionary = entry.get(&"support", fallback)
+	return support
