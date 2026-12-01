@@ -1,7 +1,7 @@
 extends Node3D
 
 ## One first-person view-arms node holding a two-hand grip on a swaying weapon, ticked with a fixed delta. Prints `VIEW_ARMS_BENCH us_per_tick=` (median of rounds)
-## and `VIEW_ARMS_DIGEST` (a hash of every bone pose every tick) to prove a change leaves the pose identical. Args after `--`: --frames N --rounds N --native 0|1 (the reach in GameSpice Sim when loaded, default 1; the digest must not change)
+## and `VIEW_ARMS_DIGEST` (a hash of every bone pose every tick) to prove a change leaves the pose identical. Args after `--`: --frames N --rounds N --native 0|1 (the reach in GameSpice Sim when loaded, default 1; the digest must not change) --at_eye 0|1
 ## --ab 1 alternates rounds between the native and the script reach on the one node and prints both medians (`VIEW_ARMS_AB`).
 
 const DT := 1.0 / 60.0
@@ -22,6 +22,8 @@ func _ready() -> void:
 	add_child(weapon)
 	arms.build(GSHumanoidLook.stock(3), 1.8)
 	arms.set_held(GSViewGrip.two_hand(weapon, Vector3(0.0, -0.08, 0.1), Vector3(-0.03, -0.07, -0.1)))
+	# --at_eye 0 steps the figure through the camera distance test as any other figure: the digest must not change.
+	(arms.arms() as GSHumanoidFigure).at_eye = _arg("at_eye", 1) == 1
 	var skeleton := (arms.arms() as GSHumanoidFigure).skeleton()
 	var times: Array[float] = []
 	if _arg("parts", 0) == 1:

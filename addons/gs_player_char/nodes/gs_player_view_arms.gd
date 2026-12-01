@@ -36,6 +36,7 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 		_arms = arms_factory.call(look, height) as Node3D
 		if _arms is GSHumanoidFigure:
 			(_arms as GSHumanoidFigure).floor_mask = 0
+			(_arms as GSHumanoidFigure).at_eye = true
 
 	if _arms == null:
 		var figure := GSHumanoidFigure.new()
@@ -43,6 +44,7 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 		# Arms at the eye stand on no floor: the figure's feet hang under the camera, and a floor lift there would move
 		# the arms off their solved grips.
 		figure.floor_mask = 0
+		figure.at_eye = true
 		add_child(figure)
 		figure.build(drawn_look, height)
 		_arms = figure

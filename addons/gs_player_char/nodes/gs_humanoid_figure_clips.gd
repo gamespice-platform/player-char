@@ -424,6 +424,7 @@ func _drop_native_clips() -> void:
 	_clips = null
 	_anim.active = true
 	_anim.speed_scale = rate
+	_rate_set = NAN
 	if was != &"":
 		_anim.play(was, 0.0)
 		_anim.seek(at, true)
@@ -452,7 +453,13 @@ func _advance_clip(delta: float) -> void:
 
 
 ## The mixer's speed scale is kept too: what reads the figure's clip rate reads it there.
+## Set again every frame with the same rate: skipped while the rate, the mixer and the native clips are the ones it was last set on.
 func _set_clip_rate(rate: float) -> void:
+	if rate == _rate_set and _clips == _rate_clips and _anim == _rate_anim:
+		return
+	_rate_set = rate
+	_rate_clips = _clips
+	_rate_anim = _anim
 	_anim.speed_scale = rate
 	if _clips != null:
 		_clips.call(&"set_speed_scale", rate)

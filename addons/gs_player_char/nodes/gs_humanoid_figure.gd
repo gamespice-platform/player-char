@@ -199,7 +199,12 @@ func _skip_frame(p_delta: float) -> bool:
 	# frame over the whole of it, and nothing is written to the skeleton (a write marks it dirty, and the engine then redoes every bone's global pose and the skin).
 	_frame += 1
 	var was_step := anim_step
-	anim_step = GSHumanoidFrames.step_for_distance(self, _mesh)
+	if at_eye:
+		anim_step = 1
+		GSHumanoidFrames.last_distance = 0.0
+		GSHumanoidFrames.last_seen = is_visible_in_tree()
+	else:
+		anim_step = GSHumanoidFrames.step_for_distance(self, _mesh)
 	_step_distance = GSHumanoidFrames.last_distance
 	_step_seen = GSHumanoidFrames.last_seen
 	if not _details.is_empty():

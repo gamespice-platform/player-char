@@ -253,6 +253,10 @@ var _detail := 0
 var _anim: AnimationPlayer = null
 # The clips played in GameSpice Sim ([GSHumanoidNativeClips]); null plays them on [member _anim].
 var _clips: RefCounted = null
+# The clip rate last set ([method _set_clip_rate]) and the mixer and native clips it was set on.
+var _rate_set: float = NAN
+var _rate_clips: RefCounted = null
+var _rate_anim: AnimationPlayer = null
 ## Whether [member _clips] leaves the fingers alone ([method _set_clip_detail]).
 var _clips_far := false
 var _hand: Node3D = null
@@ -278,6 +282,9 @@ var crouch_amount := 0.0
 ## Physics layers the drawn body is stood on (0 = off; the default is the shooter layout's `world`). A body whose origin is drawn under the floor beneath it, as one interpolated between ticks is across a step's riser or a
 ## slope's crest, is raised onto it by up to [member floor_reach] metres ([method GSHumanoidLegs.floor_lift]). Drawing only: the origin, the hull and the hit zones are not moved.
 var floor_mask: int = 1
+## A figure drawn at the eye ([GSPlayerViewArms]): stepped every frame as near and in view while it is shown, with no camera
+## distance or view test, and its shadow, draw range and level of detail left as its owner set them.
+var at_eye: bool = false
 var floor_reach: float = 0.45
 ## How far the body is drawn above its origin now to stand on the floor under it, metres.
 var floor_lift: float = 0.0
