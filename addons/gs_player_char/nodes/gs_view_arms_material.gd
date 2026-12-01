@@ -144,8 +144,8 @@ void fragment() {
 	float det = dot(dpdx, r1);
 	vec3 grad = sign(det) * (dFdx(h * detail) * r1 + dFdy(h * detail) * r2);
 	NORMAL = normalize(abs(det) * NORMAL - grad);
-	// Drawn both sides: where a pose opens a seam between two sleeve segments, the inside shows, in shadow.
-	ALBEDO = FRONT_FACING ? c : c * 0.45;
+	// Drawn both sides: where a pose opens a seam between two sleeve segments, the inside shows, only a little darker (0.45 read as a crack, judged zz_m4).
+	ALBEDO = FRONT_FACING ? c : c * 0.8;
 	EMISSION = vec3(flash * 0.35, flash * 0.05, flash * 0.03);
 }
 """
