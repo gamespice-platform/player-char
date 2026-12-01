@@ -1,5 +1,5 @@
 class_name GSPlayerViewArms
-extends "gs_player_view_arms_pole.gd"
+extends "gs_player_view_arms_reach.gd"
 
 ## Your own arms in first person: put it under the camera's yaw pivot (not its pitch, or the arms swing with the look).
 ## [method set_downed] plays the crawl; [method set_held] poses the arms on a weapon mesh the host supplies ([GSViewGrip]).
@@ -367,16 +367,26 @@ func _reach(skeleton: Skeleton3D) -> void:
 	arm_depth_right = 0.0
 	arm_depth_left = 0.0
 
+	if not _reacher_tried:
+		_reacher_tried = true
+		if native_reach and ClassDB.class_exists(&"GSSimViewArms") and ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm"):
+			_reacher = ClassDB.instantiate(&"GSSimViewArms")
+	if _reacher != null:
+		_reach_native_frame(skeleton)
+
 	if not _right.is_empty():
-		reach_extended_right = _extend(skeleton, _right, right_target)
-		var pole := _clear_pole(skeleton, _right, to_skeleton * right_target, _steady_pole(skeleton, _right, to_skeleton * right_target, out), true)
-		pole = _slew_pole(_last_pole_right, (to_skeleton * right_target) - GSHumanoidIk.global_pose(skeleton, _right[0]).origin, pole, _pole_speed_right)
-		_pole_speed_right = _slewed_speed
-		_last_pole_right = pole
-		GSHumanoidIk.two_bone(skeleton, _right, to_skeleton * right_target, pole, 1.0)
+		if _reacher != null:
+			_reach_native(skeleton, true, right_target, right_target, out, _REACH_EXTEND | _REACH_CLEAR)
+		else:
+			reach_extended_right = _extend(skeleton, _right, right_target)
+			var pole := _clear_pole(skeleton, _right, to_skeleton * right_target, _steady_pole(skeleton, _right, to_skeleton * right_target, out), true)
+			pole = _slew_pole(_last_pole_right, (to_skeleton * right_target) - GSHumanoidIk.global_pose(skeleton, _right[0]).origin, pole, _pole_speed_right)
+			_pole_speed_right = _slewed_speed
+			_last_pole_right = pole
+			GSHumanoidIk.two_bone(skeleton, _right, to_skeleton * right_target, pole, 1.0)
+			hand_gap_right = _gap(skeleton, _right, right_target)
 		if debug_pose:
 			drawn.append([_grip.grip_world(), right_target, "Middle1.R"])
-		hand_gap_right = _gap(skeleton, _right, right_target)
 
 	if not _left.is_empty() and not _left_hidden():
 		var rest := figure.global_transform * (_base + LEFT_REST)
@@ -385,35 +395,52 @@ func _reach(skeleton: Skeleton3D) -> void:
 			var r := clampf(run, 0.0, 1.0)
 			var swing := -sin(TAU * run_phase) if is_finite(run_phase) else 0.0
 			target = global_transform * (run_left + run_left_pump * swing * r + RUN_LEFT_DROP * (1.0 - r))
+		elif _grip.is_two_hand() and _reacher != null:
+			# The native reach stretches and slides itself: the same steps as the script's below.
+			target = _reach_native(skeleton, false, support_target, right_target + (support_target - _grip.support_world()), _left_out(to_skeleton, figure, out),
+					_REACH_EXTEND | _REACH_SLIDE | _REACH_CLEAR)
 		elif _grip.is_two_hand():
 			reach_extended_left = _extend(skeleton, _left, support_target)
 			# What the stretch could not cover slides toward the firing hand, as before it.
 			target = _slide_to_reach(skeleton, _left, support_target, right_target + (support_target - _grip.support_world()))
-		var left_out := Vector3(-out.x, out.y, out.z)
-		if _grip.is_two_hand() and support_elbow_pole.is_finite() and support_elbow_pole.length_squared() > 0.000001:
-			left_out = to_skeleton.basis * (figure.global_transform.basis * support_elbow_pole)
-		var left_pole := _steady_pole(skeleton, _left, to_skeleton * target, left_out)
-		if _grip.is_two_hand():
-			left_pole = _clear_pole(skeleton, _left, to_skeleton * target, left_pole, false)
-		elif absf(_turn_left) > 0.5:
-			# The support hand let go (a reload's mag hand): the turn it had eased to unwinds the same way, not in one frame.
-			var line := (to_skeleton * target - GSHumanoidIk.global_pose(skeleton, _left[0]).origin).normalized()
-			_turn_left = lerpf(_turn_left, 0.0, GSViewArmsClear.EASE)
-			if line.is_normalized():
-				left_pole = left_pole.rotated(line, deg_to_rad(_turn_left))
-		left_pole = _slew_pole(_last_pole_left, (to_skeleton * target) - GSHumanoidIk.global_pose(skeleton, _left[0]).origin, left_pole, _pole_speed_left)
-		_pole_speed_left = _slewed_speed
-		_last_pole_left = left_pole
-		GSHumanoidIk.two_bone(skeleton, _left, to_skeleton * target, left_pole, 1.0)
+		if _reacher == null:
+			_reach_left_script(skeleton, figure, to_skeleton, out, target)
+		elif not _grip.is_two_hand() or _runs_left():
+			_reach_native(skeleton, false, target, target, _left_out(to_skeleton, figure, out), _REACH_CLEAR if _grip.is_two_hand() else _REACH_UNWIND)
 		if debug_pose:
 			drawn.append([_grip.support_world() if _grip.is_two_hand() else rest, target, "Middle1.L"])
-		hand_gap_left = _gap(skeleton, _left, target)
 
 	if debug_pose:
 		if _pose_debug == null:
 			_pose_debug = GSViewArmsPoseDebug.new()
 			add_child(_pose_debug)
 		_pose_debug.draw(skeleton, drawn)
+
+
+## The support elbow's pole (skeleton space): the firing one mirrored, or [member support_elbow_pole] for a two-hand grip that sets one.
+func _left_out(to_skeleton: Transform3D, figure: GSHumanoidFigure, out: Vector3) -> Vector3:
+	if _grip.is_two_hand() and support_elbow_pole.is_finite() and support_elbow_pole.length_squared() > 0.000001:
+		return to_skeleton.basis * (figure.global_transform.basis * support_elbow_pole)
+	return Vector3(-out.x, out.y, out.z)
+
+
+## The support arm's elbow, solve and gap in script, toward [param target] (world): the specification [method _reach_native] matches to the bit.
+func _reach_left_script(skeleton: Skeleton3D, figure: GSHumanoidFigure, to_skeleton: Transform3D, out: Vector3, target: Vector3) -> void:
+	var left_out := _left_out(to_skeleton, figure, out)
+	var left_pole := _steady_pole(skeleton, _left, to_skeleton * target, left_out)
+	if _grip.is_two_hand():
+		left_pole = _clear_pole(skeleton, _left, to_skeleton * target, left_pole, false)
+	elif absf(_turn_left) > 0.5:
+		# The support hand let go (a reload's mag hand): the turn it had eased to unwinds the same way, not in one frame.
+		var line := (to_skeleton * target - GSHumanoidIk.global_pose(skeleton, _left[0]).origin).normalized()
+		_turn_left = lerpf(_turn_left, 0.0, GSViewArmsClear.EASE)
+		if line.is_normalized():
+			left_pole = left_pole.rotated(line, deg_to_rad(_turn_left))
+	left_pole = _slew_pole(_last_pole_left, (to_skeleton * target) - GSHumanoidIk.global_pose(skeleton, _left[0]).origin, left_pole, _pole_speed_left)
+	_pole_speed_left = _slewed_speed
+	_last_pole_left = left_pole
+	GSHumanoidIk.two_bone(skeleton, _left, to_skeleton * target, left_pole, 1.0)
+	hand_gap_left = _gap(skeleton, _left, target)
 
 
 ## Leans the arms toward whichever hand target (firing or support) is furthest out of its arm's reach, a step at a time, by up to [member max_lean] in all.

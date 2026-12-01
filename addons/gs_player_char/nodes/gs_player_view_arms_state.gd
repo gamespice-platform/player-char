@@ -71,6 +71,9 @@ var arm_depth_left: float = 0.0
 ## Run the elbow clearance scan in GameSpice Sim's native [code]GSSimViewArms[/code] when it is loaded (bit-identical to
 ## [GSViewArmsClear]); false keeps the script (the A/B baseline). Read once, on the first scan.
 var native_clear: bool = true
+## Run each arm's whole reach (shoulder stretch, support-hand slide, elbow pole, two-bone solve) in GameSpice Sim's native
+## [code]GSSimViewArms.reach_arm[/code] when it is loaded (bit-identical to the script); false keeps the script. Read once, on the first reach.
+var native_reach: bool = true
 var height: float = 1.8
 var shown: bool = false
 ## Where the camera sits from the head bone when holding a weapon (upright figure, forward is -Z). A little behind it:
@@ -220,6 +223,20 @@ var _turn_left := 0.0
 ## (never typed) so this addon loads without the extension. [member _native_tried] keeps it to one probe.
 var _native: Object = null
 var _native_tried := false
+## The GSSimViewArms [method _reach] hands each arm to, made on the first reach when [member native_reach] and the loaded library has
+## [code]reach_arm[/code]; null runs the script. The packed arguments are made once and refilled, so a reach makes no arrays of its own.
+var _reacher: Object = null
+var _reacher_tried := false
+var _reach_bones_right := PackedInt32Array()
+var _reach_bones_left := PackedInt32Array()
+## target, slide end, pole, down, up; and turn, last pole, swing speed: refilled each arm.
+var _reach_vecs := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+var _reach_state := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0])
+## The frame's skeleton transform, its inverse, the weapon's grown box and skeleton-to-anchor transform, set once a reach by [method _reach_native_frame].
+var _reach_skel := Transform3D.IDENTITY
+var _reach_to_skel := Transform3D.IDENTITY
+var _reach_box := AABB()
+var _reach_to_anchor := Transform3D.IDENTITY
 ## The forearm scale drawn, eased toward [member forearm_scale] (or 1 without a weapon) at [constant FORE_RATE].
 var _fore := 1.0
 ## The lean drawn, eased toward the one the grip needs at [constant LEAN_RATE]; [member _delta] is this tick's step.
