@@ -183,8 +183,16 @@ func tick(speed: float, delta: float) -> void:
 	var skeleton: Skeleton3D = (_arms as GSHumanoidFigure).skeleton() if _arms is GSHumanoidFigure else null
 
 	if skeleton != null:
-		for i in _bones:
-			skeleton.set_bone_pose_scale(i, Vector3.ONE * 0.001)
+		# Scales are written when they differ from the last write: the clip never drives scale, so a bone keeps it between ticks.
+		if _scaled_skeleton != skeleton:
+			_scaled_skeleton = skeleton
+			_scaled_bones = false
+			_mitt_sent = NAN
+			_left_sent = Vector4(NAN, 0.0, 0.0, 0.0)
+		if not _scaled_bones:
+			_scaled_bones = true
+			for i in _bones:
+				skeleton.set_bone_pose_scale(i, Vector3.ONE * 0.001)
 
 		# Eased: a weapon swap set the next weapon's scale in one frame, and the elbow jumped 0.1 m mid-holster.
 		_fore = move_toward(_fore, clampf(forearm_scale, 0.2, 1.5) if _holding() else 1.0, FORE_RATE * delta)
@@ -192,8 +200,10 @@ func tick(speed: float, delta: float) -> void:
 
 		# Real hands draw in the mitts' place: the kit's own shrink to the wrist, where the forearm still ends.
 		var mitt := 0.001 if _real_on() else (hand_scale if _holding() else 1.0) / fore
-		for i in _fingers:
-			skeleton.set_bone_pose_scale(i, Vector3.ONE * mitt)
+		if mitt != _mitt_sent:
+			_mitt_sent = mitt
+			for i in _fingers:
+				skeleton.set_bone_pose_scale(i, Vector3.ONE * mitt)
 
 		_scale_left(skeleton, fore)
 		_delta = delta
@@ -248,8 +258,16 @@ func _runs_left() -> bool:
 	return is_finite(run) and run > 0.0 and _grip != null and not _grip.is_two_hand() and not show_idle_left_arm
 
 
+var _scaled_skeleton: Skeleton3D
+var _scaled_bones := false
+var _mitt_sent := NAN
+var _left_sent := Vector4(NAN, 0.0, 0.0, 0.0)
+
+
 func _scale_left(skeleton: Skeleton3D, fore: float) -> void:
 	var hide := _left_hidden()
+	var holding_two := _holding() and _grip.is_two_hand()
+	var girth := clampf(support_forearm_girth, 0.2, 1.0) if holding_two and is_finite(support_forearm_girth) else 1.0
 	# The mesh without the arm when there is one; else the arm shrinks to its shoulder (a factory's own figure).
 	var swap := _one_arm_mesh != null and _arms is GSHumanoidFigure and (_arms as GSHumanoidFigure).mesh() != null
 	if swap:
@@ -266,7 +284,10 @@ func _scale_left(skeleton: Skeleton3D, fore: float) -> void:
 		_arm_left = [skeleton.find_bone("Shoulder.L"), skeleton.find_bone("UpperArm.L"), skeleton.find_bone("LowerArm.L")]
 		_arm_upper_r = skeleton.find_bone("UpperArm.R")
 		_arm_lower_r = skeleton.find_bone("LowerArm.R")
-	var holding_two := _holding() and _grip.is_two_hand()
+	var key := Vector4(fore, float((1 if hide else 0) + (2 if swap else 0) + (4 if holding_two else 0)), girth, 0.0)
+	if key == _left_sent:
+		return
+	_left_sent = key
 	for n in 3:
 		var i := _arm_left[n]
 		if i >= 0:
@@ -274,7 +295,6 @@ func _scale_left(skeleton: Skeleton3D, fore: float) -> void:
 			var size := Vector3.ONE * (0.001 if folded else (fore if n == 1 else 1.0))
 			# The bone runs along its Y: the girth thins X and Z only, so the hand still lands on its grip.
 			if n == 2 and not folded and holding_two:
-				var girth := clampf(support_forearm_girth, 0.2, 1.0) if is_finite(support_forearm_girth) else 1.0
 				size = Vector3(girth, 1.0, girth)
 			skeleton.set_bone_pose_scale(i, size)
 
