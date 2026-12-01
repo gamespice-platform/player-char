@@ -158,12 +158,12 @@ static var _materials: Dictionary = {}
 static func for_hands(look: GSHumanoidLook) -> ShaderMaterial:
 	if not GSHumanoidLook.registered.has(look.body):
 		return for_look(look)
-	var key := "hands:" + look.key()
+	var key := "hands:" + look.key()  # perf-lint: allow string_build once per look, cached
 	if _materials.has(key):
 		return _materials[key]
-	var stock := look.copy()
+	var stock := look.copy()  # perf-lint: allow alloc once per look, cached
 	stock.body = &"matt"
-	var material := for_look(stock).duplicate() as ShaderMaterial
+	var material := for_look(stock).duplicate() as ShaderMaterial  # perf-lint: allow alloc once per look, cached
 	# Lit under the first-person light, the stock glove's near-black reads as a silhouette: a tan leather tactical glove instead.
 	material.set_shader_parameter(&"glove_colour", HAND_GLOVE.lerp(look.top, 0.12))
 	_materials[key] = material
