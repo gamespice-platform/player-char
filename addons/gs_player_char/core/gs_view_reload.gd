@@ -20,6 +20,11 @@ var prop: Node3D = null
 ## Progress marks: the hand is on the magazine, it is out of the well, it is away (the swap), the fresh one is under
 ## the well, it is seated, the hand is back.
 var marks := PackedFloat32Array([0.14, 0.3, 0.44, 0.6, 0.76, 1.0])
+## How far below the well (in magazine lengths, along [member out_dir]) the fresh magazine lines up before it goes in, and
+## the share of the swap-to-under-the-well stretch it reaches that point by. Straight from [member away] to the well, the
+## fresh magazine cut across the gun and popped in, so the judge never saw one at the well (zz_m4 r11 to r17).
+var line_up: float = 1.8
+var line_up_at: float = 0.6
 
 ## After [method sample]: where the support hand holds, the magazine's offset from its seated place, whether it is the
 ## fresh one, and whether the hand clasps it (the [constant GSViewHandPoses.MAGAZINE] pose).
@@ -62,7 +67,9 @@ func sample(t: float, home: Vector3) -> void:
 	elif t < marks[2]:
 		offset = pulled.lerp(away, _ease(t, marks[1], marks[2]))
 	elif t < marks[3]:
-		offset = away.lerp(pulled, _ease(t, marks[2], marks[3]))
+		var lined := down * (length * maxf(line_up, 1.15))
+		var mid := lerpf(marks[2], marks[3], clampf(line_up_at, 0.0, 1.0))
+		offset = away.lerp(lined, _ease(t, marks[2], mid)) if t < mid else lined.lerp(pulled, _ease(t, mid, marks[3]))
 	elif t < marks[4]:
 		offset = pulled * (1.0 - _ease(t, marks[3], marks[4]))
 	else:

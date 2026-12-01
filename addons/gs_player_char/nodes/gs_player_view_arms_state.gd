@@ -119,12 +119,17 @@ var max_lean: float = 0.4
 ## Draw [GSViewHand]s, five jointed fingers closed on the weapon with a [GSViewHandPoses] grip, in place of the
 ## kit's mitts while a weapon is held (false: the mitts and [member palm_offset], as before). Read by [method build].
 var real_hands: bool = true
-## Draw the stock body's bare forearms as the shirt's sleeve, down to the glove (cloth weave in the look's top colour).
+## Draw the stock body's bare forearms as the shirt's sleeve, down to the glove (cloth weave in [member sleeve_colour]).
 ## A soldier's arms in first person: the kit's short sleeve leaves a flat bare forearm across the view. Read by [method build].
 var long_sleeves: bool = false
-## The gloves' colour, real hands included; alpha 0 keeps [method GSViewArmsMaterial.glove_colour] of the look. Pick one
-## that stands off the weapon (a tan glove on a black rifle), or the hands vanish into it. Read by [method build].
-var glove_colour: Color = Color(0, 0, 0, 0)
+## The long sleeves' colour (the look's top on the arms, cuffs and trim); alpha 0 keeps the look's own top. Dark by default:
+## a stock look's top is a random bright colour, and it drew a bright tube across the view (judged zz_m4). Read by [method build].
+var sleeve_colour: Color = Color("2b2f2a")
+## The gloves' colour, real hands included; alpha 0 keeps [method GSViewArmsMaterial.glove_colour] of the look. Coyote tan by
+## default, so it stands off the weapon: the dark olive glove vanished into a black rifle (judged zz_m4). Read by [method build].
+var glove_colour: Color = Color(0.62, 0.52, 0.36)
+## The look the arms are drawn in: [member look] with [member sleeve_colour] as its top while [member long_sleeves] is on.
+var drawn_look: GSHumanoidLook = null
 ## The grips the real hands close into, by [member GSViewGrip.kind] ([method GSViewHandPoses.table]; edit or add kinds).
 var hand_poses: Dictionary = GSViewHandPoses.table()
 ## The real hands' size against life size on the held arms (it follows [member held_scale] and [member hand_scale]

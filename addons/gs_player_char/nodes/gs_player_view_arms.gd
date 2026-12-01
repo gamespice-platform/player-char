@@ -25,6 +25,10 @@ static func not_arm(bone_name: StringName, _rest: Vector3) -> bool:
 func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 	own_look = p_look if p_look != null else GSHumanoidLook.stock(0)
 	look = _override if _override != null else own_look
+	drawn_look = look
+	if long_sleeves and sleeve_colour.a > 0.0 and not GSHumanoidLook.registered.has(look.body):
+		drawn_look = look.copy()  # perf-lint: allow alloc once per build
+		drawn_look.top = sleeve_colour
 	height = p_height
 	_clear()
 
@@ -40,7 +44,7 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 		# the arms off their solved grips.
 		figure.floor_mask = 0
 		add_child(figure)
-		figure.build(look, height)
+		figure.build(drawn_look, height)
 		_arms = figure
 		var skeleton := figure.skeleton()
 
@@ -61,7 +65,7 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 		if figure.mesh() != null:
 			figure.mesh().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if detailed and figure.mesh() != null:
-			figure.mesh().material_override = GSViewArmsMaterial.for_look(look, long_sleeves, glove_colour)
+			figure.mesh().material_override = GSViewArmsMaterial.for_look(drawn_look, long_sleeves, glove_colour)
 			_detail_on = true
 		if real_hands and skeleton != null and figure.mesh() != null:
 			_make_hands(figure)

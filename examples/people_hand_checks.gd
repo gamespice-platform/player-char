@@ -191,6 +191,10 @@ func _check_reload(arms: GSPlayerViewArms, weapon: Node3D, grip: Vector3, fore: 
 		kinds.append(rifle.support_kind)
 		drops.append(snappedf(well.y - mag.position.y, 0.01))
 	var fresh := reload.fresh
+	reload.sample(0.54, Vector3.INF)
+	var lined := reload.offset
+	reload.sample(0.6, Vector3.INF)
+	suite._check(is_zero_approx(lined.x) and is_zero_approx(lined.z) and lined.y < -0.12 * 1.5 and reload.offset.is_equal_approx(Vector3.DOWN * 0.12 * 1.15), "the fresh magazine lines up under the well before it goes in (%s, then %s)" % [lined, reload.offset])
 	suite._check(errors.max() < 0.03 and kinds.count(GSViewHandPoses.MAGAZINE) == 3, "a reload's support hand clasps the magazine all the way (hand off %s m, poses %s)" % [errors, kinds])
 	suite._check(drops[0] > 0.05 and drops[1] > drops[0] and drops[2] > 0.05 and fresh, "the magazine leaves the well and a fresh one comes up into it (%s m below)" % [drops])
 	reload.apply(rifle, 1.0)

@@ -139,13 +139,13 @@ func run_arms_dress() -> void:
 	arms.build(own, 1.8)
 	var mesh := (arms.arms() as GSHumanoidFigure).mesh()
 	var material := mesh.material_override as ShaderMaterial
-	suite._check(arms.describe()["detailed"] and material != GSHumanoidAssets.material_for(own) and material == GSViewArmsMaterial.for_look(own), "the arms wear the detailed material for their own look")
+	suite._check(arms.describe()["detailed"] and material != GSHumanoidAssets.material_for(own) and material == GSViewArmsMaterial.for_look(own, false, arms.glove_colour), "the arms wear the detailed material for their own look")
 	suite._check(material.shader.code.contains("BACKLIGHT") and int(material.get_shader_parameter(&"skin_swaps")) > 0, "with skin swaps marked for the skin detail (%s)" % material.get_shader_parameter(&"skin_swaps"))
 	var rest: PackedFloat32Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
 	suite._check(rest.size() == (mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4, "every vertex carries its rest position for the pattern (%d floats)" % rest.size())
 	arms.set_look_override(server)
 	suite._check(arms.look == server and arms.own_look == own and arms.describe()["overridden"], "a server's arm set is drawn over the player's own")
-	suite._check((arms.arms() as GSHumanoidFigure).mesh().material_override == GSViewArmsMaterial.for_look(server), "in the server set's colours")
+	suite._check((arms.arms() as GSHumanoidFigure).mesh().material_override == GSViewArmsMaterial.for_look(server, false, arms.glove_colour), "in the server set's colours")
 	arms.set_look_override(null)
 	suite._check(arms.look == own and not arms.describe()["overridden"], "and clearing it gives the player's own arms back")
 	arms.queue_free()

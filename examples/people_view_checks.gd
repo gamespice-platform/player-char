@@ -83,6 +83,23 @@ func _sleeves() -> void:
 	suite._check(GSViewArmsMaterial.shader_code().contains("long_sleeves > 0.5"), "the shader draws the skin swatches as the sleeve when asked")
 	suite._check(not GSPlayerViewArms.not_arm(&"LowerArm.L", Vector3.ZERO) and not GSPlayerViewArms.not_arm(&"Index2.R", Vector3.ZERO) and GSPlayerViewArms.not_arm(&"Spine", Vector3.ZERO), "not_arm keeps the arms and fingers and hides the rest")
 	dressed.queue_free()
+	_sleeve_defaults()
+
+
+## API 57: a rig left at its defaults draws dark sleeves and tan gloves, and the player's own look is not changed by it.
+func _sleeve_defaults() -> void:
+	var rig := GSPlayerViewArms.new()
+	rig.long_sleeves = true
+	suite.add_child(rig)
+	var look := GSHumanoidLook.stock(5)
+	var top := look.top
+	rig.build(look, 1.8)
+	var mat := (rig.arms() as GSHumanoidFigure).mesh().material_override as ShaderMaterial
+	var cuff: Variant = mat.get_shader_parameter(&"cuff_colour") if mat != null else null
+	var glove: Variant = mat.get_shader_parameter(&"glove_colour") if mat != null else null
+	suite._check(cuff is Color and (cuff as Color).is_equal_approx(rig.sleeve_colour) and glove is Color and (glove as Color).is_equal_approx(Color(0.62, 0.52, 0.36)), "a default rig's long sleeves are the dark sleeve colour and its gloves tan (%s, %s)" % [cuff, glove])
+	suite._check(look.top == top and rig.look == look and rig.drawn_look.top == rig.sleeve_colour, "the sleeve colour dresses a copy: the player's own look keeps its top")
+	rig.queue_free()
 
 
 ## viewmodel_fov on the arms: the lens maths, what is worn follows it, and the material always writes its position.
