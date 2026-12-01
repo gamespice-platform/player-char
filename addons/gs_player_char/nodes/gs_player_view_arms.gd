@@ -502,7 +502,8 @@ func _grip_hands_now(grip: GSViewGrip) -> Array:
 		firing = GSViewHandPoses.blend(firing, pinch.get(&"firing", {}), clampf(throw_grip, 0.0, 1.0))
 	var support: Dictionary = entry.get(&"support", {})
 	# A reload's magazine (GSViewReload) or any other held part: its own support pose for as long as the host names it.
-	support = GSViewHandPoses.support_for(hand_poses, grip.support_kind, support)
+	if grip.support_kind != &"" and hand_poses.has(grip.support_kind):
+		support = (hand_poses[grip.support_kind] as Dictionary).get(_SUPPORT_KEY, support)
 	if support.is_empty() and grip.is_two_hand():
 		support = rifle.get(&"support", {})
 	if cycle_grip > 0.0 and grip.is_two_hand() and not support.is_empty():
@@ -519,6 +520,7 @@ func _grip_hands_now(grip: GSViewGrip) -> Array:
 	return _hands_pair
 
 
+const _SUPPORT_KEY: StringName = &"support"
 const _DIGIT_KEYS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pinky", &"spread"]
 const _MIRROR_KEYS: Array[StringName] = [&"fingers", &"palm"]
 const _NO_HAND: Dictionary = {}
