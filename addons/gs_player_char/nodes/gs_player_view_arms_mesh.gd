@@ -140,7 +140,7 @@ func _make_hands(figure: GSHumanoidFigure) -> void:
 		hand.name = "HandR" if right else "HandL"
 		hand.right = right
 		hand.skin_uv = _hand_uv(instance, figure.skeleton(), ".R" if right else ".L")
-		hand.material = material
+		hand.material = GSViewArmsMaterial.for_hands(look) if material is ShaderMaterial and GSHumanoidLook.registered.has(look.body) else material
 		hand.build()
 		hand.visible = false
 		add_child(hand)

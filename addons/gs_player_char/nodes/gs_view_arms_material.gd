@@ -146,8 +146,28 @@ void fragment() {
 }
 """
 
+## The leather glove of a registered body's real hands, before the look's tint.
+const HAND_GLOVE := Color(0.85, 0.72, 0.55)
+
 static var _shader: Shader = null
 static var _materials: Dictionary = {}
+
+
+## The real hands' material for [param look]. A registered body's texture has no glove in it (the hand's one texel drew as a flat dark
+## paddle), so its hands take the detailed glove of the stock body, in the look's colours: knit back, dotted palm, cuff, creases.
+static func for_hands(look: GSHumanoidLook) -> ShaderMaterial:
+	if not GSHumanoidLook.registered.has(look.body):
+		return for_look(look)
+	var key := "hands:" + look.key()
+	if _materials.has(key):
+		return _materials[key]
+	var stock := look.copy()
+	stock.body = &"matt"
+	var material := for_look(stock).duplicate() as ShaderMaterial
+	# Lit under the first-person light, the stock glove's near-black reads as a silhouette: a tan leather tactical glove instead.
+	material.set_shader_parameter(&"glove_colour", HAND_GLOVE.lerp(look.top, 0.12))
+	_materials[key] = material
+	return material
 
 
 ## The arms' material for [param look]: [GSHumanoidAssets]' swap for it, with the detail on top. One per look.
