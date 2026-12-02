@@ -2,6 +2,12 @@ extends "gs_humanoid_figure_state.gd"
 
 ## [GSHumanoidFigure]'s clip choice, overlays, aim, support hand and swim lean, split out to keep each file small.
 
+## Shared empties handed to the native calls, so none is built per tick (read only).
+const _NO_ARGS: Array = []
+static var _no_ints := PackedInt32Array()
+static var _no_bytes := PackedByteArray()
+static var _no_floats := PackedFloat64Array()
+
 func _clip_for(p_state: StringName, speed: float) -> Array:
 	var gun := hold == Hold.GUN
 	if downed and propped:
@@ -268,10 +274,15 @@ func _support_target() -> Vector3:
 
 ## The bones from the root down to the support arm's parent, cached per arm.
 func _support_chain(bones: Array[int]) -> PackedInt32Array:
-	var chain: Variant = _support_chains.get(bones[0])
+	return _support_chain_from(bones[0])
+
+
+## [method _support_chain] by the support arm's upper-arm bone.
+func _support_chain_from(first: int) -> PackedInt32Array:
+	var chain: Variant = _support_chains.get(first)
 	if chain == null:
-		chain = GSHumanoidIk.chain_to(_skeleton, _skeleton.get_bone_parent(bones[0]))
-		_support_chains[bones[0]] = chain
+		chain = GSHumanoidIk.chain_to(_skeleton, _skeleton.get_bone_parent(first))
+		_support_chains[first] = chain
 	return chain
 
 
@@ -286,16 +297,16 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 	var plan: Variant = _aim_plan() if seen else null
 	var turn := legs.fused_twist(up)
 	var to := _to_figure()
-	var held: Array = []
+	var held: Array = _NO_ARGS
 	if seen and far <= ANIM_FAR:
 		held = _carry_args()
-	var bones: Array[int] = []
+	var bones: PackedInt32Array = _no_ints
 	var from_carry := 0.0
 	var target := Vector3.INF
 	var weight := maxf(_support_weight, carry.free_weight())
 	if seen and far <= SUPPORT_RANGE and not downed:
 		# The carry's frame ends in whether the other hand holds the gun; when it lets go, the hand hangs free.
-		var held_frame: PackedFloat64Array = held[2] if not held.is_empty() else PackedFloat64Array()
+		var held_frame: PackedFloat64Array = held[2] if not held.is_empty() else _no_floats
 		var free := not held_frame.is_empty() and not support_point.is_finite() and held_frame[held_frame.size() - 1] == 0.0
 		if free:
 			weight = carry.free_weight()
@@ -304,21 +315,33 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 			target = _support_target()
 			from_carry = 1.0 if not held.is_empty() and not support_point.is_finite() else 0.0
 		if weight > 0.0 and (from_carry > 0.0 or target.is_finite()):
-			bones = _support_bones_for(clip)
-	var none := PackedInt32Array()
+			bones = _support_packed_for(clip)
 	var pole := to.basis.inverse() * SUPPORT_POLE
-	var aim_plan: Variant = plan if plan != null else PackedFloat64Array()
-	var values := PackedFloat64Array([aim_pitch, -SPRINT_DROP * sprint_blend, legs.twist, up.x, up.y, up.z, target.x, target.y,
-		target.z, pole.x, pole.y, pole.z, weight, from_carry])
+	var aim_plan: Variant = plan if plan != null else _no_floats
+	# Written in place: no array is built per tick (a batch still holding last tick's copies it on write).
+	_upper_values[0] = aim_pitch
+	_upper_values[1] = -SPRINT_DROP * sprint_blend
+	_upper_values[2] = legs.twist
+	_upper_values[3] = up.x
+	_upper_values[4] = up.y
+	_upper_values[5] = up.z
+	_upper_values[6] = target.x
+	_upper_values[7] = target.y
+	_upper_values[8] = target.z
+	_upper_values[9] = pole.x
+	_upper_values[10] = pole.y
+	_upper_values[11] = pole.z
+	_upper_values[12] = weight
+	_upper_values[13] = from_carry
 	_st_held = not held.is_empty()
-	var arm: Variant = held[0] if _st_held else none
-	var keyed: Variant = held[1] if _st_held else PackedByteArray()
-	var frame: Variant = held[2] if _st_held else PackedFloat64Array()
-	var chain: Variant = _support_chain(bones) if not bones.is_empty() else none
+	var arm: Variant = held[0] if _st_held else _no_ints
+	var keyed: Variant = held[1] if _st_held else _no_bytes
+	var frame: Variant = held[2] if _st_held else _no_floats
+	var chain: Variant = _support_chain_from(bones[0]) if not bones.is_empty() else _no_ints
 	if batch is Array:
-		batch.append_array([_pose_n, _skeleton, turn, to, aim_plan, values, arm, keyed, frame, PackedInt32Array(bones), chain])
+		batch.append_array([_pose_n, _skeleton, turn, to, aim_plan, _upper_values, arm, keyed, frame, bones, chain])
 	else:
-		_upper_done(_pose_n.call(&"upper", _skeleton, turn, to, aim_plan, values, arm, keyed, frame, PackedInt32Array(bones), chain))
+		_upper_done(_pose_n.call(&"upper", _skeleton, turn, to, aim_plan, _upper_values, arm, keyed, frame, bones, chain))
 	return true
 
 
@@ -332,7 +355,7 @@ func _upper_done(grip: Vector3) -> void:
 func _carry_args() -> Array:
 	if clip == GSHumanoidClips.DEATH or clip == GSHumanoidClips.SWIM:
 		carry.support_grip = Vector3.INF
-		return []
+		return _NO_ARGS
 	return carry.native_args(_carry_n, _skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(),
 		aim_pitch, height / 1.8, _sprint, _speed, _overlay_weight)
 
@@ -352,6 +375,15 @@ func _support_bones_for(clip_id: StringName) -> Array[int]:
 	var bones := GSHumanoidIk.keyed_bones(_skeleton, _model, _anim.get_animation(clip_id), SUPPORT_BONES)
 	_support_cache[clip_id] = bones
 	return bones
+
+
+## [method _support_bones_for] packed for `GSSimFigurePose.upper`, cached per clip.
+func _support_packed_for(clip_id: StringName) -> PackedInt32Array:
+	var packed: Variant = _support_packed.get(clip_id)
+	if packed == null:
+		packed = PackedInt32Array(_support_bones_for(clip_id))
+		_support_packed[clip_id] = packed
+	return packed
 
 
 ## Swimming lays the whole body forward, about the hips, and eases back out of it. The swim clip

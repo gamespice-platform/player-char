@@ -305,6 +305,8 @@ var _support_weight: float = 0.0
 var _support_cache: Dictionary = {}
 ## The bones from the root to the support arm's parent, per upper-arm bone, for [method GSHumanoidIk.chain_pose].
 var _support_chains: Dictionary = {}
+## Per clip: [member _support_cache]'s bones packed for `GSSimFigurePose.upper`.
+var _support_packed: Dictionary = {}
 ## Per Animation (a clip can be replaced under its name): the upper-body bones it rotates as [index, track] pairs, flat.
 var _overlay_tracks: Dictionary = {}
 ## Per Animation: its upper-body rotations at time 0, in [member _overlay_tracks]' order. The held-gun arms read a gun clip's
@@ -376,5 +378,7 @@ var _st_up := Vector3.UP
 var _st_facing := Basis.IDENTITY
 var _st_wanted: Array = []
 var _st_held := false
+## `GSSimFigurePose.upper`'s values, written in place each tick ([method _apply_upper]).
+var _upper_values := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _st_plan := 0
 var _floor_ankles: PackedFloat32Array = PackedFloat32Array()

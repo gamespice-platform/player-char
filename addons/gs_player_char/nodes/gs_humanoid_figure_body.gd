@@ -147,6 +147,7 @@ func _forget_body() -> void:
 	_upper_paths.clear()
 	_support_cache.clear()
 	_support_chains.clear()
+	_support_packed.clear()
 	_overlay_tracks.clear()
 	_overlay_first.clear()
 	_idle_gun = null

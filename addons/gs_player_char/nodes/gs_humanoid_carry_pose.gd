@@ -11,6 +11,9 @@ const CHEST_BONE := "Torso"
 
 ## Where the gun arm's elbow points, in the figure's frame: right, down, a little back.
 const POLE := Vector3(0.5, -1.0, 0.25)
+static var _no_floats := PackedFloat64Array()
+const _NO_ARGS: Array = []
+const _NO_BONES: Array[int] = []
 
 ## The share of the view's pitch the waist and chest already bend ([constant GSHumanoidAim.AIM_BONES]).
 const CHEST_PITCH := 0.22
@@ -89,6 +92,11 @@ var _clock := 0.0
 var _reload_time := 0.0
 var _turns: Array[Quaternion] = []
 var _bones: Dictionary = {}
+## [member _bones] packed for the native carry, per Animation.
+var _bones_packed: Dictionary = {}
+## [method native_args]' answer and its frame, reused each tick: the frame is written in place.
+var _native_out: Array = [PackedInt32Array(), PackedByteArray(), PackedFloat64Array()]
+var _native_frame := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _chest := -1
 ## The bones from the root to [member _chest], for [method GSHumanoidIk.chain_pose] every frame.
 var _chest_chain := PackedInt32Array()
@@ -189,7 +197,7 @@ func _weight_under(under: float) -> float:
 func _arm_bones(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure: Transform3D, animation: Animation,
 		under: float) -> Array[int]:
 	support_grip = Vector3.INF
-	var none: Array[int] = []
+	var none: Array[int] = _NO_BONES
 	if _weight_under(under) <= 0.001 or style == null or _turns.is_empty() or animation == null:
 		return none
 	if skeleton.get_instance_id() != _skeleton_id:
@@ -279,7 +287,7 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 		animation: Animation, phase: float, pitch: float, size: float, sprint: float, speed: float, under: float) -> Array:
 	var bones := _arm_bones(skeleton, model, anim, to_figure, animation, under)
 	if bones.is_empty():
-		return []
+		return _NO_ARGS
 	var w := _weight_under(under)
 	if native != _native or _native_stale:
 		_native = native
@@ -303,8 +311,30 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 				s.walk_sway, s.run_sway, s.support)
 	var keyed: PackedByteArray = _finger_keys(skeleton, model, animation) if not _fingers.is_empty() else PackedByteArray()
 	var two := 1.0 if style.two_handed and explicit and swap < FREE_FROM else 0.0
-	return [PackedInt32Array(bones), keyed, PackedFloat64Array([
-			w, aim, reload, swap, sprint, phase, pitch, size, speed, _kick, _bolt, _clock, _reload_time, two])]
+	var packed: Variant = _bones_packed.get(animation)
+	if packed == null:
+		packed = PackedInt32Array(bones)
+		_bones_packed[animation] = packed
+	# Let go of last tick's frame first, so writing it does not copy it (a caller still holding it keeps its own).
+	_native_out[2] = _no_floats
+	_native_frame[0] = w
+	_native_frame[1] = aim
+	_native_frame[2] = reload
+	_native_frame[3] = swap
+	_native_frame[4] = sprint
+	_native_frame[5] = phase
+	_native_frame[6] = pitch
+	_native_frame[7] = size
+	_native_frame[8] = speed
+	_native_frame[9] = _kick
+	_native_frame[10] = _bolt
+	_native_frame[11] = _clock
+	_native_frame[12] = _reload_time
+	_native_frame[13] = two
+	_native_out[0] = packed
+	_native_out[1] = keyed
+	_native_out[2] = _native_frame
+	return _native_out
 
 
 ## Turns the hand's other finger roots by the turn the stance gave the hand bone, from [param was] to [param now]
@@ -385,6 +415,7 @@ func _measure(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_fig
 	_skeleton_id = skeleton.get_instance_id()
 	_last_grip = Vector3.INF
 	_bones.clear()
+	_bones_packed.clear()
 	_native_stale = true
 	_chest = skeleton.find_bone(CHEST_BONE)
 	var upper := skeleton.find_bone(ARM_BONES[0])
