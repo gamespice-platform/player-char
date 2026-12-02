@@ -174,6 +174,8 @@ func _check_ranges() -> void:
 	g.global_position = Vector3(0.0, 0.1, 0.0)
 	await suite.get_tree().physics_frame
 	await suite.get_tree().physics_frame
+	# The first frame is always drawn (a figure never drawn is at its rest pose), so the mesh is read once it has been.
+	g.animate(0.0, DT)
 	var mesh := g.mesh()
 	g.animate(0.0, DT)
 	var defaults := mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and mesh.visibility_range_end == GSHumanoidFigure.DRAW_RANGE

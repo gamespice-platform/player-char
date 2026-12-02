@@ -100,6 +100,13 @@ static var last_seen := true
 static var watchers: Array[Camera3D] = []
 
 
+## Whether frame [param frame] of a figure is skipped (nothing written to its skeleton): only every [param step]th frame is drawn, a figure
+## coming nearer or into view ([param step] below [param was_step]) is drawn at once, and a figure never drawn yet ([param drawn] false)
+## is drawn at once too: its skeleton is still at the rest pose, a T in the air for up to step - 1 frames of a respawned or far bot.
+static func skips(frame: int, step: int, was_step: int, drawn: bool) -> bool:
+	return drawn and frame % step != 0 and step >= was_step
+
+
 ## How many frames apart a figure's clip is advanced at its distance from the camera, doubled out of view
 ## ([constant GSHumanoidFigure.OFFSCREEN_STEP]), and [constant GSHumanoidFigure.UNSEEN_STEP] when nothing of it is
 ## drawn (hidden, or out of view past its shadow's range); also sets its shadow, draw range and LOD bias.

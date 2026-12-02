@@ -215,12 +215,13 @@ func _skip_frame(p_delta: float) -> bool:
 	if not _details.is_empty():
 		_pick_detail(GSHumanoidFrames.last_distance)
 	# A figure coming into view (or nearer) is redrawn at once, not up to seven frames later.
-	if _frame % anim_step != 0 and anim_step >= was_step:
+	if GSHumanoidFrames.skips(_frame, anim_step, was_step, _drawn):
 		_owed += p_delta
 		# The drawn origin still moves between drawn frames: the body follows the floor under it.
 		if not is_inside_tree() or (global_position != _lift_at and _lifts_between_steps()):
 			_lift_body()
 		return true
+	_drawn = true
 	return false
 
 

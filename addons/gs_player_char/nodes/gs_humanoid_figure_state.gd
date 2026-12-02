@@ -337,6 +337,8 @@ var _action_full: StringName = &""
 var _owed: float = 0.0
 var _crawl := GSHumanoidCrawl.new()
 var _frame: int = 0
+## Whether a frame has been drawn yet: until then the skeleton is at its rest pose (a T), so no frame may be skipped.
+var _drawn := false
 var _posed_frame: int = -1
 var _upper: Dictionary = {}
 # Each upper-body bone's rotation-track path from the model, built once per body so the overlay
