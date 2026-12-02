@@ -72,7 +72,12 @@ void fragment() {
 	float warm = smoothstep(0.02, 0.08, c.r - c.g) * smoothstep(0.0, 0.03, c.g - c.b);
 	// A baked vertex colour overrides that guess (tan cloth reads as skin): red = how far to dye, green = keep the test.
 	vec3 dyed = tint.rgb * dot(c, w) / max(dot(tint.rgb, w), 0.05);
-	ALBEDO = mix(c, dyed, amount * COLOR.r * (1.0 - warm * COLOR.g));
+	float mask = COLOR.r * (1.0 - warm * COLOR.g);
+	ALBEDO = mix(c, dyed, amount * mask);
+	// Near-black gear (MOLLE gaps, slots) stays black in a luminance dye, so a vest read as black and white stripes with
+	// no side in it: the darkest pixels get a little of the side's colour added, and keep their fabric.
+	float dark = 1.0 - smoothstep(0.02, 0.10, dot(c, w));
+	ALBEDO += tint.rgb * (0.14 * dark * mask * clamp(amount * 4.0, 0.0, 1.0));
 	ROUGHNESS = 0.8;
 	EMISSION = vec3(flash * 0.35, flash * 0.05, flash * 0.03);
 }

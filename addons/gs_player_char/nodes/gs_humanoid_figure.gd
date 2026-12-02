@@ -489,7 +489,8 @@ func attachment(point: StringName) -> Node3D:
 		return _hand
 	_hand = _bone_mount("Hand", HAND_BONE, Vector3(0.26, height * 0.62, -0.34))
 	if _hand.get_parent() != self:
-		_hand.transform = GSHumanoidFrames.hand_frame(_skeleton, _anim, _model, _to_figure()) * Transform3D(Basis.from_scale(Vector3.ONE * held_scale), Vector3.ZERO)
+		# The weapon follows the figure's height like the grips do (a 1.4 m body keeps a 1.8 m body's rifle in proportion).
+		_hand.transform = GSHumanoidFrames.hand_frame(_skeleton, _anim, _model, _to_figure()) * Transform3D(Basis.from_scale(Vector3.ONE * held_scale * height / 1.8), Vector3.ZERO)
 	return _hand
 
 
