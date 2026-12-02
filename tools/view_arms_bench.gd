@@ -3,6 +3,8 @@ extends Node3D
 ## One first-person view-arms node holding a two-hand grip on a swaying weapon, ticked with a fixed delta. Prints `VIEW_ARMS_BENCH us_per_tick=` (median of rounds)
 ## and `VIEW_ARMS_DIGEST` (a hash of every bone pose every tick) to prove a change leaves the pose identical. Args after `--`: --frames N --rounds N --native 0|1 (the reach in GameSpice Sim when loaded, default 1; the digest must not change) --at_eye 0|1
 ## --ab 1 alternates rounds between the native and the script reach on the one node and prints both medians (`VIEW_ARMS_AB`).
+## --parts 1|2|3 profiles: 1 times the figure's animate steps, 2 their sub-steps and the arms' own steps, 3 runs the timed rounds through a staged copy of tick
+## (`VIEW_ARMS_STAGES`, `VIEW_ARMS_UPPER`). --await 0 skips the frame wait, which keeps the per-frame caches warm and so reads low; profile with the default 1.
 
 const DT := 1.0 / 60.0
 
@@ -27,28 +29,16 @@ func _ready() -> void:
 	var skeleton := (arms.arms() as GSHumanoidFigure).skeleton()
 	var times: Array[float] = []
 	if _arg("parts", 0) == 1:
-		var fig := arms.arms() as GSHumanoidFigure
-		var tt := [0, 0, 0, 0, 0]
-		for f in frames:
-			var t := Time.get_ticks_usec()
-			fig._frame_tf_on = true
-			var ok: bool = fig._step_open(0.0, DT)
-			var t1 := Time.get_ticks_usec()
-			fig._step_restore(null)
-			var t2 := Time.get_ticks_usec()
-			fig._step_upper(null)
-			var t3 := Time.get_ticks_usec()
-			fig._step_lower(null)
-			var t4 := Time.get_ticks_usec()
-			fig._step_close()
-			fig._step_shut()
-			var t5 := Time.get_ticks_usec()
-			tt[0] += t1 - t; tt[1] += t2 - t1; tt[2] += t3 - t2; tt[3] += t4 - t3; tt[4] += t5 - t4
-		print("VIEW_ARMS_PART open/restore/upper/lower/close us=", tt.map(func(x): return x / frames))
+		_parts(arms.arms() as GSHumanoidFigure, frames)
+	if _arg("parts", 0) == 2:
+		_fine(arms.arms() as GSHumanoidFigure, frames)
+		_fine_arms(arms, frames)
 	var digest := 0
 	var ab := _arg("ab", 0) == 1
 	var both: Array[Array] = [[], []]
 	var reacher: Object = null
+	var staged := _arg("parts", 0) == 3
+	var stage_us := PackedInt64Array(); stage_us.resize(16)
 	for r in rounds:
 		if ab and r == 1:
 			reacher = arms._reacher
@@ -58,12 +48,16 @@ func _ready() -> void:
 		for f in frames:
 			weapon.position = Vector3(0.08 + 0.02 * sin(f * 0.05), -0.2 + 0.01 * cos(f * 0.07), -0.4)
 			var t0 := Time.get_ticks_usec()
-			arms.tick(3.0 if f % 200 < 100 else 0.0, DT)
+			if staged:
+				_staged_tick(arms, 3.0 if f % 200 < 100 else 0.0, stage_us)
+			else:
+				arms.tick(3.0 if f % 200 < 100 else 0.0, DT)
 			spent += Time.get_ticks_usec() - t0
 			if r == 0:
 				for i in skeleton.get_bone_count():
 					digest = hash([digest, skeleton.get_bone_pose(i)])
-			await get_tree().process_frame
+			if _arg("await", 1) == 1:
+				await get_tree().process_frame
 		times.append(float(spent) / frames)
 		if ab and r >= 1:
 			both[r % 2].append(float(spent) / frames)
@@ -72,12 +66,176 @@ func _ready() -> void:
 		for list in both:
 			list.sort()
 		print("VIEW_ARMS_AB native=%.1f script=%.1f" % [both[1][both[1].size() / 2], both[0][both[0].size() / 2]])
+	if staged:
+		_print_stages(stage_us, float(rounds * frames))
 	print("VIEW_ARMS_BENCH us_per_tick=%.1f" % times[times.size() / 2])
 	print("VIEW_ARMS_DIGEST %d native_reach=%s" % [digest, arms.native_reach and ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm")])
 	get_tree().quit()
+
+
+## --parts 1: the figure's animate steps timed one by one (no frame wait, so per-frame caches stay warm).
+func _parts(fig: GSHumanoidFigure, frames: int) -> void:
+	var tt := [0, 0, 0, 0, 0]
+	for f in frames:
+		var t := Time.get_ticks_usec()
+		fig._frame_tf_on = true
+		var ok: bool = fig._step_open(0.0, DT)
+		var t1 := Time.get_ticks_usec()
+		fig._step_restore(null)
+		var t2 := Time.get_ticks_usec()
+		fig._step_upper(null)
+		var t3 := Time.get_ticks_usec()
+		fig._step_lower(null)
+		var t4 := Time.get_ticks_usec()
+		fig._step_close()
+		fig._step_shut()
+		var t5 := Time.get_ticks_usec()
+		tt[0] += t1 - t; tt[1] += t2 - t1; tt[2] += t3 - t2; tt[3] += t4 - t3; tt[4] += t5 - t4
+	print("VIEW_ARMS_PART open/restore/upper/lower/close us=", tt.map(func(x): return x / frames))
+
+
+## --parts 3: the stage totals _staged_tick gathered, per tick.
+func _print_stages(us: PackedInt64Array, n: float) -> void:
+	print("VIEW_ARMS_STAGES animate=%.1f sway=%.1f scale_left=%.1f reach=%.1f place_hands=%.1f draw_depth=%.1f (open=%.1f restore+upper=%.1f lower=%.1f close=%.1f)" % [
+		us[0] / n, us[1] / n, us[2] / n, us[3] / n, us[4] / n, us[5] / n, us[6] / n, us[7] / n, us[8] / n, us[9] / n])
+	print("VIEW_ARMS_UPPER restore=%.1f play=%.1f rate=%.1f advance=%.1f overlays=%.1f apply_upper=%.1f" % [
+		us[10] / n, us[11] / n, us[12] / n, us[13] / n, us[14] / n, us[15] / n])
 
 
 func _arg(name: String, default: int) -> int:
 	var args := OS.get_cmdline_user_args()
 	var i := args.find("--" + name)
 	return int(args[i + 1]) if i >= 0 and i + 1 < args.size() else default
+
+
+# Each animate sub-step called alone over [param frames] frames on a warmed figure: an estimate of its share, not a pose.
+func _fine(fig: GSHumanoidFigure, frames: int) -> void:
+	for f in 30:
+		fig.animate(0.0, DT)
+	var names: Array[String] = []
+	var steps: Array[Callable] = [
+		func() -> void: fig._skip_frame(DT),
+		func() -> void: fig._step_state(DT, 0.0),
+		func() -> void: fig._machine.advance(fig._motion, DT, 0.0),
+		func() -> void: fig.carry.step(DT, true),
+		func() -> void: fig.arms.step(DT, false, 0.0, fig._stride_fraction()),
+		func() -> void: fig.legs.update(fig.global_basis, Vector3.ZERO, DT),
+		func() -> void: fig._clip_for(fig.state, 0.0),
+		func() -> void: fig._skeleton_up(),
+		func() -> void: fig._step_restore(null),
+		func() -> void: fig._play(fig._st_wanted[0], fig._st_wanted[1]),
+		func() -> void: fig._matched_rate(0.0, DT),
+		func() -> void: fig._advance_clip(DT),
+		func() -> void: fig._apply_overlays(),
+		func() -> void: fig._aim_plan(),
+		func() -> void: fig._carry_args(),
+		func() -> void: fig._apply_upper(true, 0.0, fig._st_up, null),
+		func() -> void: fig._apply_swim(DT),
+		func() -> void: fig._apply_crawl_feet(0.0, DT),
+		func() -> void: fig._floor_plan(true, DT),
+		func() -> void: fig._lower_native(true, DT, 0.0, Vector3.UP, 1.0, -1.0, null),
+		func() -> void: fig._step_close(),
+		func() -> void: fig._to_figure(),
+		func() -> void: fig.animate(0.0, DT),
+	]
+	names.assign(["skip", "state", "machine", "carry", "arms", "legs.update", "clip_for", "skel_up", "restore", "play", "matched",
+		"advance", "overlays", "aim_plan", "carry_args", "apply_upper", "swim", "crawl", "floor_plan", "lower_native", "close", "to_figure", "ANIMATE"])
+	var out := PackedStringArray()
+	for k in steps.size():
+		fig._frame_tf_on = true
+		var t := Time.get_ticks_usec()
+		for f in frames:
+			steps[k].call()
+		out.append("%s=%.1f" % [names[k], float(Time.get_ticks_usec() - t) / frames])
+	print("VIEW_ARMS_FINE ", " ".join(out))
+
+
+## Each view-arms stage of [method GSPlayerViewArms.tick] alone; "anim+reach" pays the skeleton update the animate dirties.
+func _fine_arms(arms: GSPlayerViewArms, frames: int) -> void:
+	for f in 30:
+		arms.tick(0.0, DT)
+	var fig := arms.arms() as GSHumanoidFigure
+	var skeleton := fig.skeleton()
+	var steps: Array[Callable] = [
+		func() -> void: arms._advance_sway(0.0, DT),
+		func() -> void: arms._scale_left(skeleton, arms._fore),
+		func() -> void: arms._reach(skeleton),
+		func() -> void:
+			fig.animate(0.0, DT)
+			arms._reach(skeleton),
+		func() -> void:
+			fig.animate(0.0, DT)
+			skeleton.get_bone_global_pose(0),
+		func() -> void: arms._place_hands(skeleton),
+		func() -> void: arms._apply_draw_depth(),
+		func() -> void: arms.tick(0.0, DT),
+	]
+	var names: Array[String] = ["sway", "scale_left", "reach", "anim+reach", "anim+skel", "place_hands", "draw_depth", "TICK"]
+	var out := PackedStringArray()
+	for k in steps.size():
+		var t := Time.get_ticks_usec()
+		for f in frames:
+			steps[k].call()
+		out.append("%s=%.1f" % [names[k], float(Time.get_ticks_usec() - t) / frames])
+	print("VIEW_ARMS_FINE_ARMS ", " ".join(out))
+
+
+## [method GSPlayerViewArms.tick]'s stages one by one, each timed into [param us] (a real frame between ticks, so the
+## per-frame caches are cold as in a game). Mirrors tick's order; the bone scales are already written after warm up.
+func _staged_tick(arms: GSPlayerViewArms, speed: float, us: PackedInt64Array) -> void:
+	var fig := arms.arms() as GSHumanoidFigure
+	var t0 := Time.get_ticks_usec()
+	fig._frame_tf_on = true
+	var ta := t0
+	var tb := t0
+	var tc := t0
+	if fig._step_open(0.0 if arms._holding() else speed, DT):
+		ta = Time.get_ticks_usec()
+		fig._step_restore(null)
+		us[10] += Time.get_ticks_usec() - ta
+		_staged_upper(fig, us)
+		tb = Time.get_ticks_usec()
+		fig._step_lower(null)
+		tc = Time.get_ticks_usec()
+		fig._step_close()
+	fig._step_shut()
+	var t1 := Time.get_ticks_usec()
+	us[6] += ta - t0; us[7] += tb - ta; us[8] += tc - tb; us[9] += t1 - tc
+	arms._ticks += 1
+	arms._hands_tick = true
+	arms._hands_for = null
+	arms._advance_sway(speed, DT)
+	var skeleton := fig.skeleton()
+	var t2 := Time.get_ticks_usec()
+	arms._scale_left(skeleton, arms._fore)
+	arms._delta = DT
+	var t3 := Time.get_ticks_usec()
+	arms._reach(skeleton)
+	var t4 := Time.get_ticks_usec()
+	arms._place_hands(skeleton)
+	arms._hands_tick = false
+	arms._hands_for = null
+	var t5 := Time.get_ticks_usec()
+	arms._apply_draw_depth()
+	var t6 := Time.get_ticks_usec()
+	us[0] += t1 - t0; us[1] += t2 - t1; us[2] += t3 - t2; us[3] += t4 - t3; us[4] += t5 - t4; us[5] += t6 - t5
+
+
+## [method GSHumanoidFigure._step_upper] on the native path, its parts timed into [param us] 11 to 15.
+func _staged_upper(fig: GSHumanoidFigure, us: PackedInt64Array) -> void:
+	var t0 := Time.get_ticks_usec()
+	fig._play(fig._st_wanted[0], fig._st_wanted[1])
+	var t1 := Time.get_ticks_usec()
+	var matched := fig._matched_rate(fig.legs.along_speed if fig._motion.has("velocity") else fig._st_speed, fig._st_delta)
+	if not is_nan(matched):
+		fig._set_clip_rate(matched)
+	fig._set_clip_detail(fig._st_far > GSHumanoidFigure.ANIM_FAR)
+	var t2 := Time.get_ticks_usec()
+	fig._advance_clip(fig._st_delta)
+	var t3 := Time.get_ticks_usec()
+	fig._apply_overlays()
+	var t4 := Time.get_ticks_usec()
+	var native := fig._apply_upper(fig._st_seen, fig._st_far, fig._st_up, null)
+	assert(native)
+	var t5 := Time.get_ticks_usec()
+	us[11] += t1 - t0; us[12] += t2 - t1; us[13] += t3 - t2; us[14] += t4 - t3; us[15] += t5 - t4

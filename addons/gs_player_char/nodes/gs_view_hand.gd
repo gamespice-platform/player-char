@@ -62,6 +62,9 @@ var _joints: Array = []
 ## The pose drawn, eased toward the target each [method pose] call.
 var _curls: Array[Vector3] = []
 var _spread: float = 0.0
+## The skeleton holds [member _curls] and [member _spread] as written: a held grip eases to rest, and its 15 joint
+## writes (and the skin update they dirty) are skipped while nothing moved.
+var _posed := false
 # The mesh being built. Packed arrays are values, so they live in members: one read out of a Dictionary is a copy.
 var _v := PackedVector3Array()
 var _n := PackedVector3Array()
@@ -101,6 +104,7 @@ func build() -> void:
 		_joints.append(chain)
 		_curls.append(Vector3.ZERO)
 	_skeleton.reset_bone_poses()
+	_posed = false
 	_mesh = MeshInstance3D.new()
 	_mesh.name = "Mesh"
 	_skeleton.add_child(_mesh)
@@ -314,10 +318,19 @@ func _bump(centre: Vector3, half: Vector3, bone: int) -> void:
 func pose(curls: Dictionary, rate: float = 1.0) -> void:
 	if _skeleton == null:
 		build()
-	_spread = lerpf(_spread, float(curls.get(&"spread", 0.0)), clampf(rate, 0.0, 1.0))
+	var t := clampf(rate, 0.0, 1.0)
+	var spread := lerpf(_spread, float(curls.get(&"spread", 0.0)), t)
+	var moved := not _posed or spread != _spread
+	_spread = spread
 	for f in FINGERS.size():
 		var want: Vector3 = curls.get(FINGERS[f], Vector3.ZERO)
-		_curls[f] = _curls[f].lerp(want, clampf(rate, 0.0, 1.0))
+		var curl := _curls[f].lerp(want, t)
+		moved = moved or curl != _curls[f]
+		_curls[f] = curl
+	if not moved:
+		return
+	_posed = true
+	for f in FINGERS.size():
 		var chain: Array = _joints[f]
 		for j in 3:
 			var bone: int = chain[j]
