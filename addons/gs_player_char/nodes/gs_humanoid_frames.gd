@@ -97,7 +97,7 @@ static var last_seen := true
 ## Cameras besides the figure's own viewport's that draw the figures (a second view, a picture in picture, a capture's
 ## orbit): a figure in any of their views counts as seen, at the nearest one's distance, so it is posed in full there.
 ## Freed or out-of-tree cameras are skipped; each one costs every figure step a cone test.
-static var watchers: Array = []
+static var watchers: Array[Camera3D] = []
 
 
 ## How many frames apart a figure's clip is advanced at its distance from the camera, doubled out of view
