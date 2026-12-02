@@ -55,8 +55,9 @@ func run() -> void:
 	_frames(f, 0.0, 30)
 	suite._check(f.carry.reload > 0.99 and f.carry.support_grip.is_finite(), "reloading rolls it in and the other hand goes for the magazine")
 	f.carry.reloading = false
-	f.carry.switching = true
 	_frames(f, 0.0, 30)
+	f.carry.switching = true
+	_free_path(f)
 	suite._check(f.carry.swap > 0.99 and not f.carry.support_grip.is_finite(), "changing weapon lowers it, the other hand off it")
 	_free_hand(f)
 	f.carry.switching = false
@@ -112,6 +113,27 @@ func _free_hand(f: GSHumanoidFigure) -> void:
 	var hang := wrist - chest
 	suite._check(hang.y < -0.3 and hang.x < -0.08 and hang.x > -0.35 and absf(hang.z) < 0.15,
 		"and the free hand hangs beside the thigh, not out from the body (%s from the chest)" % hang)
+
+
+## Through the change the free hand travels from the gun to the thigh in one sweep: no frame where it drops into the
+## gun clip's arm and snaps back (a jump of more than 11 cm a frame; released at half the swap it was 0.13, now 0.10), and never out wide of the body.
+func _free_path(f: GSHumanoidFigure) -> void:
+	var sk := f.skeleton()
+	var bone := sk.find_bone("Middle1.L")
+	var chest_bone := sk.find_bone("Torso")
+	var was := Vector3.INF
+	var step := 0.0
+	var wide := 0.0
+	for _i in 30:
+		f.animate(0.0, DT)
+		var to := f._to_figure()
+		var at := to * sk.get_bone_global_pose(bone).origin - to * sk.get_bone_global_pose(chest_bone).origin
+		if was.is_finite():
+			step = maxf(step, at.distance_to(was))
+		wide = minf(wide, at.x)
+		was = at
+	suite._check(step < 0.11 and wide > -0.4,
+		"and the free hand sweeps from the gun to the thigh without a snap (%.3f m a frame at most, %.2f m out)" % [step, -wide])
 
 
 func _aim_release(f: GSHumanoidFigure) -> void:

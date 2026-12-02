@@ -242,7 +242,7 @@ func set_support_grip(point: Vector3) -> void:
 func _apply_support() -> void:
 	if _skeleton == null or downed:
 		return
-	var weight := _support_weight
+	var weight := maxf(_support_weight, carry.free_weight())
 	var target := _support_target() if weight > 0.0 else Vector3.INF
 	if not target.is_finite() and not support_point.is_finite():
 		weight = carry.free_weight()
@@ -292,7 +292,7 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 	var bones: Array[int] = []
 	var from_carry := 0.0
 	var target := Vector3.INF
-	var weight := _support_weight
+	var weight := maxf(_support_weight, carry.free_weight())
 	if seen and far <= SUPPORT_RANGE and not downed:
 		# The carry's frame ends in whether the other hand holds the gun; when it lets go, the hand hangs free.
 		var held_frame: PackedFloat64Array = held[2] if not held.is_empty() else PackedFloat64Array()

@@ -24,6 +24,10 @@ const AIM_OUT := 0.3
 ## Seconds the gun stays shouldered after a shot.
 const AIM_HOLD := 1.2
 
+## How far into a change of weapon the other hand lets go of the foregrip and starts down to the thigh
+## ([method free_hand]): at half the swap the 0.7 m drop fit in ten frames and read as a snap.
+const FREE_FROM := 0.3
+
 ## Seconds of the other hand's reload path: off the foregrip to the magazine well, down to the belt, back to the
 ## well, back to the foregrip. A longer reload holds at the foregrip with the gun still rolled.
 const RELOAD_PATH := 1.1
@@ -67,8 +71,14 @@ var raised := false
 var reloading := false
 var switching := false
 
-## Where the other hand goes this frame, in skeleton space; INF for nowhere.
-var support_grip := Vector3.INF
+## Where the other hand goes this frame, in skeleton space; INF for nowhere. The last finite one is kept for
+## [method free_hand], which lowers the hand from there.
+var support_grip := Vector3.INF:
+	set(value):
+		support_grip = value
+		if value.is_finite():
+			_last_grip = value
+var _last_grip := Vector3.INF
 
 var _fire_hold := 0.0
 var _was_raised := false
@@ -258,7 +268,7 @@ func _apply_script(skeleton: Skeleton3D, model: Node3D, bones: Array[int], anima
 	for i in _grip_bones.size():
 		var bone := _grip_bones[i]
 		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(_grip_pose[i], w))
-	if s.two_handed and explicit and swap < 0.5:
+	if s.two_handed and explicit and swap < FREE_FROM:
 		support_grip = _support(lower_global * skeleton.get_bone_pose(bones[2]), to_figure, chest.origin, size)
 
 
@@ -292,7 +302,7 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 				turns, PackedFloat64Array([s.follow, s.kick, s.kick_climb, s.bolt, s.bolt_back, s.bolt_roll]),
 				s.walk_sway, s.run_sway, s.support)
 	var keyed: PackedByteArray = _finger_keys(skeleton, model, animation) if not _fingers.is_empty() else PackedByteArray()
-	var two := 1.0 if style.two_handed and explicit and swap < 0.5 else 0.0
+	var two := 1.0 if style.two_handed and explicit and swap < FREE_FROM else 0.0
 	return [PackedInt32Array(bones), keyed, PackedFloat64Array([
 			w, aim, reload, swap, sprint, phase, pitch, size, speed, _kick, _bolt, _clock, _reload_time, two])]
 
@@ -350,27 +360,30 @@ func _support(hand_global: Transform3D, to_figure: Transform3D, chest: Vector3, 
 	return fore.lerp(path, reload)
 
 
-## How far the other hand hangs free ([constant HANG]): a two-handed gun let go of for a change, eased in over the
-## second half of the swap so it leaves the foregrip at the point the grip ends. 0 while it holds the gun.
+## How much the other arm is posed through a change of a two-handed gun: whole from its start, so the hand
+## leaves the foregrip for [method free_hand] and never drops into the gun clip's splayed arm on the way.
 func free_weight() -> float:
-	if style == null or not style.two_handed or not explicit:
+	if style == null or not style.two_handed or not explicit or swap <= 0.0:
 		return 0.0
-	return weight * smoothstep(0.5, 1.0, swap)
+	return weight
 
 
-## Where the free hand hangs, in skeleton space, from the chest as the clip has posed it; INF for a body not
-## measured. Reads the pose, so call it after the clip and before the carry.
+## Where the free hand goes, in skeleton space: from where it last held the gun down to [constant HANG] off the
+## chest as the clip has posed it, from [constant FREE_FROM] of the swap on; INF for a body not measured. Reads the pose,
+## so call it after the clip and before the carry.
 func free_hand(skeleton: Skeleton3D, to_figure: Transform3D, size: float) -> Vector3:
 	if _chest < 0 or skeleton.get_instance_id() != _skeleton_id:
 		return Vector3.INF
 	var chest := to_figure * GSHumanoidIk.chain_pose(skeleton, _chest_chain)
-	return to_figure.affine_inverse() * (chest.origin + HANG * size)
+	var hang := to_figure.affine_inverse() * (chest.origin + HANG * size)
+	return _last_grip.lerp(hang, smoothstep(FREE_FROM, 1.0, swap)) if _last_grip.is_finite() else hang
 
 
 ## The chest and shoulder bones, and the hand's and chest's frames at the held-gun pose, once per body. A body
 ## whose gun arm does not hang off its chest by one shoulder bone gets no carry.
 func _measure(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure: Transform3D) -> void:
 	_skeleton_id = skeleton.get_instance_id()
+	_last_grip = Vector3.INF
 	_bones.clear()
 	_native_stale = true
 	_chest = skeleton.find_bone(CHEST_BONE)
