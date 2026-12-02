@@ -23,7 +23,7 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		return
 
 	var old := instance.mesh
-	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels]
+	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper]
 	var hit: Array = _strip_cache.get(cache_key, [])
 	if not hit.is_empty() and hit[0] == old:
 		instance.mesh = hit[1]
@@ -66,6 +66,9 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 				kept.append_array(index.slice(t, t + 3))
 
 		arrays[Mesh.ARRAY_INDEX] = kept
+		if forearm_taper != 1.0 and instance.skin != null:
+			_taper_forearms(arrays, skeleton, instance.skin, clampf(forearm_taper, 0.3, 1.5))
+			verts = arrays[Mesh.ARRAY_VERTEX]
 		arrays[Mesh.ARRAY_CUSTOM0] = _rest_positions(verts)
 		if mirror_support_forearm and instance.skin != null:
 			_mirror_forearm(arrays, skeleton, instance.skin)
@@ -261,6 +264,67 @@ func _mirror_forearm(arrays: Array, skeleton: Skeleton3D, skin: Skin) -> void:
 				src.append(value)
 		arrays[a] = src
 	arrays[Mesh.ARRAY_INDEX] = kept
+
+
+## Narrows each forearm toward its wrist in the bind pose: a vertex carried mostly by LowerArm.L/R moves toward the
+## forearm's axis (the elbow joint to the middle finger's root) by [param wrist] at the wrist end, eased from the elbow, so
+## the sleeve reads as a forearm, not a pipe of one girth. The elbow ring is left as built, so the upper arm still meets it.
+func _taper_forearms(arrays: Array, skeleton: Skeleton3D, skin: Skin, wrist: float) -> void:  # perf-lint: allow untyped_array a surface-arrays list, untyped by the Mesh API
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+	var n := verts.size()
+	var per := bones.size() / maxi(n, 1)
+	if per < 1 or weights.size() < n * per:
+		return
+	var binds := skin.get_bind_count()
+	var side_of := PackedInt32Array()  # perf-lint: allow alloc once per cached mesh build
+	side_of.resize(binds)
+	# The elbow and middle-finger root of the left arm, then of the right; [code]found[/code] has a bit per point seen.
+	var ends := PackedVector3Array()  # perf-lint: allow alloc once per cached mesh build
+	ends.resize(4)
+	var found := 0
+	for b in binds:
+		var bone := _bind_bone(skeleton, skin, b)
+		if bone < 0:
+			continue
+		var at := skin.get_bind_pose(b).affine_inverse().origin
+		match skeleton.get_bone_name(bone):
+			"LowerArm.L":
+				ends[0] = at
+				found |= 1
+				side_of[b] = 1
+			"Middle1.L":
+				ends[1] = at
+				found |= 2
+			"LowerArm.R":
+				ends[2] = at
+				found |= 4
+				side_of[b] = 2
+			"Middle1.R":
+				ends[3] = at
+				found |= 8
+	for v in n:
+		var best := 0
+		for k in per:
+			if weights[v * per + k] > weights[v * per + best]:
+				best = k
+		var bind := bones[v * per + best]
+		if bind < 0 or bind >= binds:
+			continue
+		var side := side_of[bind]
+		if side == 0 or ((found >> ((side - 1) * 2)) & 3) != 3:
+			continue
+		var a := ends[(side - 1) * 2]
+		var along := ends[(side - 1) * 2 + 1] - a
+		var length := along.length()
+		if length < 0.0001:
+			continue
+		var dir := along / length
+		var s := (verts[v] - a).dot(dir)
+		var on := a + dir * s
+		verts[v] = on + (verts[v] - on) * lerpf(1.0, wrist, smoothstep(0.1, 0.8, s / length))
+	arrays[Mesh.ARRAY_VERTEX] = verts
 
 
 ## 1 for a bind on the support forearm or hand (LowerArm.L and below), 2 on the firing one, else 0.

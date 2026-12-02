@@ -55,6 +55,16 @@ func run() -> void:
 	var rounded := _forearm_triangles(split.arms() as GSHumanoidFigure)
 	split.queue_free()
 	suite._check(rounded[0] + rounded[1] >= 3 * (sides[0][0] + sides[0][1]), "the sleeves are split and rounded, not drawn as the kit's octagons (%s triangles, unsplit %s)" % [rounded, sides[0]])
+	var girth := []
+	for taper in [1.0, 0.6]:
+		var thin := GSPlayerViewArms.new()
+		suite.add_child(thin)
+		thin.sleeve_smooth_levels = 0
+		thin.forearm_taper = taper
+		thin.build(wrapped, 1.8)
+		girth.append(_forearm_girth(thin.arms() as GSHumanoidFigure))
+		thin.queue_free()
+	suite._check(girth[0].x > 0.0 and girth[1].y < 0.85 * girth[0].y and girth[1].x > 0.88 * girth[0].x, "forearm_taper narrows the forearm toward the wrist and leaves the elbow (elbow, wrist %s, untapered %s)" % [girth[1], girth[0]])
 	arms.set_downed(false)
 	suite._check(not arms.arms().visible, "hidden once up")
 	var custom := GSPlayerViewArms.new()
@@ -184,3 +194,39 @@ func _forearm_triangles(figure: GSHumanoidFigure) -> Array:
 		elif sides.size() == 1 and sides.has(".R"):
 			counts[1] += 1
 	return counts
+
+
+## The firing forearm's mean distance from its elbow-to-finger axis, in bind space: x over the elbow's two fifths (the skin gives the forearm few vertices nearer), y over the wrist's fifth.
+func _forearm_girth(figure: GSHumanoidFigure) -> Vector2:
+	var sk := figure.skeleton()
+	var skin := figure.mesh().skin
+	var arrays := figure.mesh().mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var per := bones.size() / verts.size()
+	var at := {}
+	var forearm := -1
+	for b in skin.get_bind_count():
+		var bone_name := String(skin.get_bind_name(b)) if skin.get_bind_name(b) != &"" else String(sk.get_bone_name(skin.get_bind_bone(b)))
+		at[bone_name] = skin.get_bind_pose(b).affine_inverse().origin
+		if bone_name == "LowerArm.R":
+			forearm = b
+	var a: Vector3 = at.get("LowerArm.R", Vector3.ZERO)
+	var axis: Vector3 = at.get("Middle1.R", a) - a
+	var sums := [0.0, 0.0]
+	var counts := [0, 0]
+	for v in verts.size():
+		var best := 0
+		for k in per:
+			if weights[v * per + k] > weights[v * per + best]:
+				best = k
+		if forearm < 0 or bones[v * per + best] != forearm or axis.length() < 0.001:
+			continue
+		var t := (verts[v] - a).dot(axis) / axis.length_squared()
+		var r := (verts[v] - a - axis * t).length()
+		var end := 0 if t < 0.4 else (1 if t > 0.8 else -1)
+		if end >= 0:
+			sums[end] += r
+			counts[end] += 1
+	return Vector2(sums[0] / maxi(counts[0], 1), sums[1] / maxi(counts[1], 1))

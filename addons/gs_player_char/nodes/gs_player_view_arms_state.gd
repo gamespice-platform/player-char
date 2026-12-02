@@ -94,6 +94,10 @@ var held_scale: float = 0.75
 var held_spread: float = 1.25
 ## Draw the support forearm and hand as the firing ones mirrored, so one-sided forearm gear never crosses the view.
 var mirror_support_forearm: bool = true
+## The forearms' girth at the wrist against the elbow's (built into the mesh, once per body mesh; read by [method build]):
+## the kit's forearm is a straight tube, and with the sleeve to the glove it read as a flat pipe ending in a mitten (judged
+## zz_m4). 1 draws it as built.
+var forearm_taper: float = 1.0
 ## How many times the arms' triangles are split and rounded (each level is four times the triangles, built once per
 ## body mesh): the kit's octagonal sleeves read as a staircase that close to the eye (FC judge D4). 0 draws them as built.
 var sleeve_smooth_levels: int = 1
