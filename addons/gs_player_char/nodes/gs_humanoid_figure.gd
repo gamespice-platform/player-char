@@ -249,7 +249,8 @@ func _step_state(delta: float, speed: float) -> void:
 		crouch_amount = crouch_to
 	if not _support_seeded and hold == Hold.GUN and not downed and (support_to > 0.0 or (carry.explicit and carry.style != null and carry.style.two_handed)):
 		# The carry's own support point is known only once it has been drawn, so a two-handed class is taken as gripping from the first frame.
-		_support_seeded = true
+		# Held at full until the grip is known, so the weight does not decay in the frames before it arrives.
+		_support_seeded = support_to > 0.0
 		_support_weight = 1.0
 	var pumping := carry_sprint and _motion.has("sprinting") and hold != Hold.GUN and standing and overlay == &"" \
 		and (state == GSPlayerAnimState.RUN or state == GSPlayerAnimState.WALK)
