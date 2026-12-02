@@ -185,7 +185,7 @@ void fragment() {
 }
 """
 
-## The leather glove of a registered body's real hands, before the look's tint: a mid coyote tan. The old light tan
+## The leather glove of a registered body's real hands, before the look's tint: a mid olive drab. The old light tan
 ## (0.85, 0.72, 0.55) read as white knit mittens under the first-person light (FC FFA, judged 2026-12-02).
 const HAND_GLOVE := Color(0.34, 0.36, 0.30)
 

@@ -105,6 +105,10 @@ var forearm_taper: float = 1.0
 ## [method build]): a game that draws the held arms small and stretches them to a weapon held at arm's length sees thin
 ## poles from the bottom edge at 1 (FC shotgun, 2026-12-02). 1 draws them as built.
 var arm_girth: float = 1.0
+## Fit the sleeves to the real hands (with [member real_hands]; built into the mesh, read by [method build]): the kit's
+## forearm is about three times a life wrist's girth, so a life-size glove read as a dark stub on the end of a pipe (FC
+## rifle, 2026-12-02). [member forearm_taper] and [member arm_girth] then scale the fitted arm.
+var sleeve_fit: bool = true
 ## How many times the arms' triangles are split and rounded (each level is four times the triangles, built once per
 ## body mesh): the kit's octagonal sleeves read as a staircase that close to the eye (FC judge D4). 0 draws them as built.
 var sleeve_smooth_levels: int = 1

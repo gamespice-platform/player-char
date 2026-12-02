@@ -29,6 +29,8 @@ static func _hide_strays(figure: GSHumanoidFigure) -> void:
 func _reshape_arms(arrays: Array, skeleton: Skeleton3D, skin: Skin) -> void:  # perf-lint: allow untyped_array a surface-arrays list, untyped by the Mesh API
 	if skin == null:
 		return
+	if sleeve_fit and real_hands:
+		_fit_sleeves(arrays, skeleton, skin)
 	if forearm_taper != 1.0:
 		_taper_forearms(arrays, skeleton, skin, clampf(forearm_taper, 0.3, 1.5))
 	if arm_girth != 1.0:
@@ -44,7 +46,7 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 
 	var old := instance.mesh
 	# The hide function by hash, never the Callable: a lambda held in this static outlives its script and corrupted the heap at exit.
-	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, arm_girth, hide_vertex_fn.hash()]
+	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, arm_girth, sleeve_fit and real_hands, hide_vertex_fn.hash()]
 	var hit: Array = _strip_cache.get(cache_key, [])
 	if not hit.is_empty() and hit[0] == old:
 		instance.set_instance_shader_parameter(&"cut_region", hit[3])
@@ -340,6 +342,83 @@ func _mirror_forearm(arrays: Array, skeleton: Skeleton3D, skin: Skin) -> void:
 				src.append(value)
 		arrays[a] = src
 	arrays[Mesh.ARRAY_INDEX] = kept
+
+
+## A sleeved forearm's radius at the elbow and over a gloved wrist (metres, life size like [GSViewHand]); the glove's
+## cuff is 0.025 by 0.02, so the sleeve's end just covers it.
+const SLEEVE_ELBOW_RADIUS := 0.055
+const SLEEVE_WRIST_RADIUS := 0.034
+## Where the kit's wrist ring lies along the elbow-to-knuckle-root axis (0 to 1).
+const WRIST_BAND := Vector2(0.55, 0.7)
+
+
+## Scales both arms about their bones in the bind pose to [constant SLEEVE_ELBOW_RADIUS] at the elbow, easing to
+## [constant SLEEVE_WRIST_RADIUS] at the wrist; the upper arm takes the elbow's factor, so the two meet. Lengths are kept.
+func _fit_sleeves(arrays: Array, skeleton: Skeleton3D, skin: Skin) -> void:  # perf-lint: allow untyped_array a surface-arrays list, untyped by the Mesh API
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+	var n := verts.size()
+	var per := bones.size() / maxi(n, 1)
+	if per < 1 or weights.size() < n * per:
+		return
+	var at := {}  # perf-lint: allow alloc once per cached mesh build
+	# bind -> [side ".L"/".R", is forearm]
+	var role := {}  # perf-lint: allow alloc once per cached mesh build
+	for b in skin.get_bind_count():
+		var bone := _bind_bone(skeleton, skin, b)
+		if bone < 0:
+			continue
+		var bone_name := skeleton.get_bone_name(bone)
+		at[bone_name] = skin.get_bind_pose(b).affine_inverse().origin
+		if bone_name.begins_with("UpperArm.") or bone_name.begins_with("LowerArm."):
+			role[b] = [bone_name.right(2), bone_name.begins_with("LowerArm.")]  # perf-lint: allow alloc once per cached mesh build
+	var best_of := PackedInt32Array()  # perf-lint: allow alloc once per cached mesh build
+	best_of.resize(n)
+	var t_of := PackedFloat32Array()  # perf-lint: allow alloc once per cached mesh build
+	t_of.resize(n)
+	# side -> [elbow sum, elbow count, wrist sum, wrist count], from the forearm's own rings.
+	var rings := {".L": [0.0, 0, 0.0, 0], ".R": [0.0, 0, 0.0, 0]}  # perf-lint: allow alloc once per cached mesh build
+	for v in n:
+		var best := 0
+		for k in per:
+			if weights[v * per + k] > weights[v * per + best]:
+				best = k
+		var bind := bones[v * per + best]
+		best_of[v] = bind if role.has(bind) else -1
+		if best_of[v] < 0:
+			continue
+		var r: Array = role[bind]  # perf-lint: allow untyped_array a [side, forearm] pair
+		var a: Vector3 = at.get(("LowerArm" if r[1] else "UpperArm") + r[0], Vector3.ZERO)  # perf-lint: allow string_build once per cached mesh build
+		var b2: Vector3 = at.get(("Middle1" if r[1] else "LowerArm") + r[0], a)  # perf-lint: allow string_build once per cached mesh build
+		var along := b2 - a
+		if along.length_squared() < 0.00000001:
+			best_of[v] = -1
+			continue
+		var t := (verts[v] - a).dot(along) / along.length_squared()
+		t_of[v] = t
+		# The kit's sleeve ends at about 0.65 of the way to the knuckle root; past it are the mitt's own vertices.
+		if r[1] and (t < 0.4 or (t > WRIST_BAND.x and t < WRIST_BAND.y)):
+			var sum: Array = rings[r[0]]  # perf-lint: allow untyped_array a running sum
+			var i := 0 if t < 0.4 else 2
+			sum[i] += (verts[v] - a - along * t).length()
+			sum[i + 1] += 1
+	for v in n:
+		if best_of[v] < 0:
+			continue
+		var r: Array = role[best_of[v]]  # perf-lint: allow untyped_array a [side, forearm] pair
+		var sum: Array = rings[r[0]]  # perf-lint: allow untyped_array a running sum
+		if sum[1] == 0 or sum[3] == 0:
+			continue
+		var elbow := clampf(SLEEVE_ELBOW_RADIUS / maxf(sum[0] / sum[1], 0.001), 0.2, 1.5)
+		var wrist := clampf(SLEEVE_WRIST_RADIUS / maxf(sum[2] / sum[3], 0.001), 0.2, 1.5)
+		var a: Vector3 = at.get(("LowerArm" if r[1] else "UpperArm") + r[0], Vector3.ZERO)  # perf-lint: allow string_build once per cached mesh build
+		var along: Vector3 = at.get(("Middle1" if r[1] else "LowerArm") + r[0], a) - a  # perf-lint: allow string_build once per cached mesh build
+		var t := t_of[v]
+		var on := a + along * clampf(t, 0.0, 1.0)
+		var f := lerpf(elbow, wrist, smoothstep(0.1, WRIST_BAND.x, t)) if r[1] else elbow
+		verts[v] = on + (verts[v] - on) * f
+	arrays[Mesh.ARRAY_VERTEX] = verts
 
 
 ## Narrows each forearm toward its wrist in the bind pose: a vertex carried mostly by LowerArm.L/R moves toward the
