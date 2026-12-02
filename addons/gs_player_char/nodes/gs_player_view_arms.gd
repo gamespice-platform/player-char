@@ -64,6 +64,9 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 					if f >= 0:
 						_fingers.append(f)
 		_strip_gear(figure)
+		_hide_strays(figure)
+		if skeleton != null and figure.mesh() != null and figure.mesh().skin != null:
+			_palm_x = _palm_from(skeleton, figure.mesh().skin)
 		if figure.mesh() != null:
 			figure.mesh().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if detailed and figure.mesh() != null:
@@ -114,14 +117,6 @@ func sway() -> Vector3:
 ## `viewmodel_fov`'s hook (gs-menu's applier calls it on its `gs_view_model` group): [member hands_fov] from 4:3 degrees.
 func set_hands_fov_at_4_3(horizontal: float) -> void:
 	hands_fov = GSViewLens.vertical_from_horizontal_4_3(horizontal)
-
-
-## The scale the arms' view-space X and Y are drawn at now; 1 with no [member hands_fov], camera or detail material.
-func lens() -> float:
-	if hands_fov <= 0.0 or not _detail_on or not is_inside_tree():
-		return 1.0
-	var camera := get_viewport().get_camera_3d()
-	return GSViewLens.lens_scale(camera.fov, hands_fov) / lens_neutral if camera != null else 1.0
 
 
 ## [param world] moved where the arms' [method lens] draws it: what is worn on the arms (a watch, a bracelet) calls it
@@ -204,12 +199,16 @@ func tick(speed: float, delta: float) -> void:
 		_fore = move_toward(_fore, clampf(forearm_scale, 0.2, 1.5) if _holding() else 1.0, FORE_RATE * delta)
 		var fore := _fore
 
-		# Real hands draw in the mitts' place: the kit's own shrink to the wrist, where the forearm still ends.
-		var mitt := 0.001 if _real_on() else (hand_scale if _holding() else 1.0) / fore
+		# Real hands draw in the mitts' place: the kit's fingers shrink to the wrist, where the forearm still ends, and its
+		# palm (forearm-weighted) is left undrawn by the material. The fingers alone left the palm on, a fist around the real hand.
+		var real := _real_on()
+		var mitt := 0.001 if real else (hand_scale if _holding() else 1.0) / fore
 		if mitt != _mitt_sent:
 			_mitt_sent = mitt
 			for i in _fingers:
 				skeleton.set_bone_pose_scale(i, Vector3.ONE * mitt)
+			if _detail_on and _arms is GSHumanoidFigure and (_arms as GSHumanoidFigure).mesh() != null:
+				(_arms as GSHumanoidFigure).mesh().set_instance_shader_parameter(&"palm_from", _palm_x if real else 0.0)
 
 		_scale_left(skeleton, fore)
 		_delta = delta
@@ -353,11 +352,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 		_left = GSHumanoidIk.keyed_bones(skeleton, figure.body_node(), _clip_of(figure), ["UpperArm.L", "LowerArm.L", "Middle1.L"])
 		_extend_scale = _arm_scale(skeleton, _right)
 
-	for bone in _extended:
-		skeleton.set_bone_pose_position(bone, skeleton.get_bone_rest(bone).origin)
-	_extended.clear()
-	reach_extended_right = 0.0
-	reach_extended_left = 0.0
+	_reset_reach(skeleton)
 
 	var targets := _wrist_targets(_grip)
 	var right_target: Vector3 = targets[0]
@@ -368,11 +363,6 @@ func _reach(skeleton: Skeleton3D) -> void:
 	var out := to_skeleton.basis * (figure.global_transform.basis * elbow_pole)
 	# Only the debug draw reads it: no array made per frame otherwise.
 	var drawn: Array = [] if debug_pose else _NO_DRAWN
-	hand_gap_right = 0.0
-	hand_gap_left = 0.0
-
-	arm_depth_right = 0.0
-	arm_depth_left = 0.0
 
 	if not _reacher_tried:
 		_reacher_tried = true
@@ -382,6 +372,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 		_reach_native_frame(skeleton)
 
 	if not _right.is_empty():
+		_stretch_upper(skeleton, _right, right_target)
 		if _reacher != null:
 			_reach_native(skeleton, true, right_target, right_target, out, _REACH_EXTEND | _REACH_CLEAR)
 		else:
@@ -396,6 +387,8 @@ func _reach(skeleton: Skeleton3D) -> void:
 			drawn.append([_grip.grip_world(), right_target, "Middle1.R"])
 
 	if not _left.is_empty() and not _left_hidden():
+		if _grip.is_two_hand() and not _runs_left():
+			_stretch_upper(skeleton, _left, support_target)
 		var rest := figure.global_transform * (_base + LEFT_REST)
 		var target := rest
 		if _runs_left():
@@ -491,6 +484,8 @@ func _lean(skeleton: Skeleton3D, figure: GSHumanoidFigure, target: Vector3, supp
 			lean = lean.normalized() * max_lean
 			break
 
+	lean = _lean_kept_behind(lean, shoulder_0, shoulder_1 if both else shoulder_0)
+
 	# Eased only as the lean shrinks: more lean than needed still reaches. A lean that has to grow is taken at once,
 	# or the support hand slid off a two-hand grip drawn after a one-hand one (grenade_launcher draw 0.26 m for 4 frames).
 	if lean.length() >= _leaned.length():
@@ -499,7 +494,7 @@ func _lean(skeleton: Skeleton3D, figure: GSHumanoidFigure, target: Vector3, supp
 		_leaned = _leaned.move_toward(lean, LEAN_RATE * _delta)
 	figure.global_position += _leaned
 
-## The point on the segment from [param from] to [param to] nearest [param from] that the arm can reach, or the point nearest the shoulder when none is.
+
 ## The point on the segment from [param from] to [param to] nearest [param from] that the arm can reach (or [param to]).
 func _slide_to_reach(skeleton: Skeleton3D, bones: Array[int], from: Vector3, to: Vector3) -> Vector3:
 	if bones.is_empty():
@@ -528,7 +523,7 @@ func _slide_to_reach(skeleton: Skeleton3D, bones: Array[int], from: Vector3, to:
 
 
 ## Moves the arm's shoulder joint (the upper arm's pose position) out toward [param target] (world) by what the arm is
-## still short of it, up to [member reach_extend_max]; the metres moved (figure space), 0 when it reaches already.
+## still short of it, up to [method _extend_limit_to] (never into view); the metres moved (figure space), 0 when it reaches already.
 func _extend(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	if not extend_reach or bones.size() < 3 or not target.is_finite():
 		return 0.0
@@ -536,8 +531,11 @@ func _extend(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	var short := to.length() - _reach_local(skeleton, bones)
 	if not (short > 0.0):
 		return 0.0
-	if reach_extend_max > 0.0:
-		short = minf(short, extend_limit())
+	var limit := _extend_limit_to(skeleton, bones[0], target)
+	if limit >= 0.0:
+		short = minf(short, limit)
+	if not (short > 0.0):
+		return 0.0
 	var parent := skeleton.get_bone_parent(bones[0])
 	var basis := GSHumanoidIk.global_pose(skeleton, parent).basis if parent >= 0 else Basis.IDENTITY
 	skeleton.set_bone_pose_position(bones[0], skeleton.get_bone_pose_position(bones[0]) + basis.inverse() * (to.normalized() * short))
@@ -702,14 +700,6 @@ func _seat(hand: GSViewHand, skeleton: Skeleton3D, wrist: int, pose: Dictionary,
 	hand.pose(pose, rate)
 
 
-func _reach_local(skeleton: Skeleton3D, bones: Array[int]) -> float:
-	# One walk down the chain (the same products global_pose makes), not three from the root.
-	var upper_pose := GSHumanoidIk.global_pose(skeleton, bones[0])
-	var lower_pose := GSHumanoidIk.global_pose_below(skeleton, bones[0], upper_pose, bones[1])
-	var wrist := GSHumanoidIk.global_pose_below(skeleton, bones[1], lower_pose, bones[2]).origin
-	return (lower_pose.origin - upper_pose.origin).length() + (wrist - lower_pose.origin).length() - 0.01
-
-
 func _gap(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	return (skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, bones[2]).origin).distance_to(target)
 
@@ -776,6 +766,7 @@ func _clear() -> void:
 	_one_arm_mesh = null
 	_bones.clear()
 	_fingers.clear()
+	_palm_x = 0.0
 	_detail_on = false
 	_arm_skeleton = null
 	_depth_sent = Vector4(NAN, 0.0, 0.0, 0.0)

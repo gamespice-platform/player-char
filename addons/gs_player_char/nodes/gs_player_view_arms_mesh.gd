@@ -15,6 +15,26 @@ static var _hand_uv_cache: Dictionary = {}
 
 
 ## Gear is skinned into the body mesh, so it goes by dropping its triangles from this figure's own copy of the mesh.
+## Hides every drawn thing under [param figure] but its body mesh: a body's second mesh (hair, a hat, a pack) or an
+## overlay on a mount is never stripped, so it drew whole at the eye, a lock of hair floating beside the gun (FC's kill
+## view, 2026-12-02). Only the arms are drawn in first person; the real hands are added after this.
+static func _hide_strays(figure: GSHumanoidFigure) -> void:
+	var body := figure.mesh()
+	for node in figure.find_children("*", "GeometryInstance3D", true, false):  # perf-lint: allow node_lookup once per arms build
+		if node != body:
+			(node as GeometryInstance3D).visible = false
+
+
+## [param arrays]' arms tapered at the forearm ([member forearm_taper]) and thickened ([member arm_girth]), in place.
+func _reshape_arms(arrays: Array, skeleton: Skeleton3D, skin: Skin) -> void:  # perf-lint: allow untyped_array a surface-arrays list, untyped by the Mesh API
+	if skin == null:
+		return
+	if forearm_taper != 1.0:
+		_taper_forearms(arrays, skeleton, skin, clampf(forearm_taper, 0.3, 1.5))
+	if arm_girth != 1.0:
+		_thicken_arms(arrays, skeleton, skin, clampf(arm_girth, 0.5, 2.5))
+
+
 func _strip_gear(figure: GSHumanoidFigure) -> void:
 	var instance := figure.mesh()
 	var skeleton := figure.skeleton()
@@ -24,12 +44,14 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 
 	var old := instance.mesh
 	# The hide function by hash, never the Callable: a lambda held in this static outlives its script and corrupted the heap at exit.
-	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, hide_vertex_fn.hash()]
+	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, arm_girth, hide_vertex_fn.hash()]
 	var hit: Array = _strip_cache.get(cache_key, [])
 	if not hit.is_empty() and hit[0] == old:
+		instance.set_instance_shader_parameter(&"cut_region", hit[3])
 		instance.mesh = hit[1]
 		_two_arm_mesh = hit[1]
 		_one_arm_mesh = hit[2]
+		_cut_past_shoulder = hit[4]
 		return
 	var out := ArrayMesh.new()
 	var one_arm := ArrayMesh.new()
@@ -68,10 +90,8 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 				kept.append_array(index.slice(t, t + 3))
 
 		arrays[Mesh.ARRAY_INDEX] = kept
-		if forearm_taper != 1.0 and instance.skin != null:
-			_taper_forearms(arrays, skeleton, instance.skin, clampf(forearm_taper, 0.3, 1.5))
-			verts = arrays[Mesh.ARRAY_VERTEX]
-		arrays[Mesh.ARRAY_CUSTOM0] = _rest_positions(verts)
+		_reshape_arms(arrays, skeleton, instance.skin)
+		arrays[Mesh.ARRAY_CUSTOM0] = _rest_positions(arrays[Mesh.ARRAY_VERTEX])
 		if mirror_support_forearm and instance.skin != null:
 			_mirror_forearm(arrays, skeleton, instance.skin)
 		# Shrunk to a point, a hidden bone still pulls every vertex that carries any of its weight: the collar and hip
@@ -87,10 +107,12 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		one_arm.add_surface_from_arrays(old.surface_get_primitive_type(s), one, [], {}, GSViewArmsMaterial.REST_FORMAT)
 		one_arm.surface_set_material(s, old.surface_get_material(s))
 
+	# The material discards the same region per pixel; it must hear this body's, not the kit's.
+	instance.set_instance_shader_parameter(&"cut_region", cut)
 	instance.mesh = out
 	_two_arm_mesh = out
 	_one_arm_mesh = one_arm
-	_strip_cache[cache_key] = [old, out, one_arm]
+	_strip_cache[cache_key] = [old, out, one_arm, cut, _cut_past_shoulder]
 
 
 ## [param arrays]' triangle indices less the triangles with a vertex carrying more than [constant TOUCH_WEIGHT] on a bone
@@ -146,9 +168,38 @@ func _cut_region(skeleton: Skeleton3D, skin: Skin) -> Vector2:
 			elif bone_name == "LowerArm.R":
 				elbow = skin.get_bind_pose(b).affine_inverse().origin
 				found |= 2
-	if found != 3:
-		return Vector2(_CAP.CUT_X, _CAP.CUT_Y)
-	return _CAP.cut_for(shoulder, elbow)
+	var cut := Vector2(_CAP.CUT_X, _CAP.CUT_Y) if found != 3 else _CAP.cut_for(shoulder, elbow)
+	var from := absf(shoulder.x) if found == 3 else _CAP.KIT_SHOULDER.x
+	_cut_past_shoulder = maxf(cut.x - from, 0.0)
+	return cut
+
+
+## Where [param skeleton]'s palm starts, rest |x|: [constant PALM_AT] of the way from the right elbow to its middle finger
+## root, from [param skin]'s bind poses; the root itself on a rig whose finger roots all sit at the wrist. 0 when either
+## is missing.
+func _palm_from(skeleton: Skeleton3D, skin: Skin) -> float:
+	var elbow := Vector3.INF
+	var root := Vector3.INF
+	var index := Vector3.INF
+	for b in skin.get_bind_count():
+		var bone := _bind_bone(skeleton, skin, b)
+		if bone < 0:
+			continue
+		var bone_name := skeleton.get_bone_name(bone)
+		if bone_name == "LowerArm.R":
+			elbow = skin.get_bind_pose(b).affine_inverse().origin
+		elif bone_name == "Middle1.R":
+			root = skin.get_bind_pose(b).affine_inverse().origin
+		elif bone_name == "Index1.R":
+			index = skin.get_bind_pose(b).affine_inverse().origin
+	if not elbow.is_finite() or not root.is_finite():
+		return 0.0
+	# A rig whose finger roots all sit on one point (the kit) roots them at the wrist, not the knuckles: the forearm runs to
+	# there, and PALM_AT of the way took its far half, so the reach drew an elbow stub and a hand floating on the grip
+	# (prop hunt's real_match judge, 2026-12-02).
+	if index.is_finite() and index.distance_to(root) < 0.01:
+		return absf(root.x)
+	return absf(lerpf(elbow.x, root.x, PALM_AT))
 
 
 func _under(skeleton: Skeleton3D, bone: int, roots: Array[String]) -> bool:
@@ -349,6 +400,58 @@ func _taper_forearms(arrays: Array, skeleton: Skeleton3D, skin: Skin, wrist: flo
 		var s := (verts[v] - a).dot(dir)
 		var on := a + dir * s
 		verts[v] = on + (verts[v] - on) * lerpf(1.0, wrist, smoothstep(0.1, 0.8, s / length))
+	arrays[Mesh.ARRAY_VERTEX] = verts
+
+
+## Widens both arms about their bones in the bind pose: a vertex carried mostly by an UpperArm or LowerArm bone moves away
+## from that bone's segment (the joint to the next joint) by [param girth], so the length is kept. Both segments meet at the
+## elbow, so the two rings there move alike.
+## The segment of a vertex on no arm bone.
+const _NO_SEGMENT: Array = []  # perf-lint: allow untyped_array a [start, end] pair
+
+
+func _thicken_arms(arrays: Array, skeleton: Skeleton3D, skin: Skin, girth: float) -> void:  # perf-lint: allow untyped_array a surface-arrays list, untyped by the Mesh API
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+	var n := verts.size()
+	var per := bones.size() / maxi(n, 1)
+	if per < 1 or weights.size() < n * per:
+		return
+	var binds := skin.get_bind_count()
+	var at := {}  # perf-lint: allow alloc once per cached mesh build
+	var bind_named := {}  # perf-lint: allow alloc once per cached mesh build
+	for b in binds:
+		var bone := _bind_bone(skeleton, skin, b)
+		if bone >= 0:
+			at[skeleton.get_bone_name(bone)] = skin.get_bind_pose(b).affine_inverse().origin
+			bind_named[b] = skeleton.get_bone_name(bone)
+	# bind -> [segment start, segment end]
+	var segment := {}  # perf-lint: allow alloc once per cached mesh build
+	for b in bind_named:
+		var bone_name: String = bind_named[b]
+		var side := bone_name.right(2)
+		var next := ""
+		if bone_name.begins_with("UpperArm."):
+			next = "LowerArm" + side  # perf-lint: allow string_build once per cached mesh build
+		elif bone_name.begins_with("LowerArm."):
+			next = "Middle1" + side  # perf-lint: allow string_build once per cached mesh build
+		if next != "" and at.has(next):
+			segment[b] = [at[bone_name], at[next]]  # perf-lint: allow alloc once per cached mesh build
+	for v in n:
+		var best := 0
+		for k in per:
+			if weights[v * per + k] > weights[v * per + best]:
+				best = k
+		var ends: Array = segment.get(bones[v * per + best], _NO_SEGMENT)  # perf-lint: allow untyped_array a [start, end] pair
+		if ends.is_empty():
+			continue
+		var a: Vector3 = ends[0]
+		var along: Vector3 = ends[1] - a
+		if along.length_squared() < 0.00000001:
+			continue
+		var on := a + along * clampf((verts[v] - a).dot(along) / along.length_squared(), 0.0, 1.0)
+		verts[v] = on + (verts[v] - on) * girth
 	arrays[Mesh.ARRAY_VERTEX] = verts
 
 

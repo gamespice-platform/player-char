@@ -36,6 +36,12 @@ instance uniform float draw_depth = 1.0;
 instance uniform vec3 draw_eye = vec3(0.0);
 // GSPlayerViewArms.lens(): view-space X and Y scaled by it about the eye, as GSViewLens scales a held model.
 instance uniform float draw_lens = 1.0;
+// GSPlayerViewArms: while real hands draw, the kit's palm (rest |x| past the wrist, weighted to the forearm, so no bone
+// scale folds it) is not drawn. 0 draws it.
+instance uniform float palm_from = 0.0;
+// GSPlayerViewArms: the shoulder cut for this body (|x| below .x, y above .y in rest space), as its mesh was cut
+// (gs_view_arms_cap.gd cut_for). The kit's own numbers are the default; a registered body's shorter arm has its own.
+instance uniform vec2 cut_region = vec2(0.30, 0.78);
 
 float gs_hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -75,8 +81,12 @@ const FRAGMENT := """
 void fragment() {
 	// The shoulder cap (open sleeve end, shared with the torso's weights) and the cut collar beside it stretch into torn
 	// flaps and a dark arc when the arm reaches out to a grip; only the sleeve below them is drawn. The mesh drops the same region
-	// and caps the rim (gs_view_arms_cap.gd, CUT_X and CUT_Y there): keep the numbers together.
-	if (region < 1.5 && abs(rest.x) < 0.30 && rest.y > 0.78) {
+	// and caps the rim (gs_view_arms_cap.gd, CUT_X and CUT_Y there, scaled per body in cut_region): keep the numbers together.
+	// The kit's numbers on a registered body's shorter arm took its upper arm and elbow in torn shards (FC, 2026-12-02).
+	if (region < 1.5 && abs(rest.x) < cut_region.x && rest.y > cut_region.y) {
+		discard;
+	}
+	if (region < 1.5 && palm_from > 0.0 && abs(rest.x) > palm_from) {
 		discard;
 	}
 	vec3 c = texture(atlas, UV).rgb;
@@ -107,13 +117,18 @@ void fragment() {
 		float knit = mix(0.5, sin(rest.x * 1100.0 + rest.z * 300.0) * sin(rest.y * 1100.0 - rest.x * 400.0) * 0.5 + 0.5, gs_fine(fw, 1100.0));
 		vec2 cell = fract(rest.xy * vec2(420.0, 420.0)) - 0.5;
 		float dots = mix(0.25, 1.0 - smoothstep(0.18, 0.34, length(cell)), gs_fine(fw, 420.0 * 6.2832));
-		float stitch = smoothstep(0.42, 0.5, abs(fract(rest.y * 90.0) - 0.5)) * (1.0 - mark.g) * gs_fine(fw, 90.0 * 6.2832);
+		// One stitched seam where the back meets the cuff. A stitch line repeated every centimetre down the back drew as
+		// wood grain, and the glove read as a plank in the hand (judged on Fatal Contact's real match).
+		float stitch = (1.0 - smoothstep(0.0006, 0.0014, abs(rest.y + 0.034))) * (1.0 - mark.g) * gs_fine(fw, 400.0);
 		vec3 back = glove_colour.rgb * (0.82 + 0.3 * knit);
 		// Moulded rubber pads on the knuckles, much darker than the knit: each finger's first segment reads on its own.
 		back = mix(back, glove_colour.rgb * 0.32, smoothstep(0.3, 0.6, mark.a));
 		vec3 palm = glove_colour.rgb * (0.85 + 0.45 * dots);
 		c = mix(back, palm, mark.g);
-		c = mix(c, cuff_colour.rgb * 0.45 * (0.85 + 0.2 * knit), mark.b);
+		// The elastic cuff is the sleeve's colour only over a long sleeve; on a bare arm it is the glove's own band, darker.
+		// The top's colour there drew a white or red stub at the wrist of a short-sleeved look (FC, judged 2026-12-02).
+		vec3 band = long_sleeves > 0.5 ? cuff_colour.rgb * 0.45 : glove_colour.rgb * 0.55;
+		c = mix(c, band * (0.85 + 0.2 * knit), mark.b);
 		c *= mix(0.25, 1.0, mark.r) * (1.0 - 0.25 * stitch);
 		// Each finger darkens toward its own silhouette, so neighbours part even a few pixels wide (a flat tone read as a mitt).
 		float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
@@ -170,8 +185,9 @@ void fragment() {
 }
 """
 
-## The leather glove of a registered body's real hands, before the look's tint.
-const HAND_GLOVE := Color(0.85, 0.72, 0.55)
+## The leather glove of a registered body's real hands, before the look's tint: a mid coyote tan. The old light tan
+## (0.85, 0.72, 0.55) read as white knit mittens under the first-person light (FC FFA, judged 2026-12-02).
+const HAND_GLOVE := Color(0.48, 0.39, 0.29)
 
 static var _shader: Shader = null
 static var _materials: Dictionary = {}

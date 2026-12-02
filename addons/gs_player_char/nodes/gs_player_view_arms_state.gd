@@ -90,14 +90,21 @@ var support_elbow_pole: Vector3 = Vector3.ZERO
 ## the eye, and at full girth its sleeve filled a quarter of the view (the sniper's). 1 draws it as built.
 var support_forearm_girth: float = 1.0
 ## The held arms' size and how much wider apart the shoulders sit: slimmer arms leave the weapon visible.
-var held_scale: float = 0.75
+const HELD_SCALE := 0.75
+var held_scale: float = HELD_SCALE
 var held_spread: float = 1.25
 ## Draw the support forearm and hand as the firing ones mirrored, so one-sided forearm gear never crosses the view.
-var mirror_support_forearm: bool = true
+## Off by default: on the stock bodies the mirrored forearm's seam drew as jagged shreds along the sleeve (FC rifle and
+## pistol, 2026-12-02).
+var mirror_support_forearm: bool = false
 ## The forearms' girth at the wrist against the elbow's (built into the mesh, once per body mesh; read by [method build]):
 ## the kit's forearm is a straight tube, and with the sleeve to the glove it read as a flat pipe ending in a mitten (judged
 ## zz_m4). 1 draws it as built.
 var forearm_taper: float = 1.0
+## The arms' girth against the kit's (upper arm and forearm, length kept; built into the mesh, once per body mesh; read by
+## [method build]): a game that draws the held arms small and stretches them to a weapon held at arm's length sees thin
+## poles from the bottom edge at 1 (FC shotgun, 2026-12-02). 1 draws them as built.
+var arm_girth: float = 1.0
 ## How many times the arms' triangles are split and rounded (each level is four times the triangles, built once per
 ## body mesh): the kit's octagonal sleeves read as a staircase that close to the eye (FC judge D4). 0 draws them as built.
 var sleeve_smooth_levels: int = 1
@@ -120,6 +127,11 @@ var forearm_scale: float = 1.0
 var palm_offset: Vector3 = Vector3(0.015, -0.01, 0.02)
 ## How far the shoulders may lean toward a firing-hand target out of the arm's reach, metres; past it the hand stays short.
 var max_lean: float = 0.4
+## How far in front of the eye (metres, along the view) a lean may carry the shoulders. Past it the upper arms are seen
+## from the front and the shoulder's open end, where the hidden trunk was, read as a torn sleeve stump (FC rifle: a 0.4 m
+## lean put the shoulders 0.39 m out, judged 2026-12-02). What the lean may not cover the support hand slides and the
+## arm stretches. Below 0: no limit, as before.
+var lean_shoulder_ahead: float = 0.0
 ## Draw [GSViewHand]s, five jointed fingers closed on the weapon with a [GSViewHandPoses] grip, in place of the
 ## kit's mitts while a weapon is held (false: the mitts and [member palm_offset], as before). Read by [method build].
 var real_hands: bool = true
@@ -191,6 +203,13 @@ var bob_amplitude: float = 0.012
 var _arms: Node3D = null
 var _bones: Array[int] = []
 var _fingers: Array[int] = []
+## Where this body's palm begins, rest |x| (past the wrist, [constant PALM_AT] of elbow to finger roots); 0 when the rig
+## has no forearm and fingers. The palm is weighted to the forearm, so no bone scale folds it: the material leaves it
+## undrawn under real hands (`palm_from`), or it stayed a kit fist around them.
+var _palm_x: float = 0.0
+## How far from the elbow toward the finger roots the palm starts, on a rig whose finger roots sit at the knuckles (a rig
+## rooting them all at the wrist, the kit, cuts at the root itself: GSPlayerViewArmsMesh._palm_from).
+const PALM_AT := 0.53
 ## Keeps the arms undrawn from a change of mode until they are fitted and have been posed for [constant FIT_TICKS] ticks
 ## (a refit seats the head bone where the clip's first frames are still settling, so the arms swing into place). Off by default:
 ## a host that drives `arms().visible` itself leaves it off.
@@ -259,12 +278,22 @@ var _hands: Array[GSViewHand] = []
 var _extended: Array[int] = []
 ## The kit's upper arm over this figure's, at least 1: what [member reach_extend_max] is scaled by.
 var _extend_scale: float = 1.0
+## How far along the arm from the shoulder joint its open cut end is, rest metres ([method _cut_region]).
+var _cut_past_shoulder: float = 0.115
 ## How far each shoulder was moved out last tick (firing, support), figure metres.
 var reach_extended_right: float = 0.0
 var reach_extended_left: float = 0.0
 ## The figure's mesh with both arms and with the support arm dropped ([constant LEFT_ARM_BONES]).
 var _two_arm_mesh: Mesh = null
 var _one_arm_mesh: Mesh = null
+
+
+## The scale the arms' view-space X and Y are drawn at now; 1 with no [member hands_fov], camera or detail material.
+func lens() -> float:
+	if hands_fov <= 0.0 or not _detail_on or not is_inside_tree():
+		return 1.0
+	var camera := get_viewport().get_camera_3d()
+	return GSViewLens.lens_scale(camera.fov, hands_fov) / lens_neutral if camera != null else 1.0
 
 
 ## The most a shoulder moves out now: [member reach_extend_max] scaled for this figure's arm (0: no limit).

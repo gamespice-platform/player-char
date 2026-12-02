@@ -65,6 +65,14 @@ func run() -> void:
 		girth.append(_forearm_girth(thin.arms() as GSHumanoidFigure))
 		thin.queue_free()
 	suite._check(girth[0].x > 0.0 and girth[1].y < 0.85 * girth[0].y and girth[1].x > 0.88 * girth[0].x, "forearm_taper narrows the forearm toward the wrist and leaves the elbow (elbow, wrist %s, untapered %s)" % [girth[1], girth[0]])
+	var thick := GSPlayerViewArms.new()
+	suite.add_child(thick)
+	thick.sleeve_smooth_levels = 0
+	thick.arm_girth = 1.5
+	thick.build(wrapped, 1.8)
+	var wide := _forearm_girth(thick.arms() as GSHumanoidFigure)
+	thick.queue_free()
+	suite._check(wide.x > 1.4 * girth[0].x and wide.y > 1.4 * girth[0].y, "arm_girth widens the forearm along its length (elbow, wrist %s, as built %s)" % [wide, girth[0]])
 	arms.set_downed(false)
 	suite._check(not arms.arms().visible, "hidden once up")
 	var custom := GSPlayerViewArms.new()

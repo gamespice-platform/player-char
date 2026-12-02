@@ -23,6 +23,10 @@ const HAIR: Array[String] = ["4a3a30", "3b2a20", "5a3b24", "7a5230", "a5784a", "
 const TOPS: Array[String] = ["3f5f8a", "8a3f3f", "4f7a4a", "c9a24a", "5a5a62", "e0ddd5", "6a4a7a", "2f3a48", "b8653a", "3a7a78"]
 const BOTTOMS: Array[String] = ["2f3a4f", "3a3a3a", "5a4a36", "4a5a3a", "6a6a70", "2a2f38", "7a6a52"]
 
+## The kit's bare-legged people: their legs' colour was measured off the skin (`c`, `e`, `p`). A colour distance
+## cannot find them: `h` and `q` wear trousers nearer their skin than `p`'s legs are to its own.
+const BARE_LEGGED := "cep"
+
 ## The site's built-in avatar is Kenney's blocky kit: eighteen people, `skin-a` to `skin-r`.
 ## Per letter: the face's skin and hair, the torso's and the legs' colour, measured from the kit's atlases
 ## (`tools/kenney_site_colours.py`), so a site avatar is worn as colours on one of the four bodies.
@@ -112,7 +116,7 @@ static func from_site(foreign: Object) -> GSHumanoidLook:
 	look.skin = Color(SITE_SKINS[face][0])
 	look.hair = Color(SITE_SKINS[face][1])
 	look.top = Color(SITE_SKINS[top_letter][2])
-	look.bottom = Color(SITE_SKINS[legs][3])
+	look.bottom = clothed(Color(SITE_SKINS[legs][3]), legs)
 	return look
 
 
@@ -131,8 +135,16 @@ static func from_letter(letter_or_path: String) -> GSHumanoidLook:
 	look.skin = Color(SITE_SKINS[letter][0])
 	look.hair = Color(SITE_SKINS[letter][1])
 	look.top = Color(SITE_SKINS[letter][2])
-	look.bottom = Color(SITE_SKINS[letter][3])
+	look.bottom = clothed(Color(SITE_SKINS[letter][3]), letter)
 	return look
+
+
+## [param bottom], or one of [constant BOTTOMS] (picked by [param letter]) when [param letter] is one of
+## [constant BARE_LEGGED]: the four bodies have no bare legs, so their shorts came out the skin's colour.
+static func clothed(bottom: Color, letter: String) -> Color:
+	if letter.length() != 1 or not BARE_LEGGED.contains(letter):
+		return bottom
+	return Color(BOTTOMS["abcdefghijklmnopqr".find(letter) % BOTTOMS.size()])
 
 
 ## The letter of the site's skin in [param slot], or "". The site files a part as
