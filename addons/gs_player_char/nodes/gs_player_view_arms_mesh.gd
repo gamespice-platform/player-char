@@ -23,7 +23,7 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		return
 
 	var old := instance.mesh
-	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper]
+	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, hide_vertex_fn]
 	var hit: Array = _strip_cache.get(cache_key, [])
 	if not hit.is_empty() and hit[0] == old:
 		instance.mesh = hit[1]
@@ -32,6 +32,7 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		return
 	var out := ArrayMesh.new()
 	var one_arm := ArrayMesh.new()
+	var cut := _cut_region(skeleton, instance.skin)
 
 	for s in old.get_surface_count():
 		var arrays := old.surface_get_arrays(s)
@@ -77,7 +78,7 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		arrays[Mesh.ARRAY_INDEX] = _keep_off(arrays, skeleton, instance.skin, HIDDEN_BONES)
 		arrays = _SMOOTH.subdivide(arrays, sleeve_smooth_levels)
 		# The shoulder cut leaves each sleeve end open; a cap closes it (a hollow ring on the support arm of a two-handed gun otherwise).
-		arrays = _CAP.cut_and_cap(arrays)
+		arrays = _CAP.cut_and_cap(arrays, cut)
 		out.add_surface_from_arrays(old.surface_get_primitive_type(s), arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
 		out.surface_set_material(s, old.surface_get_material(s))
 		var one := arrays.duplicate()
@@ -124,6 +125,29 @@ func _keep_off(arrays: Array, skeleton: Skeleton3D, skin: Skin, roots: Array[Str
 	if kept.is_empty() and n > 0:
 		kept = PackedInt32Array([0, 0, 0])
 	return kept
+
+
+## The shoulder cut for this body, scaled from its own right upper arm: a registered body's arms are shorter than the kit's, and the
+## kit's region took its whole upper arm and the top of its forearm, leaving torn flaps and no elbow.
+func _cut_region(skeleton: Skeleton3D, skin: Skin) -> Vector2:
+	var shoulder := Vector3.ZERO
+	var elbow := Vector3.ZERO
+	var found := 0
+	if skin != null:
+		for b in skin.get_bind_count():
+			var bone := _bind_bone(skeleton, skin, b)
+			if bone < 0:
+				continue
+			var bone_name := skeleton.get_bone_name(bone)
+			if bone_name == "UpperArm.R":
+				shoulder = skin.get_bind_pose(b).affine_inverse().origin
+				found |= 1
+			elif bone_name == "LowerArm.R":
+				elbow = skin.get_bind_pose(b).affine_inverse().origin
+				found |= 2
+	if found != 3:
+		return Vector2(_CAP.CUT_X, _CAP.CUT_Y)
+	return _CAP.cut_for(shoulder, elbow)
 
 
 func _under(skeleton: Skeleton3D, bone: int, roots: Array[String]) -> bool:

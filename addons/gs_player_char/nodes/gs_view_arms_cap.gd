@@ -10,11 +10,29 @@ extends RefCounted
 ## The cut region in rest space, as [constant GSViewArmsMaterial] discards it: |x| below CUT_X and y above CUT_Y.
 const CUT_X := 0.30
 const CUT_Y := 0.78
+## The kit's right upper arm, shoulder to elbow at rest along x, and where its shoulder starts: [method cut_for] scales the region
+## from these onto a registered body, whose arms are shorter and higher (the kit's region took a team body's whole upper arm).
+const KIT_UPPER_ARM := 0.233
+const KIT_SHOULDER := Vector2(0.185, 0.883)
+
+
+## The cut region for a body whose right upper arm starts at [param shoulder] and whose elbow is at [param elbow] (rest positions):
+## the kit's region, moved and scaled by the upper arm's length. The kit's own bones give [constant CUT_X], [constant CUT_Y].
+static func cut_for(shoulder: Vector3, elbow: Vector3) -> Vector2:
+	var length := absf(elbow.x - shoulder.x)
+	if length < 0.05:
+		return Vector2(CUT_X, CUT_Y)
+	var s := length / KIT_UPPER_ARM
+	# The kit's own arm (within a few millimetres) keeps the shader's exact region, so the two never disagree on it.
+	if absf(s - 1.0) < 0.02 and absf(absf(shoulder.x) - KIT_SHOULDER.x) < 0.005:
+		return Vector2(CUT_X, CUT_Y)
+	return Vector2(absf(shoulder.x) + (CUT_X - KIT_SHOULDER.x) * s, shoulder.y - (KIT_SHOULDER.y - CUT_Y) * s)
 
 
 ## [param arrays] (an indexed surface's, with the rest positions in CUSTOM0) less the triangles touching the cut region, plus a cap on
-## each rim that leaves open. Returns [param arrays] as is when nothing is cut.
-static func cut_and_cap(arrays: Array) -> Array:
+## each rim that leaves open. Returns [param arrays] as is when nothing is cut. [param cut] is the region's |x| and y bounds
+## ([method cut_for] for a body other than the kit's).
+static func cut_and_cap(arrays: Array, cut: Vector2 = Vector2(CUT_X, CUT_Y)) -> Array:
 	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 	var rest = arrays[Mesh.ARRAY_CUSTOM0]
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -26,7 +44,7 @@ static func cut_and_cap(arrays: Array) -> Array:
 	inside.resize(n)
 	for v in n:
 		# Hand vertices (w >= 1.5) are never cut, as in the shader.
-		if rest[v * 4 + 3] < 1.5 and absf(rest[v * 4]) < CUT_X and rest[v * 4 + 1] > CUT_Y:
+		if rest[v * 4 + 3] < 1.5 and absf(rest[v * 4]) < cut.x and rest[v * 4 + 1] > cut.y:
 			inside[v] = 1
 
 	var kept := PackedInt32Array()

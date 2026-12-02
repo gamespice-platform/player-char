@@ -11,6 +11,8 @@ const REST_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_S
 ## CUSTOM0.w of a [GSViewHand] vertex: the glove branch of the fragment (the kit arms write 1).
 const HAND_REGION := 2.0
 
+const _TEAM := preload("gs_view_arms_team_material.gd")
+
 const DETAIL := """
 // Detail over the swapped colour. Skin swaps come first in the swap list (skin_swaps of them).
 uniform int skin_swaps = 0;
@@ -196,9 +198,10 @@ static func for_hands(look: GSHumanoidLook, sleeves: bool = false, glove: Color 
 ## [param sleeves] draws the forearms in the look's top (a long-sleeved shirt to the glove) instead of bare skin;
 ## [param glove] is the gloves' colour (alpha 0: [method glove_colour] of the look).
 static func for_look(look: GSHumanoidLook, sleeves: bool = false, glove: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
-	# A registered body brings its own painted texture: there are no swatches for the detail to read.
+	# A registered body brings its own painted texture: there are no swatches for the detail to read. Its arms wear that texture,
+	# both faces drawn and with the view uniforms (gs_view_arms_team_material.gd).
 	if GSHumanoidLook.registered.has(look.body):
-		return GSHumanoidAssets.material_for(look)
+		return _TEAM.for_look(look)
 	var key := _key(look, sleeves, glove)
 	if _materials.has(key):
 		return _materials[key]
@@ -279,4 +282,5 @@ static func skin_swaps(look: GSHumanoidLook) -> int:
 
 static func clear_cache() -> void:
 	_materials.clear()
+	_TEAM.clear_cache()
 	_shader = null

@@ -36,7 +36,19 @@ func run() -> void:
 		"its own texture, tinted by the top")
 	var cousin := GSHumanoidLook.make(ID, Color("f1d2b6"), Color("8c8c8c"), look.top, Color("2a2f38"))
 	suite._check(GSHumanoidAssets.material_for(cousin) == material, "one material per top, whatever the other colours")
-	suite._check(GSViewArmsMaterial.for_look(look) == material, "the first-person arms wear the same one")
+	var view := GSViewArmsMaterial.for_look(look)
+	var view_code := view.shader.code if view != null and view.shader != null else ""
+	suite._check(view != null and view != material and view.get_shader_parameter(&"albedo_tex") == material.get_shader_parameter(&"albedo_tex")
+		and view.get_shader_parameter(&"tint") == look.top and GSViewArmsMaterial.for_look(look) == view,
+		"the first-person arms wear the same texture and tint, one material per top")
+	suite._check(view_code.contains("cull_disabled") and view_code.contains("instance uniform float draw_lens")
+		and view_code.contains("instance uniform float draw_depth"), "both faces of the cut sleeve, and the hands' lens and depth")
+
+	var cap := preload("res://addons/gs_player_char/nodes/gs_view_arms_cap.gd")
+	var kit_cut: Vector2 = cap.cut_for(Vector3(-0.185, 0.883, 0.0), Vector3(-0.418, 0.893, 0.0))
+	var short_cut: Vector2 = cap.cut_for(Vector3(-0.111, 0.841, 0.0), Vector3(-0.241, 0.847, 0.0))
+	suite._check(kit_cut == Vector2(cap.CUT_X, cap.CUT_Y) and short_cut.x < 0.241 and short_cut.x > 0.111 and short_cut.y < 0.841,
+		"a shorter arm's shoulder cut stops short of its elbow (%s, the kit's %s)" % [short_cut, kit_cut])
 
 	var near := f.mesh().mesh
 	f._pick_detail(GSHumanoidAssets.lod_distances[0] + 1.0)
