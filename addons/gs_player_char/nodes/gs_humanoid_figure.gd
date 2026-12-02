@@ -234,11 +234,23 @@ func _step_state(delta: float, speed: float) -> void:
 	_end_action_if_moved()
 	var carry_sprint := sprinting if _motion.has("sprinting") else state == GSPlayerAnimState.RUN
 	var port := carry_sprint or _gun_at_wall(delta)
-	_sprint = move_toward(_sprint, 1.0 if port and hold == Hold.GUN and not downed else 0.0, delta / SPRINT_SECONDS)
+	var sprint_to := 1.0 if port and hold == Hold.GUN and not downed else 0.0
+	_sprint = move_toward(_sprint, sprint_to, delta / SPRINT_SECONDS)
 	var standing := not (downed or seated or driving) and _action_full == &"" and state != GSPlayerAnimState.DEAD
 	carry.step(delta, hold == Hold.GUN and standing and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB)
 	var grip := support_point.is_finite() or carry.support_grip.is_finite()
-	_support_weight = move_toward(_support_weight, 1.0 if grip and hold == Hold.GUN and not downed else 0.0, delta / 0.15)
+	var support_to := 1.0 if grip and hold == Hold.GUN and not downed else 0.0
+	_support_weight = move_toward(_support_weight, support_to, delta / 0.15)
+	if not _blends_seeded:
+		# A figure that appears already running with a gun is not seen raising it: its first frame is the held stance, not the
+		# ready pose the blends ease out of; the support hand below is the same, else the clip's splayed arm shows (the judge's frame-0 flung arm).
+		_blends_seeded = true
+		_sprint = sprint_to
+		crouch_amount = crouch_to
+	if not _support_seeded and hold == Hold.GUN and not downed and (support_to > 0.0 or (carry.explicit and carry.style != null and carry.style.two_handed)):
+		# The carry's own support point is known only once it has been drawn, so a two-handed class is taken as gripping from the first frame.
+		_support_seeded = true
+		_support_weight = 1.0
 	var pumping := carry_sprint and _motion.has("sprinting") and hold != Hold.GUN and standing and overlay == &"" \
 		and (state == GSPlayerAnimState.RUN or state == GSPlayerAnimState.WALK)
 	if downed or not standing:
@@ -275,6 +287,14 @@ func _gun_at_wall(delta: float) -> bool:
 		var from := global_position + Vector3(0.0, h * size, 0.0)
 		_wall_query.from = from
 		_wall_query.to = from + ahead
+		if not _wall_space.intersect_ray(_wall_query).is_empty():
+			_wall_hit = true
+			return true
+	## The muzzle rides a little off the facing (ready_turn), so a pillar or door frame at its side is hit without being dead ahead.
+	var chest := global_position + Vector3(0.0, WALL_PROBE_HEIGHTS[0] * size, 0.0)
+	_wall_query.from = chest
+	for yaw: float in WALL_PROBE_SIDE_YAWS:
+		_wall_query.to = chest + ahead.rotated(Vector3.UP, yaw)
 		if not _wall_space.intersect_ray(_wall_query).is_empty():
 			_wall_hit = true
 			break

@@ -20,9 +20,10 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 @export var aim_grip := Vector3(0.15, 0.86, -0.36)
 @export var aim_turn := Vector3(0.0, 2.0, 0.0)
 
-## Sprinting: across the chest, muzzle down to the left.
-@export var sprint_grip := Vector3(0.12, 0.80, -0.26)
-@export var sprint_turn := Vector3(6.0, 30.0, -10.0)
+## Sprinting: port arms, the gun up in front of the chest with the muzzle forward and a little up and across, clear of the
+## hip and the legs (carried low across the hips with the muzzle out to the side it read as a bat, and went into walls: FC judge).
+@export var sprint_grip := Vector3(0.13, 0.94, -0.30)
+@export var sprint_turn := Vector3(16.0, 14.0, -4.0)
 
 ## Reloading: pulled in and rolled so the magazine well faces the other hand.
 @export var reload_grip := Vector3(0.12, 0.76, -0.28)

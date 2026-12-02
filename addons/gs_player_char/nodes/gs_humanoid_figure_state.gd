@@ -53,6 +53,8 @@ const SPRINT_SECONDS := 0.2
 ## Seconds between the wall casts of [method GSHumanoidFigure._gun_at_wall], and the heights (metres on a 1.8 m figure) they leave from.
 const WALL_PROBE_SECONDS := 0.12
 const WALL_PROBE_HEIGHTS: Array[float] = [1.25, 0.85]
+## Yaws (radians, left then right) of the extra chest casts that cover the muzzle riding off the facing.
+const WALL_PROBE_SIDE_YAWS: Array[float] = [0.45, -0.45]
 
 ## The support arm's bones, and where its elbow points (figure space: left, down, a little back).
 const SUPPORT_BONES: Array[String] = ["UpperArm.L", "LowerArm.L", "Middle1.L"]
@@ -311,6 +313,9 @@ var _lift_reach := -1.0
 ## Where the support hand goes, in world space, with a two-handed gun; INF for none ([method set_support_grip]).
 var support_point := Vector3.INF
 var _support_weight: float = 0.0
+## Whether the sprint, support and crouch blends have taken their first targets outright (a figure's first stepped frame).
+var _blends_seeded := false
+var _support_seeded := false
 var _support_cache: Dictionary = {}
 ## The bones from the root to the support arm's parent, per upper-arm bone, for [method GSHumanoidIk.chain_pose].
 var _support_chains: Dictionary = {}
