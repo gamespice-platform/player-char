@@ -147,7 +147,7 @@ void fragment() {
 		// Skin: blotches a few centimetres across, pores below that, warmer where it is thin.
 		float blotch = gs_noise(rest * 28.0);
 		float pores = gs_noise(rest * 160.0);
-		c *= mix(vec3(1.0), vec3(1.06, 0.93, 0.9), blotch * 0.5 * detail) * (1.0 - 0.07 * pores * detail);
+		c *= mix(vec3(1.0), vec3(1.06, 0.93, 0.9), blotch * 0.15 * detail) * (1.0 - 0.07 * pores * detail);
 		h = pores * 0.00015;
 		ROUGHNESS = 0.55;
 		SPECULAR = 0.3;
@@ -187,7 +187,7 @@ void fragment() {
 
 ## The leather glove of a registered body's real hands, before the look's tint: a mid coyote tan. The old light tan
 ## (0.85, 0.72, 0.55) read as white knit mittens under the first-person light (FC FFA, judged 2026-12-02).
-const HAND_GLOVE := Color(0.48, 0.39, 0.29)
+const HAND_GLOVE := Color(0.34, 0.36, 0.30)
 
 static var _shader: Shader = null
 static var _materials: Dictionary = {}

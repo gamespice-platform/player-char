@@ -53,38 +53,38 @@ static func table() -> Dictionary:
 	# The firing hand on a pistol grip raked back about 20 degrees, the index finger along the trigger guard; the other
 	# three wrap a 45 x 30 mm grip skin to skin (closed further, their tips went through it).
 	var trigger := {&"fingers": Vector3(0.0, -0.34, 0.94), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
-		&"thumb": Vector3(18.0, 22.0, 12.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(78.0, 84.0, 24.0),
-		&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 0.0}
+		&"thumb": Vector3(18.0, 22.0, 12.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(84.0, 98.0, 62.0),
+		&"ring": Vector3(84.0, 100.0, 66.0), &"pinky": Vector3(80.0, 98.0, 66.0), &"spread": 0.0}
 	var out := {}
 	out[RIFLE] = {
 		&"firing": trigger.duplicate(),
 		# The handguard cupped from its left side and under, palm in and up, the fingers forward and closing over its top.
 		# Palm up under it, the fingers closed round its far side out of sight and the eye saw a fingerless nub (FC judge D2).
 		&"support": {&"fingers": Vector3(-0.1, 0.45, 0.85), &"palm": Vector3(0.8, 0.6, 0.0), &"centre": Vector3(0.0, 0.066, 0.022),
-			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(58.0, 72.0, 42.0), &"middle": Vector3(62.0, 76.0, 44.0),
-			&"ring": Vector3(64.0, 76.0, 44.0), &"pinky": Vector3(66.0, 74.0, 42.0), &"spread": 3.0},
+			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(72.0, 88.0, 58.0), &"middle": Vector3(76.0, 92.0, 60.0),
+			&"ring": Vector3(78.0, 92.0, 60.0), &"pinky": Vector3(80.0, 90.0, 58.0), &"spread": 3.0},
 	}
 	out[SNIPER] = {
 		&"firing": trigger.duplicate(),
 		# The long handguard held from its left side, palm in and a little under it, the fingers forward and up, closing
 		# over its top; a palm-up hand under it showed its whole palm and sleeve over the gun.
 		&"support": {&"fingers": Vector3(-0.2, 0.4, 0.9), &"palm": Vector3(0.85, 0.5, 0.0), &"centre": Vector3(0.0, 0.065, 0.022),
-			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(64.0, 78.0, 46.0), &"middle": Vector3(68.0, 82.0, 48.0),
-			&"ring": Vector3(70.0, 82.0, 48.0), &"pinky": Vector3(72.0, 80.0, 46.0), &"spread": 1.0},
+			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(78.0, 94.0, 62.0), &"middle": Vector3(82.0, 98.0, 64.0),
+			&"ring": Vector3(84.0, 98.0, 64.0), &"pinky": Vector3(86.0, 96.0, 62.0), &"spread": 1.0},
 	}
 	out[SHOTGUN] = {
 		&"firing": trigger.duplicate(),
 		# Round the pump: the fingers close up its right side.
 		&"support": {&"fingers": Vector3(0.95, 0.15, 0.3), &"palm": Vector3(-0.2, 1.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.026),
-			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(68.0, 80.0, 46.0), &"middle": Vector3(70.0, 84.0, 48.0),
-			&"ring": Vector3(72.0, 84.0, 48.0), &"pinky": Vector3(74.0, 82.0, 46.0), &"spread": 0.0},
+			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(82.0, 96.0, 62.0), &"middle": Vector3(70.0, 84.0, 48.0),
+			&"ring": Vector3(72.0, 84.0, 48.0), &"pinky": Vector3(86.0, 98.0, 62.0), &"spread": 0.0},
 	}
 	out[LAUNCHER] = {
 		&"firing": trigger.duplicate(),
 		# A vertical fore grip, palm in from the left, thumb up.
 		&"support": {&"fingers": Vector3(0.0, -0.25, 1.0), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
-			&"thumb": Vector3(16.0, 20.0, 12.0), &"index": Vector3(76.0, 84.0, 26.0), &"middle": Vector3(78.0, 84.0, 24.0),
-			&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 0.0},
+			&"thumb": Vector3(16.0, 20.0, 12.0), &"index": Vector3(80.0, 98.0, 60.0), &"middle": Vector3(84.0, 98.0, 62.0),
+			&"ring": Vector3(84.0, 100.0, 66.0), &"pinky": Vector3(80.0, 98.0, 66.0), &"spread": 0.0},
 	}
 	var pistol: Dictionary = trigger.duplicate()
 	pistol[&"fingers"] = Vector3(0.0, -0.24, 0.97)
@@ -92,8 +92,8 @@ static func table() -> Dictionary:
 		&"firing": pistol,
 		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in.
 		&"support": {&"fingers": Vector3(0.25, -0.75, 0.6), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
-			&"thumb": Vector3(10.0, 12.0, 8.0), &"index": Vector3(58.0, 70.0, 40.0), &"middle": Vector3(62.0, 74.0, 44.0),
-			&"ring": Vector3(66.0, 76.0, 44.0), &"pinky": Vector3(70.0, 74.0, 44.0), &"spread": 0.0},
+			&"thumb": Vector3(10.0, 12.0, 8.0), &"index": Vector3(72.0, 86.0, 56.0), &"middle": Vector3(76.0, 90.0, 60.0),
+			&"ring": Vector3(80.0, 92.0, 60.0), &"pinky": Vector3(84.0, 90.0, 60.0), &"spread": 0.0},
 	}
 	# A ball in the fingers, the hand under and behind it.
 	out[GRENADE] = {&"firing": {&"fingers": Vector3(-0.25, 0.55, 0.8), &"palm": Vector3(-0.55, 0.55, -0.35), &"centre": Vector3(0.0, 0.088, 0.036),
@@ -112,8 +112,8 @@ static func table() -> Dictionary:
 	# A magazine clasped from the left by its body below the well: palm in, fingers forward and down its far side, thumb on
 	# its back edge. Only a support hand: GSViewReload names it while the hand carries a magazine.
 	out[MAGAZINE] = {&"support": {&"fingers": Vector3(0.0, -0.3, 0.95), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.02),
-		&"thumb": Vector3(20.0, 24.0, 14.0), &"index": Vector3(54.0, 66.0, 40.0), &"middle": Vector3(58.0, 70.0, 42.0),
-		&"ring": Vector3(60.0, 72.0, 42.0), &"pinky": Vector3(62.0, 70.0, 40.0), &"spread": 0.0}}
+		&"thumb": Vector3(20.0, 24.0, 14.0), &"index": Vector3(68.0, 82.0, 56.0), &"middle": Vector3(72.0, 86.0, 58.0),
+		&"ring": Vector3(74.0, 88.0, 58.0), &"pinky": Vector3(76.0, 86.0, 56.0), &"spread": 0.0}}
 	_add_melee(out)
 	return out
 
@@ -145,8 +145,8 @@ static func _add_melee(out: Dictionary) -> void:
 			&"thumb": Vector3(18.0, 22.0, 12.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(72.0, 92.0, 52.0),
 			&"ring": Vector3(76.0, 94.0, 54.0), &"pinky": Vector3(80.0, 92.0, 52.0), &"spread": 0.0},
 		&"support": {&"fingers": Vector3(0.8, 0.1, 0.55), &"palm": Vector3(-0.1, 1.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),
-			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(64.0, 78.0, 44.0), &"middle": Vector3(68.0, 82.0, 46.0),
-			&"ring": Vector3(70.0, 82.0, 46.0), &"pinky": Vector3(72.0, 80.0, 44.0), &"spread": 1.0},
+			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(78.0, 94.0, 60.0), &"middle": Vector3(82.0, 98.0, 62.0),
+			&"ring": Vector3(84.0, 98.0, 62.0), &"pinky": Vector3(86.0, 96.0, 60.0), &"spread": 1.0},
 	}
 
 
