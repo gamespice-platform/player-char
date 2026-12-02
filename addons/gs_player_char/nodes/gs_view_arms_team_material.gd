@@ -62,11 +62,13 @@ const DETAIL := """
 	vec3 cloth = ALBEDO * (0.82 + 0.3 * fold);
 	// Long sleeves over a bare-armed body: its skin to the wrist is cloth in the sleeve colour, a seam and weave on it, so
 	// the view is not a flat wide orange forearm (FC FFA judge 2026-12-02). Hand vertices (w >= 1.5) keep their skin.
+	// All of it, not only the skin: a body whose arm is painted cloth (dyed in the side's colour) kept a flat orange support
+	// forearm beside a sleeved firing one (FC shotgun judge). The fold is soft and the weave faint: stronger, the streaks
+	// along the arm read as wood grain.
 	if (sleeve_colour.a > 0.0 && rest_w < 1.5) {
 		float weave = 0.5 + 0.5 * sin(rest.x * 900.0 + rest.z * 900.0) * sin(rest.y * 1200.0 - rest.z * 900.0);
 		float seam = smoothstep(0.42, 0.5, abs(fract(rest.x * 38.0) - 0.5));
-		vec3 sleeve = sleeve_colour.rgb * (0.82 + 0.3 * fold) * (0.9 + 0.15 * weave) * (1.0 - 0.25 * seam);
-		cloth = mix(cloth, sleeve, warm);
+		cloth = sleeve_colour.rgb * (0.92 + 0.12 * fold) * (0.97 + 0.05 * weave) * (1.0 - 0.15 * seam);
 		warm = 0.0;
 	}
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
