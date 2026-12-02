@@ -198,12 +198,14 @@ static var _materials: Dictionary = {}
 static func for_hands(look: GSHumanoidLook, sleeves: bool = false, glove: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
 	if not GSHumanoidLook.registered.has(look.body):
 		return for_look(look, sleeves, glove)
-	var key := "hands:" + _key(look, sleeves, glove)  # perf-lint: allow string_build once per look, cached
+	# The cuff of a registered body's real hand is the glove's own band, never the top's colour: the forearm it ends in is the body's
+	# texture (bare skin or its own sleeve), so a top-coloured cuff drew as a red cap on a skin forearm (FC, 2026-12-02).
+	var key := "hands:" + _key(look, false, glove)  # perf-lint: allow string_build once per look, cached
 	if _materials.has(key):
 		return _materials[key]
 	var stock := look.copy()  # perf-lint: allow alloc once per look, cached
 	stock.body = &"matt"
-	var material := for_look(stock, sleeves, glove).duplicate() as ShaderMaterial  # perf-lint: allow alloc once per look, cached
+	var material := for_look(stock, false, glove).duplicate() as ShaderMaterial  # perf-lint: allow alloc once per look, cached
 	# Lit under the first-person light, the stock glove's near-black reads as a silhouette: a tan leather tactical glove instead.
 	material.set_shader_parameter(&"glove_colour", glove if glove.a > 0.0 else HAND_GLOVE.lerp(look.top, 0.12))
 	_materials[key] = material

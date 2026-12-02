@@ -16,6 +16,11 @@ instance uniform vec3 draw_eye = vec3(0.0);
 instance uniform float draw_lens = 1.0;
 // The rest position GSPlayerViewArms writes in CUSTOM0: the detail follows the arm, so it does not swim.
 varying vec3 rest;
+varying float rest_w;
+// GSPlayerViewArms: as in GSViewArmsMaterial. While real hands draw, the kit's palm (|rest.x| past palm_from) is not drawn; the
+// shoulder cut (|x| below .x, y above .y) is dropped per pixel as the mesh drops it. Hand vertices (w >= 1.5) are never cut.
+instance uniform float palm_from = 0.0;
+instance uniform vec2 cut_region = vec2(0.30, 0.78);
 
 float gs_hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -33,6 +38,7 @@ float gs_noise(vec3 x) {
 
 void vertex() {
 	rest = CUSTOM0.xyz;
+	rest_w = CUSTOM0.w;
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	if (distance(INV_VIEW_MATRIX[3].xyz, draw_eye) < 0.01) {
 		v.xy *= draw_lens;
@@ -92,10 +98,19 @@ static func clear_cache() -> void:
 	_shader = null
 
 
+## Dropped at the top of the fragment: the shoulder cut and, under real hands, the kit's palm.
+const CUTS := """
+	if (rest_w < 1.5 && ((abs(rest.x) < cut_region.x && rest.y > cut_region.y) || (palm_from > 0.0 && abs(rest.x) > palm_from))) {
+		discard;
+	}
+"""
+
+
 ## The crowd's team shader with both faces drawn, specular light (skin's sheen), the view uniforms and vertex function before its
 ## fragment and [constant DETAIL] at its end.
 static func shader_code() -> String:
 	var code := GSHumanoidAssets.TEAM_SHADER.replace("cull_back", "cull_disabled").replace(", specular_disabled", "")
 	var at := code.find("void fragment()")
+	var open := code.find("{", at) + 1
 	var end := code.rfind("}")
-	return code.substr(0, at) + VIEW + code.substr(at, end - at) + DETAIL + code.substr(end)
+	return code.substr(0, at) + VIEW + code.substr(at, open - at) + CUTS + code.substr(open, end - open) + DETAIL + code.substr(end)
