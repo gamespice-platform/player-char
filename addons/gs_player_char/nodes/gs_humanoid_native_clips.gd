@@ -16,7 +16,11 @@ const SKELETON_PATH := "CharacterArmature/Skeleton3D"
 ## Play the clips in GameSpice Sim when it is loaded (the same pose as the mixer); off keeps the
 ## [AnimationPlayer]. Read when a body is built.
 static var native := true
+## Read the stride tables in GameSpice Sim too (`stride_step`, `stride_fraction`): the matched rate,
+## the rate and the advance in one call. Off keeps [GSHumanoidFigure]'s script reading. Read every frame.
+static var strides := true
 static var _known := -1
+static var _steps := -1
 ## Baked sets by library and skeleton size, shared by every figure of a body: [code]{key: GSSimClipSet or null}[/code].
 static var _sets := {}
 
@@ -26,6 +30,13 @@ static func available() -> bool:
 	if _known < 0:
 		_known = 1 if ClassDB.class_exists(SET_CLASS) and ClassDB.class_exists(PLAYER_CLASS) else 0
 	return _known == 1
+
+
+## Whether the loaded clip player reads stride tables too, and [member strides] is on; the method asked once.
+static func steps() -> bool:
+	if _steps < 0:
+		_steps = 1 if available() and ClassDB.class_has_method(PLAYER_CLASS, &"stride_step") else 0
+	return strides and _steps == 1
 
 
 ## A clip player for [param anim]'s library on [param skeleton], or null for the [AnimationPlayer]

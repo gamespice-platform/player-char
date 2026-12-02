@@ -7,6 +7,7 @@ const _NO_ARGS: Array = []
 static var _no_ints := PackedInt32Array()
 static var _no_bytes := PackedByteArray()
 static var _no_floats := PackedFloat64Array()
+static var _no_table := PackedFloat32Array()
 
 func _clip_for(p_state: StringName, speed: float) -> Array:
 	var gun := hold == Hold.GUN
@@ -119,6 +120,20 @@ func _matched_rate(speed: float, dt: float) -> float:
 	return clampf((to - phase) * length / dt * back, 0.0, most) * back
 
 
+## [method _matched_rate], [method _set_clip_rate] with it and [method _advance_clip] in one native call (the clips in GameSpice Sim).
+func _stride_step(speed: float, dt: float) -> void:
+	var stride := state in STRIDE_STATES and clip in STRIDE_CLIPS
+	var table := _stride_for(clip) if stride else _no_table
+	var matched: float = _clips.call(&"stride_step", clip, table, speed, dt, -1.0 if legs.backward else 1.0, stride_max_rate, stride_rate_span)  # perf-lint: allow dynamic_call the native player is reached by name only
+	if is_nan(matched) or (matched == _rate_set and _clips == _rate_clips and _anim == _rate_anim):
+		return
+	# The native rate is set already: the mixer's, and the record that skips setting it again.
+	_rate_set = matched
+	_rate_clips = _clips
+	_rate_anim = _anim
+	_anim.speed_scale = matched
+
+
 func _stride_for(clip_id: StringName) -> PackedFloat32Array:
 	if not _strides.has(clip_id):
 		_strides[clip_id] = GSHumanoidStride.table_for(_anim.get_animation(clip_id), _skeleton, _model, _to_figure())
@@ -157,7 +172,11 @@ func _play(wanted: StringName, rate: float) -> void:
 
 ## How far through its stride the playing clip's planted foot is, 0 to 1, or -1 when it is not a stride clip. A clip entered at this fraction keeps the foot it stands on travelling with the ground.
 func _stride_fraction() -> float:
-	if not clip in STRIDE_CLIPS or _current_clip() != clip:
+	if not clip in STRIDE_CLIPS:
+		return -1.0
+	if _clips != null and GSHumanoidNativeClips.steps():
+		return float(_clips.call(&"stride_fraction", clip, _stride_for(clip)))  # perf-lint: allow dynamic_call the native player is reached by name only
+	if _current_clip() != clip:
 		return -1.0
 	var table := _stride_for(clip)
 	if table.size() < 2 or table[-1] <= 0.0:

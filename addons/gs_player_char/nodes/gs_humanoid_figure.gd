@@ -145,11 +145,16 @@ func _step_open(speed: float, p_delta: float) -> bool:
 func _step_upper(batch: Variant) -> void:
 	var delta := _st_delta
 	_play(_st_wanted[0], _st_wanted[1])
-	var matched := _matched_rate(legs.along_speed if _motion.has("velocity") else _st_speed, delta)
-	if not is_nan(matched):
-		_set_clip_rate(matched)
-	_set_clip_detail(_st_far > ANIM_FAR)
-	_advance_clip(delta)
+	var speed := legs.along_speed if _motion.has("velocity") else _st_speed
+	if _clips != null and GSHumanoidNativeClips.steps():
+		_set_clip_detail(_st_far > ANIM_FAR)
+		_stride_step(speed, delta)
+	else:
+		var matched := _matched_rate(speed, delta)
+		if not is_nan(matched):
+			_set_clip_rate(matched)
+		_set_clip_detail(_st_far > ANIM_FAR)
+		_advance_clip(delta)
 	_apply_overlays()
 	if _apply_upper(_st_seen, _st_far, _st_up, batch):
 		return

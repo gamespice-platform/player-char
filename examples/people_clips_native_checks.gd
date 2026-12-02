@@ -5,7 +5,9 @@ extends RefCounted
 ## ([GSHumanoidNativeClips]), and every bone's pose position and rotation is compared each frame
 ## (within [constant TOLERANCE]), then each path's cost per [method GSHumanoidFigure.animate].
 ## With no library it says the native half was skipped and passes;
-## [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. Always three checks.
+## [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. A third figure on the native player reads
+## its stride tables in script ([member GSHumanoidNativeClips.strides] off) and must agree with the
+## native reading exactly: pose, rate and stride fraction. Always four checks.
 
 const Motion := preload("people_native_motion.gd")
 ## The mixer adds each clip's weighted pose to the rest in its own order; the native player sums in
@@ -33,7 +35,11 @@ func run() -> void:
 	var by_mixer := Motion.figure(world)
 	GSHumanoidNativeClips.native = true
 	var by_native := Motion.figure(world)
+	var by_script := Motion.figure(world)
 	GSHumanoidNativeClips.native = was
+	var strides_were := GSHumanoidNativeClips.strides
+	var stride_gaps := 0
+	var stride_frames := 0
 	var on_native: bool = by_native._clips != null
 	var worst := 0.0
 	var differ := 0
@@ -43,6 +49,16 @@ func run() -> void:
 		for f: GSHumanoidFigure in [by_mixer, by_native]:
 			f.set_motion(motion)
 			f.animate(Motion.speed(i), 1.0 / 60.0)
+		GSHumanoidNativeClips.strides = false
+		by_script.set_motion(motion)
+		by_script.animate(Motion.speed(i), 1.0 / 60.0)
+		var script_fraction := by_script._stride_fraction()
+		GSHumanoidNativeClips.strides = strides_were
+		if by_native._stride_fraction() >= 0.0:
+			stride_frames += 1
+		var rate_gap := by_script._rate_set != by_native._rate_set and not (is_nan(by_script._rate_set) and is_nan(by_native._rate_set))
+		if Motion.gap(by_script.skeleton(), by_native.skeleton()) != 0.0 or rate_gap or script_fraction != by_native._stride_fraction():
+			stride_gaps += 1
 		var d := Motion.gap(by_mixer.skeleton(), by_native.skeleton())
 		worst = maxf(worst, d)
 		if d > TOLERANCE:
@@ -52,6 +68,10 @@ func run() -> void:
 	suite._check((native and on_native and differ == 0 and moved > Motion.FRAMES / 2) or (not native and not required),
 		"%d frames of stand, walk, sprint, crouch and jump match the mixer: worst bone gap %s (%d frames over %s)%s"
 		% [Motion.FRAMES, String.num_scientific(worst), differ, String.num_scientific(TOLERANCE), "" if native else "; skipped, no library"])
+	var steps := GSHumanoidNativeClips.steps()
+	suite._check((steps and on_native and stride_gaps == 0 and stride_frames > 0) or (not steps and not required),
+		"native stride tables match the script's reading: %d of %d frames differ in pose, rate or stride fraction (%d in a stride)%s"
+		% [stride_gaps, Motion.FRAMES, stride_frames, "" if steps else "; skipped, no stride_step"])
 	suite._check(by_mixer._clips == null and by_mixer._anim.active, "native off keeps the AnimationPlayer active")
 	var mixer_us := Motion.cost(by_mixer)
 	var native_us := Motion.cost(by_native) if on_native else 0.0

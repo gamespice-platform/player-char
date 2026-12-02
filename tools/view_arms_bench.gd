@@ -2,7 +2,8 @@ extends Node3D
 
 ## One first-person view-arms node holding a two-hand grip on a swaying weapon, ticked with a fixed delta. Prints `VIEW_ARMS_BENCH us_per_tick=` (median of rounds)
 ## and `VIEW_ARMS_DIGEST` (a hash of every bone pose every tick) to prove a change leaves the pose identical. Args after `--`: --frames N --rounds N --native 0|1 (the reach in GameSpice Sim when loaded, default 1; the digest must not change) --at_eye 0|1
-## --ab 1 alternates rounds between the native and the script reach on the one node and prints both medians (`VIEW_ARMS_AB`).
+## --ab 1 alternates rounds between the native and the script reach on the one node and prints both medians (`VIEW_ARMS_AB`);
+## --ab 2 alternates the stride tables read natively and in script ([member GSHumanoidNativeClips.strides]). --strides 0|1 sets it (default 1; the digest must not change).
 ## --parts 1|2|3 profiles: 1 times the figure's animate steps, 2 their sub-steps and the arms' own steps, 3 runs the timed rounds through a staged copy of tick
 ## (`VIEW_ARMS_STAGES`, `VIEW_ARMS_UPPER`). --await 0 skips the frame wait, which keeps the per-frame caches warm and so reads low; profile with the default 1.
 
@@ -19,6 +20,7 @@ func _ready() -> void:
 	camera.current = true
 	var arms := GSPlayerViewArms.new()
 	arms.native_reach = _arg("native", 1) == 1
+	GSHumanoidNativeClips.strides = _arg("strides", 1) == 1
 	add_child(arms)
 	var weapon := Node3D.new()
 	add_child(weapon)
@@ -35,6 +37,7 @@ func _ready() -> void:
 		_fine_arms(arms, frames)
 	var digest := 0
 	var ab := _arg("ab", 0) == 1
+	var ab_strides := _arg("ab", 0) == 2
 	var both: Array[Array] = [[], []]
 	var reacher: Object = null
 	var staged := _arg("parts", 0) == 3
@@ -44,6 +47,8 @@ func _ready() -> void:
 			reacher = arms._reacher
 		if ab and r >= 1:
 			arms._reacher = reacher if r % 2 == 1 else null
+		if ab_strides and r >= 1:
+			GSHumanoidNativeClips.strides = r % 2 == 1
 		var spent := 0
 		for f in frames:
 			weapon.position = Vector3(0.08 + 0.02 * sin(f * 0.05), -0.2 + 0.01 * cos(f * 0.07), -0.4)
@@ -59,17 +64,19 @@ func _ready() -> void:
 			if _arg("await", 1) == 1:
 				await get_tree().process_frame
 		times.append(float(spent) / frames)
-		if ab and r >= 1:
+		if (ab or ab_strides) and r >= 1:
 			both[r % 2].append(float(spent) / frames)
+			print("VIEW_ARMS_ROUND %d %s %.1f" % [r, "native" if r % 2 == 1 else "script", float(spent) / frames])
 	times.sort()
-	if ab:
+	if ab or ab_strides:
 		for list in both:
 			list.sort()
-		print("VIEW_ARMS_AB native=%.1f script=%.1f" % [both[1][both[1].size() / 2], both[0][both[0].size() / 2]])
+		print("VIEW_ARMS_AB%s native=%.1f script=%.1f" % ["_STRIDES" if ab_strides else "", both[1][both[1].size() / 2], both[0][both[0].size() / 2]])
 	if staged:
 		_print_stages(stage_us, float(rounds * frames))
 	print("VIEW_ARMS_BENCH us_per_tick=%.1f" % times[times.size() / 2])
-	print("VIEW_ARMS_DIGEST %d native_reach=%s" % [digest, arms.native_reach and ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm")])
+	print("VIEW_ARMS_DIGEST %d native_reach=%s native_strides=%s" % [digest, arms.native_reach and ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm"),
+		_arg("strides", 1) == 1 and GSHumanoidNativeClips.steps()])
 	get_tree().quit()
 
 
@@ -126,6 +133,7 @@ func _fine(fig: GSHumanoidFigure, frames: int) -> void:
 		func() -> void: fig._play(fig._st_wanted[0], fig._st_wanted[1]),
 		func() -> void: fig._matched_rate(0.0, DT),
 		func() -> void: fig._advance_clip(DT),
+		func() -> void: _stride_step(fig),
 		func() -> void: fig._apply_overlays(),
 		func() -> void: fig._aim_plan(),
 		func() -> void: fig._carry_args(),
@@ -139,7 +147,7 @@ func _fine(fig: GSHumanoidFigure, frames: int) -> void:
 		func() -> void: fig.animate(0.0, DT),
 	]
 	names.assign(["skip", "state", "machine", "carry", "arms", "legs.update", "clip_for", "skel_up", "restore", "play", "matched",
-		"advance", "overlays", "aim_plan", "carry_args", "apply_upper", "swim", "crawl", "floor_plan", "lower_native", "close", "to_figure", "ANIMATE"])
+		"advance", "stride_step", "overlays", "aim_plan", "carry_args", "apply_upper", "swim", "crawl", "floor_plan", "lower_native", "close", "to_figure", "ANIMATE"])
 	var out := PackedStringArray()
 	for k in steps.size():
 		fig._frame_tf_on = true
@@ -221,17 +229,30 @@ func _staged_tick(arms: GSPlayerViewArms, speed: float, us: PackedInt64Array) ->
 	us[0] += t1 - t0; us[1] += t2 - t1; us[2] += t3 - t2; us[3] += t4 - t3; us[4] += t5 - t4; us[5] += t6 - t5
 
 
+## The fused native stride step alone, where the figure has it (else nothing, timed as nothing).
+func _stride_step(fig: GSHumanoidFigure) -> void:
+	if fig._clips != null and GSHumanoidNativeClips.steps():
+		fig._stride_step(0.0, DT)
+
+
 ## [method GSHumanoidFigure._step_upper] on the native path, its parts timed into [param us] 11 to 15.
 func _staged_upper(fig: GSHumanoidFigure, us: PackedInt64Array) -> void:
 	var t0 := Time.get_ticks_usec()
 	fig._play(fig._st_wanted[0], fig._st_wanted[1])
 	var t1 := Time.get_ticks_usec()
-	var matched := fig._matched_rate(fig.legs.along_speed if fig._motion.has("velocity") else fig._st_speed, fig._st_delta)
-	if not is_nan(matched):
-		fig._set_clip_rate(matched)
-	fig._set_clip_detail(fig._st_far > GSHumanoidFigure.ANIM_FAR)
-	var t2 := Time.get_ticks_usec()
-	fig._advance_clip(fig._st_delta)
+	var speed := fig.legs.along_speed if fig._motion.has("velocity") else fig._st_speed
+	var t2 := t1
+	if fig._clips != null and GSHumanoidNativeClips.steps():
+		fig._set_clip_detail(fig._st_far > GSHumanoidFigure.ANIM_FAR)
+		t2 = Time.get_ticks_usec()
+		fig._stride_step(speed, fig._st_delta)
+	else:
+		var matched := fig._matched_rate(speed, fig._st_delta)
+		if not is_nan(matched):
+			fig._set_clip_rate(matched)
+		fig._set_clip_detail(fig._st_far > GSHumanoidFigure.ANIM_FAR)
+		t2 = Time.get_ticks_usec()
+		fig._advance_clip(fig._st_delta)
 	var t3 := Time.get_ticks_usec()
 	fig._apply_overlays()
 	var t4 := Time.get_ticks_usec()
