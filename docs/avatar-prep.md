@@ -75,6 +75,8 @@ A registered body draws with `GSHumanoidAssets.TEAM_SHADER`: its own texture, wi
 
 The warm-is-skin guess fails on tan or brown cloth: the military vest and camo pants stayed brown under a red team. A config's `dye` map (material name to 0..1) makes `prep_avatar.py` bake the answer into the vertex colour, and the shader multiplies the tint by its red and applies the skin test only where green is 1. Unlisted materials, and a body with no vertex colour at all, read as white and keep the guess. The military config dyes vest, pants and hat fully and never dyes `player_soldier` (the bare skin); SWAT needs none (black and navy cloth, skin that the guess finds).
 
+ re-bakes that vertex colour on a finished kit GLB (the raw source is private and not on the build boxes) from the config's : lower the red of the vertices whose strongest weight is a bone (boots stay their own black instead of one navy with the pants) or whose UV lands in an atlas rectangle (SWAT eyelids and scalp stop picking up pink and blue blotches under the helmet). Run it on  and , then  in fc-player-classes.
+
 ## Animation LOD plan
 
 GSHumanoidFigure already steps the clip rate down at 22 m and 45 m, and a registered body swaps LOD0..LOD2 at `GSHumanoidAssets.lod_distances` (the same distances by default) on its one mesh instance. The bench used: LOD0 posed every frame, LOD1 every 3rd, LOD2 every 6th, nothing past the far tier. 64 people cost 56-277 us of script a frame in the bench.

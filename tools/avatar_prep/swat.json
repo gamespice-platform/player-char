@@ -1,4 +1,6 @@
 {"name": "swat", "height": 1.8, "small": 1500, "jpeg_quality": 85,
+ "post_dye": {"joints": {"Foot.L": 0.15, "Foot.R": 0.15}, "atlas": [1024, 512],
+   "uv_rects": [[715, 0, 860, 105, 0.0], [785, 95, 885, 250, 0.0], [855, 0, 1024, 255, 0.0]]},
  "drop_materials": ["KSVR", "Eyelashes.001"],
  "forearm": 1.35, "atlas_cells": {"Body.001": 512, "HeadGear.001": 512},
  "covered": {"under": ["Body.001"], "reach": 0.04}, "shares": {"HeadGear.001": 0.3},

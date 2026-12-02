@@ -1,4 +1,5 @@
 {"name": "military", "height": 1.8, "small": 1500, "jpeg_quality": 85,
+ "post_dye": {"joints": {"Foot.L": 0.15, "Foot.R": 0.15}},
  "drop_materials": ["eyebrow009"],
  "atlas_cells": {"player_soldier": 512, "tactical_vest_male": 512, "harvey_pantsbootsv1": 512, "knitted_hat_01": 256, "low-poly": 256},
  "covered": {"under": ["player_soldier"], "reach": 0.04}, "shares": {"tactical_vest_male": 0.4, "player_soldier": 0.3, "harvey_pantsbootsv1": 0.25},
