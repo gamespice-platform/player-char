@@ -5,7 +5,7 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 33
-const CHECKS := 363
+const CHECKS := 365
 
 
 func _ready() -> void:

@@ -11,7 +11,7 @@ extends Node3D
 ## node instead turns [member top_level] off and [member auto_animate] on, and the person measures its own speed.
 ##
 ## The distance and off-screen animation throttle, the shadow, draw and LOD ranges are the person's own
-## ([method GSHumanoidFigure.animate], `GSHumanoidFrames`, `GSHumanoidAssets`); nothing here repeats them. API level 53.
+## ([method GSHumanoidFigure.animate], `GSHumanoidFrames`, `GSHumanoidAssets`); nothing here repeats them. API level 53; the prewarm ([method warm_paths]) 63.
 
 const CHANNEL := "gs.figure"
 
@@ -72,6 +72,44 @@ static func side_look(atlas_path: String, colour: Color, tint: float = STOCK_TEA
 	if colour != Color.WHITE:
 		look = look.with_side(colour, tint)
 	return look
+
+
+## The models the first figure wearing each of [param atlases] loads on the frame it is built (its body's and the clip
+## body's), for a loading-screen prewarm to load on the loader threads (`GSGameScenePrewarm.start`). The first person in
+## buses-from-hell held a frame 500 ms on staging02 (model load, clip set, material compile; perf-first-spawn-1).
+static func warm_paths(atlases: Array[String]) -> PackedStringArray:
+	var out := PackedStringArray([GSHumanoidAssets.body_path(GSHumanoidAssets.CLIP_BODY)])
+	for body in _warm_bodies(atlases):
+		var path := GSHumanoidAssets.body_path(body)
+		if not out.has(path):
+			out.append(path)
+	return out
+
+
+## Each look's material ([method GSHumanoidAssets.material_for], shared by every figure in it), to be drawn under the
+## cover so its shader compiles there. [param colour] and [param tint] as [method side_look] takes them.
+static func warm_items(atlases: Array[String], colour: Color = Color.WHITE, tint: float = STOCK_TEAM_TINT) -> Array[Resource]:
+	var out: Array[Resource] = []
+	for atlas_path in atlases:
+		var material := GSHumanoidAssets.material_for(side_look(atlas_path, colour, tint))
+		if not out.has(material):
+			out.append(material)
+	return out
+
+
+## Starts the shared clip set and each look's body retarget off the frame ([method GSHumanoidAssets.prepare_libraries]),
+## once [method warm_paths] are loaded; the first [method build] then takes them finished.
+static func warm_clips(atlases: Array[String]) -> void:
+	GSHumanoidAssets.prepare_libraries(_warm_bodies(atlases))
+
+
+static func _warm_bodies(atlases: Array[String]) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for atlas_path in atlases:
+		var body := side_look(atlas_path, Color.WHITE).body
+		if not out.has(body):
+			out.append(body)
+	return out
 
 
 ## Builds the figure to stand [param height] metres tall, feet at this node's origin, as the person

@@ -20,6 +20,14 @@ func run() -> void:
 	suite._check(GSPlayerFigure.side_look(GSPlayerFigure.ATLASES[0], Color.WHITE).top == plain.top, "white leaves the top alone")
 	suite._check(GSPlayerFigure.side_look("res://nowhere/texture-z.png", Color.WHITE) != null, "an unknown atlas still gets a look")
 
+	var two: Array[String] = [GSPlayerFigure.ATLASES[0], GSPlayerFigure.ATLASES[0], GSPlayerFigure.ATLASES[1]]
+	var warm_paths := GSPlayerFigure.warm_paths(two)
+	suite._check(warm_paths.size() >= 2 and warm_paths[0] == GSHumanoidAssets.body_path(GSHumanoidAssets.CLIP_BODY)
+		and warm_paths.has(GSHumanoidAssets.body_path(GSHumanoidLook.from_letter(two[1]).body)),
+		"the prewarm loads the clip body and each atlas's body, once (%s)" % [warm_paths])
+	var warm_items := GSPlayerFigure.warm_items(two)
+	suite._check(warm_items.size() == 2 and warm_items[0] == GSHumanoidAssets.material_for(GSPlayerFigure.side_look(two[0], Color.WHITE)),
+		"the prewarm draws each look's shared material once (%d)" % warm_items.size())
 	var f := GSPlayerFigure.new()
 	suite.add_child(f)
 	suite._check(f.top_level and f.describe()["art"] == false, "top level, nothing drawn before build")
