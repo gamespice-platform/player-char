@@ -289,7 +289,8 @@ var floor_mask: int = 1
 var wall_reach: float = 1.0
 var _wall_wait := 0.0
 var _wall_hit := false
-var _wall_query: PhysicsRayQueryParameters3D = null
+var _wall_query := PhysicsRayQueryParameters3D.new()
+var _wall_space: PhysicsDirectSpaceState3D = null
 ## A figure drawn at the eye ([GSPlayerViewArms]): stepped every frame as near and in view while it is shown, with no camera
 ## distance or view test, and its shadow, draw range and level of detail left as its owner set them.
 var at_eye: bool = false

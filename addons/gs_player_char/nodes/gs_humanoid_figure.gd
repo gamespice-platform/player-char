@@ -246,6 +246,15 @@ func _step_state(delta: float, speed: float) -> void:
 	arms.step(delta, pumping, _speed, _stride_fraction() if _anim != null else -1.0)
 
 
+## The physics space the wall probe casts into, taken once on entering the tree (a cold path) so the 8 Hz probe does no lookup.
+func _enter_tree() -> void:
+	_wall_space = get_world_3d().direct_space_state
+
+
+func _exit_tree() -> void:
+	_wall_space = null
+
+
 ## Whether a wall, pillar or crate is within a gun's length ahead of the chest, so the carry rides at the high port (the sprint stance) clear of it.
 ## Two rays (chest and hip) at about 8 Hz, only for a figure holding a gun in the tree; the answer holds between casts.
 func _gun_at_wall(delta: float) -> bool:
@@ -256,9 +265,8 @@ func _gun_at_wall(delta: float) -> bool:
 	if _wall_wait > 0.0:
 		return _wall_hit
 	_wall_wait = WALL_PROBE_SECONDS
-	var space := get_world_3d().direct_space_state
-	if _wall_query == null:
-		_wall_query = PhysicsRayQueryParameters3D.new()
+	if _wall_space == null:
+		return false
 	_wall_query.collision_mask = floor_mask
 	var size := height / 1.8
 	var ahead := -global_basis.z.slide(Vector3.UP).normalized() * wall_reach * size
@@ -267,7 +275,7 @@ func _gun_at_wall(delta: float) -> bool:
 		var from := global_position + Vector3(0.0, h * size, 0.0)
 		_wall_query.from = from
 		_wall_query.to = from + ahead
-		if not space.intersect_ray(_wall_query).is_empty():
+		if not _wall_space.intersect_ray(_wall_query).is_empty():
 			_wall_hit = true
 			break
 	return _wall_hit
