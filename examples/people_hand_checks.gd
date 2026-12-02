@@ -99,8 +99,52 @@ func _check_hand_mesh() -> void:
 	left.right = false
 	suite.add_child(left)
 	suite._check(hand.tip(&"thumb").x > 0.0 and left.tip(&"thumb").x < 0.0, "a left hand is the right one mirrored (thumb x %.3f / %.3f)" % [hand.tip(&"thumb").x, left.tip(&"thumb").x])
+	_check_hand_shape(hand)
+	_check_grip_wrap(hand)
 	hand.queue_free()
 	left.queue_free()
+
+
+## API 58: the glove has knuckle heads on its back and a wrist narrower than the palm, not a flat-ended block.
+func _check_hand_shape(hand: GSViewHand) -> void:
+	var arrays := hand.mesh_instance().mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var wrist := 0.0
+	var palm := 0.0
+	var proud: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	for v in verts.size():
+		if bones[v * 4] != 0:
+			continue
+		var p := verts[v]
+		if p.y < GSViewHand.CUFF_Y:
+			wrist = maxf(wrist, absf(p.x))
+		elif p.y > 0.02 and p.y < 0.07:
+			palm = maxf(palm, absf(p.x))
+		for f in range(1, 5):
+			var at: Vector3 = GSViewHand.KNUCKLES[f]
+			if absf(p.x - at.x) < 0.006 and absf(p.y - at.y) < 0.008:
+				proud[f - 1] = maxf(proud[f - 1], -p.z)
+	suite._check(wrist > 0.0 and wrist < palm * 0.7, "the glove tapers to a wrist (half width %.3f m against the palm's %.3f m)" % [wrist, palm])
+	suite._check(proud.min() > 0.018, "four knuckle heads stand out of the back of the hand (least %.3f m behind the palm's centre)" % proud.min())
+
+
+## API 58: the trigger hand's other three fingers wrap the grip, each tip on its far side and none through it.
+func _check_grip_wrap(hand: GSViewHand) -> void:
+	var firing: Dictionary = (GSViewHandPoses.table()[GSViewHandPoses.RIFLE] as Dictionary)[&"firing"]
+	hand.pose(firing)
+	var centre: Vector3 = firing[&"centre"]
+	var half := Vector2(0.0225, 0.015)
+	var worst := ""
+	var ok := true
+	for finger: StringName in [&"middle", &"ring", &"pinky"]:
+		var t := hand.tip(finger)
+		var d := Vector2(absf(t.y - centre.y) - half.x, absf(t.z - centre.z) - half.y)
+		var gap := Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length() + minf(maxf(d.x, d.y), 0.0)
+		if gap < 0.004 or gap > 0.02 or t.z < centre.z:
+			ok = false
+			worst = "%s tip %.3f m from it" % [finger, gap]
+	suite._check(ok, "the trigger hand's fingers wrap a 45 x 30 mm grip to its far side, tips on its skin (%s)" % (worst if worst != "" else "all within 4 to 20 mm"))
 
 
 ## The melee and missile grips: a one-hand sword, the rest held in both hands, each hand a proper frame, the left

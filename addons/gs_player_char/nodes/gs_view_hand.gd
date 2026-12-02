@@ -24,9 +24,17 @@ const SPLAY: Array[float] = [0.0, 4.0, 0.0, -4.0, -9.0]
 ## The thumb's rest direction from its base, and the way its joints bend (across the palm).
 const THUMB_DIR := Vector3(0.62, 0.72, 0.3)
 const THUMB_BEND := Vector3(-0.55, 0.15, 0.82)
-## The palm's cross sections from the wrist to the knuckles: y, half width, half thickness (metres).
-const PALM: Array[Vector3] = [Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.051, 0.022),
+## The palm's cross sections from the wrist to the knuckles: y, half width, half thickness (metres). The first two taper
+## into a round wrist below the heel of the hand, so the glove narrows into the sleeve rather than ending in a flat block.
+const PALM: Array[Vector3] = [Vector3(-0.062, 0.025, 0.02), Vector3(-0.047, 0.028, 0.022), Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.051, 0.022),
 	Vector3(0.065, 0.056, 0.019), Vector3(0.088, 0.053, 0.016), Vector3(0.097, 0.047, 0.013)]
+## Rings below this y are the wrist cuff (the glove shader's band).
+const CUFF_Y := -0.04
+## The knuckle heads on the back of the hand, per finger past the thumb: offset from the finger's base and half size
+## (metres, scaled by the finger's radius against the middle's). On the wrist bone, so they stay put as a finger closes.
+const KNUCKLE_OFFSET := Vector3(0.0, -0.003, -0.013)
+const KNUCKLE_SIZE := Vector3(0.0105, 0.009, 0.007)
+const KNUCKLE_RINGS := 5
 ## Vertices around each ring of a capsule or the palm, and rings in each rounded end.
 const AROUND := 12
 const CAP_RINGS := 3
@@ -153,6 +161,9 @@ func _build_mesh() -> ArrayMesh:
 	_i = PackedInt32Array()
 	_c = PackedColorArray()
 	_palm()
+	for f in range(1, FINGERS.size()):
+		var at: Vector3 = KNUCKLES[f] + KNUCKLE_OFFSET
+		_bump(Vector3(at.x if right else -at.x, at.y, at.z), KNUCKLE_SIZE * ((RADII[f] as Vector2).x / (RADII[2] as Vector2).x), 0)
 	for f in FINGERS.size():
 		var lengths: Vector3 = SEGMENTS[f]
 		var radii: Vector2 = RADII[f]
@@ -273,15 +284,29 @@ func _palm() -> void:
 			# A superellipse: flat on the palm and the back, round at the edges.
 			var x := signf(c) * pow(absf(c), 0.6) * section.y
 			var z := signf(s) * pow(absf(s), 0.6) * section.z
-			var ring := (_v.size() - first) / AROUND
-			var cuff := 1.0 if ring == 0 else 0.0
-			var open := 1.0 - 0.3 * smoothstep(3.0, 5.0, float(ring)) * smoothstep(-0.2, 0.4, s)
+			var cuff := 1.0 if section.x < CUFF_Y else 0.0
+			var open := 1.0 - 0.3 * smoothstep(0.065, 0.097, section.x) * smoothstep(-0.2, 0.4, s)
 			_vertex(Vector3(x, section.x, z), Vector3(c / section.y, 0.0, s / section.z), 0, Color(open, smoothstep(-0.2, 0.3, s), cuff, 0.0))
 	_rings(first, PALM.size())
 	var low: Vector3 = PALM[0]
 	var high: Vector3 = PALM[PALM.size() - 1]
 	_close(first, Vector3(0.0, low.x - 0.004, 0.0), Vector3.DOWN, 0, false)
 	_close(first + (PALM.size() - 1) * AROUND, Vector3(0.0, high.x + 0.004, 0.0), Vector3.UP, 0, true)
+
+
+## An ellipsoid of half size [param half] round [param centre] on [param bone], marked as a knuckle.
+func _bump(centre: Vector3, half: Vector3, bone: int) -> void:
+	var first := _v.size()
+	for k in range(1, KNUCKLE_RINGS):
+		var lat := PI * (float(k) / KNUCKLE_RINGS - 0.5)
+		for a in AROUND:
+			var angle := TAU * a / AROUND
+			var unit := Vector3(cos(angle) * cos(lat), sin(lat), sin(angle) * cos(lat))
+			var normal := Vector3(unit.x / half.x, unit.y / half.y, unit.z / half.z)
+			_vertex(centre + unit * half, normal, bone, Color(1.0, 0.0, 0.0, clampf(-unit.z * 2.0, 0.0, 1.0)))
+	_rings(first, KNUCKLE_RINGS - 1)
+	_close(first, centre - Vector3(0.0, half.y, 0.0), Vector3.DOWN, bone, false)
+	_close(first + (KNUCKLE_RINGS - 2) * AROUND, centre + Vector3(0.0, half.y, 0.0), Vector3.UP, bone, true)
 
 
 ## Closes the fingers to [param curls] (a [GSViewHandPoses] hand: finger name to Vector3 joint degrees, `spread` in

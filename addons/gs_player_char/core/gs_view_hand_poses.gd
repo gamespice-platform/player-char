@@ -50,10 +50,11 @@ const FINGERS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pi
 
 ## The stock grips, a fresh copy each call.
 static func table() -> Dictionary:
-	# The firing hand on a pistol grip raked back about 20 degrees, the index finger along the trigger guard.
+	# The firing hand on a pistol grip raked back about 20 degrees, the index finger along the trigger guard; the other
+	# three wrap a 45 x 30 mm grip skin to skin (closed further, their tips went through it).
 	var trigger := {&"fingers": Vector3(0.0, -0.34, 0.94), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
-		&"thumb": Vector3(18.0, 22.0, 12.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(72.0, 92.0, 52.0),
-		&"ring": Vector3(76.0, 94.0, 54.0), &"pinky": Vector3(80.0, 92.0, 52.0), &"spread": 0.0}
+		&"thumb": Vector3(18.0, 22.0, 12.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(78.0, 84.0, 24.0),
+		&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 0.0}
 	var out := {}
 	out[RIFLE] = {
 		&"firing": trigger.duplicate(),
@@ -82,8 +83,8 @@ static func table() -> Dictionary:
 		&"firing": trigger.duplicate(),
 		# A vertical fore grip, palm in from the left, thumb up.
 		&"support": {&"fingers": Vector3(0.0, -0.25, 1.0), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
-			&"thumb": Vector3(16.0, 20.0, 12.0), &"index": Vector3(70.0, 88.0, 50.0), &"middle": Vector3(72.0, 92.0, 52.0),
-			&"ring": Vector3(76.0, 94.0, 54.0), &"pinky": Vector3(80.0, 92.0, 52.0), &"spread": 0.0},
+			&"thumb": Vector3(16.0, 20.0, 12.0), &"index": Vector3(76.0, 84.0, 26.0), &"middle": Vector3(78.0, 84.0, 24.0),
+			&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 0.0},
 	}
 	var pistol: Dictionary = trigger.duplicate()
 	pistol[&"fingers"] = Vector3(0.0, -0.24, 0.97)
