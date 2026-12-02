@@ -50,6 +50,9 @@ const AIM_LIMIT := 1.15
 
 ## Seconds to ease the sprint carry in or out.
 const SPRINT_SECONDS := 0.2
+## Seconds between the wall casts of [method GSHumanoidFigure._gun_at_wall], and the heights (metres on a 1.8 m figure) they leave from.
+const WALL_PROBE_SECONDS := 0.12
+const WALL_PROBE_HEIGHTS: Array[float] = [1.25, 0.85]
 
 ## The support arm's bones, and where its elbow points (figure space: left, down, a little back).
 const SUPPORT_BONES: Array[String] = ["UpperArm.L", "LowerArm.L", "Middle1.L"]
@@ -282,6 +285,11 @@ var crouch_amount := 0.0
 ## Physics layers the drawn body is stood on (0 = off; the default is the shooter layout's `world`). A body whose origin is drawn under the floor beneath it, as one interpolated between ticks is across a step's riser or a
 ## slope's crest, is raised onto it by up to [member floor_reach] metres ([method GSHumanoidLegs.floor_lift]). Drawing only: the origin, the hull and the hit zones are not moved.
 var floor_mask: int = 1
+## How far ahead of the chest (metres on a 1.8 m figure; 0 = off) a wall puts the gun at the high port, so its barrel and the hands do not go into a wall, pillar or crate the body stands against. Cast on [member floor_mask].
+var wall_reach: float = 1.0
+var _wall_wait := 0.0
+var _wall_hit := false
+var _wall_query: PhysicsRayQueryParameters3D = null
 ## A figure drawn at the eye ([GSPlayerViewArms]): stepped every frame as near and in view while it is shown, with no camera
 ## distance or view test, and its shadow, draw range and level of detail left as its owner set them.
 var at_eye: bool = false

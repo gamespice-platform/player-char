@@ -233,7 +233,8 @@ func _step_state(delta: float, speed: float) -> void:
 	crouch_amount = move_toward(crouch_amount, crouch_to, delta / CROUCH_BLEND)
 	_end_action_if_moved()
 	var carry_sprint := sprinting if _motion.has("sprinting") else state == GSPlayerAnimState.RUN
-	_sprint = move_toward(_sprint, 1.0 if carry_sprint and hold == Hold.GUN and not downed else 0.0, delta / SPRINT_SECONDS)
+	var port := carry_sprint or _gun_at_wall(delta)
+	_sprint = move_toward(_sprint, 1.0 if port and hold == Hold.GUN and not downed else 0.0, delta / SPRINT_SECONDS)
 	var standing := not (downed or seated or driving) and _action_full == &"" and state != GSPlayerAnimState.DEAD
 	carry.step(delta, hold == Hold.GUN and standing and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB)
 	var grip := support_point.is_finite() or carry.support_grip.is_finite()
@@ -243,6 +244,33 @@ func _step_state(delta: float, speed: float) -> void:
 	if downed or not standing:
 		arms.charge = -1.0
 	arms.step(delta, pumping, _speed, _stride_fraction() if _anim != null else -1.0)
+
+
+## Whether a wall, pillar or crate is within a gun's length ahead of the chest, so the carry rides at the high port (the sprint stance) clear of it.
+## Two rays (chest and hip) at about 8 Hz, only for a figure holding a gun in the tree; the answer holds between casts.
+func _gun_at_wall(delta: float) -> bool:
+	if wall_reach <= 0.0 or hold != Hold.GUN or not is_inside_tree() or downed or floor_mask == 0:
+		_wall_hit = false
+		return false
+	_wall_wait -= delta
+	if _wall_wait > 0.0:
+		return _wall_hit
+	_wall_wait = WALL_PROBE_SECONDS
+	var space := get_world_3d().direct_space_state
+	if _wall_query == null:
+		_wall_query = PhysicsRayQueryParameters3D.new()
+	_wall_query.collision_mask = floor_mask
+	var size := height / 1.8
+	var ahead := -global_basis.z.slide(Vector3.UP).normalized() * wall_reach * size
+	_wall_hit = false
+	for h: float in WALL_PROBE_HEIGHTS:
+		var from := global_position + Vector3(0.0, h * size, 0.0)
+		_wall_query.from = from
+		_wall_query.to = from + ahead
+		if not space.intersect_ray(_wall_query).is_empty():
+			_wall_hit = true
+			break
+	return _wall_hit
 
 
 ## Whether the body follows the floor on a frame its clip does not step: always near and in view; past [member lift_range]
