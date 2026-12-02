@@ -93,9 +93,9 @@ var _reload_time := 0.0
 var _turns: Array[Quaternion] = []
 var _bones: Dictionary = {}
 ## [member _bones] packed for the native carry, per Animation.
-var _bones_packed: Dictionary = {}
+var _bones_packed: Dictionary[Variant, PackedInt32Array] = {}
 ## [method native_args]' answer and its frame, reused each tick: the frame is written in place.
-var _native_out: Array = [PackedInt32Array(), PackedByteArray(), PackedFloat64Array()]
+var _native_out: Array[Variant] = [PackedInt32Array(), PackedByteArray(), PackedFloat64Array()]
 var _native_frame := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _chest := -1
 ## The bones from the root to [member _chest], for [method GSHumanoidIk.chain_pose] every frame.
