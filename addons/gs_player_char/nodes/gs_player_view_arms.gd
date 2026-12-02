@@ -70,7 +70,7 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 		if figure.mesh() != null:
 			figure.mesh().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if detailed and figure.mesh() != null:
-			figure.mesh().material_override = GSViewArmsMaterial.for_look(drawn_look, long_sleeves, glove_colour)
+			figure.mesh().material_override = GSViewArmsMaterial.for_look(drawn_look, long_sleeves, glove_colour, sleeve_colour)
 			_detail_on = true
 		if real_hands and skeleton != null and figure.mesh() != null:
 			_make_hands(figure)

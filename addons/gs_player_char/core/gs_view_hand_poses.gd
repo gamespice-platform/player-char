@@ -73,7 +73,12 @@ static func table() -> Dictionary:
 			&"ring": Vector3(84.0, 98.0, 64.0), &"pinky": Vector3(86.0, 96.0, 62.0), &"spread": 1.0},
 	}
 	out[SHOTGUN] = {
-		&"firing": trigger.duplicate(),
+		# A stock's wrist runs near level, so the fingers point down and forward across it (the knuckles on a diagonal)
+		# and close round its underside, the thumb over its top, the index finger forward to the trigger. With the
+		# pistol grip's forward fingers they stood straight out past its far side (FC judge: open palm).
+		&"firing": {&"fingers": Vector3(0.0, -0.7, 0.7), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),
+			&"thumb": Vector3(28.0, 32.0, 18.0), &"index": Vector3(34.0, 52.0, 22.0), &"middle": Vector3(80.0, 98.0, 58.0),
+			&"ring": Vector3(82.0, 98.0, 58.0), &"pinky": Vector3(84.0, 96.0, 56.0), &"spread": 0.0},
 		# Round the pump: the fingers close up its right side.
 		&"support": {&"fingers": Vector3(0.95, 0.15, 0.3), &"palm": Vector3(-0.2, 1.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.026),
 			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(82.0, 96.0, 62.0), &"middle": Vector3(84.0, 98.0, 62.0),

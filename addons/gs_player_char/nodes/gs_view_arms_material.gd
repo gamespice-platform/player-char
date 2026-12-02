@@ -180,6 +180,11 @@ void fragment() {
 	vec3 grad = sign(det) * (dFdx(h * detail) * r1 + dFdy(h * detail) * r2);
 	NORMAL = normalize(abs(det) * NORMAL - grad);
 	// Drawn both sides: where a pose opens a seam between two sleeve segments, the inside shows, only a little darker (0.45 read as a crack, judged zz_m4).
+	// The inside is lit flat toward the eye, so a sleeve cut by the near plane reads as a solid cross-section, not a
+	// hollow lit tube (FC sniper judge: hollow cut end looking down).
+	if (!FRONT_FACING) {
+		NORMAL = vec3(0.0, 0.0, 1.0);
+	}
 	ALBEDO = FRONT_FACING ? c : c * 0.8;
 	EMISSION = vec3(flash * 0.35, flash * 0.05, flash * 0.03);
 }
@@ -214,12 +219,13 @@ static func for_hands(look: GSHumanoidLook, sleeves: bool = false, glove: Color 
 
 ## The arms' material for [param look]: [GSHumanoidAssets]' swap for it, with the detail on top. One per look and dress.
 ## [param sleeves] draws the forearms in the look's top (a long-sleeved shirt to the glove) instead of bare skin;
-## [param glove] is the gloves' colour (alpha 0: [method glove_colour] of the look).
-static func for_look(look: GSHumanoidLook, sleeves: bool = false, glove: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
+## [param glove] is the gloves' colour (alpha 0: [method glove_colour] of the look). A registered body has no top swatch to
+## swap, so its [param sleeves] are [param sleeve] (alpha 0: none) over the painted skin of its arms.
+static func for_look(look: GSHumanoidLook, sleeves: bool = false, glove: Color = Color(0, 0, 0, 0), sleeve: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
 	# A registered body brings its own painted texture: there are no swatches for the detail to read. Its arms wear that texture,
 	# both faces drawn and with the view uniforms (gs_view_arms_team_material.gd).
 	if GSHumanoidLook.registered.has(look.body):
-		return _TEAM.for_look(look)
+		return _TEAM.for_look(look, sleeve if sleeves else Color(0, 0, 0, 0))
 	var key := _key(look, sleeves, glove)
 	if _materials.has(key):
 		return _materials[key]

@@ -140,7 +140,8 @@ var lean_shoulder_ahead: float = 0.0
 ## kit's mitts while a weapon is held (false: the mitts and [member palm_offset], as before). Read by [method build].
 var real_hands: bool = true
 ## Draw the stock body's bare forearms as the shirt's sleeve, down to the glove (cloth weave in [member sleeve_colour]).
-## A soldier's arms in first person: the kit's short sleeve leaves a flat bare forearm across the view. Read by [method build].
+## A soldier's arms in first person: the kit's short sleeve leaves a flat bare forearm across the view. A registered body's painted
+## arm skin is drawn as the sleeve too (gs_view_arms_team_material.gd). Read by [method build].
 var long_sleeves: bool = false
 ## The long sleeves' colour (the look's top on the arms, cuffs and trim); alpha 0 keeps the look's own top. Dark by default:
 ## a stock look's top is a random bright colour, and it drew a bright tube across the view (judged zz_m4). Read by [method build].

@@ -21,6 +21,8 @@ varying float rest_w;
 // shoulder cut (|x| below .x, y above .y) is dropped per pixel as the mesh drops it. Hand vertices (w >= 1.5) are never cut.
 instance uniform float palm_from = 0.0;
 instance uniform vec2 cut_region = vec2(0.30, 0.78);
+// GSPlayerViewArms.long_sleeves: the arm's painted skin (not the hands) drawn as a sleeve of this colour; alpha 0 keeps the skin.
+uniform vec4 sleeve_colour = vec4(0.0);
 
 float gs_hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -58,7 +60,22 @@ const DETAIL := """
 	vec3 skin = ALBEDO * mix(vec3(1.0), vec3(1.07, 0.92, 0.88), blotch * 0.55) * (1.0 - 0.09 * pores);
 	float fold = gs_noise(vec3(rest.x * 14.0, rest.y * 5.0, rest.z * 14.0));
 	vec3 cloth = ALBEDO * (0.82 + 0.3 * fold);
+	// Long sleeves over a bare-armed body: its skin to the wrist is cloth in the sleeve colour, a seam and weave on it, so
+	// the view is not a flat wide orange forearm (FC FFA judge 2026-12-02). Hand vertices (w >= 1.5) keep their skin.
+	if (sleeve_colour.a > 0.0 && rest_w < 1.5) {
+		float weave = 0.5 + 0.5 * sin(rest.x * 900.0 + rest.z * 900.0) * sin(rest.y * 1200.0 - rest.z * 900.0);
+		float seam = smoothstep(0.42, 0.5, abs(fract(rest.x * 38.0) - 0.5));
+		vec3 sleeve = sleeve_colour.rgb * (0.82 + 0.3 * fold) * (0.9 + 0.15 * weave) * (1.0 - 0.25 * seam);
+		cloth = mix(cloth, sleeve, warm);
+		warm = 0.0;
+	}
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
+	// The inside of a cut sleeve (the near plane, the shoulder cut) is lit flat toward the eye and unrimmed: a solid
+	// cross-section, not a hollow lit tube (FC sniper judge: hollow cut end looking down).
+	if (!FRONT_FACING) {
+		NORMAL = vec3(0.0, 0.0, 1.0);
+		rim = 0.0;
+	}
 	ALBEDO = mix(cloth, skin, warm) * (1.0 - 0.4 * rim);
 	EMISSION = ALBEDO * 0.08 + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
 	ROUGHNESS = mix(0.9, 0.5, warm);
@@ -72,10 +89,25 @@ static var _shader: Shader
 ## Per crowd material id: the crowd's is one per body and team colour already. The crowd material is held, so its id is not reused.
 static var _materials: Dictionary[int, ShaderMaterial] = {}
 static var _crowds: Dictionary[int, ShaderMaterial] = {}
+## Sleeved materials per crowd material id and sleeve colour (the crowd material is held in [member _crowds] too).
+static var _sleeved: Dictionary[String, ShaderMaterial] = {}
 
 
 ## The view material for [param look] (a registered body's): the crowd's colours and texture, both faces, with the view uniforms.
-static func for_look(look: GSHumanoidLook) -> ShaderMaterial:
+## [param sleeve] (alpha 0: none) draws the arms' painted skin as a sleeve of that colour.
+static func for_look(look: GSHumanoidLook, sleeve: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
+	var plain := _plain(look)
+	if sleeve.a <= 0.0:
+		return plain
+	var key := "%d|%s" % [GSHumanoidAssets.material_for(look).get_instance_id(), sleeve.to_html(false)]  # perf-lint: allow string_build once per build
+	if not _sleeved.has(key):
+		var material := plain.duplicate() as ShaderMaterial  # perf-lint: allow alloc once per look and sleeve, cached
+		material.set_shader_parameter(&"sleeve_colour", sleeve)
+		_sleeved[key] = material
+	return _sleeved[key]
+
+
+static func _plain(look: GSHumanoidLook) -> ShaderMaterial:
 	var crowd := GSHumanoidAssets.material_for(look)
 	var key := crowd.get_instance_id()
 	if _crowds.get(key) == crowd:
@@ -95,6 +127,7 @@ static func for_look(look: GSHumanoidLook) -> ShaderMaterial:
 static func clear_cache() -> void:
 	_materials.clear()
 	_crowds.clear()
+	_sleeved.clear()
 	_shader = null
 
 
