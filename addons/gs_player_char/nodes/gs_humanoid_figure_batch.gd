@@ -8,16 +8,56 @@ extends RefCounted
 ## [method GSHumanoidNativeLegs.batches] it is that loop. One thread: a figure's nodes stay on the caller's.
 
 
+## A queue for a game that poses a crowd one figure at a time: [method add] each figure (or pass this batch to
+## [method GSPlayerFigure.pose]), then [method flush] once a frame. The queue's arrays are kept between frames.
+var _figures: Array[GSHumanoidFigure] = []
+var _speeds := PackedFloat64Array()
+var _deltas := PackedFloat64Array()
+var _count := 0
+
+
+## Queues [param figure] to be animated at [param speed] over [param delta] on the next [method flush].
+func add(figure: GSHumanoidFigure, speed: float, delta: float) -> void:
+	if _count == _figures.size():
+		_figures.append(figure)
+		_speeds.append(speed)
+		_deltas.append(delta)
+	else:
+		_figures[_count] = figure
+		_speeds[_count] = speed
+		_deltas[_count] = delta
+	_count += 1
+
+
+## How many figures are queued.
+func queued() -> int:
+	return _count
+
+
+## Animates every queued figure ([method animate_all]) and empties the queue. Returns how many there were.
+func flush() -> int:
+	var count := _count
+	if count == 0:
+		return 0
+	_count = 0
+	animate_all(_figures, _speeds, _deltas, count)
+	for i in count:
+		_figures[i] = null
+	return count
+
+
 ## [method GSHumanoidFigure.animate] for each of [param figures] at its entry of [param speeds] over its entry of
 ## [param deltas] (a figure posed through [method GSHumanoidFigure.pose] takes [method GSHumanoidFigure.frame_delta]).
-static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array) -> void:
+## [param count] limits it to the first that many (-1: all of them).
+static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, count: int = -1) -> void:
+	var n := figures.size() if count < 0 else mini(count, figures.size())
 	var batch := GSHumanoidNativeLegs.batch()
 	if batch == null:
-		for i in figures.size():
+		for i in n:
 			(figures[i] as GSHumanoidFigure).animate(speeds[i], deltas[i])
 		return
 	var live: Array[GSHumanoidFigure] = []
-	for i in figures.size():
+	for i in n:
 		var f: GSHumanoidFigure = figures[i]
 		f._frame_tf_on = true
 		if f._step_open(speeds[i], deltas[i]):

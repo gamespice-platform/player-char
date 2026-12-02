@@ -45,8 +45,14 @@ var team_colour: Color = Color.WHITE
 ## Whether the people's art loaded, or a capsule stands in.
 var from_art: bool = false
 
-## The clip playing, for the suites and [method describe].
-var clip: StringName = &""
+## The clip playing, for the suites and [method describe]: the person's own, so a figure posed through a
+## [GSHumanoidFigureBatch] reads it after the batch's [method GSHumanoidFigureBatch.flush].
+## Empty until the built person is first posed.
+var clip: StringName:
+	get:
+		return person.clip if person != null and _posed else &""
+
+var _posed := false
 
 ## The person, under this node. A new one on every [method build]: whatever hung off the old one's hand goes with it.
 var person: GSHumanoidFigure = null
@@ -117,7 +123,7 @@ static func _warm_bodies(atlases: Array[String]) -> Array[StringName]:
 func build(height: float, atlas_path: String, colour: Color = Color.WHITE) -> void:
 	atlas = atlas_path
 	team_colour = colour
-	clip = &""
+	_posed = false
 	var look := _look(atlas_path, colour)
 	if person != null:
 		remove_child(person)
@@ -159,13 +165,18 @@ func set_motion(motion: Dictionary) -> void:
 
 ## Puts the figure where this frame draws its player, facing [param yaw_radians], moving at [param speed] metres a
 ## second over the ground. Game time ([method GSHumanoidFigure.frame_delta]): a wall-clock step skates the feet.
-func pose(at: Vector3, yaw_radians: float, speed: float) -> void:
+## With [param batch] the person is queued on it instead of animated here: a game posing a crowd queues every figure
+## and calls [method GSHumanoidFigureBatch.flush] once, which makes each native bone step once for all of them.
+func pose(at: Vector3, yaw_radians: float, speed: float, batch: GSHumanoidFigureBatch = null) -> void:
 	global_position = at
 	rotation = Vector3(0.0, yaw_radians, 0.0)
 	if person == null:
 		return
+	_posed = true
+	if batch != null:
+		batch.add(person, speed, person.frame_delta())
+		return
 	person.animate(speed, person.frame_delta())
-	clip = person.clip
 
 
 ## Turns the figure to face [param yaw_radians], for a figure that is carried rather than posed.
