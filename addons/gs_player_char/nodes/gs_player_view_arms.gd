@@ -351,6 +351,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 	if _right.is_empty():
 		_right = GSHumanoidIk.keyed_bones(skeleton, figure.body_node(), _clip_of(figure), ["UpperArm.R", "LowerArm.R", "Middle1.R"])
 		_left = GSHumanoidIk.keyed_bones(skeleton, figure.body_node(), _clip_of(figure), ["UpperArm.L", "LowerArm.L", "Middle1.L"])
+		_extend_scale = _arm_scale(skeleton, _right)
 
 	for bone in _extended:
 		skeleton.set_bone_pose_position(bone, skeleton.get_bone_rest(bone).origin)
@@ -536,7 +537,7 @@ func _extend(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	if not (short > 0.0):
 		return 0.0
 	if reach_extend_max > 0.0:
-		short = minf(short, reach_extend_max)
+		short = minf(short, extend_limit())
 	var parent := skeleton.get_bone_parent(bones[0])
 	var basis := GSHumanoidIk.global_pose(skeleton, parent).basis if parent >= 0 else Basis.IDENTITY
 	skeleton.set_bone_pose_position(bones[0], skeleton.get_bone_pose_position(bones[0]) + basis.inverse() * (to.normalized() * short))

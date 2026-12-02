@@ -23,7 +23,8 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		return
 
 	var old := instance.mesh
-	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, hide_vertex_fn]
+	# The hide function by hash, never the Callable: a lambda held in this static outlives its script and corrupted the heap at exit.
+	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, hide_vertex_fn.hash()]
 	var hit: Array = _strip_cache.get(cache_key, [])
 	if not hit.is_empty() and hit[0] == old:
 		instance.mesh = hit[1]

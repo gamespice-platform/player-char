@@ -49,7 +49,7 @@ func _reach_native(skeleton: Skeleton3D, right: bool, target: Vector3, slide_to:
 	_reach_state[2] = last.y
 	_reach_state[3] = last.z
 	_reach_state[4] = _pole_speed_right if right else _pole_speed_left
-	var r: PackedFloat64Array = _reacher.reach_arm(skeleton, bones, _reach_skel, _reach_to_skel, _reach_to_anchor, _reach_box, _reach_vecs, flags, reach_extend_max, _reach_state)
+	var r: PackedFloat64Array = _reacher.reach_arm(skeleton, bones, _reach_skel, _reach_to_skel, _reach_to_anchor, _reach_box, _reach_vecs, flags, extend_limit(), _reach_state)
 	if r.size() != 11:
 		return target
 	if r[0] > 0.0:

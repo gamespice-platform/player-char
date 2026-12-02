@@ -233,6 +233,16 @@ func _check_offscreen() -> void:
 	g.animate(0.0, DT)
 	steps.append(g.anim_step)
 	suite._check(steps == [1, 2, 8, 8], "in view near 1, behind the camera 2, hidden 8, far behind 8 (got %s)" % [steps])
+	# A second view's camera facing it (a capture's orbit, a picture in picture) counts as seen, at its own distance.
+	var watcher := Camera3D.new()
+	suite.add_child(watcher)
+	watcher.position = Vector3(0, 1.6, 3.0)
+	GSHumanoidFrames.watchers.append(watcher)
+	g.animate(0.0, DT)
+	var watched := [g.anim_step, g._step_seen]
+	GSHumanoidFrames.watchers.clear()
+	watcher.queue_free()
+	suite._check(watched == [1, true], "a watcher 3 m in front of a figure far behind the camera: step 1, seen (got %s)" % [watched])
 	g.set_motion({"on_floor": true, "velocity": Vector3(1.6, 0, 0)})
 	for i in 40:
 		g.animate(1.6, DT)

@@ -94,10 +94,16 @@ static var _cone := 0.0
 static var last_distance := 0.0
 static var last_seen := true
 
+## Cameras besides the figure's own viewport's that draw the figures (a second view, a picture in picture, a capture's
+## orbit): a figure in any of their views counts as seen, at the nearest one's distance, so it is posed in full there.
+## Freed or out-of-tree cameras are skipped; each one costs every figure step a cone test.
+static var watchers: Array = []
+
 
 ## How many frames apart a figure's clip is advanced at its distance from the camera, doubled out of view
 ## ([constant GSHumanoidFigure.OFFSCREEN_STEP]), and [constant GSHumanoidFigure.UNSEEN_STEP] when nothing of it is
 ## drawn (hidden, or out of view past its shadow's range); also sets its shadow, draw range and LOD bias.
+## [member watchers] count as cameras too.
 static func step_for_distance(figure: Node3D, mesh: MeshInstance3D) -> int:
 	last_distance = 0.0
 	last_seen = true
@@ -109,6 +115,16 @@ static func step_for_distance(figure: Node3D, mesh: MeshInstance3D) -> int:
 	var at := placed.origin
 	var eye := camera.global_transform
 	var d := eye.origin.distance_to(at)
+	var tall: float = figure.get(&"height") if figure is Tuning else 1.8
+	var centre := at + placed.basis.y.normalized() * tall * 0.5
+	var shown := figure.is_visible_in_tree()
+	var seen := shown and _in_cone(camera, eye, centre, tall)
+	for other: Variant in watchers:
+		if not is_instance_valid(other) or not (other as Camera3D).is_inside_tree() or other == camera:
+			continue
+		var other_eye := (other as Camera3D).global_transform
+		d = minf(d, other_eye.origin.distance_to(at))
+		seen = seen or (shown and _in_cone(other as Camera3D, other_eye, centre, tall))
 	var shadow_range := Tuning.shadow_range
 	var shadowed := shadow_range <= 0.0 or d <= shadow_range
 	if mesh != null:
@@ -121,10 +137,8 @@ static func step_for_distance(figure: Node3D, mesh: MeshInstance3D) -> int:
 		if mesh.lod_bias != Tuning.lod_bias:
 			mesh.lod_bias = Tuning.lod_bias
 	var step := 1 if d <= Tuning.ANIM_NEAR else (2 if d <= Tuning.ANIM_FAR else 4)
-	var tall: float = figure.get(&"height") if figure is Tuning else 1.8
 	last_distance = d
-	var shown := figure.is_visible_in_tree()
-	last_seen = shown and _in_cone(camera, eye, at + placed.basis.y.normalized() * tall * 0.5, tall)
+	last_seen = seen
 	if not last_seen:
 		step = Tuning.UNSEEN_STEP if not shown or not shadowed else step * Tuning.OFFSCREEN_STEP
 	return step

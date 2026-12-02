@@ -150,7 +150,8 @@ var finger_rate: float = 14.0
 ## Move the shoulder joint out toward a hand target the lean left out of the arm's reach (a long forend), so the hand
 ## lands on it instead of short; false leaves the hand short (the old slide toward the firing hand still applies).
 var extend_reach: bool = true
-## The most [member extend_reach] moves a shoulder, in the figure's own metres; 0 is no limit.
+## The most [member extend_reach] moves a shoulder, in the figure's own metres, for the kit's arm; 0 is no limit. A shorter
+## arm (a registered body's) gets it scaled up by the kit's upper arm over its own: the grips sit where the kit's hands reach.
 var reach_extend_max: float = 0.3
 ## Metres between the hand and its target after the last solve (firing hand, support hand); 0 when that hand is unused.
 var hand_gap_right: float = 0.0
@@ -256,9 +257,24 @@ var _was_holding := false
 var _hands: Array[GSViewHand] = []
 ## Upper-arm bones [method _extend] moved this tick, put back to their rest the next.
 var _extended: Array[int] = []
+## The kit's upper arm over this figure's, at least 1: what [member reach_extend_max] is scaled by.
+var _extend_scale: float = 1.0
 ## How far each shoulder was moved out last tick (firing, support), figure metres.
 var reach_extended_right: float = 0.0
 var reach_extended_left: float = 0.0
 ## The figure's mesh with both arms and with the support arm dropped ([constant LEFT_ARM_BONES]).
 var _two_arm_mesh: Mesh = null
 var _one_arm_mesh: Mesh = null
+
+
+## The most a shoulder moves out now: [member reach_extend_max] scaled for this figure's arm (0: no limit).
+func extend_limit() -> float:
+	return reach_extend_max * _extend_scale
+
+
+## The kit's upper arm (gs_view_arms_cap.gd's KIT_UPPER_ARM) over [param bones]' own at rest, at least 1.
+static func _arm_scale(skeleton: Skeleton3D, bones: Array[int]) -> float:
+	if bones.size() < 2 or bones[0] < 0 or bones[1] < 0:
+		return 1.0
+	var upper := skeleton.get_bone_rest(bones[1]).origin.length()
+	return maxf(1.0, preload("gs_view_arms_cap.gd").KIT_UPPER_ARM / upper) if upper > 0.05 else 1.0
