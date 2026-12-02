@@ -58,6 +58,7 @@ func run() -> void:
 	f.carry.switching = true
 	_frames(f, 0.0, 30)
 	suite._check(f.carry.swap > 0.99 and not f.carry.support_grip.is_finite(), "changing weapon lowers it, the other hand off it")
+	_free_hand(f)
 	f.carry.switching = false
 
 	f.carry.set_class(&"sniper")
@@ -101,6 +102,16 @@ func _gun(f: GSHumanoidFigure) -> Transform3D:
 	var sk := f.skeleton()
 	var hand := sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE))
 	return f._to_figure() * hand * f.carry._hand_frame
+
+
+## Changing weapon, the other hand hangs at the thigh ([method GSHumanoidCarryPose.free_hand]), not in the gun clip's pose.
+func _free_hand(f: GSHumanoidFigure) -> void:
+	var sk := f.skeleton()
+	var wrist := f._to_figure() * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
+	var chest := f._to_figure() * sk.get_bone_global_pose(sk.find_bone("Torso")).origin
+	var hang := wrist - chest
+	suite._check(hang.y < -0.3 and hang.x < -0.08 and hang.x > -0.35 and absf(hang.z) < 0.15,
+		"and the free hand hangs beside the thigh, not out from the body (%s from the chest)" % hang)
 
 
 func _aim_release(f: GSHumanoidFigure) -> void:

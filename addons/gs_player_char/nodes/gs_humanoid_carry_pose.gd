@@ -33,6 +33,10 @@ const RELOAD_PATH := 1.1
 const BELT := Vector3(-0.12, -0.26, -0.06)
 const WELL := Vector3(0.0, -0.10, -0.08)
 
+## Where the other hand hangs while a two-handed gun is changed or slung: beside the left thigh, from the chest,
+## metres on a 1.8 m figure. Left in the gun clip's pose it stood out from the body with the hand flat.
+const HANG := Vector3(-0.2, -0.44, 0.02)
+
 ## The clip whose closed hands a gun is gripped with: the kit's gun clips hold the gun hand half open and the other
 ## hand flat, which drawn round a stock and a foregrip read as a fanned claw. A body without it keeps the clip's hands.
 const GRIP_CLIP := &"ual_idle"
@@ -344,6 +348,23 @@ func _support(hand_global: Transform3D, to_figure: Transform3D, chest: Vector3, 
 	elif t < 1.0:
 		path = well.lerp(fore, smoothstep(0.85, 1.0, t))
 	return fore.lerp(path, reload)
+
+
+## How far the other hand hangs free ([constant HANG]): a two-handed gun let go of for a change, eased in over the
+## second half of the swap so it leaves the foregrip at the point the grip ends. 0 while it holds the gun.
+func free_weight() -> float:
+	if style == null or not style.two_handed or not explicit:
+		return 0.0
+	return weight * smoothstep(0.5, 1.0, swap)
+
+
+## Where the free hand hangs, in skeleton space, from the chest as the clip has posed it; INF for a body not
+## measured. Reads the pose, so call it after the clip and before the carry.
+func free_hand(skeleton: Skeleton3D, to_figure: Transform3D, size: float) -> Vector3:
+	if _chest < 0 or skeleton.get_instance_id() != _skeleton_id:
+		return Vector3.INF
+	var chest := to_figure * GSHumanoidIk.chain_pose(skeleton, _chest_chain)
+	return to_figure.affine_inverse() * (chest.origin + HANG * size)
 
 
 ## The chest and shoulder bones, and the hand's and chest's frames at the held-gun pose, once per body. A body

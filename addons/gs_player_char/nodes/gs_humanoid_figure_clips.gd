@@ -240,9 +240,13 @@ func set_support_grip(point: Vector3) -> void:
 ## the overlays and the aim so it lands on the gun wherever they put it. Only on bones the clip keys (a bone no
 ## track writes keeps last frame's pose, and the turn would add up).
 func _apply_support() -> void:
-	if _skeleton == null or _support_weight <= 0.0 or downed:
+	if _skeleton == null or downed:
 		return
-	var target := _support_target()
+	var weight := _support_weight
+	var target := _support_target() if weight > 0.0 else Vector3.INF
+	if not target.is_finite() and not support_point.is_finite():
+		weight = carry.free_weight()
+		target = carry.free_hand(_skeleton, _to_figure(), height / 1.8) if weight > 0.0 else Vector3.INF
 	if not target.is_finite():
 		return
 	var bones := _support_bones_for(clip)
@@ -251,10 +255,10 @@ func _apply_support() -> void:
 	var chain := _support_chain(bones)
 	if _pose_n != null:
 		_pose_n.call(&"support", _skeleton, PackedInt32Array(bones), chain, target,
-			_to_figure().basis.inverse() * SUPPORT_POLE, _support_weight)
+			_to_figure().basis.inverse() * SUPPORT_POLE, weight)
 		return
 	GSHumanoidIk.two_bone_under(_skeleton, bones, GSHumanoidIk.chain_pose(_skeleton, chain), target,
-		_to_figure().basis.inverse() * SUPPORT_POLE, _support_weight)
+		_to_figure().basis.inverse() * SUPPORT_POLE, weight)
 
 
 ## Where the support hand goes in skeleton space: the held weapon's foregrip, else the carry's.
@@ -288,16 +292,24 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 	var bones: Array[int] = []
 	var from_carry := 0.0
 	var target := Vector3.INF
-	if seen and far <= SUPPORT_RANGE and _support_weight > 0.0 and not downed:
-		target = _support_target()
-		from_carry = 1.0 if not held.is_empty() and not support_point.is_finite() else 0.0
-		if from_carry > 0.0 or target.is_finite():
+	var weight := _support_weight
+	if seen and far <= SUPPORT_RANGE and not downed:
+		# The carry's frame ends in whether the other hand holds the gun; when it lets go, the hand hangs free.
+		var held_frame: PackedFloat64Array = held[2] if not held.is_empty() else PackedFloat64Array()
+		var free := not held_frame.is_empty() and not support_point.is_finite() and held_frame[held_frame.size() - 1] == 0.0
+		if free:
+			weight = carry.free_weight()
+			target = carry.free_hand(_skeleton, to, height / 1.8) if weight > 0.0 else Vector3.INF
+		elif weight > 0.0:
+			target = _support_target()
+			from_carry = 1.0 if not held.is_empty() and not support_point.is_finite() else 0.0
+		if weight > 0.0 and (from_carry > 0.0 or target.is_finite()):
 			bones = _support_bones_for(clip)
 	var none := PackedInt32Array()
 	var pole := to.basis.inverse() * SUPPORT_POLE
 	var aim_plan: Variant = plan if plan != null else PackedFloat64Array()
 	var values := PackedFloat64Array([aim_pitch, -SPRINT_DROP * sprint_blend, legs.twist, up.x, up.y, up.z, target.x, target.y,
-		target.z, pole.x, pole.y, pole.z, _support_weight, from_carry])
+		target.z, pole.x, pole.y, pole.z, weight, from_carry])
 	_st_held = not held.is_empty()
 	var arm: Variant = held[0] if _st_held else none
 	var keyed: Variant = held[1] if _st_held else PackedByteArray()
