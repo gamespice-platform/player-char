@@ -99,13 +99,16 @@ func set_downed(on: bool) -> void:
 
 
 ## Poses the arms on [param grip]'s weapon (null puts the mode away). While downed the crawl still wins; with no grip the arms are as before.
+## The same grip again changes nothing and costs nothing: a host hands it over every frame (GSHeldViewArms.present), and
+## re-applying the mode each time looked the figure's clip up by a recursive find_child and re-keyed both arms' bones.
 func set_held(grip: GSViewGrip) -> void:
-	if grip != _grip:
-		# A new weapon is a cut: the old gun's elbow side must not slew across 25 degrees a frame to the new one's (a 0.1 m a frame sweep).
-		_last_pole_right = Vector3.ZERO
-		_last_pole_left = Vector3.ZERO
-		_pole_speed_right = 0.0
-		_pole_speed_left = 0.0
+	if grip == _grip:
+		return
+	# A new weapon is a cut: the old gun's elbow side must not slew across 25 degrees a frame to the new one's (a 0.1 m a frame sweep).
+	_last_pole_right = Vector3.ZERO
+	_last_pole_left = Vector3.ZERO
+	_pole_speed_right = 0.0
+	_pole_speed_left = 0.0
 	_grip = grip
 	_apply_mode()
 

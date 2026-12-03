@@ -88,10 +88,9 @@ addons/gs_player_char/nodes/gs_humanoid_blend.gd::<members>::untyped_array	2
 addons/gs_player_char/nodes/gs_humanoid_blend.gd::begin::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_carry.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::<members>::untyped_array	2
-addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::_arm_bones::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::apply::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::describe::untyped_array	1
-addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::native_args::alloc	7
+addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::native_args::alloc	5
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::native_args::dynamic_call	2
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::native_args::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_apply_overlays::alloc	1
@@ -119,10 +118,9 @@ addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_aim::dynamic_cal
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_crawl_feet::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_crawl_feet::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_support::dynamic_call	1
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_upper::alloc	4
+addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_upper::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_upper::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_upper::untyped_array	1
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_carry_args::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_carry_args::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_for::alloc	21
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_for::dynamic_call	5

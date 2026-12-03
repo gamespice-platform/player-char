@@ -6,6 +6,8 @@ extends Node3D
 ## --ab 2 alternates the stride tables read natively and in script ([member GSHumanoidNativeClips.strides]). --strides 0|1 sets it (default 1; the digest must not change).
 ## --parts 1|2|3 profiles: 1 times the figure's animate steps, 2 their sub-steps and the arms' own steps, 3 runs the timed rounds through a staged copy of tick
 ## (`VIEW_ARMS_STAGES`, `VIEW_ARMS_UPPER`). --await 0 skips the frame wait, which keeps the per-frame caches warm and so reads low; profile with the default 1.
+## --held_each 1 hands the grip over with set_held before every tick, as GSHeldViewArms.present does in a game (timed; the digest must not change).
+## --ab 3 alternates rounds between that hand-over and re-applying the mode each tick (what set_held cost before it skipped the same grip) and prints both (`VIEW_ARMS_AB_HELD`).
 
 const DT := 1.0 / 60.0
 
@@ -25,7 +27,9 @@ func _ready() -> void:
 	var weapon := Node3D.new()
 	add_child(weapon)
 	arms.build(GSHumanoidLook.stock(3), 1.8)
-	arms.set_held(GSViewGrip.two_hand(weapon, Vector3(0.0, -0.08, 0.1), Vector3(-0.03, -0.07, -0.1)))
+	var grip := GSViewGrip.two_hand(weapon, Vector3(0.0, -0.08, 0.1), Vector3(-0.03, -0.07, -0.1))
+	arms.set_held(grip)
+	var held_each := _arg("held_each", 0) == 1
 	# --at_eye 0 steps the figure through the camera distance test as any other figure: the digest must not change.
 	(arms.arms() as GSHumanoidFigure).at_eye = _arg("at_eye", 1) == 1
 	var skeleton := (arms.arms() as GSHumanoidFigure).skeleton()
@@ -38,6 +42,7 @@ func _ready() -> void:
 	var digest := 0
 	var ab := _arg("ab", 0) == 1
 	var ab_strides := _arg("ab", 0) == 2
+	var ab_held := _arg("ab", 0) == 3
 	var both: Array[Array] = [[], []]
 	var reacher: Object = null
 	var staged := _arg("parts", 0) == 3
@@ -53,6 +58,10 @@ func _ready() -> void:
 		for f in frames:
 			weapon.position = Vector3(0.08 + 0.02 * sin(f * 0.05), -0.2 + 0.01 * cos(f * 0.07), -0.4)
 			var t0 := Time.get_ticks_usec()
+			if ab_held and r % 2 == 0:
+				arms._apply_mode()
+			elif held_each or ab_held:
+				arms.set_held(grip)
 			if staged:
 				_staged_tick(arms, 3.0 if f % 200 < 100 else 0.0, stage_us)
 			else:
@@ -64,11 +73,15 @@ func _ready() -> void:
 			if _arg("await", 1) == 1:
 				await get_tree().process_frame
 		times.append(float(spent) / frames)
-		if (ab or ab_strides) and r >= 1:
+		if (ab or ab_strides or ab_held) and r >= 1:
 			both[r % 2].append(float(spent) / frames)
-			print("VIEW_ARMS_ROUND %d %s %.1f" % [r, "native" if r % 2 == 1 else "script", float(spent) / frames])
+			print("VIEW_ARMS_ROUND %d %s %.1f" % [r, ("once" if ab_held else "native") if r % 2 == 1 else ("reapply" if ab_held else "script"), float(spent) / frames])
 	times.sort()
-	if ab or ab_strides:
+	if ab_held:
+		for list in both:
+			list.sort()
+		print("VIEW_ARMS_AB_HELD once=%.1f reapply=%.1f" % [both[1][both[1].size() / 2], both[0][both[0].size() / 2]])
+	elif ab or ab_strides:
 		for list in both:
 			list.sort()
 		print("VIEW_ARMS_AB%s native=%.1f script=%.1f" % ["_STRIDES" if ab_strides else "", both[1][both[1].size() / 2], both[0][both[0].size() / 2]])

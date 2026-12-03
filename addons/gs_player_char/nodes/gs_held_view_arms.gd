@@ -91,5 +91,6 @@ func _on_hands_reached(anchor: Node3D, grip: Vector3, fore: Vector3, pose: Strin
 
 
 func _view_arms_off() -> void:
-	if view_model != null and is_instance_valid(view_model) and &"show_arms" in view_model:
+	# Read before write: present calls this every frame, and the view model's setter runs on every write.
+	if view_model != null and is_instance_valid(view_model) and &"show_arms" in view_model and view_model.get(&"show_arms") != false:
 		view_model.set(&"show_arms", false)
