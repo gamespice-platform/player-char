@@ -67,12 +67,44 @@ func run() -> void:
 		await suite.get_tree().process_frame
 	suite._check(f.clip == GSHumanoidClips.RUN or f.clip == GSHumanoidClips.WALK, "it plays the family clips (%s)" % f.clip)
 	suite._check(not skeleton.get_bone_pose_rotation(hand).is_equal_approx(before), "and its bones move")
+	_check_stand(skeleton)
 	f.queue_free()
 
 	suite._check(GSHumanoidAssets.register_body(ID, "") and not GSHumanoidLook.is_body(ID)
 		and GSHumanoidLook.make(ID, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE).body == GSHumanoidLook.BODIES[0],
 		"forgotten again, a look of it draws the first body")
 	DirAccess.remove_absolute(PATH)
+
+
+# A registered body's clips stand up (GSHumanoidAssets.registered_stand): the idle's knee straighter
+# and the hips higher, with both ankles where the kit's clip put them; an amount of 0 changes nothing.
+func _check_stand(skeleton: Skeleton3D) -> void:
+	var base := GSHumanoidAssets.library_for(&"matt", null)
+	var rests := GSHumanoidClips.rests_of(skeleton)
+	var plain := _leg(GSHumanoidClips.retarget(base, rests, skeleton, 0.0), skeleton)
+	var stood := _leg(GSHumanoidClips.retarget(base, rests, skeleton, 1.0), skeleton)
+	var ankles_kept: bool = (plain[2] as Vector3).distance_to(stood[2]) < 0.01 and (plain[3] as Vector3).distance_to(stood[3]) < 0.01
+	suite._check(stood[0] > plain[0] + 15.0 and stood[1] > plain[1] + 0.02 and ankles_kept,
+		"a registered body's idle stands up: knee %.0f to %.0f deg, hips +%.2f m, ankles kept" % [plain[0], stood[0], stood[1] - plain[1]])
+	var same := _leg(GSHumanoidClips.retarget(base, rests, skeleton, 0.0), skeleton)
+	suite._check(same == plain and GSHumanoidAssets._stand_of(&"matt") == 0.0, "a stand of 0, and every stock body, keeps the kit's stance")
+
+
+# The idle's first key: left knee angle in degrees, body height, and both drawn ankles.
+func _leg(library: AnimationLibrary, skeleton: Skeleton3D) -> Array:
+	var g := GSHumanoidPoseMath._globals(GSHumanoidPoseMath._locals(library.get_animation(GSHumanoidClips.IDLE), 0.0, skeleton), skeleton)
+	var out: Array = []
+	for side in [".L", ".R"]:
+		var thigh := skeleton.find_bone("UpperLeg" + side)
+		var knee := skeleton.find_bone("LowerLeg" + side)
+		var anchor := skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(skeleton.find_bone("Foot" + side)).origin
+		var k: Vector3 = (g[knee] as Transform3D).origin
+		var ankle: Vector3 = (g[knee] as Transform3D) * anchor
+		if out.is_empty():
+			out.append(rad_to_deg(((g[thigh] as Transform3D).origin - k).angle_to(ankle - k)))
+			out.append((g[skeleton.find_bone("Body")] as Transform3D).origin.y)
+		out.append(ankle)
+	return out
 
 
 # Matt's body with its mesh renamed LOD0 and two copies beside it, as a game's prepared avatar is laid out.

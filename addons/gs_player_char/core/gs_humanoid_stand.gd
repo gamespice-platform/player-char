@@ -1,0 +1,106 @@
+class_name GSHumanoidStand
+extends GSHumanoidPoseMath
+
+## Stands a registered body's clips up when they are built ([method GSHumanoidClips.retarget]): the kit's people stand on
+## deeply bent knees, which a body with real proportions draws as a squat. Runs once per body, on the clip build, never per frame.
+
+## The clips [method stand] straightens: the ones on both feet, not crouched, sat, lying, falling or climbing.
+const STANDING: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_GUN, GSHumanoidClips.WALK,
+	GSHumanoidClips.WALK_GUN, GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SLASH, GSHumanoidClips.STAB, GSHumanoidClips.PUNCH,
+	GSHumanoidClips.HIT, GSHumanoidClips.WAVE, GSHumanoidClips.YES, GSHumanoidClips.NO, GSHumanoidClips.SPRINT,
+	&"ual_idle", &"ual_walk", &"ual_jog"]
+## How much of a leg's length a stood-up leg may reach across, so the knee keeps a little bend and never snaps straight.
+const STAND_REACH := 0.97
+
+
+## [param library]'s [constant STANDING] clips (in place) with the hips raised [param amount] of the way from each key's height back to the rest's, and the legs
+## solved again so every ankle stays where it was. The kit's people stand on bent knees, which a cartoon body carries but a body with real proportions draws as a squat.
+static func stand(library: AnimationLibrary, skeleton: Skeleton3D, amount: float) -> void:
+	var body := skeleton.find_bone("Body") if skeleton != null else -1
+	if library == null or body < 0 or amount <= 0.0:
+		return
+	var legs: Array = []
+	for side in [".L", ".R"]:
+		var thigh := skeleton.find_bone("UpperLeg" + side)
+		var knee := skeleton.find_bone("LowerLeg" + side)
+		var foot := skeleton.find_bone("Foot" + side)
+		if thigh >= 0 and knee >= 0 and foot >= 0:
+			# The drawn ankle is the shin's end: the foot bones hang off the root.
+			legs.append([thigh, knee, skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(foot).origin])
+	if legs.is_empty():
+		return
+	var rest_y := skeleton.get_bone_global_rest(body).origin.y
+	for clip in STANDING:
+		if library.has_animation(clip):
+			_stand_clip(library.get_animation(clip), skeleton, body, legs, rest_y, amount)
+
+
+static func _stand_clip(animation: Animation, skeleton: Skeleton3D, body: int, legs: Array, rest_y: float, amount: float) -> void:
+	var prefix := _skeleton_prefix(animation)
+	var written: Array = [[body, Animation.TYPE_POSITION_3D]]
+	for leg: Array in legs:
+		written.append([leg[0], Animation.TYPE_ROTATION_3D])
+		written.append([leg[1], Animation.TYPE_ROTATION_3D])
+	var at := {}
+	for w: Array in written:
+		var t := animation.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])]), w[1])
+		for k in (animation.track_get_key_count(t) if t >= 0 else 0):
+			at[animation.track_get_key_time(t, k)] = true
+	if at.is_empty():
+		return
+	var times: Array = at.keys()
+	times.sort()
+	var poses: Array = []
+	for time: float in times:
+		poses.append(_stood(_globals(_locals(animation, time, skeleton), skeleton), skeleton, body, legs, rest_y, amount))
+	for w: Array in written:
+		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])])
+		var t := animation.find_track(path, w[1])
+		if t < 0:
+			t = animation.add_track(w[1])
+			animation.track_set_path(t, path)
+		for k in range(animation.track_get_key_count(t) - 1, -1, -1):
+			animation.track_remove_key(t, k)
+		for i in times.size():
+			var local: Transform3D = poses[i][w[0]]
+			var value: Variant = local.origin if w[1] == Animation.TYPE_POSITION_3D else local.basis.get_rotation_quaternion().normalized()
+			var _k := animation.track_insert_key(t, times[i], value)
+
+
+## The local pose of [param g] (skeleton space, changed) stood up as [method stand] does: the hips raised, but no higher than lets each leg reach
+## its ankle at [constant STAND_REACH] of its length, and each leg bent again in the plane its knee was in.
+static func _stood(g: Array, skeleton: Skeleton3D, body: int, legs: Array, rest_y: float, amount: float) -> Array:
+	var rise := (rest_y - (g[body] as Transform3D).origin.y) * amount
+	var ankles: Array[Vector3] = []
+	for leg: Array in legs:
+		var knee: Transform3D = g[leg[1]]
+		var hip: Vector3 = (g[leg[0]] as Transform3D).origin
+		var ankle: Vector3 = knee * (leg[2] as Vector3)
+		ankles.append(ankle)
+		var to := ankle - hip
+		var reach := ((knee.origin - hip).length() + (ankle - knee.origin).length()) * STAND_REACH
+		# How far the hip can go straight up before this leg is stretched past its reach.
+		var room := to.y * to.y - to.length_squared() + reach * reach
+		rise = minf(rise, to.y + sqrt(room) if room >= 0.0 else 0.0)
+	if rise <= 0.0:
+		return _back_to_locals(g, skeleton)
+	_move_subtree(g, skeleton, body, Transform3D(Basis.IDENTITY, Vector3.UP * rise))
+	for i in legs.size():
+		var thigh: int = legs[i][0]
+		var knee: int = legs[i][1]
+		var hip: Vector3 = (g[thigh] as Transform3D).origin
+		var knee_was: Vector3 = (g[knee] as Transform3D).origin
+		var upper := (knee_was - hip).length()
+		var lower := ((g[knee] as Transform3D) * (legs[i][2] as Vector3) - knee_was).length()
+		var to := ankles[i] - hip
+		var along := to.normalized()
+		var reach := clampf(to.length(), 0.001, (upper + lower) * 0.999)
+		var pole := (knee_was - hip) - along * along.dot(knee_was - hip)
+		if pole.is_zero_approx():
+			pole = Vector3.BACK - along * along.dot(Vector3.BACK)
+		var cos_hip := clampf((upper * upper + reach * reach - lower * lower) / (2.0 * upper * reach), -1.0, 1.0)
+		var knee_at := hip + (along * cos_hip + pole.normalized() * sqrt(1.0 - cos_hip * cos_hip)) * upper
+		var _t := _turn_subtree(g, skeleton, thigh, knee_was - hip, knee_at - hip)
+		var bent: Transform3D = g[knee]
+		var _s := _turn_subtree(g, skeleton, knee, bent * (legs[i][2] as Vector3) - bent.origin, ankles[i] - bent.origin)
+	return _back_to_locals(g, skeleton)

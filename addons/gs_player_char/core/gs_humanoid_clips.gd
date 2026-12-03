@@ -153,8 +153,8 @@ static func library_from(clips: Variant) -> AnimationLibrary:
 
 ## [param library]'s clips, moved from a skeleton with rests [param from] onto [param to].
 ## Two bodies on one rig differ in rest pose, so a clip played as-is bends the other at the waist:
-## each key is taken off the old rest and put on the new (`to * from^-1 * key`).
-static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D) -> AnimationLibrary:
+## each key is taken off the old rest and put on the new (`to * from^-1 * key`). [param stand_up] above 0 then stands the clips up ([method GSHumanoidStand.stand]).
+static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D, stand_up := 0.0) -> AnimationLibrary:
 	if library == null or to == null:
 		return library
 
@@ -186,6 +186,7 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 
 		var _added := out.add_animation(clip, animation)
 
+	GSHumanoidStand.stand(out, to, stand_up)
 	return out
 
 

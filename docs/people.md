@@ -29,6 +29,7 @@ A game with its own character art (a team uniform, a licensed figure) prepares i
 
 - **One mesh instance, three meshes.** The GLB holds `LOD0`, `LOD1`, `LOD2`; the figure keeps one instance and swaps its mesh past `GSHumanoidAssets.lod_distances`, only when the level changes, so a ragdoll or a gib copies one body and your own view's stripped mesh is not put back.
 - **Its own texture, tinted by the top.** No swatches to swap, so the body draws with `TEAM_SHADER`: everything but warm skin turned toward the look's top colour at the same brightness, by `team_tint`. One material per body and top, so a side batches; the first-person arms use the same one.
+- **Stood up.** The kit's clips stand on deeply bent knees, which a cartoon body carries but a body with real proportions draws as a squat. A registered body's standing clips (`GSHumanoidStand.STANDING`: idle, walk, run, sprint, the gestures) are built with the hips raised toward the rest height by `GSHumanoidAssets.registered_stand` (1 by default, 0 = the kit's stance) and each leg solved again in its own knee plane, so the ankles stay where the clip put them and a knee keeps a little bend (`GSHumanoidStand.STAND_REACH`). Stock bodies keep the kit's stance.
 - **Refused loudly.** A stock id or a missing file is an error and returns false; an empty path forgets the body, and a look naming it then draws the first stock body.
 
 ## The site's avatar

@@ -90,6 +90,9 @@ void fragment() {
 static var team_tint := 0.35
 ## Camera distances (metres) past which a registered body draws its `LOD1` and then its `LOD2` mesh.
 static var lod_distances := PackedFloat32Array([22.0, 45.0])
+## How far a registered body's standing clips are stood up from the kit's bent knees ([method GSHumanoidClips.stand]): 0 keeps the kit's stance, 1 lifts the hips
+## back to the rest height as far as the legs reach. Read when a body's clips are built.
+static var registered_stand := 1.0
 
 static var _scenes: Dictionary = {}
 static var _team_shader: Shader = null
@@ -243,7 +246,7 @@ static func library_for(id: StringName, skeleton: Skeleton3D) -> AnimationLibrar
 	if id == CLIP_BODY or skeleton == null:
 		return _libraries[BASE]
 	if not _libraries.has(id):
-		_libraries[id] = GSHumanoidClips.retarget(_libraries[BASE], _libraries[&"rests"], skeleton)
+		_libraries[id] = GSHumanoidClips.retarget(_libraries[BASE], _libraries[&"rests"], skeleton, _stand_of(id))
 	return _libraries[id]
 
 
@@ -311,6 +314,11 @@ static func _settle() -> bool:
 	return running.is_empty()
 
 
+## How far [param id]'s clips are stood up: [member registered_stand] for a registered body, none for the kit's own people, who are drawn to its stance.
+static func _stand_of(id: StringName) -> float:
+	return registered_stand if GSHumanoidLook.registered.has(id) else 0.0
+
+
 ## What [method _build] needs of each of [param scenes] (body id to model), read on the main thread:
 ## a bare copy of its skeleton (names, parents, rests; no mesh, so nothing on a server) and, for the clip
 ## body, its clips.
@@ -329,7 +337,7 @@ static func _inputs(scenes: Dictionary) -> Dictionary:
 			for i in from.get_bone_count():
 				bones.set_bone_parent(i, from.get_bone_parent(i))
 				bones.set_bone_rest(i, from.get_bone_rest(i))
-		out[id] = [bones, GSHumanoidClips.clips_of(probe) if id == CLIP_BODY else null]
+		out[id] = [bones, GSHumanoidClips.clips_of(probe) if id == CLIP_BODY else null, _stand_of(id)]
 		if probe != null:
 			probe.free()
 	return out
@@ -351,7 +359,7 @@ static func _build(inputs: Dictionary, out: Dictionary, from: Dictionary) -> voi
 			out[&"sit_height"] = GSHumanoidClips.sit_height(library, skeleton)
 		elif skeleton != null:
 			var base: AnimationLibrary = out.get(BASE, from.get(BASE))
-			out[id] = GSHumanoidClips.retarget(base, out.get(&"rests", from.get(&"rests", {})), skeleton)
+			out[id] = GSHumanoidClips.retarget(base, out.get(&"rests", from.get(&"rests", {})), skeleton, inputs[id][2])
 		if skeleton != null:
 			skeleton.free()
 
