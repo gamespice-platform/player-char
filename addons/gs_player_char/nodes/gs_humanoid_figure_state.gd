@@ -392,7 +392,8 @@ var _st_seen := true
 var _st_far := 0.0
 var _st_up := Vector3.UP
 var _st_facing := Basis.IDENTITY
-var _st_wanted: Array = []
+## The clip and rate wanted this step ([method _clip_for]), written in place.
+var _st_wanted: Array = [&"", 1.0]
 var _st_held := false
 ## `GSSimFigurePose.upper`'s values, written in place each tick ([method _apply_upper]).
 var _upper_values := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])

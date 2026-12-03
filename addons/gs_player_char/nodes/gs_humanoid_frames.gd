@@ -87,6 +87,8 @@ static func crown_local(skeleton: Skeleton3D, to_figure: Transform3D, height: fl
 static var _cone_camera := 0
 static var _cone_frame := -1
 static var _cone := 0.0
+static var _cone_cos := 1.0
+static var _cone_sin := 0.0
 
 
 ## What the last [method step_for_distance] found: the figure's distance from the camera (0 with no camera) and
@@ -107,8 +109,9 @@ static func skips(frame: int, step: int, was_step: int, drawn: bool) -> bool:
 	return drawn and frame % step != 0 and step >= was_step
 
 
-## How many frames apart a figure's clip is advanced at its distance from the camera, doubled out of view
-## ([constant GSHumanoidFigure.OFFSCREEN_STEP]), and [constant GSHumanoidFigure.UNSEEN_STEP] when nothing of it is
+## How many frames apart a figure's clip is advanced at its distance from the camera ([member GSHumanoidFigure.anim_near_range],
+## [member GSHumanoidFigure.anim_far_range]), times [member GSHumanoidFigure.offscreen_step] out of view, and
+## [member GSHumanoidFigure.unseen_step] when nothing of it is
 ## drawn (hidden, or out of view past its shadow's range); also sets its shadow, draw range and LOD bias.
 ## [member watchers] count as cameras too.
 static func step_for_distance(figure: Node3D, mesh: MeshInstance3D) -> int:
@@ -143,11 +146,13 @@ static func step_for_distance(figure: Node3D, mesh: MeshInstance3D) -> int:
 			mesh.visibility_range_end = Tuning.draw_range
 		if mesh.lod_bias != Tuning.lod_bias:
 			mesh.lod_bias = Tuning.lod_bias
-	var step := 1 if d <= Tuning.ANIM_NEAR else (2 if d <= Tuning.ANIM_FAR else 4)
+	var near := Tuning.anim_near_range
+	var far := Tuning.anim_far_range
+	var step := 1 if near <= 0.0 or d <= near else (2 if far <= 0.0 or d <= far else 4)
 	last_distance = d
 	last_seen = seen
 	if not last_seen:
-		step = Tuning.UNSEEN_STEP if not shown or not shadowed else step * Tuning.OFFSCREEN_STEP
+		step = Tuning.unseen_step if not shown or not shadowed else step * Tuning.offscreen_step
 	return step
 
 
@@ -166,7 +171,11 @@ static func _in_cone(camera: Camera3D, eye: Transform3D, center: Vector3, radius
 	if dist <= radius:
 		return true
 	var cosine := to.dot(-eye.basis.z.normalized()) / dist
-	return acos(clampf(cosine, -1.0, 1.0)) <= _half_cone(camera) + asin(radius / dist)
+	# acos(cosine) <= cone + asin(r / d), compared as cosines (both angles under a right angle, so the sum is under pi):
+	# cos(cone + asin(x)) = cos(cone) sqrt(1 - x^2) - sin(cone) x, with no acos or asin per figure.
+	_half_cone(camera)
+	var x := radius / dist
+	return cosine >= _cone_cos * sqrt(1.0 - x * x) - _cone_sin * x
 
 
 ## The view cone's half angle round its diagonal: from the field of view and the viewport's aspect, worked out once
@@ -181,6 +190,8 @@ static func _half_cone(camera: Camera3D) -> float:
 	var t := tan(deg_to_rad(camera.fov) * 0.5)
 	var diagonal := t * sqrt(1.0 + aspect * aspect) if camera.keep_aspect == Camera3D.KEEP_HEIGHT else t * sqrt(1.0 + 1.0 / (aspect * aspect))
 	_cone = atan(diagonal)
+	_cone_cos = cos(_cone)
+	_cone_sin = sin(_cone)
 	_cone_camera = id
 	_cone_frame = frame
 	return _cone

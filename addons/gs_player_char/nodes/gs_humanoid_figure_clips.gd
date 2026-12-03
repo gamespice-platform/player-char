@@ -9,62 +9,70 @@ static var _no_bytes := PackedByteArray()
 static var _no_floats := PackedFloat64Array()
 static var _no_table := PackedFloat32Array()
 
+## The clip and rate [param p_state] plays at [param speed]: [member _st_wanted], written in place (read it before the next call).
 func _clip_for(p_state: StringName, speed: float) -> Array:
 	var gun := hold == Hold.GUN
 	if downed and propped:
 		var named := StringName(downed_clips.get(&"propped", &""))
 		if named == &"":
 			named = GSHumanoidClips.IDLE_GUN if gun else GSHumanoidClips.IDLE
-		return [named, 1.0]
+		return _want(named, 1.0)
 	if downed:
-		return [StringName(downed_clips.get(&"crawl", GSHumanoidClips.CRAWL)), clampf(speed / CRAWL_NATURAL, 0.0, 3.4)]
+		return _want(StringName(downed_clips.get(&"crawl", GSHumanoidClips.CRAWL)), clampf(speed / CRAWL_NATURAL, 0.0, 3.4))
 	if _action_full != &"":
-		return [_action_full, 1.0]
+		return _want(_action_full, 1.0)
 	# A rider is carried: whatever speed the seat moves at, the legs stay sat.
 	if seated and p_state != GSPlayerAnimState.DEAD:
 		if driving and _anim != null and _anim.has_animation(GSHumanoidClips.DRIVE):
-			return [GSHumanoidClips.DRIVE, 1.0]
-		return [GSHumanoidClips.SIT, 1.0]
+			return _want(GSHumanoidClips.DRIVE, 1.0)
+		return _want(GSHumanoidClips.SIT, 1.0)
 	# Running along a wall: the legs run in the air (the body is rolled onto the wall by the game).
 	if bool(_motion.get("wall_running", false)) and p_state in [
 			GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL, GSPlayerAnimState.LAND]:
-		return [GSHumanoidClips.RUN_GUN if gun else GSHumanoidClips.RUN, clampf(speed / 5.0, 0.7, 1.5)]
+		return _want(GSHumanoidClips.RUN_GUN if gun else GSHumanoidClips.RUN, clampf(speed / 5.0, 0.7, 1.5))
 	# A slide on the ground: leant back, legs forward. The game's `sliding` key; in the air it is a fall.
 	if bool(_motion.get("sliding", false)) and p_state in [
 			GSPlayerAnimState.CROUCH_IDLE, GSPlayerAnimState.CROUCH_WALK, GSPlayerAnimState.RUN,
 			GSPlayerAnimState.WALK, GSPlayerAnimState.IDLE] and _anim != null and _anim.has_animation(GSHumanoidClips.SLIDE):
-		return [GSHumanoidClips.SLIDE, 1.0]
+		return _want(GSHumanoidClips.SLIDE, 1.0)
 	if zombie_gait and not gun and _anim != null:
 		var zombie := _zombie_clip_for(p_state, speed)
 		if not zombie.is_empty():
 			return zombie
 	match p_state:
 		GSPlayerAnimState.DEAD:
-			return [GSHumanoidClips.DEATH, 1.0]
+			return _want(GSHumanoidClips.DEATH, 1.0)
 		GSPlayerAnimState.SWIM:
-			return [GSHumanoidClips.SWIM, clampf(speed / 2.5, 0.45, 1.3)]
+			return _want(GSHumanoidClips.SWIM, clampf(speed / 2.5, 0.45, 1.3))
 		GSPlayerAnimState.JUMP:
-			return [GSHumanoidClips.JUMP, 1.0]
+			return _want(GSHumanoidClips.JUMP, 1.0)
 		GSPlayerAnimState.FALL:
-			return [GSHumanoidClips.FALL, 1.0]
+			return _want(GSHumanoidClips.FALL, 1.0)
 		GSPlayerAnimState.LAND:
-			return [GSHumanoidClips.LAND, 1.4]
+			return _want(GSHumanoidClips.LAND, 1.4)
 		GSPlayerAnimState.CROUCH_IDLE:
-			return [GSHumanoidClips.CROUCH, 1.0]
+			return _want(GSHumanoidClips.CROUCH, 1.0)
 		GSPlayerAnimState.CROUCH_WALK:
-			return [GSHumanoidClips.CROUCH_WALK, clampf(speed / 1.6, 0.5, 1.6)]
+			return _want(GSHumanoidClips.CROUCH_WALK, clampf(speed / 1.6, 0.5, 1.6))
 		GSPlayerAnimState.WALK:
 			# A game whose run threshold sits above its sprint speed would walk at a sprinter's pace.
 			if sprint_speed > 0.0 and speed >= sprint_speed and _sprint_clip_for(speed):
-				return [GSHumanoidClips.SPRINT, 1.0]
-			return [GSHumanoidClips.WALK_GUN if gun else GSHumanoidClips.WALK, clampf(speed / WALK_NATURAL, 0.6, 1.8)]
+				return _want(GSHumanoidClips.SPRINT, 1.0)
+			return _want(GSHumanoidClips.WALK_GUN if gun else GSHumanoidClips.WALK, clampf(speed / WALK_NATURAL, 0.6, 1.8))
 		GSPlayerAnimState.RUN:
 			if _sprint_clip_for(speed):
-				return [GSHumanoidClips.SPRINT, 1.0]
-			return [GSHumanoidClips.RUN_GUN if gun else GSHumanoidClips.RUN, clampf(speed / 5.0, 0.7, 1.5)]
+				return _want(GSHumanoidClips.SPRINT, 1.0)
+			return _want(GSHumanoidClips.RUN_GUN if gun else GSHumanoidClips.RUN, clampf(speed / 5.0, 0.7, 1.5))
 		GSPlayerAnimState.CLIMB:
-			return [GSHumanoidClips.CLIMB, clampf(absf(float(_motion.get("vertical", 0.0))) / 2.5, 0.0, 1.2)]
-	return [GSHumanoidClips.IDLE_GUN if gun else GSHumanoidClips.IDLE, 1.0]
+			return _want(GSHumanoidClips.CLIMB, clampf(absf(float(_motion.get("vertical", 0.0))) / 2.5, 0.0, 1.2))
+	return _want(GSHumanoidClips.IDLE_GUN if gun else GSHumanoidClips.IDLE, 1.0)
+
+
+## [member _st_wanted] set to [param named] at [param rate]: the clip choice builds no array per step.
+func _want(named: StringName, rate: float) -> Array:  # perf-lint: allow untyped_array [name, rate] pair, the shape _clip_for returns
+	_st_wanted[0] = named
+	_st_wanted[1] = rate
+	return _st_wanted
 
 
 ## The zombie gait's clip and rate for a ground state, or empty. The rates are the clips' own ground speeds (metres a second).
@@ -72,14 +80,14 @@ func _zombie_clip_for(p_state: StringName, speed: float) -> Array:
 	match p_state:
 		GSPlayerAnimState.IDLE:
 			if _anim.has_animation(GSHumanoidClips.ZOMBIE_IDLE):
-				return [GSHumanoidClips.ZOMBIE_IDLE, 1.0]
+				return _want(GSHumanoidClips.ZOMBIE_IDLE, 1.0)
 		GSPlayerAnimState.WALK:
 			if _anim.has_animation(GSHumanoidClips.ZOMBIE_WALK):
-				return [GSHumanoidClips.ZOMBIE_WALK, clampf(speed / ZOMBIE_WALK_NATURAL, 0.6, 1.8)]
+				return _want(GSHumanoidClips.ZOMBIE_WALK, clampf(speed / ZOMBIE_WALK_NATURAL, 0.6, 1.8))
 		GSPlayerAnimState.RUN:
 			if _anim.has_animation(GSHumanoidClips.SPRINT):
-				return [GSHumanoidClips.SPRINT, clampf(speed / ZOMBIE_SPRINT_NATURAL, 0.7, 1.5)]
-	return []
+				return _want(GSHumanoidClips.SPRINT, clampf(speed / ZOMBIE_SPRINT_NATURAL, 0.7, 1.5))
+	return _NO_ARGS
 
 
 ## Whether a runner at [param speed] plays the sprint clip: the game's `sprinting` key when it sends one, else the speed, with a gap so it does not flicker.

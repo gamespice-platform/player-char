@@ -151,6 +151,17 @@ func _check_far_skip() -> void:
 		if g._frame % g.anim_step == 0:
 			break
 	suite._check(not sk.get_bone_pose_rotation(root).is_equal_approx(root_was), "a turn that changes on a skipped frame is redrawn")
+	# The client's frame-step ranges are read live: no far band is every second frame, no near band every frame.
+	var mesh := g.mesh()
+	var by_default := GSHumanoidFrames.step_for_distance(g, mesh)
+	GSHumanoidFigure.anim_far_range = 0.0
+	var no_far := GSHumanoidFrames.step_for_distance(g, mesh)
+	GSHumanoidFigure.anim_near_range = 80.0
+	var near := GSHumanoidFrames.step_for_distance(g, mesh)
+	GSHumanoidFigure.anim_near_range = GSHumanoidFigure.ANIM_NEAR
+	GSHumanoidFigure.anim_far_range = GSHumanoidFigure.ANIM_FAR
+	suite._check(by_default == 4 and no_far == 2 and near == 1,
+		"frame-step ranges: at 60 m every 4th by default (%d), anim_far_range 0 every 2nd (%d), anim_near_range 80 every frame (%d)" % [by_default, no_far, near])
 	g.queue_free()
 	cam.queue_free()
 	await suite.get_tree().process_frame

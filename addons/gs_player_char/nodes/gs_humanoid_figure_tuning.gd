@@ -67,6 +67,27 @@ static var lift_range: float = 0.0:
 	set(value):
 		if _range_ok("lift_range", value):
 			lift_range = value
+## The animation LOD a client uses, defaulting to the constants above and read live (a game binds its cvars to them).
+## Within [member anim_near_range] of the camera a figure is posed every frame, then every second frame to
+## [member anim_far_range] and every fourth beyond (0: no limit, that band reaches every distance). Only the frame step:
+## the support hand, carry and finger ranges stay at [constant SUPPORT_RANGE] and [constant ANIM_FAR].
+static var anim_near_range: float = ANIM_NEAR:
+	set(value):
+		if _range_ok("anim_near_range", value):
+			anim_near_range = value
+static var anim_far_range: float = ANIM_FAR:
+	set(value):
+		if _range_ok("anim_far_range", value):
+			anim_far_range = value
+## The frame step's factor out of view ([constant OFFSCREEN_STEP]) and the step when nothing is drawn ([constant UNSEEN_STEP]); 1 or more.
+static var offscreen_step: int = OFFSCREEN_STEP:
+	set(value):
+		if _step_ok("offscreen_step", value):
+			offscreen_step = value
+static var unseen_step: int = UNSEEN_STEP:
+	set(value):
+		if _step_ok("unseen_step", value):
+			unseen_step = value
 ## The mesh's [member GeometryInstance3D.lod_bias]; under 1 its simpler levels come sooner. Must be above 0.
 static var lod_bias: float = LOD_BIAS:
 	set(value):
@@ -74,6 +95,13 @@ static var lod_bias: float = LOD_BIAS:
 			lod_bias = value
 		else:
 			push_error("GSHumanoidFigure.lod_bias must be a finite number above 0, got %s" % value)
+
+
+static func _step_ok(what: String, value: int) -> bool:
+	if value < 1:
+		push_error("GSHumanoidFigure.%s must be 1 or more frames, got %s" % [what, value])
+		return false
+	return true
 
 
 static func _range_ok(what: String, value: float) -> bool:
