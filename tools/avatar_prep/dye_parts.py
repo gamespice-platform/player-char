@@ -15,11 +15,12 @@ pixel rectangle of the atlas get the same. A GLB with no COLOR_0 gets one (white
 
 A body whose one atlas is mostly camo or skin dyes only one part (the SWAT's black vest) with `base` and `dye`, applied first:
 
-    "post_dye": {"base": 0.0, "dye": [{"rect": [0, 0, 512, 512], "max_luma": 0.22, "joints": ["Abdomen", "Torso"], "value": 1.0}], ...}
+    "post_dye": {"base": 0.0, "dye": [{"rect": [0, 0, 512, 512], "max_luma": 0.22, "joints": ["Abdomen", "Torso"], "value": 0.7, "erode": 1}], ...}
 
 `base`: every vertex's red starts at min(red, base). `dye`: a vertex gets red = max(red, value) when its UV lands in `rect` (atlas
 pixels), the atlas colour there is no brighter than `max_luma` (0..1, Rec. 601) and its strongest bone is one of `joints`; each key
-is optional. The atlas is the primitive's base colour texture, read from the GLB (JPEG or WebP). `joints` and `uv_rects` lower after.
+is optional. `erode` (rings, default 0) then clears the hits on a triangle with a missed vertex: a vertex colour blends across a
+triangle, so a dyed edge vertex smears the dye onto the cloth beside it. The atlas is the primitive's base colour texture, read from the GLB (JPEG or WebP). `joints` and `uv_rects` lower after.
 Run it on every file of a body (`<id>.glb` and `<id>.webp.glb`); `python3 tools/models.py pin` in fc-player-classes then re-hashes them.
 """
 import io
@@ -69,6 +70,14 @@ def atlas(j, binary, prim):
 	start = view.get("byteOffset", 0)
 	from PIL import Image
 	return np.asarray(Image.open(io.BytesIO(bytes(binary[start:start + view["byteLength"]]))).convert("RGB"), dtype="f4") / 255.0
+
+
+def erode(hit, tris):
+	"""Drop the hit vertices that share a triangle with a missed one, so a dye stops one ring inside its edge."""
+	edge = ~hit[tris].all(1)
+	out = hit.copy()
+	out[tris[edge].ravel()] = False
+	return out
 
 
 def main():

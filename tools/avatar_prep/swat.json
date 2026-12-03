@@ -1,5 +1,5 @@
 {"name": "swat", "height": 1.8, "small": 1500, "jpeg_quality": 85,
- "post_dye": {"base": 0.0, "dye": [{"rect": [0, 0, 512, 512], "max_luma": 0.22, "joints": ["Hips", "Abdomen", "Torso"], "value": 1.0}],
+ "post_dye": {"base": 0.0, "dye": [{"rect": [0, 0, 512, 512], "max_luma": 0.22, "joints": ["Abdomen", "Torso"], "value": 0.7, "erode": 1}],
    "joints": {"Foot.L": 0.15, "Foot.R": 0.15}, "atlas": [1024, 512],
    "uv_rects": [[715, 0, 860, 105, 0.0], [785, 95, 885, 250, 0.0], [855, 0, 1024, 255, 0.0]]},
  "drop_materials": ["KSVR", "Eyelashes.001"],
