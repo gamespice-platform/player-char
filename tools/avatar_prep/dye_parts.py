@@ -12,8 +12,17 @@ scalp of a face pick up pink and blue blotches. The config's `post_dye` key lowe
 
 `joints`: vertices whose strongest skin weight is that bone get red = min(red, value). `uv_rects`: vertices whose UV lands in the
 pixel rectangle of the atlas get the same. A GLB with no COLOR_0 gets one (white: dyed, skin test on). Green and blue are kept.
+
+A body whose one atlas is mostly camo or skin dyes only one part (the SWAT's black vest) with `base` and `dye`, applied first:
+
+    "post_dye": {"base": 0.0, "dye": [{"rect": [0, 0, 512, 512], "max_luma": 0.22, "joints": ["Abdomen", "Torso"], "value": 1.0}], ...}
+
+`base`: every vertex's red starts at min(red, base). `dye`: a vertex gets red = max(red, value) when its UV lands in `rect` (atlas
+pixels), the atlas colour there is no brighter than `max_luma` (0..1, Rec. 601) and its strongest bone is one of `joints`; each key
+is optional. The atlas is the primitive's base colour texture, read from the GLB (JPEG or WebP). `joints` and `uv_rects` lower after.
 Run it on every file of a body (`<id>.glb` and `<id>.webp.glb`); `python3 tools/models.py pin` in fc-player-classes then re-hashes them.
 """
+import io
 import json
 import struct
 import sys
@@ -49,6 +58,19 @@ def write(path, j, binary):
 	open(path, "wb").write(out)
 
 
+def atlas(j, binary, prim):
+	"""The primitive's base colour texture as an RGB float array (rows top down), or None."""
+	tex = j["materials"][prim["material"]].get("pbrMetallicRoughness", {}).get("baseColorTexture") if "material" in prim else None
+	if tex is None:
+		return None
+	texture = j["textures"][tex["index"]]
+	source = texture.get("source", texture.get("extensions", {}).get("EXT_texture_webp", {}).get("source"))
+	view = j["bufferViews"][j["images"][source]["bufferView"]]
+	start = view.get("byteOffset", 0)
+	from PIL import Image
+	return np.asarray(Image.open(io.BytesIO(bytes(binary[start:start + view["byteLength"]]))).convert("RGB"), dtype="f4") / 255.0
+
+
 def main():
 	cfg = json.load(open(sys.argv[1]))["post_dye"]
 	j, binary = read(sys.argv[2])
@@ -66,6 +88,23 @@ def main():
 			else:
 				colour = np.ones((len(joints), 3), dtype="f4")
 			red = colour[:, 0]
+			if "base" in cfg:
+				red = np.minimum(red, cfg["base"])
+			if cfg.get("dye"):
+				image = atlas(j, binary, prim)
+				h, w = image.shape[:2]
+				texel = image[np.clip((uv[:, 1] / height % 1.0) * h, 0, h - 1).astype(int), np.clip((uv[:, 0] / width % 1.0) * w, 0, w - 1).astype(int)]
+				luma = texel @ np.array([0.299, 0.587, 0.114], dtype="f4")
+				for rule in cfg["dye"]:
+					hit = np.ones(len(red), dtype=bool)
+					if "rect" in rule:
+						x0, y0, x1, y1 = rule["rect"]
+						hit &= (uv[:, 0] >= x0) & (uv[:, 0] <= x1) & (uv[:, 1] >= y0) & (uv[:, 1] <= y1)
+					if "max_luma" in rule:
+						hit &= luma <= rule["max_luma"]
+					if "joints" in rule:
+						hit &= np.isin(dominant, rule["joints"])
+					red = np.where(hit, np.maximum(red, rule.get("value", 1.0)), red)
 			for bone, value in cfg.get("joints", {}).items():
 				red = np.where(dominant == bone, np.minimum(red, value), red)
 			for x0, y0, x1, y1, value in cfg.get("uv_rects", []):
@@ -87,7 +126,7 @@ def main():
 				j["accessors"].append({"bufferView": len(j["bufferViews"]) - 1, "componentType": 5126, "count": len(colour), "type": "VEC3"})
 				at["COLOR_0"] = len(j["accessors"]) - 1
 	write(sys.argv[3], j, binary)
-	print("%s: %d vertex colours lowered" % (sys.argv[3], touched))
+	print("%s: %d vertex colours changed" % (sys.argv[3], touched))
 
 
 main()
