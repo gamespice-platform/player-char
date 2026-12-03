@@ -182,6 +182,15 @@ var hand_min_depth: float = 0.0:
 			push_error("GSPlayerViewArms.hand_min_depth must be 0 or more, got %s" % value)
 			return
 		hand_min_depth = value
+## The most times larger than a life-size hand at a bent arm's grip ([constant HAND_LIFE_DEPTH] out) a real hand may
+## look: its size over its distance from the eye. A game's grip that came to the eye filled the screen with one glove (FC, 2026-12-02);
+## over it the hand is drawn smaller and one error is logged. 0 is off; a negative or non-finite value is refused.
+var hand_max_life: float = 2.0:
+	set(value):
+		if value < 0.0 or not is_finite(value):
+			push_error("GSPlayerViewArms.hand_max_life must be 0 or more, got %s" % value)
+			return
+		hand_max_life = value
 ## How many times further off than the arms the held weapon is drawn: a game that draws its gun beyond life size and
 ## brings it to life size about the eye for the arms (a hands frame) sets it, and the arms' close-up material
 ## ([GSViewArmsMaterial]) writes their depth as if grown by it about the eye. The pixels stay put, but the depth test
@@ -276,6 +285,10 @@ var _fore := 1.0
 ## The lean drawn, eased toward the one the grip needs at [constant LEAN_RATE]; [member _delta] is this tick's step.
 var _leaned := Vector3.ZERO
 var _delta := 1.0 / 60.0
+## A hand is over [member hand_max_life] now: logged once on the way over, again only after it is back under.
+var _hand_too_big := false
+## How many life sizes the largest hand over [member hand_max_life] would have looked this frame (for the error).
+var _hand_life := 0.0
 var _was_holding := false
 ## The real hands, firing (right) then support (left); empty with [member real_hands] off or a factory's arms.
 var _hands: Array[GSViewHand] = []
@@ -312,3 +325,17 @@ static func _arm_scale(skeleton: Skeleton3D, bones: Array[int]) -> float:
 		return 1.0
 	var upper := skeleton.get_bone_rest(bones[1]).origin.length()
 	return maxf(1.0, preload("gs_view_arms_cap.gd").KIT_UPPER_ARM / upper) if upper > 0.05 else 1.0
+
+
+## A bent arm's grip distance from the eye (metres, life size): a hand there is the life size [member hand_max_life] counts in.
+const HAND_LIFE_DEPTH := 0.4
+
+
+## The largest world size a hand at [param at] may be drawn: [member hand_max_life] life-size hands at
+## [constant HAND_LIFE_DEPTH], shrunk with its distance from the eye (INF when off). Distance, not depth: a sprinting
+## fist swung low beside the eye is out of the view, not filling it.
+func _most_hand_size(at: Vector3) -> float:
+	if hand_max_life <= 0.0:
+		return INF
+	var off := maxf((global_transform.affine_inverse() * at).length(), 0.001)
+	return hand_max_life * off / HAND_LIFE_DEPTH * global_transform.basis.get_scale().y

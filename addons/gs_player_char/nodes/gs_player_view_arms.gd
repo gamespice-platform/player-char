@@ -679,10 +679,12 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 	var hands := _grip_hands(_grip)
 	var s := _hand_world_size()
 	var rate := 1.0 if finger_rate <= 0.0 else 1.0 - exp(-finger_rate * _delta)
+	var big := false
 	var forward := _grip.forward_world()
 	var up := _grip.up_world()
-	_seat(_hands[0], skeleton, _right[2], hands[0], forward, up, s, rate)
+	big = _seat(_hands[0], skeleton, _right[2], hands[0], forward, up, s, rate)
 	if not left_on:
+		_report_size(big)
 		return
 	var support: Dictionary = hands[1]
 	if support.is_empty():
@@ -691,13 +693,29 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 		forward = global_transform.basis * Vector3.FORWARD
 		up = global_transform.basis * Vector3.UP
 	# Reaching across to a bolt handle brings the hand near the eye; it shrinks so it stays a hand, not a paddle.
-	_seat(_hands[1], skeleton, _left[2], support, forward, up, s * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate)
+	big = _seat(_hands[1], skeleton, _left[2], support, forward, up, s * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate) or big
+	_report_size(big)
 
 
-func _seat(hand: GSViewHand, skeleton: Skeleton3D, wrist: int, pose: Dictionary, forward: Vector3, up: Vector3, s: float, rate: float) -> void:
+## Seats [param hand] on [param wrist]; true when it had to be drawn smaller to stay within [member hand_max_life].
+func _seat(hand: GSViewHand, skeleton: Skeleton3D, wrist: int, pose: Dictionary, forward: Vector3, up: Vector3, s: float, rate: float) -> bool:
 	var at := skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, wrist).origin
-	hand.global_transform = Transform3D(GSViewHandPoses.frame(pose, forward, up) * (s * _pose_size(pose)), at)
+	var size := s * _pose_size(pose)
+	var most := _most_hand_size(at)
+	var big := size > most
+	if big:
+		_hand_life = maxf(_hand_life, size / most * hand_max_life)
+	hand.global_transform = Transform3D(GSViewHandPoses.frame(pose, forward, up) * minf(size, most), at)
 	hand.pose(pose, rate)
+	return big
+
+
+## Logs once each time the hands go over [member hand_max_life].
+func _report_size(big: bool) -> void:
+	if big and not _hand_too_big:
+		GSLog.error("gs_player_char", "a first-person hand came too near the eye and was drawn smaller", {"life": snappedf(_hand_life, 0.01), "max_life": hand_max_life, "hand_scale": hand_scale, "held_scale": held_scale})
+	_hand_too_big = big
+	_hand_life = 0.0
 
 
 func _gap(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:

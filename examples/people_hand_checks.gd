@@ -49,6 +49,7 @@ func run() -> void:
 	arms.hand_min_depth = -1.0
 	suite._check(is_equal_approx(arms.hand_min_depth, 0.1), "a negative hand_min_depth is refused (kept %.2f)" % arms.hand_min_depth)
 	arms.hand_min_depth = 0.0
+	await _check_hand_max_life(arms, pulled, hands)
 	near.queue_free()
 
 	var worst := 0.0
@@ -83,6 +84,32 @@ func run() -> void:
 	suite._check(not hands[0].visible and not hands[1].visible, "putting the weapon away hides the hands")
 	arms.queue_free()
 	weapon.queue_free()
+
+
+## A grip at the eye: its hand is drawn no bigger than hand_max_life allows, with one error; off, drawn whole.
+func _check_hand_max_life(arms: GSPlayerViewArms, pulled: GSViewGrip, hands: Array) -> void:
+	var errors: Array[String] = []
+	var sink := func(record: Dictionary) -> void:
+		if int(record.get("level", -1)) == GSLog.Level.ERROR and str(record.get("channel", "")) == "gs_player_char":
+			errors.append(str(record.get("message", "")))
+	var to_arms := arms.global_transform.affine_inverse()
+	arms.hand_min_depth = 0.1
+	arms.hand_max_life = 0.0
+	await _settle(arms, 4)
+	var whole := (hands[0] as Node3D).global_transform.basis.get_scale().y
+	GSLog.add_sink(sink)
+	arms.hand_max_life = 1.0
+	await _settle(arms, 4)
+	GSLog.remove_sink(sink)
+	var hand := hands[0] as Node3D
+	var depth := (to_arms * hand.global_position).length()
+	var life := hand.global_transform.basis.get_scale().y * GSPlayerViewArms.HAND_LIFE_DEPTH / depth
+	suite._check(life < 1.01 and life * depth / GSPlayerViewArms.HAND_LIFE_DEPTH < whole and errors.size() == 1,
+		"hand_max_life draws a hand at the eye smaller (%.2f to %.2f of life size at %.3f m) and logs one error (%d)" % [whole * GSPlayerViewArms.HAND_LIFE_DEPTH / depth, life, depth, errors.size()])
+	arms.hand_max_life = -1.0
+	suite._check(is_equal_approx(arms.hand_max_life, 1.0), "a negative hand_max_life is refused (kept %.2f)" % arms.hand_max_life)
+	arms.hand_max_life = 2.0
+	arms.hand_min_depth = 0.0
 
 
 func _check_hand_mesh() -> void:
