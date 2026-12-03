@@ -10,7 +10,7 @@ Blender needs its bundled numpy for the glTF importer; run it as the work user (
 
 - Drops the hand-held weapon (SWAT: 24 KSVR meshes, 14k triangles) and the alpha-blended eyebrows/eyelashes (a second pass per person).
 - Renames bones to canonical Mixamo names (`mixamorig:Hips_63` becomes `Hips`) so `GSHumanoidActions.profile_bone_of` and one shared map cover every Mixamo-rigged avatar (`mixamo_bone_map.json`: canonical bone to UAL bone and FC kit bone, from `tools/ual_retarget.gd` MAP; it is the avatars-3 clip-mapping table, not a fork).
-- Scales both to 1.8 m, feet on y=0, hips on the origin axis (measured: bounds 0.0..1.80 m), Y-up as glTF has it. The source A-pose (military) and T-pose (SWAT) are kept; rough retarget of a T-pose source is the known gap in docs/people.md.
+- The prep script scales both to 1.8 m (feet on y=0, hips on the origin axis, Y-up as glTF has it), but the published fc-player-classes glbs measure about 1.21 m (SWAT) and 1.05 m (military) skinned. This does not matter at runtime: `GSHumanoidFigureBody._fit_to_height` rescales to the game stand height (re-measured 2026-12-03: drawn 1.37 m for both, skinned rest pose equals the bind pose, model scale 1.136 and 1.302). The source A-pose (military) and T-pose (SWAT) are kept; rough retarget of a T-pose source is the known gap in docs/people.md.
 - Trims the skeleton and moves the dropped bones' weights to the nearest kept parent. Source 66 / 65 bones; LOD0 46 / 45 (no ring finger, no finger tips, no toe/head ends); LOD1-2 22 / 21 (no fingers).
 - Decimates to the LOD budget, packs all materials into one 1024-wide atlas (military 1024x1024, SWAT 1024x512; 512 px per big material) and joins to one mesh with one material, so a team's 64 bodies share one material and one surface.
 
