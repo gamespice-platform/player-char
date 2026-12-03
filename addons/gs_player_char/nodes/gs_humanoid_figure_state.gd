@@ -209,7 +209,8 @@ var sprint_speed: float = 0.0
 const SPRINT_EXIT := 0.8
 
 ## Fastest a 1.8 m runner plays the run clip (scaled by height / 1.8 for other bodies); faster plays the grounded sprint clip, since the run clip's flight hovers.
-const RUN_CLIP_MAX_SPEED := 5.5
+## 0 lifts the cap. A game whose plain run is a little faster raises it, or its every run plays the sprint's deep lean.
+var run_clip_max_speed: float = 5.5
 var _sprint_clip: bool = false
 
 ## Ground speed above which the figure runs, and below which a runner walks again ([member GSPlayerAnimState.run_speed], [member GSPlayerAnimState.run_exit_speed]). A game whose walking pace is near the default 4.0 raises them so a walk does not play the hunched run clip.

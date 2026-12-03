@@ -62,6 +62,10 @@ const BREATH_TURN := 0.35
 var style: GSHumanoidCarry = null
 ## Whether a game chose the style: only then does the other hand take the foregrip on its own.
 var explicit := false
+## A game's own stance for a class, by [member GSHumanoidCarry.id] (&"rifle", &"smg", ...): [method set_class] with that
+## class (or a name read as it, "assault" as a rifle) draws this one instead of [method GSHumanoidCarry.for_class]'s.
+## Whoever names the class (the game, a weapon pack's world model) then gets the game's stance; shared, never written.
+var class_styles: Dictionary[StringName, GSHumanoidCarry] = {}
 
 ## How far the carry is drawn (0 to 1), and how far each stance is blended in.
 var weight := 0.0
@@ -125,7 +129,8 @@ var _native_stale := true
 func set_class(kind: Variant) -> void:
 	explicit = true
 	if kind is StringName or kind is String:
-		_set_style(GSHumanoidCarry.for_class(StringName(kind)))
+		var stock := GSHumanoidCarry.for_class(StringName(kind))
+		_set_style(class_styles.get(stock.id, stock) if stock != null else null)
 	else:
 		_set_style(kind as GSHumanoidCarry)
 
@@ -151,7 +156,7 @@ func fired() -> void:
 ## Eases the blends by [param delta]; [param active] says whether the carry is drawn at all. Every frame, LOD or not.
 func step(delta: float, active: bool) -> void:
 	if active and style == null and not explicit:
-		_set_style(GSHumanoidCarry.for_class(&"rifle"))
+		_set_style(class_styles.get(&"rifle", GSHumanoidCarry.for_class(&"rifle")))
 	if not _stepped:
 		# A figure that appears already holding a gun is not seen raising it: the first frame is the held pose, not the bind
 		# pose the carry then eases out of (the judge's frame-0 snap).

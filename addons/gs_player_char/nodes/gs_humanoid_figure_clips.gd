@@ -98,7 +98,8 @@ func _sprint_clip_for(speed: float) -> bool:
 	# The run clip hovers (both feet up) above its own pace, whoever says sprinting; the sprint clip stays grounded.
 	# That pace is a 1.8 m body's: a smaller one strides shorter, so the same ground speed is a faster run for it.
 	var body := height / 1.8
-	from = minf(from, RUN_CLIP_MAX_SPEED * body)
+	if run_clip_max_speed > 0.0:
+		from = minf(from, run_clip_max_speed * body)
 	var fast := speed >= from - (SPRINT_EXIT * body if _sprint_clip else 0.0)
 	_sprint_clip = (sprinting or fast) if _motion.has("sprinting") else fast
 	return _sprint_clip

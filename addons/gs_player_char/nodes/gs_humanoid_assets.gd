@@ -77,9 +77,12 @@ void fragment() {
 	float mask = COLOR.r * (1.0 - warm * COLOR.g);
 	ALBEDO = mix(c, dyed, amount * mask);
 	// Near-black gear (MOLLE gaps, slots) stays black in a luminance dye, so a vest read as black and white stripes with
-	// no side in it: the darkest pixels get a little of the side's colour added, and keep their fabric.
-	float dark = 1.0 - smoothstep(0.02, 0.10, dot(c, w));
-	ALBEDO += tint.rgb * (0.14 * dark * mask * clamp(amount * 4.0, 0.0, 1.0));
+	// no side in it: the darkest pixels get a little of the side's colour added, and keep their fabric. The add follows the
+	// pixel's own brightness (a third of it in the blackest gaps), or every gap took the same red and a vest read as a flat red
+	// sheet with no folds (SWAT judge, fc-swat-gait-arms-1).
+	float luma = dot(c, w);
+	float dark = 1.0 - smoothstep(0.02, 0.10, luma);
+	ALBEDO += tint.rgb * (0.14 * dark * mask * clamp(amount * 4.0, 0.0, 1.0) * (0.3 + 7.0 * luma));
 	ROUGHNESS = 0.8;
 	// A little self-fill so full sun and shadow do not crush a helmet, face or boot to black.
 	EMISSION = ALBEDO * 0.12 + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
