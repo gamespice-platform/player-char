@@ -215,6 +215,13 @@ var breath_amplitude: float = 0.003
 var bob_amplitude: float = 0.012
 
 var _arms: Node3D = null
+## The stage [method GSPlayerViewArms.build_step] runs next; [constant _BUILD_DONE] when no build is pending.
+var _build_stage := 0
+const _BUILD_DONE := 0
+const _BUILD_FIGURE := 1
+const _BUILD_DRESS := 2
+const _BUILD_HANDS := 3
+const _BUILD_FINISH := 4
 var _bones: Array[int] = []
 var _fingers: Array[int] = []
 ## Where this body's palm begins, rest |x| (past the wrist, [constant PALM_AT] of elbow to finger roots); 0 when the rig

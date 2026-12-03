@@ -14,6 +14,48 @@ static var _strip_cache: Dictionary = {}
 static var _hand_uv_cache: Dictionary = {}
 
 
+## The build's first stage: the figure, with the head, hidden and finger bones found.
+func _build_figure() -> void:
+	var figure := GSHumanoidFigure.new()
+	figure.name = "Arms"
+	# Arms at the eye stand on no floor: the figure's feet hang under the camera, and a floor lift there would move
+	# the arms off their solved grips.
+	figure.floor_mask = 0
+	figure.at_eye = true
+	add_child(figure)
+	figure.build(drawn_look, height)
+	_arms = figure
+	var skeleton := figure.skeleton()
+
+	if skeleton != null:
+		_head = skeleton.find_bone("Head")
+
+		for bone in HIDDEN_BONES:
+			var i := skeleton.find_bone(bone)
+			if i >= 0:
+				_bones.append(i)
+
+		for root in FINGER_ROOTS:
+			for side in [".L", ".R"]:
+				var f := skeleton.find_bone(root + side)
+				if f >= 0:
+					_fingers.append(f)
+
+
+## The build's second stage: the mesh stripped to arms, strays hidden, the palm measured, the arms' material.
+func _build_dress(figure: GSHumanoidFigure) -> void:
+	var skeleton := figure.skeleton()
+	_strip_gear(figure)
+	_hide_strays(figure)
+	if skeleton != null and figure.mesh() != null and figure.mesh().skin != null:
+		_palm_x = _palm_from(skeleton, figure.mesh().skin)
+	if figure.mesh() != null:
+		figure.mesh().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if detailed and figure.mesh() != null:
+		figure.mesh().material_override = GSViewArmsMaterial.for_look(drawn_look, long_sleeves, glove_colour, sleeve_colour)
+		_detail_on = true
+
+
 ## Gear is skinned into the body mesh, so it goes by dropping its triangles from this figure's own copy of the mesh.
 ## Hides every drawn thing under [param figure] but its body mesh: a body's second mesh (hair, a hat, a pack) or an
 ## overlay on a mount is never stripped, so it drew whole at the eye, a lock of hair floating beside the gun (FC's kill

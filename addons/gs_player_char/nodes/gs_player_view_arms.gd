@@ -23,6 +23,15 @@ static func not_arm(bone_name: StringName, _rest: Vector3) -> bool:
 
 ## Builds the arms (once; a new [param p_look] rebuilds). Hidden until [method set_downed] says otherwise.
 func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
+	build_begin(p_look, p_height)
+	while not build_step():
+		pass
+
+
+## Starts a [method build] that [method build_step] finishes over several calls, one stage each (the figure, then its
+## mesh strip and material, then the real hands, then the mode), so a host warming rigs off-screen spreads one rig's
+## cost over frames. A factory's arms are made here whole. The result is the same as [method build]'s.
+func build_begin(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 	own_look = p_look if p_look != null else GSHumanoidLook.stock(0)
 	look = _override if _override != null else own_look
 	drawn_look = look
@@ -31,55 +40,47 @@ func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 		drawn_look.top = sleeve_colour
 	height = p_height
 	_clear()
+	_build_stage = _BUILD_FIGURE
 
 	if arms_factory.is_valid():
 		_arms = arms_factory.call(look, height) as Node3D
 		if _arms is GSHumanoidFigure:
 			(_arms as GSHumanoidFigure).floor_mask = 0
 			(_arms as GSHumanoidFigure).at_eye = true
+		if _arms != null:
+			add_child(_arms)
+			_build_stage = _BUILD_FINISH
 
-	if _arms == null:
-		var figure := GSHumanoidFigure.new()
-		figure.name = "Arms"
-		# Arms at the eye stand on no floor: the figure's feet hang under the camera, and a floor lift there would move
-		# the arms off their solved grips.
-		figure.floor_mask = 0
-		figure.at_eye = true
-		add_child(figure)
-		figure.build(drawn_look, height)
-		_arms = figure
-		var skeleton := figure.skeleton()
 
-		if skeleton != null:
-			_head = skeleton.find_bone("Head")
+## Runs the next stage of a build started by [method build_begin]; true once the arms are built (and when no build is
+## pending). [method tick] leaves the arms alone until then.
+func build_step() -> bool:
+	match _build_stage:
+		_BUILD_FIGURE:
+			_build_figure()
+			_build_stage = _BUILD_DRESS
+		_BUILD_DRESS:
+			_build_dress(_arms as GSHumanoidFigure)
+			_build_stage = _BUILD_HANDS
+		_BUILD_HANDS:
+			var figure := _arms as GSHumanoidFigure
+			if real_hands and figure.skeleton() != null and figure.mesh() != null:
+				_make_hands(figure)
+			_build_stage = _BUILD_FINISH
+		_BUILD_FINISH:
+			_build_stage = _BUILD_DONE
+			_fitted = false
+			_ticks = 0
+			_apply_mode()
+			return true
+		_:
+			return true
+	return false
 
-			for bone in HIDDEN_BONES:
-				var i := skeleton.find_bone(bone)
-				if i >= 0:
-					_bones.append(i)
 
-			for root in FINGER_ROOTS:
-				for side in [".L", ".R"]:
-					var f := skeleton.find_bone(root + side)
-					if f >= 0:
-						_fingers.append(f)
-		_strip_gear(figure)
-		_hide_strays(figure)
-		if skeleton != null and figure.mesh() != null and figure.mesh().skin != null:
-			_palm_x = _palm_from(skeleton, figure.mesh().skin)
-		if figure.mesh() != null:
-			figure.mesh().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if detailed and figure.mesh() != null:
-			figure.mesh().material_override = GSViewArmsMaterial.for_look(drawn_look, long_sleeves, glove_colour, sleeve_colour)
-			_detail_on = true
-		if real_hands and skeleton != null and figure.mesh() != null:
-			_make_hands(figure)
-	else:
-		add_child(_arms)
-
-	_fitted = false
-	_ticks = 0
-	_apply_mode()
+## Whether a build started by [method build_begin] still has stages to run.
+func building() -> bool:
+	return _build_stage != _BUILD_DONE
 
 
 ## A server's arm set for every player ([param p_look]), drawn in place of each one's own; null goes back to
@@ -165,7 +166,7 @@ const _NO_DRAWN: Array = []
 
 ## Advances the arms; [param speed] is the player's ground speed, which drives the crawl.
 func tick(speed: float, delta: float) -> void:
-	if _arms == null or not shown:
+	if _arms == null or not shown or _build_stage != _BUILD_DONE:
 		return
 
 	if _arms is GSHumanoidFigure:
@@ -769,6 +770,7 @@ func describe() -> Dictionary:
 
 
 func _clear() -> void:
+	_build_stage = _BUILD_DONE
 	if _arms != null:
 		remove_child(_arms)
 		_arms.queue_free()

@@ -18,6 +18,7 @@ func run() -> void:
 	arms.build(GSHumanoidLook.stock(3), 1.8)
 	suite._check(arms.arms() is GSHumanoidFigure and not arms.arms().visible, "built hidden, as a figure")
 	suite._check(arms.describe()["hidden_bones"] == 4, "head, neck and both legs are shrunk away")
+	_staged()
 	arms.set_downed(true)
 	for i in 4:
 		arms.tick(1.0, 1.0 / 30.0)
@@ -238,3 +239,16 @@ func _forearm_girth(figure: GSHumanoidFigure) -> Vector2:
 			sums[end] += r
 			counts[end] += 1
 	return Vector2(sums[0] / maxi(counts[0], 1), sums[1] / maxi(counts[1], 1))
+
+
+## build_begin plus build_step to the end makes what build() makes, over several calls.
+func _staged() -> void:
+	var staged := GSPlayerViewArms.new()
+	suite.add_child(staged)
+	staged.build_begin(GSHumanoidLook.stock(3), 1.8)
+	var steps := 1
+	while not staged.build_step():
+		steps += 1
+	suite._check(steps >= 3 and not staged.building(), "a staged build runs in several steps and finishes")
+	suite._check(staged.arms() is GSHumanoidFigure and staged.describe()["hidden_bones"] == 4, "a staged build ends like build()")
+	staged.queue_free()
