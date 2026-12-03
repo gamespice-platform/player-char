@@ -4,6 +4,41 @@ extends "gs_player_view_arms_mesh.gd"
 
 
 
+## Walks each arm's shoulder once for this tick's reach and hands ([member _arm_tick]); [method _arm_pose] reads it until [method _arm_frame_end].
+func _arm_frame(skeleton: Skeleton3D) -> void:
+	_above_right = skeleton.get_bone_parent(_right[0]) if _right.size() == 3 and _right[0] >= 0 else -1
+	_above_left = skeleton.get_bone_parent(_left[0]) if _left.size() == 3 and _left[0] >= 0 else -1
+	_above_right_pose = GSHumanoidIk.global_pose(skeleton, _above_right) if _above_right >= 0 else Transform3D.IDENTITY
+	_above_left_pose = GSHumanoidIk.global_pose(skeleton, _above_left) if _above_left >= 0 else Transform3D.IDENTITY
+	_eye_frame()
+	_arm_tick = _ticks
+
+
+func _arm_frame_end() -> void:
+	_arm_tick = -1
+
+
+## The camera [method _extend_limit_to] measures against: whether there is one, its inverse, the lens and the tangent of half its fov.
+func _eye_frame() -> void:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	_eye_on = camera != null
+	if _eye_on:
+		_eye_inverse = camera.global_transform.affine_inverse()
+		_eye_lens = lens()
+		_eye_edge = tan(deg_to_rad(camera.fov) * 0.5)
+
+
+## [method GSHumanoidIk.global_pose] of [param bone]: for an arm bone (or its shoulder) during a reach, continued from the
+## shoulder [method _arm_frame] walked (the same products in the same order, so the same pose to the bit) instead of from the root.
+func _arm_pose(skeleton: Skeleton3D, bone: int) -> Transform3D:
+	if _arm_tick == _ticks and bone >= 0:
+		if _above_right >= 0 and (bone == _above_right or bone == _right[0] or bone == _right[1] or bone == _right[2]):
+			return GSHumanoidIk.global_pose_below(skeleton, _above_right, _above_right_pose, bone)
+		if _above_left >= 0 and (bone == _above_left or bone == _left[0] or bone == _left[1] or bone == _left[2]):
+			return GSHumanoidIk.global_pose_below(skeleton, _above_left, _above_left_pose, bone)
+	return GSHumanoidIk.global_pose(skeleton, bone)
+
+
 ## The share of the unit pole that must lie across the shoulder-to-hand line before [method _steady_pole] leaves it alone.
 const POLE_SIDE_MIN := 0.6
 
@@ -11,7 +46,7 @@ const POLE_SIDE_MIN := 0.6
 ## [param pole] kept off the shoulder-to-[param target] line. A hand reaching across the body (ADS, a reload) lines the shoulder-to-hand line up with the sideways pole, the part of the pole across
 ## that line shrinks to nothing and flips, and the elbow jumped 0.4 m in a frame; below [constant POLE_SIDE_MIN] of the pole across the line, down is mixed in, so the elbow swings down and round instead.
 func _steady_pole(skeleton: Skeleton3D, bones: Array[int], target: Vector3, pole: Vector3) -> Vector3:
-	var line := target - GSHumanoidIk.global_pose(skeleton, bones[0]).origin
+	var line := target - _arm_pose(skeleton, bones[0]).origin
 	if line.length() < 0.0001:
 		return pole
 	var dir := line.normalized()
@@ -89,7 +124,7 @@ func _slew_pole(last: Vector3, line: Vector3, pole: Vector3, speed: float) -> Ve
 ## Eased part way each frame, so the elbow swings across rather than snapping.
 func _clear_pole(skeleton: Skeleton3D, bones: Array[int], target: Vector3, pole: Vector3, right: bool) -> Vector3:
 	var box := _grip.bounds_local().grow(arm_radius) if keep_arms_clear and _grip.bounds_local().has_volume() else AABB()
-	var shoulder := GSHumanoidIk.global_pose(skeleton, bones[0]).origin
+	var shoulder := _arm_pose(skeleton, bones[0]).origin
 	var dir := (target - shoulder).normalized()
 	if not box.has_volume() or not dir.is_normalized():
 		return pole
@@ -147,7 +182,7 @@ func _clear_pole(skeleton: Skeleton3D, bones: Array[int], target: Vector3, pole:
 
 
 func _arm_lengths(skeleton: Skeleton3D, bones: Array[int]) -> Vector2:
-	var upper_pose := GSHumanoidIk.global_pose(skeleton, bones[0])
+	var upper_pose := _arm_pose(skeleton, bones[0])
 	var lower_pose := GSHumanoidIk.global_pose_below(skeleton, bones[0], upper_pose, bones[1])
 	var wrist := GSHumanoidIk.global_pose_below(skeleton, bones[1], lower_pose, bones[2]).origin
 	return Vector2((lower_pose.origin - upper_pose.origin).length(), (wrist - lower_pose.origin).length())

@@ -218,6 +218,7 @@ func tick(speed: float, delta: float) -> void:
 		_delta = delta
 		_reach(skeleton)
 	_place_hands(skeleton)
+	_arm_frame_end()
 	_hands_tick = false
 	_hands_for = null
 	_apply_draw_depth()
@@ -357,6 +358,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 		_extend_scale = _arm_scale(skeleton, _right)
 
 	_reset_reach(skeleton)
+	_arm_frame(skeleton)
 
 	var targets := _wrist_targets(_grip)
 	var right_target: Vector3 = targets[0]
@@ -382,7 +384,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 		else:
 			reach_extended_right = _extend(skeleton, _right, right_target)
 			var pole := _clear_pole(skeleton, _right, to_skeleton * right_target, _steady_pole(skeleton, _right, to_skeleton * right_target, out), true)
-			pole = _slew_pole(_last_pole_right, (to_skeleton * right_target) - GSHumanoidIk.global_pose(skeleton, _right[0]).origin, pole, _pole_speed_right)
+			pole = _slew_pole(_last_pole_right, (to_skeleton * right_target) - _arm_pose(skeleton, _right[0]).origin, pole, _pole_speed_right)
 			_pole_speed_right = _slewed_speed
 			_last_pole_right = pole
 			GSHumanoidIk.two_bone(skeleton, _right, to_skeleton * right_target, pole, 1.0)
@@ -436,11 +438,11 @@ func _reach_left_script(skeleton: Skeleton3D, figure: GSHumanoidFigure, to_skele
 		left_pole = _clear_pole(skeleton, _left, to_skeleton * target, left_pole, false)
 	elif absf(_turn_left) > 0.5:
 		# The support hand let go (a reload's mag hand): the turn it had eased to unwinds the same way, not in one frame.
-		var line := (to_skeleton * target - GSHumanoidIk.global_pose(skeleton, _left[0]).origin).normalized()
+		var line := (to_skeleton * target - _arm_pose(skeleton, _left[0]).origin).normalized()
 		_turn_left = lerpf(_turn_left, 0.0, GSViewArmsClear.EASE)
 		if line.is_normalized():
 			left_pole = left_pole.rotated(line, deg_to_rad(_turn_left))
-	left_pole = _slew_pole(_last_pole_left, (to_skeleton * target) - GSHumanoidIk.global_pose(skeleton, _left[0]).origin, left_pole, _pole_speed_left)
+	left_pole = _slew_pole(_last_pole_left, (to_skeleton * target) - _arm_pose(skeleton, _left[0]).origin, left_pole, _pole_speed_left)
 	_pole_speed_left = _slewed_speed
 	_last_pole_left = left_pole
 	GSHumanoidIk.two_bone(skeleton, _left, to_skeleton * target, left_pole, 1.0)
@@ -456,12 +458,12 @@ func _lean(skeleton: Skeleton3D, figure: GSHumanoidFigure, target: Vector3, supp
 	# At most two goals (the firing hand, then a two-hand grip's support), held in locals: no arrays made per frame.
 	var both := not _left.is_empty() and _grip.is_two_hand() and not _left_hidden() and support_target.is_finite()
 	var to_local := skeleton.global_transform.basis.inverse()
-	var shoulder_0 := skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, _right[0]).origin
+	var shoulder_0 := skeleton.global_transform * _arm_pose(skeleton, _right[0]).origin
 	var reach_0 := _reach_local(skeleton, _right)
 	var shoulder_1 := Vector3.ZERO
 	var reach_1 := 0.0
 	if both:
-		shoulder_1 = skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, _left[0]).origin
+		shoulder_1 = skeleton.global_transform * _arm_pose(skeleton, _left[0]).origin
 		reach_1 = _reach_local(skeleton, _left)
 
 	var lean := Vector3.ZERO
@@ -505,7 +507,7 @@ func _slide_to_reach(skeleton: Skeleton3D, bones: Array[int], from: Vector3, to:
 		return from
 
 	var inverse := skeleton.global_transform.affine_inverse()
-	var shoulder := GSHumanoidIk.global_pose(skeleton, bones[0]).origin
+	var shoulder := _arm_pose(skeleton, bones[0]).origin
 	var radius := _reach_local(skeleton, bones)
 	var d := inverse * to - inverse * from
 	var f := inverse * from - shoulder
@@ -531,7 +533,7 @@ func _slide_to_reach(skeleton: Skeleton3D, bones: Array[int], from: Vector3, to:
 func _extend(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	if not extend_reach or bones.size() < 3 or not target.is_finite():
 		return 0.0
-	var to := skeleton.global_transform.affine_inverse() * target - GSHumanoidIk.global_pose(skeleton, bones[0]).origin
+	var to := skeleton.global_transform.affine_inverse() * target - _arm_pose(skeleton, bones[0]).origin
 	var short := to.length() - _reach_local(skeleton, bones)
 	if not (short > 0.0):
 		return 0.0
@@ -541,7 +543,7 @@ func _extend(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	if not (short > 0.0):
 		return 0.0
 	var parent := skeleton.get_bone_parent(bones[0])
-	var basis := GSHumanoidIk.global_pose(skeleton, parent).basis if parent >= 0 else Basis.IDENTITY
+	var basis := _arm_pose(skeleton, parent).basis if parent >= 0 else Basis.IDENTITY
 	skeleton.set_bone_pose_position(bones[0], skeleton.get_bone_pose_position(bones[0]) + basis.inverse() * (to.normalized() * short))
 	_extended.append(bones[0])
 	return short
@@ -703,7 +705,7 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 
 ## Seats [param hand] on [param wrist]; true when it had to be drawn smaller to stay within [member hand_max_life].
 func _seat(hand: GSViewHand, skeleton: Skeleton3D, wrist: int, pose: Dictionary, forward: Vector3, up: Vector3, s: float, rate: float) -> bool:
-	var at := skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, wrist).origin
+	var at := skeleton.global_transform * _arm_pose(skeleton, wrist).origin
 	var size := s * _pose_size(pose)
 	var most := _most_hand_size(at)
 	var big := size > most
@@ -723,7 +725,7 @@ func _report_size(big: bool) -> void:
 
 
 func _gap(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
-	return (skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, bones[2]).origin).distance_to(target)
+	return (skeleton.global_transform * _arm_pose(skeleton, bones[2]).origin).distance_to(target)
 
 
 func _clip_of(figure: GSHumanoidFigure) -> Animation:

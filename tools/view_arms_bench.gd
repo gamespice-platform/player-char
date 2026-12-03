@@ -7,6 +7,8 @@ extends Node3D
 ## --parts 1|2|3 profiles: 1 times the figure's animate steps, 2 their sub-steps and the arms' own steps, 3 runs the timed rounds through a staged copy of tick
 ## (`VIEW_ARMS_STAGES`, `VIEW_ARMS_UPPER`). --await 0 skips the frame wait, which keeps the per-frame caches warm and so reads low; profile with the default 1.
 ## --held_each 1 hands the grip over with set_held before every tick, as GSHeldViewArms.present does in a game (timed; the digest must not change).
+## Prints `VIEW_ARMS_NATIVE` (which GameSpice Sim kernels loaded); --need_native 1 exits 1 without reach_arm and the stride kernels, so a
+## number is never read off the script fallback by mistake (a released gs-sim without reach_arm runs the script reach).
 ## --ab 3 alternates rounds between that hand-over and re-applying the mode each tick (what set_held cost before it skipped the same grip) and prints both (`VIEW_ARMS_AB_HELD`).
 
 const DT := 1.0 / 60.0
@@ -23,6 +25,9 @@ func _ready() -> void:
 	var arms := GSPlayerViewArms.new()
 	arms.native_reach = _arg("native", 1) == 1
 	GSHumanoidNativeClips.strides = _arg("strides", 1) == 1
+	if not _natives_ok():
+		get_tree().quit(1)
+		return
 	add_child(arms)
 	var weapon := Node3D.new()
 	add_child(weapon)
@@ -77,20 +82,26 @@ func _ready() -> void:
 			both[r % 2].append(float(spent) / frames)
 			print("VIEW_ARMS_ROUND %d %s %.1f" % [r, ("once" if ab_held else "native") if r % 2 == 1 else ("reapply" if ab_held else "script"), float(spent) / frames])
 	times.sort()
-	if ab_held:
-		for list in both:
-			list.sort()
-		print("VIEW_ARMS_AB_HELD once=%.1f reapply=%.1f" % [both[1][both[1].size() / 2], both[0][both[0].size() / 2]])
-	elif ab or ab_strides:
-		for list in both:
-			list.sort()
-		print("VIEW_ARMS_AB%s native=%.1f script=%.1f" % ["_STRIDES" if ab_strides else "", both[1][both[1].size() / 2], both[0][both[0].size() / 2]])
+	if ab or ab_strides or ab_held:
+		_print_ab(both, "_HELD" if ab_held else "_STRIDES" if ab_strides else "")
 	if staged:
 		_print_stages(stage_us, float(rounds * frames))
 	print("VIEW_ARMS_BENCH us_per_tick=%.1f" % times[times.size() / 2])
 	print("VIEW_ARMS_DIGEST %d native_reach=%s native_strides=%s" % [digest, arms.native_reach and ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm"),
 		_arg("strides", 1) == 1 and GSHumanoidNativeClips.steps()])
 	get_tree().quit()
+
+
+## Prints the median of the odd rounds against the even ones for an --ab run (kind "" / "_STRIDES" / "_HELD").
+func _print_ab(both: Array[Array], kind: String) -> void:
+	for list in both:
+		list.sort()
+	var odd: float = both[1][both[1].size() / 2]
+	var even: float = both[0][both[0].size() / 2]
+	if kind == "_HELD":
+		print("VIEW_ARMS_AB_HELD once=%.1f reapply=%.1f" % [odd, even])
+	else:
+		print("VIEW_ARMS_AB%s native=%.1f script=%.1f" % [kind, odd, even])
 
 
 ## --parts 1: the figure's animate steps timed one by one (no frame wait, so per-frame caches stay warm).
@@ -120,6 +131,18 @@ func _print_stages(us: PackedInt64Array, n: float) -> void:
 		us[0] / n, us[1] / n, us[2] / n, us[3] / n, us[4] / n, us[5] / n, us[6] / n, us[7] / n, us[8] / n, us[9] / n])
 	print("VIEW_ARMS_UPPER restore=%.1f play=%.1f rate=%.1f advance=%.1f overlays=%.1f apply_upper=%.1f" % [
 		us[10] / n, us[11] / n, us[12] / n, us[13] / n, us[14] / n, us[15] / n])
+
+
+## Prints which GameSpice Sim kernels this run has (the numbers only match a game's when the same ones load); false
+## when --need_native 1 asks for reach_arm and the stride kernels and one is missing.
+func _natives_ok() -> bool:
+	var reach_on := ClassDB.class_exists(&"GSSimViewArms") and ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm")
+	var strides_on := GSHumanoidNativeClips.steps()
+	print("VIEW_ARMS_NATIVE sim=%s reach_arm=%s strides=%s" % [ClassDB.class_exists(&"GSSimViewArms"), reach_on, strides_on])
+	if _arg("need_native", 0) == 1 and not (reach_on and strides_on):
+		push_error("view_arms_bench: --need_native 1 but GameSpice Sim's reach_arm or stride kernels did not load (link addons/gs_sim to a build that has them)")
+		return false
+	return true
 
 
 func _arg(name: String, default: int) -> int:
@@ -234,6 +257,7 @@ func _staged_tick(arms: GSPlayerViewArms, speed: float, us: PackedInt64Array) ->
 	arms._reach(skeleton)
 	var t4 := Time.get_ticks_usec()
 	arms._place_hands(skeleton)
+	arms._arm_frame_end()
 	arms._hands_tick = false
 	arms._hands_for = null
 	var t5 := Time.get_ticks_usec()

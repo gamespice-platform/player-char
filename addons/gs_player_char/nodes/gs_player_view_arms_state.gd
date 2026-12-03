@@ -299,6 +299,18 @@ var _hand_life := 0.0
 var _was_holding := false
 ## The real hands, firing (right) then support (left); empty with [member real_hands] off or a factory's arms.
 var _hands: Array[GSViewHand] = []
+## Each arm's shoulder (the upper arm's parent) in skeleton space, walked once a reach by [method _arm_frame]: nothing the
+## reach or the hands move sits above the upper arm, so every arm pose that tick continues from it ([method _arm_pose]).
+## [member _arm_tick] is the tick it was walked on, -1 outside a reach.
+var _arm_tick := -1
+var _above_right := -1
+var _above_left := -1
+var _above_right_pose := Transform3D.IDENTITY
+var _above_left_pose := Transform3D.IDENTITY
+var _eye_on := false
+var _eye_inverse := Transform3D.IDENTITY
+var _eye_lens := 1.0
+var _eye_edge := 0.0
 ## Upper-arm bones [method _extend] moved this tick, put back to their rest the next.
 var _extended: Array[int] = []
 ## The kit's upper arm over this figure's, at least 1: what [member reach_extend_max] is scaled by.

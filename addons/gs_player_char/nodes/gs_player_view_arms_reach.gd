@@ -79,17 +79,19 @@ func _reach_native(skeleton: Skeleton3D, right: bool, target: Vector3, slide_to:
 ## ([member reach_extend_max] 0 with the joint never in view).
 func _extend_limit_to(skeleton: Skeleton3D, bone: int, target: Vector3) -> float:
 	var limit := extend_limit() if reach_extend_max > 0.0 else -1.0
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera == null or bone < 0 or not target.is_finite():
+	# The eye is read once a reach ([method _arm_frame]): up to four arms' worth of calls a tick saw the same camera.
+	if _arm_tick != _ticks:
+		_eye_frame()
+	if not _eye_on or bone < 0 or not target.is_finite():
 		return limit
-	var to_eye := camera.global_transform.affine_inverse()
-	var joint := skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, bone).origin
+	var to_eye := _eye_inverse
+	var joint := skeleton.global_transform * _arm_pose(skeleton, bone).origin
 	var at := to_eye * joint
 	var way := to_eye.basis * (target - joint).normalized()
 	# Drawn y is the lens's scale of the view y; under the bottom edge is y * k <= z * tan(fov / 2) (z < 0 ahead), less
 	# the arm's own girth so the cut end's rim stays under it too.
-	var k := lens()
-	var edge := tan(deg_to_rad(camera.fov) * 0.5)
+	var k := _eye_lens
+	var edge := _eye_edge
 	var margin := SHOULDER_HIDE_MARGIN * _extend_scale
 	var climb := way.y * k - way.z * edge
 	# The arm's open end is past the joint, at the shoulder cut, along the arm (taken as the way to the target).
@@ -142,7 +144,7 @@ func _lean_kept_behind(lean: Vector3, shoulder_a: Vector3, shoulder_b: Vector3) 
 func _stretch_upper(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	if not extend_reach or bones.size() < 3 or not target.is_finite():
 		return 0.0
-	var upper := GSHumanoidIk.global_pose(skeleton, bones[0])
+	var upper := _arm_pose(skeleton, bones[0])
 	var short := (skeleton.global_transform.affine_inverse() * target - upper.origin).length() - _reach_local(skeleton, bones)
 	var limit := _extend_limit_to(skeleton, bones[0], target)
 	if limit >= 0.0:
@@ -159,7 +161,7 @@ func _stretch_upper(skeleton: Skeleton3D, bones: Array[int], target: Vector3) ->
 
 func _reach_local(skeleton: Skeleton3D, bones: Array[int]) -> float:
 	# One walk down the chain (the same products global_pose makes), not three from the root.
-	var upper_pose := GSHumanoidIk.global_pose(skeleton, bones[0])
+	var upper_pose := _arm_pose(skeleton, bones[0])
 	var lower_pose := GSHumanoidIk.global_pose_below(skeleton, bones[0], upper_pose, bones[1])
 	var wrist := GSHumanoidIk.global_pose_below(skeleton, bones[1], lower_pose, bones[2]).origin
 	return (lower_pose.origin - upper_pose.origin).length() + (wrist - lower_pose.origin).length() - 0.01
