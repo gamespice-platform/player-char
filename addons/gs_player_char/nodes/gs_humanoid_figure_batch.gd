@@ -71,11 +71,32 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 		f._step_restore(calls)
 	if not calls.is_empty():
 		batch.call(&"restore", calls)
+	_clips(live)
 	_upper(batch, live)
 	_lower(batch, live)
 	for f in live:
 		f._step_close()
 		f._step_shut()
+
+
+## Every figure's clip step in one `GSSimClipBatch` call (stepped on [member GSHumanoidNativeClips.threads] threads, the
+## skeletons written here in order); a figure without the native player steps its clip itself.
+static func _clips(live: Array[GSHumanoidFigure]) -> void:
+	var group := GSHumanoidNativeClips.group()
+	if group == null:
+		return
+	var calls: Array = []
+	var queued: Array[GSHumanoidFigure] = []
+	for f in live:
+		var at := calls.size()
+		f._step_clip(calls)
+		if calls.size() > at:
+			queued.append(f)
+	if queued.is_empty():
+		return
+	var matched: PackedFloat64Array = group.call(&"step", calls, GSHumanoidNativeClips.threads)
+	for i in queued.size():
+		queued[i]._clip_done(matched[i])
 
 
 static func _upper(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:

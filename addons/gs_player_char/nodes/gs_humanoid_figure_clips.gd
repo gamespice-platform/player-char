@@ -130,9 +130,19 @@ func _matched_rate(speed: float, dt: float) -> float:
 
 ## [method _matched_rate], [method _set_clip_rate] with it and [method _advance_clip] in one native call (the clips in GameSpice Sim).
 func _stride_step(speed: float, dt: float) -> void:
+	var args := _stride_args(speed, dt)
+	_stride_done(_clips.call(&"stride_step", clip, args[0], args[1], args[2], args[3], args[4], args[5]))  # perf-lint: allow dynamic_call the native player is reached by name only
+
+
+## The stride step's arguments after the clip: the table, speed, dt, direction, rate limit and span.
+func _stride_args(speed: float, dt: float) -> Array:
 	var stride := state in STRIDE_STATES and clip in STRIDE_CLIPS
 	var table := _stride_for(clip) if stride else _no_table
-	var matched: float = _clips.call(&"stride_step", clip, table, speed, dt, -1.0 if legs.backward else 1.0, stride_max_rate, stride_rate_span)  # perf-lint: allow dynamic_call the native player is reached by name only
+	return [table, speed, dt, -1.0 if legs.backward else 1.0, stride_max_rate, stride_rate_span]
+
+
+## What follows the native stride step, which returned [param matched] (NaN: the rate was left alone).
+func _stride_done(matched: float) -> void:
 	if is_nan(matched) or (matched == _rate_set and _clips == _rate_clips and _anim == _rate_anim):
 		return
 	# The native rate is set already: the mixer's, and the record that skips setting it again.

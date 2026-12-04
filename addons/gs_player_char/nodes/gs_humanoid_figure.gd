@@ -141,20 +141,39 @@ func _step_open(speed: float, p_delta: float) -> bool:
 	return true
 
 
-## The clip, its rate and the overlays, then the upper body: [method _apply_upper], else the aim, legs, carry and support one by one.
-func _step_upper(batch: Variant) -> void:
-	var delta := _st_delta
+## The clip and its rate, stepped now or, given a [param group] list, queued for one `GSSimClipBatch` call
+## ([method _clip_done] takes its answer). Then [method _step_upper] finds it done.
+func _step_clip(group: Variant) -> void:
+	_st_clipped = true
 	_play(_st_wanted[0], _st_wanted[1])
 	var speed := legs.along_speed if _motion.has("velocity") else _st_speed
 	if _clips != null and GSHumanoidNativeClips.steps():
 		_set_clip_detail(_st_far > ANIM_FAR)
-		_stride_step(speed, delta)
+		if group != null:
+			var args := _stride_args(speed, _st_delta)
+			var calls: Array = group
+			calls.append_array([_clips, clip, args[0], args[1], args[2], args[3], args[4], args[5]])
+			return
+		_stride_step(speed, _st_delta)
 	else:
-		var matched := _matched_rate(speed, delta)
+		var matched := _matched_rate(speed, _st_delta)
 		if not is_nan(matched):
 			_set_clip_rate(matched)
 		_set_clip_detail(_st_far > ANIM_FAR)
-		_advance_clip(delta)
+		_advance_clip(_st_delta)
+
+
+## The matched rate [param matched] that `GSSimClipBatch` returned for this figure's queued clip step.
+func _clip_done(matched: float) -> void:
+	_stride_done(matched)
+
+
+## The overlays, then the upper body: [method _apply_upper], else the aim, legs, carry and support one by one.
+func _step_upper(batch: Variant) -> void:
+	var delta := _st_delta
+	if not _st_clipped:
+		_step_clip(null)
+	_st_clipped = false
 	_apply_overlays()
 	if _apply_upper(_st_seen, _st_far, _st_up, batch):
 		return

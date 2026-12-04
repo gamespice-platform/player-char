@@ -19,8 +19,16 @@ static var native := true
 ## Read the stride tables in GameSpice Sim too (`stride_step`, `stride_fraction`): the matched rate,
 ## the rate and the advance in one call. Off keeps [GSHumanoidFigure]'s script reading. Read every frame.
 static var strides := true
+## With [member strides], let [GSHumanoidFigureBatch] step all its figures' clips in one `GSSimClipBatch` call a frame (the same
+## pose); off steps them one figure at a time, the fallback. Read every frame.
+static var grouped := true
+## Threads that call steps the clips on (0 or 1: the calling thread, which the web build always is). Bones are written on the
+## calling thread either way, and a figure's pose does not depend on the count. Read every frame.
+static var threads := 0
+const GROUP_CLASS := &"GSSimClipBatch"
 static var _known := -1
 static var _steps := -1
+static var _groups := -1
 ## Baked sets by library and skeleton size, shared by every figure of a body: [code]{key: GSSimClipSet or null}[/code].
 static var _sets := {}
 
@@ -37,6 +45,20 @@ static func steps() -> bool:
 	if _steps < 0:
 		_steps = 1 if available() and ClassDB.class_has_method(PLAYER_CLASS, &"stride_step") else 0
 	return strides and _steps == 1
+
+
+## Whether the loaded library has `GSSimClipBatch`, and [member grouped] and [member strides] are on; asked once.
+static func groups() -> bool:
+	if _groups < 0:
+		_groups = 1 if ClassDB.class_exists(GROUP_CLASS) else 0
+	return grouped and steps() and _groups == 1
+
+
+## A `GSSimClipBatch` for one frame's figures, or null for the figure-by-figure path.
+static func group() -> RefCounted:
+	if not groups():
+		return null
+	return ClassDB.instantiate(GROUP_CLASS)
 
 
 ## A clip player for [param anim]'s library on [param skeleton], or null for the [AnimationPlayer]

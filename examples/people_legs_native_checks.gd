@@ -112,10 +112,18 @@ func _check_split(native: bool, split: float, apart: float) -> void:
 		% [GSHumanoidNativeLegs.batches(), String.num_scientific(apart)])
 
 
+static var _rounds := 0
+
+
 ## Steps [param batched] together at [param speed], then the worst bone gap between [param alone] and each, or INF when a
 ## support grip differs.
 static func _batch_gap(alone: GSHumanoidFigure, batched: Array[GSHumanoidFigure], speed: float) -> float:
+	# The clips step on the calling thread one frame and on four the next: the pose is the same.
+	_rounds += 1
+	var was := GSHumanoidNativeClips.threads
+	GSHumanoidNativeClips.threads = 4 if _rounds % 2 == 0 else 0
 	GSHumanoidFigureBatch.animate_all(batched, PackedFloat64Array([speed, speed]), PackedFloat64Array([1.0 / 60.0, 1.0 / 60.0]))
+	GSHumanoidNativeClips.threads = was
 	var worst := 0.0
 	for f in batched:
 		worst = maxf(worst, Motion.gap(alone.skeleton(), f.skeleton()))

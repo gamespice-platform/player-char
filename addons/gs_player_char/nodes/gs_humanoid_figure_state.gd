@@ -388,6 +388,8 @@ var _frame_tf_ok := false
 # One step's values handed between [method GSHumanoidFigure.animate]'s stages.
 var _st_speed := 0.0
 var _st_delta := 0.0
+## The clip stage ran already this step (queued by [GSHumanoidFigureBatch]).
+var _st_clipped := false
 var _st_seen := true
 var _st_far := 0.0
 var _st_up := Vector3.UP
