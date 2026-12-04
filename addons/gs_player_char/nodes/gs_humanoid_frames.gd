@@ -91,6 +91,21 @@ static var _cone_cos := 1.0
 static var _cone_sin := 0.0
 
 
+## [method step_for_distance]'s camera for the viewport it last asked of, on which process frame, and where it stood.
+static var _eye_frame := -1
+static var _eye_viewport := 0
+static var _eye_camera: Camera3D = null
+static var _eye := Transform3D.IDENTITY
+
+
+## Forgets the camera [method step_for_distance] keeps for the frame: call it after moving or swapping a camera in the
+## same frame a figure was stepped (a suite does; a game's camera moves once a frame, before the figures step).
+static func forget_camera() -> void:
+	_eye_frame = -1
+	_eye_camera = null
+	_cone_frame = -1
+
+
 ## What the last [method step_for_distance] found: the figure's distance from the camera (0 with no camera) and
 ## whether it may be in view (true with no camera: a server or a suite draws every layer).
 static var last_distance := 0.0
@@ -118,12 +133,22 @@ static func step_for_distance(figure: Node3D, mesh: MeshInstance3D) -> int:
 	last_distance = 0.0
 	last_seen = true
 	var viewport := figure.get_viewport() if figure.is_inside_tree() else null
-	var camera := viewport.get_camera_3d() if viewport != null else null
-	if camera == null:
+	if viewport == null:
+		return 1
+	# The viewport's camera and where it stands are read once a frame, not once a figure (32 figures step in one frame).
+	var frame := Engine.get_process_frames()
+	var viewport_id := viewport.get_instance_id()
+	if frame != _eye_frame or viewport_id != _eye_viewport:
+		_eye_frame = frame
+		_eye_viewport = viewport_id
+		_eye_camera = viewport.get_camera_3d()
+		_eye = _eye_camera.global_transform if _eye_camera != null else Transform3D.IDENTITY
+	var camera := _eye_camera
+	if camera == null or not is_instance_valid(camera):
 		return 1
 	var placed := figure.global_transform
 	var at := placed.origin
-	var eye := camera.global_transform
+	var eye := _eye
 	var d := eye.origin.distance_to(at)
 	var tall: float = figure.get(&"height") if figure is Tuning else 1.8
 	var centre := at + placed.basis.y.normalized() * tall * 0.5
@@ -152,7 +177,10 @@ static func step_for_distance(figure: Node3D, mesh: MeshInstance3D) -> int:
 	last_distance = d
 	last_seen = seen
 	if not last_seen:
-		step = Tuning.unseen_step if not shown or not shadowed else step * Tuning.offscreen_step
+		if not shown or not shadowed:
+			step = Tuning.LAZY_STEP if Tuning.lazy_unseen else Tuning.unseen_step
+		else:
+			step *= Tuning.offscreen_step
 	return step
 
 

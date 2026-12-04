@@ -19,6 +19,11 @@ const OFFSCREEN_STEP := 2
 ## (no shadow either). It is redrawn the frame it comes back into view.
 const UNSEEN_STEP := 8
 
+## The frame step of a figure with nothing drawn while [member lazy_unseen] is on: so large no frame is ever a drawn one.
+## The figure is posed again, over the time it owed up to [constant LAZY_OWED_MAX], the frame it is seen.
+const LAZY_STEP := 1 << 30
+const LAZY_OWED_MAX := 0.5
+
 ## Past this distance a figure in view draws no support hand on the foregrip, and past [constant ANIM_FAR] no carry
 ## pose on the gun arm (the clip's own arm is drawn). Out of view only its shadow is drawn: no aim, carry or support,
 ## and the feet are not kept out of the floor. With no camera (a server, a suite) every layer is drawn.
@@ -88,6 +93,10 @@ static var unseen_step: int = UNSEEN_STEP:
 	set(value):
 		if _step_ok("unseen_step", value):
 			unseen_step = value
+## Whether a figure with nothing of it drawn (hidden, or out of view past its shadow's range) is not posed at all until it
+## is seen again, as Source builds a model's bones only when something asks for them. Off: it is posed every
+## [member unseen_step] frames, as before.
+static var lazy_unseen: bool = true
 ## The mesh's [member GeometryInstance3D.lod_bias]; under 1 its simpler levels come sooner. Must be above 0.
 static var lod_bias: float = LOD_BIAS:
 	set(value):

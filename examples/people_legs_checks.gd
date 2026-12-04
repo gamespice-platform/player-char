@@ -235,6 +235,7 @@ func _check_offscreen() -> void:
 	var steps := []
 	for facing in [0.0, PI]:
 		cam.rotation = Vector3(0, facing, 0)
+		GSHumanoidFrames.forget_camera()
 		g.animate(0.0, DT)
 		steps.append(g.anim_step)
 	g.visible = false
@@ -243,9 +244,14 @@ func _check_offscreen() -> void:
 	g.visible = true
 	cam.position = Vector3(0, 1.6, 60.0)
 	cam.rotation = Vector3(0, PI, 0)
+	GSHumanoidFrames.forget_camera()
 	g.animate(0.0, DT)
 	steps.append(g.anim_step)
-	suite._check(steps == [1, 2, 8, 8], "in view near 1, behind the camera 2, hidden 8, far behind 8 (got %s)" % [steps])
+	var lazy: int = GSHumanoidFigure.LAZY_STEP
+	suite._check(steps == [1, 2, lazy, lazy], "in view near 1, behind the camera 2, hidden and far behind not posed at all (got %s)" % [steps])
+	GSHumanoidFigure.lazy_unseen = false
+	suite._check(GSHumanoidFrames.step_for_distance(g, g.mesh()) == GSHumanoidFigure.UNSEEN_STEP, "with lazy_unseen off, far behind every 8th frame")
+	GSHumanoidFigure.lazy_unseen = true
 	# A second view's camera facing it (a capture's orbit, a picture in picture) counts as seen, at its own distance.
 	var watcher := Camera3D.new()
 	suite.add_child(watcher)
@@ -259,10 +265,12 @@ func _check_offscreen() -> void:
 	g.set_motion({"on_floor": true, "velocity": Vector3(1.6, 0, 0)})
 	for i in 40:
 		g.animate(1.6, DT)
-	while g._frame % g.anim_step != 1:
+	# Unseen, it is not posed at all (lazy_unseen), so frames only owe time; stop on one the 4th-frame step would skip.
+	while (g._frame + 1) % 4 != 1:
 		g.animate(1.6, DT)
 	var owed_before: float = g._owed
 	cam.rotation = Vector3.ZERO
+	GSHumanoidFrames.forget_camera()
 	g.animate(1.6, DT)
 	suite._check(g.anim_step == 4 and g._frame % 4 != 0 and owed_before > 0.0 and g._owed == 0.0,
 		"turning to face it advances the clip on a frame that would have been skipped (step %d, frame %d, owed %.3f)" % [g.anim_step, g._frame, g._owed])
@@ -338,15 +346,19 @@ func _check_layers() -> void:
 	var steps := []
 	for i in 12:
 		cam.rotation = Vector3.ZERO
+		GSHumanoidFrames.forget_camera()
 		near.animate(1.5, DT)
 		steps.append(near.anim_step)
 		cam.rotation = Vector3(0, PI, 0)
+		GSHumanoidFrames.forget_camera()
 		behind.animate(1.5, DT)
 	suite.remove_child(cam)
+	GSHumanoidFrames.forget_camera()
 	var none := suite.get_viewport().get_camera_3d() == null
 	for i in 12:
 		plain.animate(1.5, DT)
 	suite.add_child(cam)
+	GSHumanoidFrames.forget_camera()
 	var sk_near: Skeleton3D = near._skeleton
 	var sk_plain: Skeleton3D = plain._skeleton
 	var sk_behind: Skeleton3D = behind._skeleton

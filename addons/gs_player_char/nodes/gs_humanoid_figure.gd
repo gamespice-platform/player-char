@@ -216,7 +216,7 @@ func _skip_frame(p_delta: float) -> bool:
 		_pick_detail(GSHumanoidFrames.last_distance)
 	# A figure coming into view (or nearer) is redrawn at once, not up to seven frames later.
 	if GSHumanoidFrames.skips(_frame, anim_step, was_step, _drawn):
-		_owed += p_delta
+		_owed = minf(_owed + p_delta, LAZY_OWED_MAX) if anim_step == LAZY_STEP else _owed + p_delta
 		# The drawn origin still moves between drawn frames: the body follows the floor under it.
 		if not is_inside_tree() or (global_position != _lift_at and _lifts_between_steps()):
 			_lift_body()

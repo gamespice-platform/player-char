@@ -348,6 +348,10 @@ func _advance_sway(speed: float, delta: float) -> void:
 ## Two-bone IK of each hand onto the grip, after the clip: the firing arm (right, as the people hold a gun) and, for a two-hand grip, the left.
 func _reach(skeleton: Skeleton3D) -> void:
 	if not _holding() or not _grip.is_valid() or not (_arms is GSHumanoidFigure):
+		# A reach let go (the weapon dropped or swapped out) puts its stretch back too: nothing else would, and the arm kept the
+		# length it was last stretched to.
+		if not _extended.is_empty():
+			_reset_reach(skeleton)
 		return
 
 	var figure := _arms as GSHumanoidFigure
