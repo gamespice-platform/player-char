@@ -150,9 +150,9 @@ func _step_clip(group: Variant) -> void:
 	if _clips != null and GSHumanoidNativeClips.steps():
 		_set_clip_detail(_st_far > ANIM_FAR)
 		if group != null:
-			var args := _stride_args(speed, _st_delta)
-			var calls: Array = group
-			calls.append_array([_clips, clip, args[0], args[1], args[2], args[3], args[4], args[5]])
+			var args := _stride_args(speed, _st_delta)  # perf-lint: allow alloc the native call's argument row
+			var calls: Array = group  # perf-lint: allow untyped_array the batch's flat call list
+			calls.append_array([_clips, clip, args[0], args[1], args[2], args[3], args[4], args[5]])  # perf-lint: allow alloc the native call row
 			return
 		_stride_step(speed, _st_delta)
 	else:

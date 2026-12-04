@@ -135,10 +135,10 @@ func _stride_step(speed: float, dt: float) -> void:
 
 
 ## The stride step's arguments after the clip: the table, speed, dt, direction, rate limit and span.
-func _stride_args(speed: float, dt: float) -> Array:
+func _stride_args(speed: float, dt: float) -> Array:  # perf-lint: allow untyped_array the native call's mixed-type row
 	var stride := state in STRIDE_STATES and clip in STRIDE_CLIPS
 	var table := _stride_for(clip) if stride else _no_table
-	return [table, speed, dt, -1.0 if legs.backward else 1.0, stride_max_rate, stride_rate_span]
+	return [table, speed, dt, -1.0 if legs.backward else 1.0, stride_max_rate, stride_rate_span]  # perf-lint: allow alloc the native call's argument row
 
 
 ## What follows the native stride step, which returned [param matched] (NaN: the rate was left alone).

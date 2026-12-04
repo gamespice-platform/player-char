@@ -85,8 +85,8 @@ static func _clips(live: Array[GSHumanoidFigure]) -> void:
 	var group := GSHumanoidNativeClips.group()
 	if group == null:
 		return
-	var calls: Array = []
-	var queued: Array[GSHumanoidFigure] = []
+	var calls: Array = []  # perf-lint: allow all one flat call list a frame
+	var queued: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a frame
 	for f in live:
 		var at := calls.size()
 		f._step_clip(calls)
@@ -94,7 +94,7 @@ static func _clips(live: Array[GSHumanoidFigure]) -> void:
 			queued.append(f)
 	if queued.is_empty():
 		return
-	var matched: PackedFloat64Array = group.call(&"step", calls, GSHumanoidNativeClips.threads)
+	var matched: PackedFloat64Array = group.call(&"step", calls, GSHumanoidNativeClips.threads)  # perf-lint: allow dynamic_call the native player is reached by name only
 	for i in queued.size():
 		queued[i]._clip_done(matched[i])
 
