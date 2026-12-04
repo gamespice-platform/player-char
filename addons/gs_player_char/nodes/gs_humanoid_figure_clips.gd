@@ -151,6 +151,10 @@ func _stride_for(clip_id: StringName) -> PackedFloat32Array:
 func _play(wanted: StringName, rate: float) -> void:
 	if _anim == null:
 		return
+	# Already playing it, so it exists: skip the library lookups every steady frame.
+	if clip == wanted:
+		_set_clip_rate(rate)
+		return
 	# An action uploaded after the clips were baked: this figure goes back to its mixer.
 	if _clips != null and _anim.has_animation(wanted) and not bool(_clips.call(&"has_animation", wanted)):
 		_drop_native_clips()
