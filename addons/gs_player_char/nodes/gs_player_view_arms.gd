@@ -648,11 +648,11 @@ func _wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
 	var forward := grip.forward_world()
 	var up := grip.up_world()
 	var centre: Vector3 = (hands[0] as Dictionary).get(&"centre", Vector3.ZERO)  # perf-lint: allow dynamic_call a Dictionary read, not a property
-	var right := grip.grip_world() - GSViewHandPoses.frame(hands[0], forward, up) * (centre * s * _pose_size(hands[0]))
+	var right := grip.grip_world() - _hand_frame(0, hands[0], forward, up) * (centre * s * _pose_size(hands[0]))
 	var left := Vector3.INF
 	if grip.is_two_hand():
 		var c: Vector3 = (hands[1] as Dictionary).get(&"centre", Vector3.ZERO)  # perf-lint: allow dynamic_call a Dictionary read, not a property
-		left = grip.support_world() - GSViewHandPoses.frame(hands[1], forward, up) * (Vector3(-c.x, c.y, c.z) * s * _pose_size(hands[1]))
+		left = grip.support_world() - _hand_frame(1, hands[1], forward, up) * (Vector3(-c.x, c.y, c.z) * s * _pose_size(hands[1]))
 	_wrists[0] = right
 	_wrists[1] = left
 	return _kept_deep(_wrists)
@@ -690,7 +690,7 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 	var big := false
 	var forward := _grip.forward_world()
 	var up := _grip.up_world()
-	big = _seat(_hands[0], skeleton, _right[2], hands[0], forward, up, s, rate)
+	big = _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s, rate)
 	if not left_on:
 		_report_size(big)
 		return
@@ -701,19 +701,19 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 		forward = global_transform.basis * Vector3.FORWARD
 		up = global_transform.basis * Vector3.UP
 	# Reaching across to a bolt handle brings the hand near the eye; it shrinks so it stays a hand, not a paddle.
-	big = _seat(_hands[1], skeleton, _left[2], support, forward, up, s * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate) or big
+	big = _seat(_hands[1], 1, skeleton, _left[2], support, forward, up, s * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate) or big
 	_report_size(big)
 
 
 ## Seats [param hand] on [param wrist]; true when it had to be drawn smaller to stay within [member hand_max_life].
-func _seat(hand: GSViewHand, skeleton: Skeleton3D, wrist: int, pose: Dictionary, forward: Vector3, up: Vector3, s: float, rate: float) -> bool:
+func _seat(hand: GSViewHand, slot: int, skeleton: Skeleton3D, wrist: int, pose: Dictionary, forward: Vector3, up: Vector3, s: float, rate: float) -> bool:
 	var at := skeleton.global_transform * _arm_pose(skeleton, wrist).origin
 	var size := s * _pose_size(pose)
 	var most := _most_hand_size(at)
 	var big := size > most
 	if big:
 		_hand_life = maxf(_hand_life, size / most * hand_max_life)
-	hand.global_transform = Transform3D(GSViewHandPoses.frame(pose, forward, up) * minf(size, most), at)
+	hand.global_transform = Transform3D(_hand_frame(slot, pose, forward, up) * minf(size, most), at)
 	hand.pose(pose, rate)
 	return big
 

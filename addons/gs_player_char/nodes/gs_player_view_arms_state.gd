@@ -252,6 +252,30 @@ var _detail_on := false
 var _hands_tick := false
 var _hands_for: GSViewGrip = null
 var _hands_memo: Array = []
+## Each hand's frame ([method _hand_frame]) as the wrist targets found it, per hand, for the seating that follows: the pose, forward and up it was framed from, the result and the tick (-1: none).
+var _frame_pose: Array[Dictionary] = [{}, {}]
+var _frame_fwd := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+var _frame_up := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+var _frame_basis: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
+var _frame_tick := PackedInt32Array([-1, -1])
+
+
+## [method GSViewHandPoses.frame] for hand [param slot], read once for the wrist targets and again for the seating in one tick.
+func _hand_frame(slot: int, pose: Dictionary, forward: Vector3, up: Vector3) -> Basis: # perf-lint: allow untyped_array a hand pose row
+	if _hands_tick and _frame_tick[slot] == _ticks and is_same(_frame_pose[slot], pose) and forward == _frame_fwd[slot] and up == _frame_up[slot]:
+		return _frame_basis[slot]
+	var framed := GSViewHandPoses.frame(pose, forward, up)
+	if _hands_tick:
+		_frame_pose[slot] = pose
+		_frame_fwd[slot] = forward
+		_frame_up[slot] = up
+		_frame_basis[slot] = framed
+		_frame_tick[slot] = _ticks
+	else:
+		_frame_tick[slot] = -1
+	return framed
+
+
 ## Reused per tick so the arms allocate nothing for their hands: the [firing, support] pair of
 ## [method _grip_hands_now], the two wrist targets, and the mirrored fist with the pose it was built from.
 var _hands_pair: Array[Dictionary] = [{}, {}]
