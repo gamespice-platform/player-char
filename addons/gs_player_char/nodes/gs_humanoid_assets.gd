@@ -100,6 +100,7 @@ static var registered_stand := 1.0
 static var _scenes: Dictionary = {}
 static var _team_shader: Shader = null
 static var _albedos: Dictionary = {}
+static var _means: Dictionary = {}
 static var _libraries: Dictionary = {}
 static var _materials: Dictionary = {}
 static var _shader: Shader = null
@@ -457,6 +458,45 @@ static func _albedo_of(id: StringName) -> Texture2D:
 	return texture
 
 
+## The flat colour that stands for [param p_look]'s body at the waist (the own-view hip cap): a registered body's texture
+## averaged and dyed as [constant TEAM_SHADER] dyes it, else the look's top. The cap was the plain top while a textured body
+## drew camo around it, so looking down showed a white disc ringed by belt pouches (fc-footage-fix-models).
+static func waist_colour(p_look: GSHumanoidLook) -> Color:
+	if p_look == null:
+		return Color.WHITE
+	if not GSHumanoidLook.registered.has(p_look.body):
+		return p_look.top
+	if not _means.has(p_look.body):
+		_means[p_look.body] = _mean_of(_albedo_of(p_look.body))
+	var mean: Variant = _means[p_look.body]
+	return dyed(mean, p_look.top, team_tint) if mean is Color else p_look.top
+
+
+## [param base] dyed toward [param tint] by [param amount], the team shader's cloth dye on one colour.
+static func dyed(base: Color, tint: Color, amount: float) -> Color:
+	var w := Vector3(0.299, 0.587, 0.114)
+	var c := Vector3(base.r, base.g, base.b)
+	var t := Vector3(tint.r, tint.g, tint.b)
+	var d := t * c.dot(w) / maxf(t.dot(w), 0.05)
+	d = d.lerp(d * 0.55 + c * 0.45, 0.6)
+	var out := c.lerp(d, clampf(amount, 0.0, 1.0))
+	return Color(out.x, out.y, out.z)
+
+
+# The texture's average colour, or null where there is no image (a headless dummy renderer).
+static func _mean_of(texture: Texture2D) -> Variant:
+	var image := texture.get_image() if texture != null else null
+	if image == null or image.is_empty():
+		return null
+	image = image.duplicate() as Image
+	if image.is_compressed() and image.decompress() != OK:
+		return null
+	image.clear_mipmaps()
+	image.convert(Image.FORMAT_RGBA8)
+	image.resize(1, 1, Image.INTERPOLATE_BILINEAR if image.get_width() <= 2 else Image.INTERPOLATE_LANCZOS)
+	return image.get_pixel(0, 0)
+
+
 ## How many distinct materials the looks drawn so far made: a crowd's draw-state cost.
 static func material_count() -> int:
 	return _materials.size()
@@ -473,6 +513,7 @@ static func clear_cache() -> void:
 	_libraries.clear()
 	_materials.clear()
 	_albedos.clear()
+	_means.clear()
 	_team_shader = null
 	_shader = null
 	_atlas = null

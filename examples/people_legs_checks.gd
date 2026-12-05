@@ -415,6 +415,10 @@ func _check_own_view() -> void:
 	for i in 5:
 		g.animate(0.0, DT)
 	suite._check(scale_of.call("Abdomen") < 0.01 and scale_of.call("Head") < 0.01 and scale_of.call("UpperLeg.L") > 0.9, "legs: everything from the belly up is gone, the legs are not")
+	suite._check(g._own.cap_colour == g.look.top, "legs: a kit body's hip cap is its top colour")
+	# A textured body under a white top: the cap was the white top inside camo (FC footage, a white disc ringed by pouches).
+	var camo := GSHumanoidAssets.dyed(Color(0.22, 0.24, 0.16), Color(0.88, 0.87, 0.84), GSHumanoidAssets.team_tint)
+	suite._check(camo.get_luminance() < 0.35 and camo.g > camo.b, "legs: a registered body's cap is its texture dyed like the body, not the white top (%s)" % camo.to_html(false))
 	var shadow: Skeleton3D = g._own.shadow()
 	suite._check(g.mesh().cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and shadow != null and shadow.get_bone_pose_scale(shadow.find_bone("Abdomen")).x > 0.9,
 		"legs: the whole person's shadow comes from a shadow-only copy")

@@ -585,7 +585,7 @@ func _step_restore(batch: Variant) -> void:
 
 
 func _step_close() -> void:
-	_own.cap_colour = look.top
+	_own.cap_colour = GSHumanoidAssets.waist_colour(look)
 	_own.apply(_skeleton, _mesh)
 
 
