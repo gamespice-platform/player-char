@@ -730,7 +730,9 @@ func _set_overlay_bone(index: int, slot: int, target: Quaternion, slew: bool) ->
 		var last: Quaternion = _overlay_last[slot]
 		if last != Quaternion() and last.is_normalized():
 			var angle := last.angle_to(target)
-			var most := deg_to_rad(SWING_POP_DEG) * maxf(_st_delta, 0.0) / SWING_POP_SPAN
+			# Also no more than a 4th of it a frame: a frame that lasts longer than it is sampled at (a capture running slow)
+			# must not let a window of four frames turn the bone past the gate.
+			var most := minf(deg_to_rad(SWING_POP_DEG) * maxf(_st_delta, 0.0) / SWING_POP_SPAN, deg_to_rad(SWING_POP_DEG) / 4.0)
 			if angle > most and angle > 0.0:
 				target = last.slerp(target, most / angle)
 		_overlay_last[slot] = target
