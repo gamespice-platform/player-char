@@ -89,6 +89,7 @@ func run() -> void:
 	suite._check(f.carry.weight > 0.99 and f.carry.style.id == &"pistol", "a pistol by name")
 	suite._check(GSHumanoidCarry.for_class(&"knife") == null and GSHumanoidCarry.for_class(&"carbine").id == &"rifle",
 		"a class held without a stance has none; a carbine reads as a rifle")
+	_heavy(f)
 	f.queue_free()
 	await suite.get_tree().process_frame
 
@@ -143,3 +144,20 @@ func _aim_release(f: GSHumanoidFigure) -> void:
 	f.carry.raised = false
 	_frames(f, 0.0, 30)
 	suite._check(f.carry.aim < 0.01, "letting go of aim after a shot lowers it at once, not after the hold (%.2f)" % f.carry.aim)
+
+
+## A launcher or minigun (the heavy class) is carried at the chest in two hands, not one-handed at the hip.
+func _heavy(f: GSHumanoidFigure) -> void:
+	f.carry.set_class(&"heavy")
+	_frames(f, 0.0, 30)
+	var g := _gun(f)
+	var want := f.carry.style.ready_grip * (f.height / 1.8)
+	suite._check(g.origin.y > 1.05 * f.height / 1.8 and g.origin.y < 1.4 * f.height / 1.8,
+		"a heavy gun is held at the chest, not the hip (hand y %.2f)" % g.origin.y)
+	suite._check(g.origin.distance_to(want) < 0.08, "and the hand is on its grip (%s, want %s)" % [g.origin, want])
+	suite._check(f.carry.support_grip.is_finite() and f.carry.describe()["support"], "a heavy gun is two-handed: the support hand takes the fore-end")
+	var support := g * (f.carry.style.support * (f.height / 1.8))
+	suite._check(f.carry.support_grip.is_finite() and support.y < g.origin.y + 0.05 and support.z < g.origin.z,
+		"the support point is ahead of the grip, no higher than it (%s)" % support)
+	suite._check(-g.basis.z.normalized().y < 0.25, "the muzzle is not cocked up over the shoulder (%s)" % -g.basis.z)
+	f.carry.set_class(&"rifle")
