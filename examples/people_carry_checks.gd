@@ -42,6 +42,7 @@ func run() -> void:
 	var b := _gun(f).origin
 	suite._check(a.distance_to(b) > 0.005, "running, the gun sways with the stride (%.3f m)" % a.distance_to(b))
 
+	_finger_switch(f)
 	f.carry.fired()
 	_frames(f, 0.0, 18)
 	var aimed := _gun(f)
@@ -97,6 +98,27 @@ func run() -> void:
 func _frames(f: GSHumanoidFigure, speed: float, n: int) -> void:
 	for _i in n:
 		f.animate(speed, DT)
+
+
+## Stopping after a run changes the clip underneath: no finger turns more than a stride's worth in one frame.
+func _finger_switch(f: GSHumanoidFigure) -> void:
+	var sk := f.skeleton()
+	var bones := PackedInt32Array()
+	for n in ["Pinky1.R", "Thumb1.R", "Index1.R", "Middle1.R", "Ring1.R", "Pinky2.R", "Index2.R"]:
+		if sk.find_bone(n) >= 0:
+			bones.append(sk.find_bone(n))
+	var last: Array[Quaternion] = []
+	for b in bones:
+		last.append(sk.get_bone_pose_rotation(b))
+	var worst := 0.0
+	for speed in [0.0, 0.0, 1.5, 1.5, 4.0, 4.0, 0.0, 0.0]:
+		for _i in 20:
+			f.animate(speed, DT)
+			for i in bones.size():
+				var q := sk.get_bone_pose_rotation(bones[i])
+				worst = maxf(worst, rad_to_deg(q.angle_to(last[i])))
+				last[i] = q
+	suite._check(not bones.is_empty() and worst < 25.0, "switching clips under a carry never pops a finger (%.1f deg in a frame)" % worst)
 
 
 ## The gun's frame (the hand's frame for a weapon model) in the figure's.

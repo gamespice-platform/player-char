@@ -23,6 +23,9 @@ const EASE := 0.2
 const STANCE_EASE := 0.35
 const AIM_IN := 0.2
 const AIM_OUT := 0.3
+## Seconds the fingers ease from the last frame's pose when the clip underneath changes: a clip keys its finger roots and
+## another leaves them to the hand, so the two draw different fingers and the switch popped them in one frame.
+const FINGER_EASE := 0.15
 
 ## Seconds the gun stays shouldered after a shot.
 const AIM_HOLD := 1.2
@@ -122,6 +125,10 @@ var _grip_pose: Array[Quaternion] = []
 ## The `GSSimFigurePose` that last drew the arm natively, and whether it still needs the body and style.
 var _native: RefCounted = null
 var _native_stale := true
+## The animation the fingers were last drawn for, their pose then, and the seconds left of the ease from it.
+var _finger_anim: Animation = null
+var _finger_last: Array[Quaternion] = []
+var _finger_left := 0.0
 
 
 ## How the gun is carried: a class ([constant GSHumanoidCarry.CLASSES]: &"rifle", &"pistol", &"sniper", ...), a
@@ -177,20 +184,46 @@ func step(delta: float, active: bool) -> void:
 	_kick = move_toward(_kick, 0.0, delta / KICK_SECONDS)
 	_bolt = maxf(_bolt - delta, 0.0)
 	_clock = fmod(_clock + delta, 1000.0)
+	_finger_left = maxf(_finger_left - delta, 0.0)
+	if weight <= 0.001:
+		_finger_last.clear()
 
 
 ## Writes the gun arm over the pose. [param to_figure] is the skeleton's frame in the figure's; [param animation] the clip playing; [param phase] how far through its stride (0 to 1, or negative for none); [param pitch] the
 ## view's, radians; [param size] the figure's height over 1.8; [param sprint] the sprint blend; [param speed] m/s; [param under] how much an overlay (a swing, a flinch, a gesture) holds the arms instead.
 func apply(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure: Transform3D, animation: Animation,
 		phase: float, pitch: float, size: float, sprint: float, speed: float, under: float, native: RefCounted = null) -> void:
+	var drawn := false
 	if native != null:
 		var args := native_args(native, skeleton, model, anim, to_figure, animation, phase, pitch, size, sprint, speed, under)
 		if not args.is_empty():
 			support_grip = native.call(&"carry", skeleton, args[0], args[1], to_figure, args[2])
-		return
-	var bones := _arm_bones(skeleton, model, anim, to_figure, animation, under)
-	if not bones.is_empty():
-		_apply_script(skeleton, model, bones, animation, to_figure, _weight_under(under), phase, pitch, size, sprint, speed)
+			drawn = true
+	else:
+		var bones := _arm_bones(skeleton, model, anim, to_figure, animation, under)
+		if not bones.is_empty():
+			_apply_script(skeleton, model, bones, animation, to_figure, _weight_under(under), phase, pitch, size, sprint, speed)
+			drawn = true
+	if drawn:
+		ease_fingers(skeleton, animation)
+
+
+## Eases the fingers from the last frame's pose for [constant FINGER_EASE] after [param animation] replaced the clip they
+## were drawn for, then remembers this frame's. Run after the arm is drawn, by [method apply] or by whoever ran it fused.
+func ease_fingers(skeleton: Skeleton3D, animation: Animation) -> void:
+	if animation != _finger_anim:
+		_finger_left = FINGER_EASE if not _finger_last.is_empty() else 0.0
+		_finger_anim = animation
+	var count := _fingers.size() + _grip_bones.size()
+	if _finger_left > 0.0 and _finger_last.size() == count:
+		var t := 1.0 - _finger_left / FINGER_EASE
+		for i in count:
+			var bone := _fingers[i] if i < _fingers.size() else _grip_bones[i - _fingers.size()]
+			skeleton.set_bone_pose_rotation(bone, _finger_last[i].slerp(skeleton.get_bone_pose_rotation(bone), t))
+	_finger_last.resize(count)
+	for i in count:
+		var bone := _fingers[i] if i < _fingers.size() else _grip_bones[i - _fingers.size()]
+		_finger_last[i] = skeleton.get_bone_pose_rotation(bone)
 
 
 func _weight_under(under: float) -> float:
