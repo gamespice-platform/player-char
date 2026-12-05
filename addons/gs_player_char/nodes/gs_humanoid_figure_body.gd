@@ -150,6 +150,7 @@ func _forget_body() -> void:
 	_support_packed.clear()
 	_overlay_tracks.clear()
 	_overlay_first.clear()
+	_overlay_last.clear()
 	_idle_gun = null
 	_aim_plans.clear()
 	_strides.clear()

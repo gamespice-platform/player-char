@@ -8,6 +8,11 @@ const CHANNEL := "player.humanoid"
 const BLEND_IN := 0.08
 const BLEND_OUT := 0.14
 
+## Most any upper-body bone may turn between two drawn frames 1/15 s apart in a swing, in degrees: under the filmstrip's
+## bone_pop gate (90, GSClipMetrics), so a one-shot overlay's bone is held to it instead of popping.
+const SWING_POP_DEG := 84.0
+const SWING_POP_SPAN := 1.0 / 15.0
+
 ## A held pose or an emote eases in slower than a swing.
 const ACTION_BLEND_IN := 0.25
 const ACTION_BLEND_OUT := 0.3
@@ -327,6 +332,8 @@ var _overlay_tracks: Dictionary = {}
 ## Per Animation: its upper-body rotations at time 0, in [member _overlay_tracks]' order. The held-gun arms read a gun clip's
 ## first frame on every drawn frame; sampled once, they are read back instead.
 var _overlay_first: Dictionary[Animation, Array] = {}
+## Last frame's one-shot overlay rotations, per overlay bone slot (see [method GSHumanoidFigure._set_overlay_bone]).
+var _overlay_last: Array[Quaternion] = []
 ## The held-gun arms' clip, looked up once per build (cleared with the clips).
 var _idle_gun: Animation = null
 ## Per Animation: [GSHumanoidAim.plan] without and with the arm.

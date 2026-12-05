@@ -489,6 +489,7 @@ func swing(which: StringName = &"") -> void:
 	_start_overlay(which, 1.4)
 
 
+
 ## The knife throw's meter as the game reports it (0 to 1 while winding up, below 0 when not): the throwing arm
 ## cocks back over the head and the chest turns with it, further the fuller the meter.
 func set_throw_charge(fraction: float) -> void:
@@ -691,6 +692,7 @@ func _apply_overlays() -> void:
 		t = 0.0
 		weight = 1.0
 	if source == null or weight <= 0.0:
+		_overlay_last.clear()
 		return
 	var pairs: PackedInt32Array = _overlay_tracks.get(source, PackedInt32Array())
 	if not _overlay_tracks.has(source):
@@ -710,9 +712,26 @@ func _apply_overlays() -> void:
 		var first: Array[Quaternion] = _overlay_first[source]
 		for k in range(0, pairs.size(), 2):
 			var at := pairs[k]
-			_skeleton.set_bone_pose_rotation(at, GSHumanoidBlend.toward(_skeleton.get_bone_pose_rotation(at), first[k >> 1], w, _overlay_gain))
+			_set_overlay_bone(at, k >> 1, GSHumanoidBlend.toward(_skeleton.get_bone_pose_rotation(at), first[k >> 1], w, _overlay_gain), not _overlay_loop)
 		return
 	for k in range(0, pairs.size(), 2):
 		var index := pairs[k]
 		var q := source.rotation_track_interpolate(pairs[k + 1], t)
-		_skeleton.set_bone_pose_rotation(index, GSHumanoidBlend.toward(_skeleton.get_bone_pose_rotation(index), q, w, _overlay_gain))
+		_set_overlay_bone(index, k >> 1, GSHumanoidBlend.toward(_skeleton.get_bone_pose_rotation(index), q, w, _overlay_gain), not _overlay_loop)
+
+
+## Sets bone [param index] (the [param slot]th overlay bone) to [param target]. A one-shot overlay ([param slew]) may not turn
+## the bone faster than [constant SWING_POP_DEG] per [constant SWING_POP_SPAN] seconds from where the last frame left it, so
+## a swing thrown inside another, or a fast stroke blended in, cannot pop the bone past the filmstrip's bone_pop gate.
+func _set_overlay_bone(index: int, slot: int, target: Quaternion, slew: bool) -> void:
+	if slew:
+		if _overlay_last.size() <= slot:
+			_overlay_last.resize(slot + 1)
+		var last: Quaternion = _overlay_last[slot]
+		if last != Quaternion() and last.is_normalized():
+			var angle := last.angle_to(target)
+			var most := deg_to_rad(SWING_POP_DEG) * maxf(_st_delta, 0.0) / SWING_POP_SPAN
+			if angle > most and angle > 0.0:
+				target = last.slerp(target, most / angle)
+		_overlay_last[slot] = target
+	_skeleton.set_bone_pose_rotation(index, target)
