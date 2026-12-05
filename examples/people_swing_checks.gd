@@ -57,5 +57,4 @@ func _worst_step(f: GSHumanoidFigure, which: StringName) -> float:
 					var a := rad_to_deg(old[b].angle_to(cur[b]))
 					if a > worst:
 						worst = a
-						print("DBG ", which, " frame ", frame, " bone ", sk.get_bone_name(b), " ", a, " overlay ", f.overlay, " t ", f._overlay_time)
 	return worst
