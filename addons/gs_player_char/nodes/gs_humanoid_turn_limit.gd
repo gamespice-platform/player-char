@@ -82,7 +82,7 @@ func drawn_as(skeleton: Skeleton3D) -> void:
 	if not GSHumanoidNativeLegs.draws_as():
 		return
 	if _n != null:
-		_n.call(&"drawn_as", skeleton)
+		_n.call(&"drawn_as", skeleton)  # perf-lint: allow dynamic_call the native turn limit is reached by name only
 		return
 	if skeleton == null or _drawn.size() != _bones.size():
 		return
