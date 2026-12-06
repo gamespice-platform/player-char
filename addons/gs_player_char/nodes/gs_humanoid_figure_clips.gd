@@ -402,7 +402,16 @@ func _carry_args() -> Array:
 		carry.support_grip = Vector3.INF
 		return _NO_ARGS
 	return carry.native_args(_carry_n, _skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(),
-		aim_pitch, height / 1.8, _sprint, _speed, _overlay_weight)
+		_carry_pitch(), height / 1.8, _sprint, _speed, _overlay_weight)
+
+
+## The view's pitch the carry takes: [member aim_pitch] with the muzzle lifted by the class's [member GSHumanoidCarry.crouch_lift]
+## while crouched, aiming or not (the chest folds the same), so a long gun does not follow the folded chest to the floor.
+func _carry_pitch() -> float:
+	var lift: float = carry.style.crouch_lift if carry.style != null else 0.0
+	if lift <= 0.0:
+		return aim_pitch
+	return aim_pitch + deg_to_rad(lift) * clampf(crouch_amount, 0.0, 1.0)
 
 
 ## Steps [member secondary] over this frame's motion and lays it on the clip pose, faded out from [constant ANIM_NEAR] to
@@ -429,7 +438,7 @@ func _apply_carry() -> void:
 	if _skeleton == null or clip == GSHumanoidClips.DEATH or clip == GSHumanoidClips.SWIM:
 		carry.support_grip = Vector3.INF
 		return
-	carry.apply(_skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(), aim_pitch,
+	carry.apply(_skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(), _carry_pitch(),
 		height / 1.8, _sprint, _speed, _overlay_weight, _carry_n)
 
 

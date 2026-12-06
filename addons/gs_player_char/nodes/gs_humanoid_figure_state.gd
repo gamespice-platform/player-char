@@ -301,6 +301,10 @@ var sprint_blend: float:
 	get:
 		return _sprint * (1.0 - carry.weight)
 var _sprint: float = 0.0
+## The sprint blend as it is, 0 to 1, whether the figure draws the carry or not (unlike [member sprint_blend], which falls to 0 under the carry): for a held model that folds a part while its carrier sprints.
+var sprint_raw: float:
+	get:
+		return _sprint
 ## The gun as others see it carried: [method GSHumanoidCarryPose.set_class], [method GSHumanoidCarryPose.fired],
 ## and its raised / reloading / switching flags. A rifle unless set; drawn only, never the hit zones.
 var carry := GSHumanoidCarryPose.new()

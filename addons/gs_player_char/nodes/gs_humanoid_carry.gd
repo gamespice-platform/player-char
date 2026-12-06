@@ -45,6 +45,10 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 ## How much the gun turns with the chest (lean and twist of the clip) at the ready; aiming holds it nearer the view.
 @export_range(0.0, 1.0) var follow := 0.5
 
+## Degrees the muzzle is lifted at a full crouch, aimed or not: the crouch clip folds the chest
+## forward and a long gun follows it down to the floor (FC third-person sniper).
+@export_range(0.0, 60.0) var crouch_lift := 0.0
+
 ## A shot's kick: metres back along the barrel and degrees of muzzle climb, gone in a tenth of a second.
 @export var kick := 0.03
 @export var kick_climb := 4.0
@@ -82,6 +86,7 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.kick = 0.07
 			c.kick_climb = 9.0
 			c.bolt = 0.9
+			c.crouch_lift = 30.0
 		"heavy", "minigun", "launcher":
 			c.id = &"heavy"
 			c.ready_grip = Vector3(0.18, 1.16, -0.34)
