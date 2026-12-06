@@ -455,7 +455,7 @@ func _model_transform() -> Transform3D:
 	var hips := Vector3(0.0, height * 0.55, 0.0)
 	var tilt := Transform3D(Basis(Vector3.RIGHT, -(_swim_pitch + _prop_pitch)), Vector3.ZERO)
 	var about := Transform3D(Basis.IDENTITY, hips) * tilt * Transform3D(Basis.IDENTITY, -hips)
-	return Transform3D(Basis.IDENTITY, Vector3(0.0, _slide_lift + floor_lift, _own_back)) * about * Transform3D(_model_basis, _model_origin)
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, _slide_lift + floor_lift - _flight_drop, _own_back)) * about * Transform3D(_model_basis, _model_origin)
 
 
 ## Ends the playing action, easing out.

@@ -206,6 +206,8 @@ static func _rate_ok(what: String, value: float, zero := "0: no limit") -> bool:
 
 ## The states whose clip is a stride (its rate is matched to the ground), no floor lift, off the floor.
 const STRIDE_STATES: Array[StringName] = [GSPlayerAnimState.WALK, GSPlayerAnimState.RUN, GSPlayerAnimState.CROUCH_WALK]
+## How fast [member run_flight_floor_m] lowers and raises the body, m/s at 1.8 m.
+const RUN_FLIGHT_DROP_MPS := 3.0
 const NO_LIFT_STATES: Array[StringName] = [GSPlayerAnimState.SWIM, GSPlayerAnimState.CLIMB, GSPlayerAnimState.DEAD]
 const OFF_FLOOR_STATES: Array[StringName] = [GSPlayerAnimState.SWIM, GSPlayerAnimState.CLIMB, GSPlayerAnimState.DEAD,
 	GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL]
@@ -313,6 +315,12 @@ var at_eye: bool = false
 var floor_reach: float = 0.45
 ## How far the body is drawn above its origin now to stand on the floor under it, metres.
 var floor_lift: float = 0.0
+## A running body's lower foot is drawn at most this far above the floor (metres at 1.8 m) through the clip's flight phase; 0 leaves the clip's flight as it is.
+var run_flight_floor_m: float = 0.08
+## How far the body is drawn lowered now for [member run_flight_floor_m], metres.
+var _flight_drop: float = 0.0
+## The lower ankle's height over the floor as the clip drew it this step, before the drop; INF when not lowering.
+var _flight_gap: float = INF
 var _lift_at := Vector3.INF
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true

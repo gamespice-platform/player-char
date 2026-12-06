@@ -205,6 +205,9 @@ func _step_lower(batch: Variant) -> void:
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
 	var arm_rate := deg_to_rad(strike_turn_rate) if striking else (deg_to_rad(arm_turn_rate) if arm_turn_rate > 0.0 and seen else -1.0)
+	# Read off the clip's pose before either path below steps the legs, so both lower the body alike.
+	_flight_gap = legs.lowest_ankle(_skeleton, _model.transform * _skel_to_model, _floor_ankles) + _flight_drop - floor_lift \
+			if seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else INF
 	if _lower_native(seen, delta, on_wall, wall_up, rate, arm_rate, batch):
 		return
 	legs.on_wall_then_step(_skeleton, _motion.get("wall", Plane()), wall_up, on_wall, _stride_limit, rate, delta)
@@ -375,6 +378,19 @@ func _apply_floor(feet: bool = true, delta: float = 0.0) -> bool:
 	return plan & 4 != 0
 
 
+## Lowers a running body through its clip's flight phase so its lower foot is never more than [member run_flight_floor_m] (at 1.8 m) above the floor: the
+## kit run clip has both feet up to 0.21 m off the floor for half of each stride, which reads as a figure gliding over the ground. Eased at
+## [constant RUN_FLIGHT_DROP_MPS] (a body dropped in one frame jerks the held gun), only in [constant GSPlayerAnimState.RUN] on the floor; 0 turns it off.
+func _drop_flight(grounded: bool, delta: float) -> void:
+	var size := height / 1.8
+	var wanted := maxf(0.0, _flight_gap - run_flight_floor_m * size) if grounded and is_finite(_flight_gap) else 0.0
+	var drop := move_toward(_flight_drop, wanted, RUN_FLIGHT_DROP_MPS * size * delta)
+	if drop != _flight_drop:
+		_flight_drop = drop
+		_model.transform = _model_transform()
+		_frame_tf_ok = false
+
+
 ## [method _apply_floor]'s decisions and their state, posing nothing: the body is stood on the floor first, then bits 0 and 1
 ## say what the feet's hold does (1 holds them, 2 steps them off, 3 lets go, 0 nothing) and bit 2 that the feet are on the floor.
 func _floor_plan(feet: bool, delta: float) -> int:
@@ -389,6 +405,7 @@ func _floor_plan(feet: bool, delta: float) -> int:
 		_landing = true
 	var plan := 4 if grounded else 0
 	if delta > 0.0:
+		_drop_flight(grounded, delta)
 		_on_floor_before = on_floor
 		if grounded and foot_hold_reach > 0.0 and state in STRIDE_STATES and clip in STRIDE_CLIPS and is_inside_tree():
 			_landing = false

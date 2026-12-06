@@ -451,6 +451,18 @@ static func _within(plane: Plane, hip: Vector3, target: Vector3, span: float) ->
 	return foot + along.normalized() * sqrt(span * span - off * off) if along.length() > 0.0001 else foot
 
 
+## The lower drawn ankle's height over its rest height ([param floor_y], per leg, figure frame) as the pose stands now; [param to_figure] is skeleton space to the figure's frame. INF without legs.
+func lowest_ankle(skeleton: Skeleton3D, to_figure: Transform3D, floor_y: PackedFloat32Array) -> float:
+	if skeleton == null or floor_y.size() < LEGS.size():
+		return INF
+	_legs_for(skeleton)
+	var low := INF
+	for k in _floor_legs.size():
+		var ankle := GSHumanoidIk.chain_pose(skeleton, _floor_legs[k][4]) * (_floor_legs[k][2] as Vector3)
+		low = minf(low, (to_figure * ankle).y - floor_y[k])
+	return low
+
+
 ## The feet's ankles in world space, for a check.
 static func ankles(skeleton: Skeleton3D) -> Array[Vector3]:
 	var out: Array[Vector3] = []
