@@ -376,7 +376,7 @@ var _upper: Dictionary = {}
 var _upper_paths: Dictionary = {}
 ## Every bone but the root and the legs (name to index): what a stride cut eases, so the hands, fingers and IK targets the
 ## upper-body bones carry do not snap to the new clip's pose (the legs are the stride match's and the turn limit's).
-var _cut_bones: Dictionary = {}
+var _cut_bones: Dictionary[String, int] = {}
 var _ease := GSHumanoidBlend.new()
 ## [method _lower_native]'s arguments, kept so a step allocates nothing.
 var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
