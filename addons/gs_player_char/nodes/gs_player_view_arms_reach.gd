@@ -174,7 +174,11 @@ func _stretch_upper(skeleton: Skeleton3D, bones: Array[int], target: Vector3) ->
 		wrist = skeleton.get_bone_parent(wrist)
 	var forearm := (GSHumanoidIk.global_pose_below(skeleton, bones[1], lower, wrist).origin - lower.origin).length() if wrist >= 0 else 0.0
 	var factor := (length + forearm + short) / (length + forearm)
-	skeleton.set_bone_pose_position(bones[1], skeleton.get_bone_pose_position(bones[1]) * factor)
+	var upper_factor := factor
+	if forearm > 0.0 and reach_forearm_max > 1.0 and factor > reach_forearm_max and skeleton.get_bone_pose_scale(wrist).x < 0.5:
+		factor = reach_forearm_max
+		upper_factor = (length + forearm + short - forearm * factor) / length
+	skeleton.set_bone_pose_position(bones[1], skeleton.get_bone_pose_position(bones[1]) * upper_factor)
 	_extended.append(bones[1])
 	if forearm > 0.0:
 		# Every bone off the forearm (the finger roots hang off it at the wrist, with no hand bone): one left behind
