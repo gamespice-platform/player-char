@@ -40,6 +40,10 @@ const AUTO_WINDOW := 0.05
 ## Longest an [member auto_animate] body keeps one pose while it stands between steps (its idle still breathes).
 const AUTO_POSE_GAP := 1.0 / 60.0
 
+## The share of [constant AUTO_POSE_GAP] a still body's pending time must reach to be posed: a 60 Hz frame a hair short of 1/60 (a recorded or
+## vsynced frame is rarely exact) would otherwise be skipped and the next posed over two frames, a stall then a double step in every few frames.
+const AUTO_POSE_DUE := 0.9
+
 ## Below 1, the mesh switches to its simpler levels sooner; a person is small on screen past a few metres.
 const LOD_BIAS := 0.4
 

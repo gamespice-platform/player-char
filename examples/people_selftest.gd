@@ -5,7 +5,7 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 37
-const CHECKS := 421
+const CHECKS := 422
 
 
 func _ready() -> void:
@@ -482,6 +482,12 @@ func _test_figure_mounts(f: GSHumanoidFigure) -> void:
 		"a body moved in ticks between frames walks steadily, no clip flicker (%s, %d switches)" % [walker.clip, switches])
 	posed = walker._frame - posed
 	_check(posed >= 250 and posed <= 260, "it is posed when it steps, not on the frames between (%d poses for 256 steps)" % posed)
+	# Standing still at frames a hair under 1/60 (a recorded or vsynced 60 Hz frame is never exact): posed on each, not skipped then double stepped.
+	posed = walker._frame
+	for frame in 120:
+		walker._process(1.0 / 60.0 - 0.00001)
+	posed = walker._frame - posed
+	_check(posed >= 118, "a still body at 60 Hz frames a hair short of 1/60 is posed every frame, not every other (%d of 120)" % posed)
 	walker.free()
 	f.free()
 	await get_tree().process_frame

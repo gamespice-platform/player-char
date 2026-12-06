@@ -38,7 +38,7 @@ func _tick(delta: float) -> void:
 	# Posed when the body steps, so each drawn place has its own pose and none is drawn twice; a body standing
 	# between steps keeps the last pose (the skeleton untouched, so the engine skips the skin too) for at most
 	# AUTO_POSE_GAP. A body moved every frame is posed every frame.
-	if not stepped and _auto_pending < AUTO_POSE_GAP:
+	if not stepped and _auto_pending < AUTO_POSE_GAP * AUTO_POSE_DUE:
 		return
 	var step := _auto_pending
 	_auto_pending = 0.0
