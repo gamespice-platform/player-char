@@ -1,5 +1,5 @@
 class_name GSPlayerViewArms
-extends "gs_player_view_arms_fold.gd"
+extends "gs_player_view_arms_unarmed.gd"
 
 ## Your own arms in first person: put it under the camera's yaw pivot (not its pitch, or the arms swing with the look).
 ## [method set_downed] plays the crawl; [method set_held] poses the arms on a weapon mesh the host supplies ([GSViewGrip]).
@@ -317,6 +317,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 	var targets := _wrist_targets(_grip)
 	var right_target: Vector3 = targets[0]
 	var support_target: Vector3 = targets[1]
+	right_target = _unarmed_right(right_target)
 	_lean(skeleton, figure, right_target, support_target)
 
 	var to_skeleton := skeleton.global_transform.affine_inverse()
@@ -351,10 +352,8 @@ func _reach(skeleton: Skeleton3D) -> void:
 			_stretch_upper(skeleton, _left, support_target)
 		var rest := figure.global_transform * (_base + LEFT_REST)
 		var target := rest
-		if _runs_left():
-			var r := clampf(run, 0.0, 1.0)
-			var swing := -sin(TAU * run_phase) if is_finite(run_phase) else 0.0
-			target = global_transform * (run_left + run_left_pump * swing * r + RUN_LEFT_DROP * (1.0 - r))
+		if _unarmed() or _runs_left():
+			target = _free_left_target()
 		elif _grip.is_two_hand() and _reacher != null:
 			# The native reach stretches and slides itself: the same steps as the script's below.
 			target = _reach_native(skeleton, false, support_target, right_target + (support_target - _grip.support_world()), _left_out(to_skeleton, figure, out),
