@@ -34,6 +34,7 @@ func run() -> void:
 	var firing: Dictionary = (GSViewHandPoses.table()[GSViewHandPoses.RIFLE] as Dictionary)[&"firing"]
 	var held := hands[0].global_transform * (firing[&"centre"] as Vector3)
 	suite._check(held.distance_to(rifle.grip_world()) < 0.01, "the grip point is inside the firing hand (%.3f m off)" % held.distance_to(rifle.grip_world()))
+	await _check_hand_axes(arms, rifle, hands)
 
 	var near := Node3D.new()
 	suite.add_child(near)
@@ -84,6 +85,24 @@ func run() -> void:
 	suite._check(not hands[0].visible and not hands[1].visible, "putting the weapon away hides the hands")
 	arms.queue_free()
 	weapon.queue_free()
+
+
+## Level 84: a hand's own axes (a bolt handle worked) turn that hand only, still closed on its grip point; INF gives the weapon's back.
+func _check_hand_axes(arms: GSPlayerViewArms, rifle: GSViewGrip, hands: Array) -> void:
+	var firing_was: Basis = (hands[0] as Node3D).global_basis
+	var support_was: Basis = (hands[1] as Node3D).global_basis
+	var turned := Basis(Vector3.FORWARD.cross(Vector3.UP).normalized(), deg_to_rad(50.0))
+	rifle.grip_forward = turned * rifle.forward
+	rifle.grip_up = turned * rifle.up
+	await _settle(arms, 6)
+	var firing_turn := rad_to_deg(firing_was.get_rotation_quaternion().angle_to((hands[0] as Node3D).global_basis.get_rotation_quaternion()))
+	var support_turn := rad_to_deg(support_was.get_rotation_quaternion().angle_to((hands[1] as Node3D).global_basis.get_rotation_quaternion()))
+	suite._check(firing_turn > 40.0 and support_turn < 1.0 and arms.hand_error(rifle) < 0.03, "the firing hand's own axes turn it alone (%.1f deg, support %.1f deg), still on its grip (%.3f m)" % [firing_turn, support_turn, arms.hand_error(rifle)])
+	rifle.grip_forward = Vector3.INF
+	rifle.grip_up = Vector3.INF
+	await _settle(arms, 6)
+	var back := rad_to_deg(firing_was.get_rotation_quaternion().angle_to((hands[0] as Node3D).global_basis.get_rotation_quaternion()))
+	suite._check(back < 1.0, "INF axes close the hand round the weapon's again (%.1f deg off)" % back)
 
 
 ## A grip at the eye: its hand is drawn no bigger than hand_max_life allows, with one error; off, drawn whole.

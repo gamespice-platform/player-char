@@ -598,14 +598,12 @@ func _wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
 		return _kept_deep(_wrists)
 	var hands := _grip_hands(grip)
 	var s := _hand_world_size()
-	var forward := grip.forward_world()
-	var up := grip.up_world()
 	var centre: Vector3 = (hands[0] as Dictionary).get(&"centre", Vector3.ZERO)  # perf-lint: allow dynamic_call a Dictionary read, not a property
-	var right := grip.grip_world() - _hand_frame(0, hands[0], forward, up) * (centre * s * _pose_size(hands[0]))
+	var right := grip.grip_world() - _hand_frame(0, hands[0], grip.hand_forward_world(0), grip.hand_up_world(0)) * (centre * s * _pose_size(hands[0]))
 	var left := Vector3.INF
 	if grip.is_two_hand():
 		var c: Vector3 = (hands[1] as Dictionary).get(&"centre", Vector3.ZERO)  # perf-lint: allow dynamic_call a Dictionary read, not a property
-		left = grip.support_world() - _hand_frame(1, hands[1], forward, up) * (Vector3(-c.x, c.y, c.z) * s * _pose_size(hands[1]))
+		left = grip.support_world() - _hand_frame(1, hands[1], grip.hand_forward_world(1), grip.hand_up_world(1)) * (Vector3(-c.x, c.y, c.z) * s * _pose_size(hands[1]))
 	_wrists[0] = right
 	_wrists[1] = left
 	return _kept_deep(_wrists)
@@ -642,13 +640,15 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 	var s := _hand_world_size()
 	var rate := 1.0 if finger_rate <= 0.0 else 1.0 - exp(-finger_rate * _delta)
 	var big := false
-	var forward := _grip.forward_world()
-	var up := _grip.up_world()
+	var forward := _grip.hand_forward_world(0)
+	var up := _grip.hand_up_world(0)
 	big = _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s, rate)
 	if not left_on:
 		_report_size(big)
 		return
 	var support: Dictionary = hands[1]
+	forward = _grip.hand_forward_world(1)
+	up = _grip.hand_up_world(1)
 	if support.is_empty():
 		# The free hand pumping in a sprint (or shown idle): a fist, knuckles to the view's front.
 		support = _mirrored_cached((hand_poses.get(GSViewHandPoses.FISTS, {}) as Dictionary).get(&"firing", {}))

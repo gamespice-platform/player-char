@@ -21,6 +21,12 @@ var support_kind: StringName = &""
 ## The weapon's forward (toward the muzzle) and up in [member anchor]'s space, which the hands close round.
 var forward: Vector3 = Vector3.FORWARD
 var up: Vector3 = Vector3.UP
+## Each hand's own forward and up in [member anchor]'s space, written per frame by a host whose hand turns off the
+## weapon's axes (a bolt handle worked); [constant Vector3.INF] closes that hand round [member forward] and [member up].
+var grip_forward: Vector3 = Vector3.INF
+var grip_up: Vector3 = Vector3.INF
+var support_forward: Vector3 = Vector3.INF
+var support_up: Vector3 = Vector3.INF
 var _measured := false
 
 
@@ -62,6 +68,18 @@ func forward_world() -> Vector3:
 
 func up_world() -> Vector3:
 	return (anchor.global_transform.basis * up).normalized()
+
+
+## The forward (slot 0 the firing hand, 1 the support hand) that hand closes round, world: its own when set, else the weapon's.
+func hand_forward_world(slot: int) -> Vector3:
+	var own := grip_forward if slot == 0 else support_forward
+	return (anchor.global_transform.basis * (own if own.is_finite() else forward)).normalized()
+
+
+## The up that hand closes round, world: its own when set, else the weapon's.
+func hand_up_world(slot: int) -> Vector3:
+	var own := grip_up if slot == 0 else support_up
+	return (anchor.global_transform.basis * (own if own.is_finite() else up)).normalized()
 
 
 ## [member bounds], measured on first use when the host did not set it; empty when there is nothing to measure.
