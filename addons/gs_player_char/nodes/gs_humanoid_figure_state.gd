@@ -307,6 +307,8 @@ var carry := GSHumanoidCarryPose.new()
 ## A knife throw's windup and release and a sprint's pumping arms, for a blade or empty hands: [method set_throw_charge],
 ## [method throw_release]. Drawn only.
 var arms := preload("gs_humanoid_arm_pose.gd").new()
+## A wall run's eased weight (feet, lean and the wall-side hand eased on and off the wall over its `ease_seconds`), its chest lean and hand reach. Drawn only.
+var wall_run := preload("gs_humanoid_wall_run.gd").new()
 var _overlay_weight := 0.0
 var _slide_lift := 0.0
 ## The drawn crouch, 0 standing to 1 crouched or sliding: the game's `crouch` key (or its `crouched` / `sliding` flag) moved toward over [constant CROUCH_BLEND], so a stance that arrives as a flip is drawn as a change. Render side only.

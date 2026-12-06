@@ -200,7 +200,10 @@ func _step_lower(batch: Variant) -> void:
 	# it is drawn, not where a clip raced at the matched rate would put it, and lets go only once the drawn foot lifts.
 	# Held back after the hold instead, a planted leg is dragged by the limit below and its foot skates.
 	var wall_up := _st_facing.y.normalized()
-	var on_wall := 1.0 if bool(_motion.get("wall_running", false)) and is_inside_tree() else 0.0
+	# Eased on and off the wall, not flipped: a flip pops the legs and the wall-side arm in one frame.
+	var on_wall := wall_run.step(_motion, delta, is_inside_tree())
+	if seen and _st_far <= ANIM_FAR and on_wall > 0.0:
+		wall_run.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), hold == Hold.NONE, hold != Hold.GUN)
 	var rate := deg_to_rad(limb_turn_rate) if seen else 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
@@ -210,7 +213,7 @@ func _step_lower(batch: Variant) -> void:
 			if seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else INF
 	if _lower_native(seen, delta, on_wall, wall_up, rate, arm_rate, batch):
 		return
-	legs.on_wall_then_step(_skeleton, _motion.get("wall", Plane()), wall_up, on_wall, _stride_limit, rate, delta)
+	legs.on_wall_then_step(_skeleton, wall_run.wall, wall_up, on_wall, _stride_limit, rate, delta)
 	var planted := _apply_floor(seen, delta)
 	# A foot stepping off its hold is the floor IK's: its leg is not held back from it (the native lower decides the same).
 	_turn_limit.free_legs = _floor_did == 2
@@ -279,7 +282,7 @@ func _step_state(delta: float, speed: float) -> void:
 		_support_seeded = support_to > 0.0
 		_support_weight = 1.0
 	var pumping := carry_sprint and _motion.has("sprinting") and hold != Hold.GUN and standing and overlay == &"" \
-		and (state == GSPlayerAnimState.RUN or state == GSPlayerAnimState.WALK)
+		and (state == GSPlayerAnimState.RUN or state == GSPlayerAnimState.WALK or wall_run.weight > 0.0)
 	if downed or not standing:
 		arms.charge = -1.0
 	arms.step(delta, pumping, _speed, _stride_fraction() if _anim != null else -1.0)
@@ -401,7 +404,7 @@ func _drop_flight(grounded: bool, delta: float) -> void:
 func _floor_plan(feet: bool, delta: float) -> int:
 	_lift_body()
 	var on_floor := _skeleton != null and not (downed or seated or driving) and bool(_motion.get("on_floor", true)) \
-		and not bool(_motion.get("wall_running", false)) and not state in OFF_FLOOR_STATES
+		and not bool(_motion.get("wall_running", false)) and wall_run.weight <= 0.0 and not state in OFF_FLOOR_STATES
 	var grounded := feet and on_floor
 	# A landing out of the air plants the feet where they came down (the next clip's stance is not where the air clip's feet are).
 	if delta > 0.0 and grounded and not _on_floor_before and foot_land_plant > 0.0 and foot_hold_reach > 0.0 \
@@ -431,7 +434,7 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 			or not GSHumanoidNativeLegs.lowers():
 		return false
 	# The wall in skeleton space before the body is lifted, as the separate calls read it.
-	var wall: Plane = _motion.get("wall", Plane())
+	var wall: Plane = wall_run.wall
 	legs.wall_weight = clampf(weight, 0.0, 1.0)
 	var on := legs.wall_weight > 0.0 and wall.normal != Vector3.ZERO
 	var to_skel := _skeleton.global_transform.affine_inverse() if on else Transform3D.IDENTITY
