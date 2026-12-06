@@ -4,7 +4,9 @@ extends RefCounted
 ## Caps how fast a figure's limbs turn on screen, after everything that poses them (the clip, a blend, the overlays,
 ## the floor IK). A stride clip played well past its own pace, a cut between clips or a foot let go by the floor IK can
 ## swing a knee or an arm through 100 degrees in a frame or two; drawn, that is a pop. Each limb bone turns at most
-## [code]rate * dt[/code] from where it was last drawn. Drawing only: nothing a game simulates reads these bones.
+## [code]rate * dt[/code] from where it was last drawn, and with [member ease] reaches and leaves that rate over about
+## [member ease] seconds rather than in one frame (a turn cut to the cap in one frame is itself a corner, read as a pop).
+## Drawing only: nothing a game simulates reads these bones.
 
 const BONES: Array[String] = ["UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R",
 	"UpperArm.L", "LowerArm.L", "UpperArm.R", "LowerArm.R"]
@@ -15,6 +17,15 @@ const LEG_BONES: Array[String] = ["UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLe
 
 ## The bones this limit turns: [constant BONES] unless [method _init] was given others.
 var names: Array[String] = BONES
+## Seconds a bone takes to reach the rate cap from rest: each bone turns no further than [code]cap * dt / ease[/code]
+## from where its last turn carries it. A turn under the cap and that acceleration is drawn as posed. 0 is a hard
+## cap; so is every turn limit while a GameSpice Sim build without [code]set_ease[/code] is loaded
+## ([method GSHumanoidNativeLegs.eases]), so the script and native paths draw alike.
+var ease: float = 0.0:
+	set(value):
+		ease = maxf(value, 0.0) if GSHumanoidNativeLegs.eases() else 0.0
+		if _n != null and ease > 0.0:
+			_n.call(&"set_ease", ease)  # perf-lint: allow dynamic_call the native turn limit is reached by name only
 
 var _of: int = 0
 var _count: int = 0
@@ -23,16 +34,20 @@ var _bones: PackedInt32Array = PackedInt32Array()
 var _arm: PackedByteArray = PackedByteArray()
 ## Per bone in [member _bones], the rotation last drawn; empty until a step has drawn one.
 var _drawn: Array[Quaternion] = []
+## Per bone in [member _bones], the rotation drawn the step before [member _drawn]; [member _was_dt] that step's dt.
+var _was: Array[Quaternion] = []
+var _was_dt: float = 0.0
 ## Bone to the rotation the pose had before [method step] turned it back, for [method restore].
 var _saved: Dictionary = {}
 ## The same work in GameSpice Sim ([GSHumanoidNativeLegs]), or null for this script's.
 var _n: RefCounted = null
 
 
-## [param bones] are the bones to turn (names in [constant BONES]).
-func _init(bones: Array[String] = BONES) -> void:
+## [param bones] are the bones to turn (names in [constant BONES]); [param ease_seconds] is [member ease].
+func _init(bones: Array[String] = BONES, ease_seconds: float = 0.0) -> void:
 	names = bones
 	_n = GSHumanoidNativeLegs.turn_limit(bones, ARM_BONES)
+	ease = ease_seconds
 
 
 ## Turns each limb bone of [param skeleton] no further than [param rate] (radians a second) times [param dt] from its
@@ -44,7 +59,7 @@ func step(skeleton: Skeleton3D, rate: float, dt: float, arm_rate: float = -1.0) 
 		_n.call(&"step", skeleton, rate, dt, arm_rate)
 		return
 	if skeleton == null or rate <= 0.0:
-		_drawn.clear()
+		_forget()
 		return
 	if _of != skeleton.get_instance_id() or _count != skeleton.get_bone_count():
 		_of = skeleton.get_instance_id()
@@ -56,24 +71,48 @@ func step(skeleton: Skeleton3D, rate: float, dt: float, arm_rate: float = -1.0) 
 			if bone >= 0:
 				_bones.append(bone)
 				_arm.append(1 if name in ARM_BONES else 0)
-		_drawn.clear()
+		_forget()
 	var first := _drawn.size() != _bones.size()
 	if first:
 		_drawn.resize(_bones.size())
-	var most := rate * maxf(dt, 0.0)
-	var arm_most := most if arm_rate < 0.0 else arm_rate * maxf(dt, 0.0)
+	var step_dt := maxf(dt, 0.0)
+	var most := rate * step_dt
+	var arm_most := most if arm_rate < 0.0 else arm_rate * step_dt
+	var eases := not first and ease > 0.0 and _was_dt > 0.0 and _was.size() == _bones.size()
+	var ahead := 1.0 + step_dt / _was_dt if eases else 0.0
+	if not first and _was.size() != _bones.size():
+		_was.resize(_bones.size())
 	for n in _bones.size():
 		var bone := _bones[n]
 		var now := skeleton.get_bone_pose_rotation(bone)
+		var want := now
 		if not first:
 			var last := _drawn[n]
-			var angle := last.angle_to(now)
 			var cap := arm_most if _arm[n] == 1 else most
-			if cap > 0.0 and angle > cap:
+			var held := false
+			if cap > 0.0:
+				var angle := last.angle_to(now)
+				if angle > cap:
+					want = last.slerp(now, cap / angle)
+					held = true
+				if eases:
+					var carried := _was[n].slerp(last, ahead).normalized()
+					var off := carried.angle_to(want)
+					var pull := cap * step_dt / ease
+					if off > pull:
+						want = carried.slerp(want, pull / off)
+						held = true
+			if held:
 				_saved[bone] = now
-				now = last.slerp(now, cap / angle)
-				skeleton.set_bone_pose_rotation(bone, now)
-		_drawn[n] = now
+				skeleton.set_bone_pose_rotation(bone, want)
+			_was[n] = last
+		_drawn[n] = want
+	_was_dt = 0.0 if first else step_dt
+
+
+func _forget() -> void:
+	_drawn.clear()
+	_was.clear()
 
 
 ## Takes the bones' rotations as they are now as the drawn ones, after something posed them since [method step] (the
@@ -113,5 +152,5 @@ func clear() -> void:
 	if _n != null:
 		_n.call(&"clear")
 		return
-	_drawn.clear()
+	_forget()
 	_saved.clear()

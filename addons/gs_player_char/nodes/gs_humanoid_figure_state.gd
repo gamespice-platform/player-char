@@ -154,6 +154,17 @@ var strike_turn_rate: float = 1900.0:
 	set(value):
 		if _rate_ok("strike_turn_rate", value, "0: as posed"):
 			strike_turn_rate = value
+## Seconds a limb takes to reach its turn rate from rest ([member GSHumanoidTurnLimit.ease]): a bone cut to the rate in one frame is
+## itself a corner, and a run's knee reversing at the cap drew 12.1 to 12.8 degree pops against the 12 a pop is judged by. A sixtieth
+## of a second lets a turn change speed by the whole cap a 60 fps frame, which halves the corner and draws anything slower as posed.
+## 0 is the hard cap. Drawing only.
+var limb_turn_ease: float = LIMB_TURN_EASE:
+	set(value):
+		if _rate_ok("limb_turn_ease", value, "0: a hard cap"):
+			limb_turn_ease = value
+			_turn_limit.ease = value
+			_stride_limit.ease = value
+const LIMB_TURN_EASE := 1.0 / 60.0
 ## The overlays that are strikes: their arms turn at [member strike_turn_rate].
 const STRIKE_CLIPS: Array[StringName] = [GSHumanoidClips.SLASH, GSHumanoidClips.STAB, GSHumanoidClips.PUNCH]
 
@@ -388,9 +399,9 @@ var _cut_bones: Dictionary[String, int] = {}
 var _ease := GSHumanoidBlend.new()
 ## [method _lower_native]'s arguments, kept so a step allocates nothing.
 var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-var _turn_limit := GSHumanoidTurnLimit.new()
+var _turn_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.BONES, LIMB_TURN_EASE)
 ## The legs' clip pose held to [member limb_turn_rate] before the foot hold reads it (see [method animate]).
-var _stride_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.LEG_BONES)
+var _stride_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.LEG_BONES, LIMB_TURN_EASE)
 var _swim_pitch: float = 0.0
 var _prop_pitch: float = 0.0
 var _view_pitch: float = 0.0

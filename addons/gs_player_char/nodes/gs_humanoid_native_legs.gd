@@ -31,6 +31,7 @@ static var _chains := -1
 static var _lowers := -1
 static var _batches := -1
 static var _draws_as := -1
+static var _eases := -1
 
 
 ## Whether the gs_sim extension provides all three classes (an older library without the pose class
@@ -49,6 +50,14 @@ static func draws_as() -> bool:
 	if _draws_as < 0:
 		_draws_as = 1 if not available() or ClassDB.class_has_method(TURN_CLASS, &"drawn_as") else 0
 	return _draws_as == 1
+
+
+## Whether a turn limit may ease into its cap ([member GSHumanoidTurnLimit.ease]): no library, or one whose
+## [code]GSSimTurnLimit[/code] has [code]set_ease[/code] (older builds keep the hard cap).
+static func eases() -> bool:
+	if _eases < 0:
+		_eases = 1 if not available() or ClassDB.class_has_method(TURN_CLASS, &"set_ease") else 0
+	return _eases == 1
 
 
 ## A `GSSimLegs` for one [GSHumanoidLegs], or null for the script path.
