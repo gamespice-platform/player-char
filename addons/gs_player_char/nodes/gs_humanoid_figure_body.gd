@@ -145,6 +145,7 @@ func _forget_body() -> void:
 	clip = &""
 	overlay = &""
 	_ease.clear()
+	secondary.clear()
 	_turn_limit.clear()
 	_stride_limit.clear()
 	_hand = null

@@ -4,7 +4,7 @@ extends RefCounted
 ## past anim_smoothness's 12 degrees off its neighbours' midpoint, or past the same run's on the floor
 ## alone, whose foot hold already pops a shin past 12), the chest bends toward the wall and the wall-side hand
 ## reaches it, mirrored; the legs are never freed from the turn limit (API 80's free_legs, the floor hold stepping off) while
-## any of the wall run is drawn. Reports through the suite's `_section` and `_check`.
+## any of the wall run is drawn; the secondary layer (API 82, on by default here) is drawn under the wall lean only off the wall. Reports through the suite's `_section` and `_check`.
 
 const DT := 1.0 / 60.0
 const POP_DEG := 12.0
@@ -45,6 +45,7 @@ func _run_along(wall: Plane, side: float, limit := 0.0) -> Dictionary:
 	var holds := 0
 	var sides := true
 	var freed := 0
+	var fought := 0.0
 	for i in 150:
 		var on := i >= 40 and i < 110 and side != 0.0
 		g.position += Vector3(0, 0, -SPEED) * DT
@@ -57,6 +58,9 @@ func _run_along(wall: Plane, side: float, limit := 0.0) -> Dictionary:
 		# Either path's floor plan stepping a foot off its hold (script: _floor_did, native: _st_plan) frees the legs.
 		if g.wall_run.weight > 0.0 and (g._floor_did == 2 or g._st_plan & 3 == 2):
 			freed += 1
+		# The secondary layer's share drawn over the wall run's chest lean (API 82): none while fully on the wall.
+		if i >= 70 and i < 110:
+			fought = maxf(fought, g.secondary.amount * g.secondary.weight * (1.0 - g.wall_run.weight))
 		if i >= 20:
 			frames.append(_rotations(sk))
 		var up := (sk.global_transform.basis * GSHumanoidIk.global_pose(sk, chest).basis.y).normalized()
@@ -76,6 +80,8 @@ func _run_along(wall: Plane, side: float, limit := 0.0) -> Dictionary:
 		"wall run (%s wall): the chest leans %.1f deg toward the wall and the wall-side hand is %.3f m off it at most" % [name, wall_tilt, hand_gap])
 	suite._check(freed == 0,
 		"wall run (%s wall): the legs stay under the turn limit while on the wall (%d frames freed)" % [name, freed])
+	suite._check(fought < 0.01,
+		"wall run (%s wall): the secondary layer gives the chest to the wall lean (%.3f of it drawn on the wall)" % [name, fought])
 	return {"lean": wall_tilt}
 
 

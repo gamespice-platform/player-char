@@ -405,6 +405,26 @@ func _carry_args() -> Array:
 		aim_pitch, height / 1.8, _sprint, _speed, _overlay_weight)
 
 
+## Steps [member secondary] over this frame's motion and lays it on the clip pose, faded out from [constant ANIM_NEAR] to
+## [constant ANIM_FAR]; before the aim and the carry, so a held gun rides it.
+func _apply_secondary(delta: float) -> void:
+	# Read by key, not get(): every frame, for every person.
+	var velocity: Vector3 = _motion["velocity"] if _motion.has("velocity") else -_st_facing.z.normalized() * _st_speed
+	if _motion.has("vertical"):
+		velocity.y = float(_motion["vertical"])
+	var on_floor := bool(_motion["on_floor"]) if _motion.has("on_floor") else true
+	var wall := bool(_motion["wall_running"]) if _motion.has("wall_running") else false
+	var active := not (downed or seated or driving or wall) and _action_full == &"" \
+		and state != GSPlayerAnimState.DEAD and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB
+	secondary.step(delta, velocity, _st_facing, on_floor, crouch_amount, aim_pitch, hold == Hold.GUN,
+		_sprint, active)
+	# Faded under the wall run's eased weight as well as its own ease: the wall run's chest lean takes over on the same
+	# curve it comes in on, so the two never pull the chest at once and neither pops on or off the wall.
+	if _st_seen and _st_far <= ANIM_FAR:
+		secondary.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), _st_speed,
+			(1.0 - smoothstep(ANIM_NEAR, ANIM_FAR, _st_far)) * (1.0 - clampf(wall_run.weight, 0.0, 1.0)))
+
+
 func _apply_carry() -> void:
 	if _skeleton == null or clip == GSHumanoidClips.DEATH or clip == GSHumanoidClips.SWIM:
 		carry.support_grip = Vector3.INF

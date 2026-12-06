@@ -4,8 +4,8 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 37
-const CHECKS := 422
+const SECTIONS := 38
+const CHECKS := 441
 
 
 func _ready() -> void:
@@ -49,6 +49,7 @@ func _run() -> void:
 	await preload("people_body_scale_checks.gd").new(self).run()
 	await preload("people_ticks_checks.gd").new(self).run()
 	await preload("people_player_figure_checks.gd").new(self).run()
+	await preload("people_secondary_checks.gd").new(self).run()
 	await held.run_gun_steady()
 	await held.run_full_body_action()
 	await held.run_pose_record()
@@ -514,6 +515,7 @@ func _test_hand_and_aim() -> void:
 	world.add_child(f)
 	f.build(GSHumanoidLook.stock(21), 1.8)
 	f.set_hold(GSHumanoidFigure.Hold.GUN)
+	f.secondary.amount = 0.0  # its breath moves the waist on purpose; this is the aim's bend alone
 	var hand := f.attachment(&"right_hand")
 	_check((hand.get_parent() as BoneAttachment3D).bone_name.ends_with(".R"), "the weapon hangs from the right hand's bone")
 	var heights := {}

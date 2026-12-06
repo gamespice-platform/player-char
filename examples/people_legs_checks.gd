@@ -288,6 +288,8 @@ static func _yaw_of(basis: Basis) -> float:
 ## the way it goes while the chest keeps facing -Z.
 func _check_walk(velocity: Vector3, who: String) -> void:
 	var g := _figure()
+	# The hips against the chest is the legs' turn alone: the secondary layer's stride counter-turn moves the chest.
+	g.secondary.amount = 0.0
 	var sk := g.skeleton()
 	var feet := [sk.find_bone("Foot.L"), sk.find_bone("Foot.R")]
 	var ground := INF

@@ -175,6 +175,7 @@ func _step_upper(batch: Variant) -> void:
 		_step_clip(null)
 	_st_clipped = false
 	_apply_overlays()
+	_apply_secondary(delta)
 	if _apply_upper(_st_seen, _st_far, _st_up, batch):
 		return
 	if _st_seen:
@@ -467,6 +468,7 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 func mend() -> void:
 	_turn_limit.clear()
 	_stride_limit.clear()
+	secondary.forget()
 	_own.mend(_skeleton, _mesh)
 
 
@@ -531,6 +533,7 @@ func throw_release() -> void:
 func flinch() -> void:
 	_start_overlay(GSHumanoidClips.HIT, 1.0)
 	_overlay_gain = FLINCH_GAIN
+	secondary.hit()
 
 
 ## A gesture over the upper body: wave, yes, no.
@@ -671,6 +674,7 @@ func describe() -> Dictionary:
 		"hold": hold,
 		"carry": carry.describe(),
 		"arms": arms.describe(),
+		"secondary": secondary.describe(),
 		"downed": downed,
 		"anim_step": anim_step,
 		"visible": visible,
