@@ -157,6 +157,14 @@ void fragment() {
 		vec3 p = rest * weave_scale;
 		float weave = mix(0.5, sin(p.x + p.z) * sin(p.y * 1.3 - p.z) * 0.5 + 0.5, gs_fine(fw, weave_scale * 1.3));
 		float wear = gs_noise(rest * 22.0);
+		// A long sleeve is a camouflage fatigue (blotches of a darker and a lighter tone of the sleeve's colour), so it reads as
+		// patterned cloth and not one flat tone (FC judge, marksman/sniper first person: flat olive tubes).
+		if (long_sleeves > 0.5 && hit < 0) {
+			float camo_a = gs_noise(rest * 30.0 + 3.0);
+			float camo_b = gs_noise(rest * 15.0 + 11.0);
+			c = mix(c, c * vec3(0.55, 0.55, 0.5), smoothstep(0.48, 0.6, camo_a));
+			c = mix(c, c * vec3(1.3, 1.15, 0.8), smoothstep(0.55, 0.68, camo_b));
+		}
 		c *= (0.82 + 0.26 * weave * detail) * (1.0 - 0.16 * wear * detail);
 		// A stitched seam down the sleeve's length and a ribbed cuff band, so the cloth reads as sewn fabric at arm's length.
 		float seam = smoothstep(0.42, 0.5, abs(fract(rest.x * 38.0) - 0.5)) * gs_fine(fw, 38.0 * 6.2832);

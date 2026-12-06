@@ -642,7 +642,7 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 	var big := false
 	var forward := _grip.hand_forward_world(0)
 	var up := _grip.hand_up_world(0)
-	big = _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s, rate)
+	big = _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s * lerpf(1.0, CYCLE_HAND_SIZE, clampf(bolt_grip, 0.0, 1.0)), rate)
 	if not left_on:
 		_report_size(big)
 		return

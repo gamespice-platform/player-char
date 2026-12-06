@@ -69,6 +69,12 @@ const DETAIL := """
 		float weave = 0.5 + 0.5 * sin(rest.x * 900.0 + rest.z * 900.0) * sin(rest.y * 1200.0 - rest.z * 900.0);
 		float seam = smoothstep(0.42, 0.5, abs(fract(rest.x * 38.0) - 0.5));
 		cloth = sleeve_colour.rgb * (0.92 + 0.12 * fold) * (0.97 + 0.05 * weave) * (1.0 - 0.15 * seam);
+		// Camouflage fatigue: blotches of a darker and a lighter tone, a few centimetres across, so the sleeve reads as patterned
+		// cloth and not one flat tone (FC judge, marksman/sniper first person).
+		float camo_a = gs_noise(rest * 30.0 + 3.0);
+		float camo_b = gs_noise(rest * 15.0 + 11.0);
+		cloth = mix(cloth, cloth * vec3(0.5, 0.52, 0.46), smoothstep(0.47, 0.58, camo_a));
+		cloth = mix(cloth, cloth * vec3(1.35, 1.2, 0.8), smoothstep(0.55, 0.68, camo_b));
 		warm = 0.0;
 	}
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);

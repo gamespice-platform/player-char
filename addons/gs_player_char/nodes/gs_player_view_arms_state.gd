@@ -162,6 +162,8 @@ var throw_grip: float = 0.0
 ## How far the support hand has gone from its fore-end grip toward the throw's pinch, 0 to 1: a bolt handle is
 ## taken between finger and thumb. The host sets it each frame from the cycle.
 var cycle_grip: float = 0.0
+## How far the FIRING hand is out working a turn-bolt's handle, 0 to 1; it is drawn smaller as the support hand is, so it stays a hand on the knob.
+var bolt_grip: float = 0.0
 ## How fast the fingers close into a new grip, per second; 0 closes them at once.
 var finger_rate: float = 14.0
 ## Seconds the arms ease from their last pose after a cut: a new grip (a weapon swap) or the free arm folding away or
