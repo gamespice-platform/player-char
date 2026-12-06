@@ -1,5 +1,5 @@
 class_name GSPlayerViewArms
-extends "gs_player_view_arms_reach.gd"
+extends "gs_player_view_arms_fold.gd"
 
 ## Your own arms in first person: put it under the camera's yaw pivot (not its pitch, or the arms swing with the look).
 ## [method set_downed] plays the crawl; [method set_held] poses the arms on a weapon mesh the host supplies ([GSViewGrip]).
@@ -109,6 +109,7 @@ func set_held(grip: GSViewGrip) -> void:
 	_last_pole_left = Vector3.ZERO
 	_pole_speed_right = 0.0
 	_pole_speed_left = 0.0
+	_swap_cut = true
 	_grip = grip
 	_apply_mode()
 
@@ -177,6 +178,7 @@ func tick(speed: float, delta: float) -> void:
 	elif _arms.has_method("animate"):  # perf-lint: allow dynamic_call a factory's own arms node, duck-typed
 		_arms.call("animate", 0.0 if _holding() else speed, delta)
 
+	_swap_begin()
 	_ticks += 1
 	_hands_tick = true
 	_hands_for = null
@@ -214,9 +216,11 @@ func tick(speed: float, delta: float) -> void:
 			if _detail_on and _arms is GSHumanoidFigure and (_arms as GSHumanoidFigure).mesh() != null:
 				(_arms as GSHumanoidFigure).mesh().set_instance_shader_parameter(&"palm_from", _palm_x if real else 0.0)
 
+		_fold = move_toward(_fold, 1.0 if _left_hidden() else 0.0, delta / swap_ease if swap_ease > 0.0 else 1.0)
 		_scale_left(skeleton, fore)
 		_delta = delta
 		_reach(skeleton)
+		_swap_blend(skeleton, delta)
 	_place_hands(skeleton)
 	_arm_frame_end()
 	_hands_tick = false
@@ -260,58 +264,10 @@ func _apply_draw_depth() -> void:
 func _real_on() -> bool:
 	return real_hands and _hands.size() == 2 and _holding() and _grip.is_valid()
 
-func _left_hidden() -> bool:
-	return _holding() and not show_idle_left_arm and not _grip.is_two_hand() and not _runs_left()
-
-
-func _runs_left() -> bool:
-	return is_finite(run) and run > 0.0 and _grip != null and not _grip.is_two_hand() and not show_idle_left_arm
-
 
 var _scaled_skeleton: Skeleton3D
 var _scaled_bones := false
 var _mitt_sent := NAN
-var _left_sent := Vector4(NAN, 0.0, 0.0, 0.0)
-
-
-func _scale_left(skeleton: Skeleton3D, fore: float) -> void:
-	var hide := _left_hidden()
-	var holding_two := _holding() and _grip.is_two_hand()
-	var girth := clampf(support_forearm_girth, 0.2, 1.0) if holding_two and is_finite(support_forearm_girth) else 1.0
-	# The mesh without the arm when there is one; else the arm shrinks to its shoulder (a factory's own figure).
-	var swap := _one_arm_mesh != null and _arms is GSHumanoidFigure and (_arms as GSHumanoidFigure).mesh() != null
-	if swap:
-		var instance := (_arms as GSHumanoidFigure).mesh()
-		var want := _one_arm_mesh if hide else _two_arm_mesh
-		if instance.mesh != want:
-			instance.mesh = want
-
-	# The upper arm carries the scale (its child, the forearm, inherits it) so the sleeve shrinks about the shoulder joint.
-	# With the arm's mesh dropped the bones still fold to the shoulder (the collar stays, it has no arm on it), so a
-	# hidden arm is never left straight out in its rest T-pose for anything that reads the bones.
-	if _arm_skeleton != skeleton:
-		_arm_skeleton = skeleton
-		_arm_left = [skeleton.find_bone("Shoulder.L"), skeleton.find_bone("UpperArm.L"), skeleton.find_bone("LowerArm.L")]
-		_arm_upper_r = skeleton.find_bone("UpperArm.R")
-		_arm_lower_r = skeleton.find_bone("LowerArm.R")
-	var key := Vector4(fore, float((1 if hide else 0) + (2 if swap else 0) + (4 if holding_two else 0)), girth, 0.0)
-	if key == _left_sent:
-		return
-	_left_sent = key
-	for n in 3:
-		var i := _arm_left[n]
-		if i >= 0:
-			var folded: bool = hide and not (swap and n == 0)
-			var size := Vector3.ONE * (0.001 if folded else (fore if n == 1 else 1.0))
-			# The bone runs along its Y: the girth thins X and Z only, so the hand still lands on its grip.
-			if n == 2 and not folded and holding_two:
-				size = Vector3(girth, 1.0, girth)
-			skeleton.set_bone_pose_scale(i, size)
-
-	if _arm_upper_r >= 0:
-		skeleton.set_bone_pose_scale(_arm_upper_r, Vector3.ONE * fore)
-	if _arm_lower_r >= 0:
-		skeleton.set_bone_pose_scale(_arm_lower_r, Vector3.ONE)
 
 
 ## Seats the posed head bone at this node's origin; the clip already lies the person head toward -Z.
@@ -328,10 +284,6 @@ func _fit() -> void:
 	var basis := Basis.from_scale(Vector3(held_scale * held_spread, held_scale, held_scale)) if _holding() else Basis.IDENTITY
 	_arms.transform = Transform3D(basis, -(basis * head + eye))
 	_base = _arms.position
-
-
-func _holding() -> bool:
-	return _grip != null and not _downed
 
 
 func _advance_sway(speed: float, delta: float) -> void:
@@ -679,7 +631,8 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 	if _hands.size() != 2:
 		return
 	var on := _real_on() and skeleton != null and not _right.is_empty()
-	var left_on := on and not _left.is_empty() and not _left_hidden()
+	# The free arm's hand stays while the arm folds away, shrinking with it ([member _fold]).
+	var left_on := on and not _left.is_empty() and (not _left_hidden() or _fold < 1.0)
 	_hands[0].visible = on
 	_hands[1].visible = left_on
 	if not on:
@@ -701,7 +654,8 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 		forward = global_transform.basis * Vector3.FORWARD
 		up = global_transform.basis * Vector3.UP
 	# Reaching across to a bolt handle brings the hand near the eye; it shrinks so it stays a hand, not a paddle.
-	big = _seat(_hands[1], 1, skeleton, _left[2], support, forward, up, s * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate) or big
+	var folded := maxf(1.0 - smoothstep(0.0, 1.0, _fold), 0.001)
+	big = _seat(_hands[1], 1, skeleton, _left[2], support, forward, up, s * folded * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate) or big
 	_report_size(big)
 
 

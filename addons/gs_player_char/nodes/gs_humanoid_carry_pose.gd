@@ -129,6 +129,12 @@ var _native_stale := true
 var _finger_anim: Animation = null
 var _finger_last: Array[Quaternion] = []
 var _finger_left := 0.0
+## Whether the arm was drawn last frame: a carry let go (an overlay holding the arms, a holster) or taken up again
+## changes the fingers in one frame too, so it eases like a new clip.
+var _finger_drawn := false
+## [constant ARM_BONES] on the skeleton (instance id [member _ease_arm_for]), eased after the fingers in [member _finger_last].
+var _ease_arm := PackedInt32Array()
+var _ease_arm_for := 0
 
 
 ## How the gun is carried: a class ([constant GSHumanoidCarry.CLASSES]: &"rifle", &"pistol", &"sniper", ...), a
@@ -143,6 +149,10 @@ func set_class(kind: Variant) -> void:
 
 
 func _set_style(p_style: GSHumanoidCarry) -> void:
+	# A weapon swap to another class closes the hand on another grip: eased like a new clip, or the third-person
+	# fingers snapped at the swap frame (a stock style is made anew each call, so the id says whether it changed).
+	if p_style != style and (p_style == null or style == null or p_style.id != style.id) and not _finger_last.is_empty():
+		_finger_left = FINGER_EASE
 	style = p_style
 	_turns.clear()
 	_native_stale = true
@@ -206,24 +216,71 @@ func apply(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure
 			drawn = true
 	if drawn:
 		ease_fingers(skeleton, animation)
+	else:
+		ease_fingers_undrawn(skeleton)
 
 
 ## Eases the fingers from the last frame's pose for [constant FINGER_EASE] after [param animation] replaced the clip they
 ## were drawn for, then remembers this frame's. Run after the arm is drawn, by [method apply] or by whoever ran it fused.
 func ease_fingers(skeleton: Skeleton3D, animation: Animation) -> void:
-	if animation != _finger_anim:
+	if animation != _finger_anim or not _finger_drawn:
 		_finger_left = FINGER_EASE if not _finger_last.is_empty() else 0.0
 		_finger_anim = animation
+	_finger_drawn = true
+	_ease_fingers_from_last(skeleton)
+	_record_fingers(skeleton)
+
+
+## The frame [method apply] (or whoever ran it fused) drew no arm: the fingers ease from the carry's last pose to the
+## clip's for [constant FINGER_EASE] instead of landing in one frame. Costs nothing once the carry has eased out.
+func ease_fingers_undrawn(skeleton: Skeleton3D) -> void:
+	if _finger_last.is_empty() or _finger_last.size() != _fingers.size() + _grip_bones.size() + _ease_arm_bones(skeleton).size():
+		_finger_drawn = false
+		return
+	if _finger_drawn:
+		_finger_drawn = false
+		_finger_left = FINGER_EASE
+	_ease_fingers_from_last(skeleton)
+	_record_fingers(skeleton)
+
+
+func _ease_fingers_from_last(skeleton: Skeleton3D) -> void:
 	var count := _fingers.size() + _grip_bones.size()
-	if _finger_left > 0.0 and _finger_last.size() == count:
-		var t := 1.0 - _finger_left / FINGER_EASE
-		for i in count:
-			var bone := _fingers[i] if i < _fingers.size() else _grip_bones[i - _fingers.size()]
+	var arm := _ease_arm_bones(skeleton)
+	if _finger_left > 0.0 and _finger_last.size() == count + arm.size():
+		# Smoothstep, not linear: a linear ease starts at full speed, and its first frame read as a snap of its own.
+		var t := smoothstep(0.0, 1.0, 1.0 - _finger_left / FINGER_EASE)
+		for i in count + arm.size():
+			var bone := _eased_bone(i, arm)
 			skeleton.set_bone_pose_rotation(bone, _finger_last[i].slerp(skeleton.get_bone_pose_rotation(bone), t))
-	_finger_last.resize(count)
-	for i in count:
-		var bone := _fingers[i] if i < _fingers.size() else _grip_bones[i - _fingers.size()]
-		_finger_last[i] = skeleton.get_bone_pose_rotation(bone)
+
+
+func _record_fingers(skeleton: Skeleton3D) -> void:
+	var arm := _ease_arm_bones(skeleton)
+	_finger_last.resize(_fingers.size() + _grip_bones.size() + arm.size())
+	for i in _finger_last.size():
+		_finger_last[i] = skeleton.get_bone_pose_rotation(_eased_bone(i, arm))
+
+
+func _eased_bone(i: int, arm: PackedInt32Array) -> int:
+	if i < _fingers.size():
+		return _fingers[i]
+	i -= _fingers.size()
+	return _grip_bones[i] if i < _grip_bones.size() else arm[i - _grip_bones.size()]
+
+
+## The gun arm's chain ([constant ARM_BONES]: the hand is a bone beside the finger roots, so the roots eased while the
+## hand landed at once on the next style's grip and the hand snapped instead), eased with the fingers.
+func _ease_arm_bones(skeleton: Skeleton3D) -> PackedInt32Array:
+	var id := skeleton.get_instance_id()
+	if id != _ease_arm_for:
+		_ease_arm_for = id
+		_ease_arm.clear()
+		for named in ARM_BONES:
+			var bone := skeleton.find_bone(named)
+			if bone >= 0:
+				_ease_arm.append(bone)
+	return _ease_arm
 
 
 func _weight_under(under: float) -> float:

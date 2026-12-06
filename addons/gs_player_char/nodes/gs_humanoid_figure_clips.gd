@@ -392,6 +392,8 @@ func _upper_done(grip: Vector3) -> void:
 	if _st_held:
 		carry.support_grip = grip
 		carry.ease_fingers(_skeleton, _anim.get_animation(clip))
+	else:
+		carry.ease_fingers_undrawn(_skeleton)
 
 
 ## [method _apply_carry]'s arm as `GSSimFigurePose` arguments ([method GSHumanoidCarryPose.native_args]), or empty.

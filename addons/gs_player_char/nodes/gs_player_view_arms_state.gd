@@ -164,6 +164,11 @@ var throw_grip: float = 0.0
 var cycle_grip: float = 0.0
 ## How fast the fingers close into a new grip, per second; 0 closes them at once.
 var finger_rate: float = 14.0
+## Seconds the arms ease from their last pose after a cut: a new grip (a weapon swap) or the free arm folding away or
+## coming back. The solve for the next weapon is a different arm, and drawn at once the elbow jumped in one frame.
+## 0 (the default) cuts at once, which is what a grip that must be on its weapon the next frame needs; a game whose
+## swap animation draws the arms through the change sets about 0.15.
+var swap_ease: float = 0.0
 ## Move the shoulder joint out toward a hand target the lean left out of the arm's reach (a long forend), so the hand
 ## lands on it instead of short; false leaves the hand short (the old slide toward the firing hand still applies).
 var extend_reach: bool = true

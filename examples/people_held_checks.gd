@@ -61,6 +61,9 @@ func run_arms() -> void:
 	suite._check(step < 0.08, "swapping from a two-hand grip at arm's length to a one-hand one glides the shoulder and elbow in, no jump (worst step %.3f m; was 0.26)" % step)
 	var short := _grow_error(arms, grip, fore)
 	suite._check(short < 0.06, "swapping from a one-hand grip to a two-hand one at arm's length leans at once: the support hand is on its grip the next frame (%.3f m off; eased it was short)" % short)
+	var cut := _cut_step(arms, sk, grip, fore, 0.0)
+	var eased := _cut_step(arms, sk, grip, fore, 0.15)
+	suite._check(eased < cut * 0.6, "swap_ease eases the elbow from the last weapon's pose to the next one's instead of jumping in one frame (worst step %.3f m; %.3f cut)" % [eased, cut])
 	_check_idle_left_arm(arms, sk, weapon, grip, fore)
 	arms.set_held(GSViewGrip.two_hand(weapon, grip, Vector3(0.0, 5.0, 0.0)))
 	arms.tick(0.0, 1.0 / 30.0)
@@ -198,6 +201,33 @@ func _swap_step(arms: GSPlayerViewArms, sk: Skeleton3D, grip: Vector3, fore: Vec
 		last = now
 	far.queue_free()
 	next.queue_free()
+	return worst
+
+
+## The worst per-frame step of the right elbow over a swap to a weapon held somewhere else, with [param ease] as
+## swap_ease (left 0 after).
+func _cut_step(arms: GSPlayerViewArms, sk: Skeleton3D, grip: Vector3, fore: Vector3, ease: float) -> float:
+	var a := Node3D.new()
+	suite.add_child(a)
+	a.position = Vector3(0.15, -0.2, -0.75)
+	arms.swap_ease = ease
+	arms.set_held(GSViewGrip.two_hand(a, grip, fore))
+	for i in 30:
+		arms.tick(0.0, 1.0 / 30.0)
+	var b := Node3D.new()
+	suite.add_child(b)
+	b.position = Vector3(0.3, -0.45, -0.4)
+	arms.set_held(GSViewGrip.two_hand(b, grip, fore))
+	var worst := 0.0
+	var last := _bone_world(sk, "LowerArm.R")
+	for i in 8:
+		arms.tick(0.0, 1.0 / 30.0)
+		var now := _bone_world(sk, "LowerArm.R")
+		worst = maxf(worst, now.distance_to(last))
+		last = now
+	arms.swap_ease = 0.0
+	a.queue_free()
+	b.queue_free()
 	return worst
 
 
