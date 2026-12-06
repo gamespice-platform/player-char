@@ -155,8 +155,9 @@ var strike_turn_rate: float = 1900.0:
 		if _rate_ok("strike_turn_rate", value, "0: as posed"):
 			strike_turn_rate = value
 ## Seconds a limb takes to reach its turn rate from rest ([member GSHumanoidTurnLimit.ease]): a bone cut to the rate in one frame is
-## itself a corner, and a run's knee reversing at the cap drew 12.1 to 12.8 degree pops against the 12 a pop is judged by. A sixtieth
-## of a second lets a turn change speed by the whole cap a 60 fps frame, which halves the corner and draws anything slower as posed.
+## itself a corner, and a run's knee reversing at the cap drew 12.1 to 12.8 degree pops against the 12 a pop is judged by. A thirtieth
+## of a second lets a turn speed up by half the cap a 60 fps frame (5.8 degrees, under the 6 a snap is judged from), so a clip cut or
+## a clip's first frame starts the limb over two frames instead of in one capped step; slowing down is free, so it never swings past.
 ## 0 is the hard cap. Drawing only.
 var limb_turn_ease: float = LIMB_TURN_EASE:
 	set(value):
@@ -164,7 +165,7 @@ var limb_turn_ease: float = LIMB_TURN_EASE:
 			limb_turn_ease = value
 			_turn_limit.ease = value
 			_stride_limit.ease = value
-const LIMB_TURN_EASE := 1.0 / 60.0
+const LIMB_TURN_EASE := 1.0 / 30.0
 ## The overlays that are strikes: their arms turn at [member strike_turn_rate].
 const STRIKE_CLIPS: Array[StringName] = [GSHumanoidClips.SLASH, GSHumanoidClips.STAB, GSHumanoidClips.PUNCH]
 
@@ -336,6 +337,8 @@ var _lift_at := Vector3.INF
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true
 var _landing := false
+## What the feet's hold did in the last [method GSHumanoidFigure._apply_floor] (1 held, 2 stepped off, 3 let go, 0 nothing).
+var _floor_did: int = 0
 ## The camera distance and whether it may be in view at the last clip step, for [member lift_range].
 var _step_distance := 0.0
 var _step_seen := true

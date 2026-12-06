@@ -212,6 +212,8 @@ func _step_lower(batch: Variant) -> void:
 		return
 	legs.on_wall_then_step(_skeleton, _motion.get("wall", Plane()), wall_up, on_wall, _stride_limit, rate, delta)
 	var planted := _apply_floor(seen, delta)
+	# A foot stepping off its hold is the floor IK's: its leg is not held back from it (the native lower decides the same).
+	_turn_limit.free_legs = _floor_did == 2
 	_turn_limit.step(_skeleton, rate, delta, arm_rate)
 	# A leg held back can carry its ankle under the floor again; the lift only lifts, so a foot already up is left. A held foot
 	# stays where the leg was drawn down to, not where the hold first caught it.
@@ -363,6 +365,7 @@ func _lift_body() -> void:
 ## With [param delta] (a clip step), a stride's planted feet are first held where they came down ([member foot_hold_reach]).
 func _apply_floor(feet: bool = true, delta: float = 0.0) -> bool:
 	var plan := _floor_plan(feet, delta)
+	_floor_did = plan & 3
 	match plan & 3:
 		1:
 			var to_figure := _model.transform * _skel_to_model
