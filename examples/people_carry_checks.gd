@@ -166,6 +166,24 @@ func _aim_release(f: GSHumanoidFigure) -> void:
 	f.carry.raised = false
 	_frames(f, 0.0, 30)
 	suite._check(f.carry.aim < 0.01, "letting go of aim after a shot lowers it at once, not after the hold (%.2f)" % f.carry.aim)
+	_flinch(f)
+
+
+## Hit while carrying: the flinch moves the body, never the gun's arms. A bot under fire flinches nearly every frame,
+## and the hit clip's arms under the carry drew the rifle hanging at the hip and the other hand pointing out.
+func _flinch(f: GSHumanoidFigure) -> void:
+	var before := _gun(f).origin
+	var off := 0.0
+	var held := true
+	for _i in 4:
+		f.flinch()
+		for _j in 8:
+			f.animate(0.0, DT)
+			off = maxf(off, _gun(f).origin.distance_to(before))
+			held = held and f.carry.support_grip.is_finite()
+	# The body's flinch moves a held gun about 0.12 m; the hit clip's arms threw it 0.53 m and let go of the support.
+	suite._check(off < 0.2 and held, "a flinch keeps the gun in both hands (%.3f m off the ready, support %s)" % [off, held])
+	_frames(f, 0.0, 40)
 
 
 ## A launcher or minigun (the heavy class) is carried at the chest in two hands, not one-handed at the hip.

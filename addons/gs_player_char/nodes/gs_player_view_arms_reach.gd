@@ -107,12 +107,24 @@ func _extend_limit_to(skeleton: Skeleton3D, bone: int, target: Vector3) -> float
 ## How far under the view's bottom edge a stretched shoulder joint stays, in the kit's metres: about the upper arm's girth.
 const SHOULDER_HIDE_MARGIN := 0.06
 
+## The view mesh's own copy of its skin, whose upper-arm binds [method _stretch_bind] lengthens, and each bone's bind in it.
+var _stretch_skin: Skin = null
+var _stretch_bind_of: Dictionary[int, int] = {}
+## The binds stretched this frame and what they were, put back by [method _reset_reach].
+var _stretched_binds: PackedInt32Array = PackedInt32Array()
+var _stretched_from: Array[Transform3D] = []
+
 
 ## Puts back what last frame's reach stretched and zeroes the reach's readings, before this frame's.
 func _reset_reach(skeleton: Skeleton3D) -> void:
 	for bone in _extended:
 		skeleton.set_bone_pose_position(bone, skeleton.get_bone_rest(bone).origin)
 	_extended.clear()
+	if _stretch_skin != null:
+		for i in range(_stretched_binds.size() - 1, -1, -1):
+			_stretch_skin.set_bind_pose(_stretched_binds[i], _stretched_from[i])
+	_stretched_binds.clear()
+	_stretched_from.clear()
 	reach_extended_right = 0.0
 	reach_extended_left = 0.0
 	hand_gap_right = 0.0
@@ -137,10 +149,10 @@ func _lean_kept_behind(lean: Vector3, shoulder_a: Vector3, shoulder_b: Vector3) 
 	return global_transform.basis * local
 
 
-## Lengthens the upper arm of [param bones] by what the shoulder's stretch toward [param target] (world) may not cover
+## Lengthens the arm of [param bones] (upper arm and forearm) by what the shoulder's stretch toward [param target] (world) may not cover
 ## ([method _extend_limit_to]), up to [method extend_limit]: its cut end stays under the view's bottom edge and the hand
 ## still reaches the grip. Held to the shoulder alone, a pistol held high left both hands short of it in the air. The
-## metres added (figure space); [method _reach] puts the bone back each frame.
+## metres added (figure space); [method _reach] puts the bones back each frame.
 func _stretch_upper(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	if not extend_reach or bones.size() < 3 or not target.is_finite():
 		return 0.0
@@ -151,12 +163,81 @@ func _stretch_upper(skeleton: Skeleton3D, bones: Array[int], target: Vector3) ->
 		short -= limit
 	if reach_extend_max > 0.0:
 		short = minf(short, extend_limit())
-	var length := (GSHumanoidIk.global_pose_below(skeleton, bones[0], upper, bones[1]).origin - upper.origin).length()
+	var lower := GSHumanoidIk.global_pose_below(skeleton, bones[0], upper, bones[1])
+	var length := (lower.origin - upper.origin).length()
 	if not (short > 0.0) or length < 0.01:
 		return 0.0
-	skeleton.set_bone_pose_position(bones[1], skeleton.get_bone_pose_position(bones[1]) * ((length + short) / length))
+	# The length is spread over the upper arm and the forearm alike (the wrist moved out too): put on the upper arm alone,
+	# a long grip's support arm drew it four times its length, every edge of its skin past the torn limit.
+	var wrist := bones[2]
+	while wrist >= 0 and skeleton.get_bone_parent(wrist) != bones[1]:
+		wrist = skeleton.get_bone_parent(wrist)
+	var forearm := (GSHumanoidIk.global_pose_below(skeleton, bones[1], lower, wrist).origin - lower.origin).length() if wrist >= 0 else 0.0
+	var factor := (length + forearm + short) / (length + forearm)
+	skeleton.set_bone_pose_position(bones[1], skeleton.get_bone_pose_position(bones[1]) * factor)
 	_extended.append(bones[1])
+	if forearm > 0.0:
+		# Every bone off the forearm (the finger roots hang off it at the wrist, with no hand bone): one left behind
+		# tore the hand. The one toward the grip goes first: the forearm's skin is stretched along it.
+		var first := _extended.size()
+		_extended.append(wrist)
+		for child in skeleton.get_bone_children(bones[1]):
+			if child != wrist:
+				_extended.append(child)
+		# All by the wrist's move, not each scaled from the elbow: that spread the roots apart and tore the thumb off the palm.
+		var shift := skeleton.get_bone_pose_position(wrist) * (factor - 1.0)
+		for k in range(first, _extended.size()):
+			skeleton.set_bone_pose_position(_extended[k], skeleton.get_bone_pose_position(_extended[k]) + shift)
 	return short
+
+
+## Stretches the skin bind of each moved bone's parent ([member _extended]: the elbow [method _stretch_upper] carried
+## out, the shoulder joint [method _extend] carried forward) so the parent's own vertices follow the joint: its rest
+## offset maps onto where it now is, and a vertex at the parent's origin stays. Moving only the joint pulled the vertices
+## blended between the two bones apart by the weight times the move: a 4 mm bind edge became 45 mm, a torn elbow (and
+## shoulder). The skin is this mesh's own copy (others drawing the body share the original); [method _reset_reach] puts
+## the binds back.
+func _stretch_binds(skeleton: Skeleton3D) -> void:
+	for i in _extended.size():
+		var bone := _extended[i]
+		var from := skeleton.get_bone_rest(bone).origin
+		var by := skeleton.get_bone_pose_position(bone) - from
+		var parent := skeleton.get_bone_parent(bone)
+		if parent < 0 or from.length_squared() < 0.000001 or by.length_squared() < 0.00000001:
+			continue
+		# A parent whose several children moved together (the finger roots) is stretched once, by the first.
+		var seen := false
+		for j in i:
+			seen = seen or skeleton.get_bone_parent(_extended[j]) == parent
+		if seen:
+			continue
+		# I + by (x) from / |from|^2: takes from to from + by, keeps every offset square to from.
+		var k := from / from.length_squared()
+		_stretch_bind(skeleton, parent, Basis(Vector3.RIGHT + by * k.x, Vector3.UP + by * k.y, Vector3.BACK + by * k.z))
+
+
+## Puts [param stretch] (the bone's own space) on [param bone]'s skin bind, in the view mesh's own copy of the skin.
+func _stretch_bind(skeleton: Skeleton3D, bone: int, stretch: Basis) -> void:
+	var instance := (_arms as GSHumanoidFigure).mesh() if _arms is GSHumanoidFigure else null
+	if instance == null or instance.skin == null:
+		return
+	if instance.skin != _stretch_skin:
+		_stretch_skin = instance.skin.duplicate() as Skin
+		_stretch_bind_of.clear()
+		instance.skin = _stretch_skin
+	if not _stretch_bind_of.has(bone):
+		_stretch_bind_of[bone] = -1
+		for b in _stretch_skin.get_bind_count():
+			if _bind_bone(skeleton, _stretch_skin, b) == bone:
+				_stretch_bind_of[bone] = b
+				break
+	var bind: int = _stretch_bind_of[bone]
+	if bind < 0:
+		return
+	var was := _stretch_skin.get_bind_pose(bind)
+	_stretched_binds.append(bind)
+	_stretched_from.append(was)
+	_stretch_skin.set_bind_pose(bind, Transform3D(stretch, Vector3.ZERO) * was)
 
 
 func _reach_local(skeleton: Skeleton3D, bones: Array[int]) -> float:

@@ -370,6 +370,8 @@ func _reach(skeleton: Skeleton3D) -> void:
 		if debug_pose:
 			drawn.append([_grip.support_world() if _grip.is_two_hand() else rest, target, "Middle1.L"])
 
+	_stretch_binds(skeleton)
+
 	if debug_pose:
 		if _pose_debug == null:
 			_pose_debug = GSViewArmsPoseDebug.new()

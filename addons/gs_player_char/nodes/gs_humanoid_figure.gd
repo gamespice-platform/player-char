@@ -702,7 +702,9 @@ func _apply_overlays() -> void:
 		else:
 			t = _overlay_time
 			weight = minf(1.0, _overlay_time / _overlay_blend) * minf(1.0, (source.length - _overlay_time) / BLEND_OUT)
-	if source != null:
+	# How far the overlay takes the held gun's arms off (the carry's `under`). A flinch never does: a bot under fire
+	# flinches nearly every frame, and dropping the carry to the hit clip's arms drew the rifle hanging at the hip.
+	if source != null and not (overlay == GSHumanoidClips.HIT and hold == Hold.GUN):
 		_overlay_weight = clampf(weight, 0.0, 1.0)
 	if source == null and hold == Hold.GUN and not downed and _action_full == &"" and not String(clip).ends_with("_gun") and clip != GSHumanoidClips.DEATH and clip != GSHumanoidClips.SWIM:
 		if _idle_gun == null:
