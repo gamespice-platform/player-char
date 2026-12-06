@@ -76,6 +76,20 @@ func step(skeleton: Skeleton3D, rate: float, dt: float, arm_rate: float = -1.0) 
 		_drawn[n] = now
 
 
+## Takes the bones' rotations as they are now as the drawn ones, after something posed them since [method step] (the
+## floor lift that follows a held-back step), so the next step turns from what was drawn. Nothing before a step.
+func drawn_as(skeleton: Skeleton3D) -> void:
+	if not GSHumanoidNativeLegs.draws_as():
+		return
+	if _n != null:
+		_n.call(&"drawn_as", skeleton)
+		return
+	if skeleton == null or _drawn.size() != _bones.size():
+		return
+	for n in _bones.size():
+		_drawn[n] = skeleton.get_bone_pose_rotation(_bones[n])
+
+
 ## Puts back what [method step] turned, before the clip is advanced: a bone no track keys would keep it.
 func restore(skeleton: Skeleton3D) -> void:
 	if _n != null:

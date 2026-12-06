@@ -30,6 +30,7 @@ static var _fuses := -1
 static var _chains := -1
 static var _lowers := -1
 static var _batches := -1
+static var _draws_as := -1
 
 
 ## Whether the gs_sim extension provides all three classes (an older library without the pose class
@@ -39,6 +40,15 @@ static func available() -> bool:
 		var all := ClassDB.class_exists(LEGS_CLASS) and ClassDB.class_exists(TURN_CLASS) and ClassDB.class_exists(POSE_CLASS)
 		_known = 1 if all else 0
 	return _known == 1
+
+
+## Whether a figure's turn limit takes the legs lifted after a held-back step as drawn
+## ([method GSHumanoidTurnLimit.drawn_as]): true without the extension, or when its `GSSimTurnLimit` has `drawn_as`. An
+## older library without it skips that on both paths, so the script and native poses still match.
+static func draws_as() -> bool:
+	if _draws_as < 0:
+		_draws_as = 1 if not available() or ClassDB.class_has_method(TURN_CLASS, &"drawn_as") else 0
+	return _draws_as == 1
 
 
 ## A `GSSimLegs` for one [GSHumanoidLegs], or null for the script path.

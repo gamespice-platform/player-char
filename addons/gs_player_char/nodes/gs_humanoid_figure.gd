@@ -218,6 +218,8 @@ func _step_lower(batch: Variant) -> void:
 	if planted and _turn_limit.turned():
 		legs.resettle(_skeleton, global_transform * _model.transform * _skel_to_model)
 		legs.on_floor(_skeleton, _model.transform * _skel_to_model, _floor_ankles, floor_lift)
+		# The next step turns from the lifted legs, the pose drawn, not from the step's.
+		_turn_limit.drawn_as(_skeleton)
 
 
 ## Counts this frame against [member anim_step] and, when it is not a drawn one, carries its time and returns true.
