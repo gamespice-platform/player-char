@@ -55,6 +55,8 @@ const GRIP_ARMS: Array[String] = ["LowerArm.R", "LowerArm.L"]
 
 ## Seconds for a shot's kick to settle.
 const KICK_SECONDS := 0.18
+## The kick's rise to full: a few frames, so a shot never jumps the hand and fingers in one frame (the judge's fire snap).
+const KICK_RISE := 0.05
 
 ## The held aim's breathing: seconds a breath takes, and the sway it draws (metres, degrees) at full aim.
 const BREATH_SECONDS := 4.0
@@ -94,6 +96,7 @@ var _fire_hold := 0.0
 var _was_raised := false
 var _stepped := false
 var _kick := 0.0
+var _kick_rising := false
 var _bolt := 0.0
 var _clock := 0.0
 var _reload_time := 0.0
@@ -166,7 +169,7 @@ func _set_style(p_style: GSHumanoidCarry) -> void:
 ## A shot: the gun goes to the shoulder, kicks, and stays up for [constant AIM_HOLD] seconds.
 func fired() -> void:
 	_fire_hold = AIM_HOLD
-	_kick = 1.0
+	_kick_rising = true
 	_bolt = style.bolt if style != null else 0.0
 
 
@@ -191,7 +194,11 @@ func step(delta: float, active: bool) -> void:
 	reload = move_toward(reload, 1.0 if reloading else 0.0, delta / STANCE_EASE)
 	swap = move_toward(swap, 1.0 if switching else 0.0, delta / STANCE_EASE)
 	_reload_time = _reload_time + delta if reloading else 0.0
-	_kick = move_toward(_kick, 0.0, delta / KICK_SECONDS)
+	if _kick_rising:
+		_kick = move_toward(_kick, 1.0, delta / KICK_RISE)
+		_kick_rising = _kick < 1.0
+	else:
+		_kick = move_toward(_kick, 0.0, delta / KICK_SECONDS)
 	_bolt = maxf(_bolt - delta, 0.0)
 	_clock = fmod(_clock + delta, 1000.0)
 	_finger_left = maxf(_finger_left - delta, 0.0)
