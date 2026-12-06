@@ -120,7 +120,7 @@ var auto_smooth_time: float = 0.0
 ## The clips whose rate follows the planted foot ([method _matched_rate]), and the fastest they play.
 const STRIDE_CLIPS: Array[StringName] = [GSHumanoidClips.WALK, GSHumanoidClips.WALK_GUN, GSHumanoidClips.RUN,
 	GSHumanoidClips.RUN_GUN, GSHumanoidClips.CROUCH_WALK, GSHumanoidClips.SPRINT]
-const STRIDE_MAX_RATE := 1.25
+const STRIDE_MAX_RATE := 2.0
 ## Most the matched rate runs ahead of the clip's mean pace at the ground speed (a multiple of it); 0 (the default) leaves only [member stride_max_rate]. Lower trades a
 ## little foot slide where the clip stands a foot still for a swing that does not snap through in a frame or two.
 var stride_rate_span: float = 0.0:
@@ -134,9 +134,8 @@ var stride_max_rate: float = STRIDE_MAX_RATE:
 			stride_max_rate = value
 ## Fastest a limb bone (upper and lower legs, feet, upper and lower arms) turns on screen, degrees a second; 0 draws every pose as posed.
 ## A clip run well past its own pace, a cut between clips or a foot let go by the floor IK otherwise swings a knee through 100 degrees in a frame or
-## two. 300 (5 degrees a frame at 60 fps) spreads the step the foot hold and the matched rate make at a touchdown or toe-off over a few frames, under the 12 degrees
-## a frame a pop is judged by (the clip metrics' smooth_pop and smooth_snap); 1300 let one frame through as a 21 degree step. Drawing only ([GSHumanoidTurnLimit]).
-var limb_turn_rate: float = 300.0:
+## two. 1300 keeps the worst limb under the 90 degrees in 1/15 s a pop is judged by, and above a sprinter's knee, so the clips play as made. Drawing only ([GSHumanoidTurnLimit]).
+var limb_turn_rate: float = 1300.0:
 	set(value):
 		if _rate_ok("limb_turn_rate", value):
 			limb_turn_rate = value
