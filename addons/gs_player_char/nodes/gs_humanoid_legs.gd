@@ -13,6 +13,9 @@ const BACK_EXIT := deg_to_rad(75.0)
 const MOVING := 0.4
 ## How fast the hips turn toward the wanted twist, radians a second.
 const TURN_RATE := 9.0
+## How fast the hips' turn speeds up and slows down, radians a second squared: the turn eases in over a few frames
+## instead of stepping 8.6 degrees in its first one (a start-up the smoothness check reads as a snap).
+const TURN_ACCEL := 220.0
 ## How much of a foot's clip height above the lowest foot is kept off the wall.
 const WALL_LIFT := 0.6
 const LEGS := [["UpperLeg.L", "LowerLeg.L", "Foot.L"], ["UpperLeg.R", "LowerLeg.R", "Foot.R"]]
@@ -21,6 +24,8 @@ const FLOOR_NORMAL := 0.7
 
 ## The lower body's turn from the facing now, radians (positive to the figure's left).
 var twist: float = 0.0
+## How fast [member twist] is turning now, radians a second.
+var _twist_rate: float = 0.0
 ## Whether the stride clip plays backward.
 var backward: bool = false
 ## Ground speed along the legs' own direction, for the stride-matched rate.
@@ -74,7 +79,16 @@ func update(facing: Basis, velocity: Vector3, dt: float) -> void:
 		along_speed = speed * maxf(cos(legs_dir - want), 0.0)
 	else:
 		backward = false
-	twist = move_toward(twist, want, TURN_RATE * maxf(dt, 0.0))
+	var step := maxf(dt, 0.0)
+	var gap := want - twist
+	var cap := minf(TURN_RATE, sqrt(2.0 * TURN_ACCEL * absf(gap)))
+	_twist_rate = move_toward(_twist_rate, signf(gap) * cap, TURN_ACCEL * step)
+	var moved := _twist_rate * step
+	if absf(moved) >= absf(gap):
+		twist = want
+		_twist_rate = 0.0
+	else:
+		twist += moved
 
 
 ## Puts back what [method apply] wrote, before the clip is advanced: a bone no track keys would keep it and add up.
