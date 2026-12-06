@@ -204,7 +204,7 @@ func _step_lower(batch: Variant) -> void:
 	var rate := deg_to_rad(limb_turn_rate) if seen else 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
-	var arm_rate := deg_to_rad(strike_turn_rate) if striking else -1.0
+	var arm_rate := deg_to_rad(strike_turn_rate) if striking else (deg_to_rad(arm_turn_rate) if arm_turn_rate > 0.0 and seen else -1.0)
 	if _lower_native(seen, delta, on_wall, wall_up, rate, arm_rate, batch):
 		return
 	legs.on_wall_then_step(_skeleton, _motion.get("wall", Plane()), wall_up, on_wall, _stride_limit, rate, delta)

@@ -132,13 +132,21 @@ var stride_max_rate: float = STRIDE_MAX_RATE:
 	set(value):
 		if _rate_ok("stride_max_rate", value):
 			stride_max_rate = value
-## Fastest a limb bone (upper and lower legs, feet, upper and lower arms) turns on screen, degrees a second; 0 draws every pose as posed.
+## Fastest a leg bone (upper and lower legs, feet) turns on screen, degrees a second; 0 draws every pose as posed (the arms too).
 ## A clip run well past its own pace, a cut between clips or a foot let go by the floor IK otherwise swings a knee through 100 degrees in a frame or
-## two. 1300 keeps the worst limb under the 90 degrees in 1/15 s a pop is judged by, and above a sprinter's knee, so the clips play as made. Drawing only ([GSHumanoidTurnLimit]).
-var limb_turn_rate: float = 1300.0:
+## two. 700 (under 12 degrees a 60 fps frame) holds a knee to the 12 degrees a frame a pop is judged by: at 1300 a run's knee still
+## stepped 13 to 20 degrees in a frame where the matched rate or a cut pushed it, while the walk and run lose nothing a viewer sees.
+## The arms keep [member arm_turn_rate]. Drawing only ([GSHumanoidTurnLimit]).
+var limb_turn_rate: float = 700.0:
 	set(value):
 		if _rate_ok("limb_turn_rate", value):
 			limb_turn_rate = value
+## Fastest the arms (upper and lower) turn outside a strike, degrees a second; 0 takes [member limb_turn_rate]. Kept at the old 1300:
+## an arm swing and a weapon raise are quicker than a knee and read as late at the legs' rate. Nothing while [member limb_turn_rate] is 0.
+var arm_turn_rate: float = 1300.0:
+	set(value):
+		if _rate_ok("arm_turn_rate", value, "0: as the legs"):
+			arm_turn_rate = value
 ## Fastest the arms turn while a strike plays ([constant STRIKE_CLIPS] as an overlay, or a throw's release), degrees a second; 0 draws them as posed.
 ## A real knife slash turns the forearm about 1700 degrees a second, so [member limb_turn_rate] would draw every strike slower than a real one;
 ## 1900 lets it through and still holds a cut into a strike under the 130 degrees in 1/15 s a strike's pop is judged by. Drawing only.
@@ -366,6 +374,9 @@ var _upper: Dictionary = {}
 # Each upper-body bone's rotation-track path from the model, built once per body so the overlay
 # lookup in the frame path formats no strings.
 var _upper_paths: Dictionary = {}
+## Every bone but the root and the legs (name to index): what a stride cut eases, so the hands, fingers and IK targets the
+## upper-body bones carry do not snap to the new clip's pose (the legs are the stride match's and the turn limit's).
+var _cut_bones: Dictionary = {}
 var _ease := GSHumanoidBlend.new()
 ## [method _lower_native]'s arguments, kept so a step allocates nothing.
 var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])

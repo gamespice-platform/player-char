@@ -132,6 +132,12 @@ func _index_bones() -> void:
 		if i >= 0:
 			_upper[bone] = i
 			_upper_paths[bone] = NodePath("%s:%s" % [String(_model.get_path_to(_skeleton)), bone])
+	if _skeleton == null:
+		return
+	for i in _skeleton.get_bone_count():
+		var bone := _skeleton.get_bone_name(i)
+		if _skeleton.get_bone_parent(i) >= 0 and not bone in GSHumanoidTurnLimit.LEG_BONES:
+			_cut_bones[bone] = i
 
 
 ## Drops the body built before and everything cached from it, for [method build] to start over.
@@ -145,6 +151,7 @@ func _forget_body() -> void:
 	_crown = null
 	_upper.clear()
 	_upper_paths.clear()
+	_cut_bones.clear()
 	_support_cache.clear()
 	_support_chains.clear()
 	_support_packed.clear()

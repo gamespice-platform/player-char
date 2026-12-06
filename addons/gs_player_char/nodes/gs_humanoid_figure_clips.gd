@@ -184,9 +184,9 @@ func _play(wanted: StringName, rate: float) -> void:
 	var blend := SLIDE_BLEND if wanted == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.SLIDE else (CROUCH_BLEND if stance else 0.15)
 	clip = wanted
 	var cross := from >= 0.0 and wanted in STRIDE_CLIPS
-	# A stride cut keeps the feet planted but would snap the arms, and the gun in the hand with them.
+	# A stride cut keeps the feet planted but would snap the arms, hands and fingers, and the gun in the hand with them.
 	if cross:
-		_ease.begin(_skeleton, _upper, HAND_BONE, blend if stance else GSHumanoidBlend.SECONDS)
+		_ease.begin(_skeleton, _cut_bones, HAND_BONE, blend if stance else GSHumanoidBlend.SECONDS)
 	var feet := GSHumanoidStride.feet_now(_skeleton, _to_figure()) if cross else PackedVector3Array()
 	_play_clip(wanted, 0.0 if cross else blend)
 	if cross and not feet.is_empty():
