@@ -11,14 +11,14 @@ extends Node3D
 ## The fingers in pose order; a pose gives each three joint curls (degrees).
 const FINGERS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pinky"]
 ## Each finger's knuckle in the hand frame (metres, a right hand) and its three segment lengths, base to tip.
-const KNUCKLES: Array[Vector3] = [Vector3(0.031, 0.022, 0.007), Vector3(0.037, 0.088, 0.0), Vector3(0.012, 0.092, 0.0),
-	Vector3(-0.014, 0.088, 0.0), Vector3(-0.037, 0.079, 0.0)]
+const KNUCKLES: Array[Vector3] = [Vector3(0.031, 0.022, 0.007), Vector3(0.0425, 0.088, 0.0), Vector3(0.0138, 0.092, 0.0),
+	Vector3(-0.016, 0.088, 0.0), Vector3(-0.0425, 0.079, 0.0)]
 const SEGMENTS: Array[Vector3] = [Vector3(0.042, 0.032, 0.026), Vector3(0.042, 0.025, 0.021), Vector3(0.046, 0.029, 0.022),
 	Vector3(0.043, 0.027, 0.021), Vector3(0.034, 0.021, 0.019)]
 ## Segment radius at the knuckle and at the tip, per finger. A gloved hand, about a third broader than a bare one
 ## (the palm and the knuckle spacing too): at life size the hand read as a narrow claw on the end of the sleeve.
-const RADII: Array[Vector2] = [Vector2(0.0158, 0.0108), Vector2(0.0125, 0.0097), Vector2(0.013, 0.01),
-	Vector2(0.0123, 0.0095), Vector2(0.011, 0.0085)]
+const RADII: Array[Vector2] = [Vector2(0.0192, 0.0135), Vector2(0.0152, 0.0122), Vector2(0.0158, 0.0126),
+	Vector2(0.015, 0.012), Vector2(0.0134, 0.0108)]
 ## How the fingers fan out at rest (degrees about the palm normal; + toward the thumb).
 const SPLAY: Array[float] = [0.0, 4.0, 0.0, -4.0, -9.0]
 ## The thumb's rest direction from its base, and the way its joints bend (across the palm).
@@ -248,7 +248,7 @@ func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int
 			var dir := Vector3(cos(angle), 0.0, sin(angle))
 			# Fingers are a little flatter front to back than side to side, and a little narrower than their knuckle spacing so
 			# a gap shows between neighbours (touching, they read as one mitten at first-person size).
-			var local := Vector3(dir.x * ring.y * 0.86, ring.x, dir.z * ring.y * 0.88)
+			var local := Vector3(dir.x * ring.y * 0.96, ring.x, dir.z * ring.y * 0.98)
 			var normal := dir * sqrt(maxf(1.0 - ring.z * ring.z, 0.0)) + Vector3.UP * ring.z
 			# Creases where the segments meet (not at the fingertip); the knuckle is the back of the first segment.
 			var t := clampf(ring.x / length, 0.0, 1.0)

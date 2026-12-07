@@ -82,6 +82,15 @@ const DETAIL := """
 		cloth = mix(cloth, vec3(0.46, 0.40, 0.26) * lum, smoothstep(0.48, 0.52, camo_b));
 		cloth = mix(cloth, vec3(0.17, 0.12, 0.07) * lum, smoothstep(0.50, 0.54, camo_a));
 		cloth = mix(cloth, vec3(0.04, 0.05, 0.03), smoothstep(0.60, 0.64, camo_c));
+		// The cuff: a fitted forearm's vertex colour (g = 0, a = the way from elbow to wrist, GSPlayerViewArmsMesh): a hem
+		// line, then a darker ribbed band, so the sleeve ends in a cuff at the glove (the white of a bare mesh means none).
+		if (COLOR.g < 0.5) {
+			float cuff = smoothstep(0.505, 0.515, COLOR.a);
+			float ribs = 0.5 + 0.5 * sin(COLOR.a * 420.0);
+			float hem = 1.0 - smoothstep(0.0, 0.004, abs(COLOR.a - 0.508));
+			cloth = mix(cloth, cloth * (0.45 + 0.35 * ribs) * vec3(0.9, 0.92, 0.95), cuff);
+			cloth *= 1.0 - 0.6 * hem;
+		}
 		warm = 0.0;
 	}
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);

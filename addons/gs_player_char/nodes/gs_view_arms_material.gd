@@ -177,9 +177,17 @@ void fragment() {
 		c *= (0.82 + 0.26 * weave * detail) * (1.0 - 0.16 * wear * detail);
 		// A stitched seam down the sleeve's length and a ribbed cuff band, so the cloth reads as sewn fabric at arm's length.
 		float seam = smoothstep(0.42, 0.5, abs(fract(rest.x * 38.0) - 0.5)) * gs_fine(fw, 38.0 * 6.2832);
-		float rib = 0.5 + 0.5 * sin(rest.y * 520.0);
 		c *= 1.0 - 0.28 * seam * detail;
-		c *= mix(1.0, 0.8 + 0.3 * rib, mark.b * detail);
+		// The sleeve's cuff (a fitted forearm's COLOR: g = 0, a = the way from elbow to wrist): a hem line, then a darker
+		// ribbed band with a trim stitch at its edge, so the sleeve ends in a cuff at the glove instead of fading into it.
+		if (mark.g < 0.5) {
+			float cuff = smoothstep(0.505, 0.515, mark.a);
+			float ribs = 0.5 + 0.5 * sin(mark.a * 420.0);
+			float hem = 1.0 - smoothstep(0.0, 0.004, abs(mark.a - 0.508));
+			c = mix(c, c * (0.5 + 0.35 * ribs) * vec3(0.9, 0.92, 0.95), cuff);
+			c *= 1.0 - 0.6 * hem;
+			h += cuff * ribs * 0.0012;
+		}
 		// Soft folds a few centimetres across and a darker rim where the sleeve turns away from the eye: form instead of a flat tube.
 		float fold = gs_noise(vec3(rest.x * 14.0, rest.y * 5.0, rest.z * 14.0));
 		float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);

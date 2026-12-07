@@ -482,6 +482,15 @@ func _fit_sleeves(arrays: Array, skeleton: Skeleton3D, skin: Skin) -> void:  # p
 		var on := a + along * clampf(t, 0.0, 1.0)
 		var f := lerpf(elbow, wrist, smoothstep(0.1, WRIST_BAND.x, t)) if r[1] else elbow
 		verts[v] = on + (verts[v] - on) * f
+	# The sleeve's cuff: a forearm vertex carries (1, 0, 0, t), t its place from the elbow to the knuckle root, so the
+	# cloth shader can draw a hemmed ribbed cuff at the wrist. Any other vertex stays white, which the shader reads as
+	# "no cuff" (an arm mesh without this array is white throughout).
+	var colors := PackedColorArray()  # perf-lint: allow alloc once per cached mesh build
+	colors.resize(n)
+	for v in n:
+		var forearm: bool = best_of[v] >= 0 and role[best_of[v]][1]
+		colors[v] = Color(1.0, 0.0, 0.0, clampf(t_of[v], 0.0, 1.0)) if forearm else Color.WHITE
+	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_VERTEX] = verts
 
 
