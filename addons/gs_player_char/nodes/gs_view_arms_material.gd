@@ -164,9 +164,9 @@ void fragment() {
 		if (long_sleeves > 0.5 && (hit < 0 || hit >= skin_swaps)) {
 			// Three tones in hard-edged blobs a few centimetres across (woodland): soft low-contrast blotches still read as a
 			// flat olive tube at arm's length (FC judge round 7, marksman/sniper).
-			float camo_a = gs_noise(rest * 22.0 + 3.0);
-			float camo_b = gs_noise(rest * 17.0 + 11.0);
-			float camo_c = gs_noise(rest * 34.0 + 23.0);
+			float camo_a = gs_noise(rest * 44.0 + 3.0);
+			float camo_b = gs_noise(rest * 34.0 + 11.0);
+			float camo_c = gs_noise(rest * 68.0 + 23.0);
 			// Fixed woodland tones (khaki, brown, near black) over the sleeve's own: tones taken off the sleeve's colour were
 			// washed out to one olive under a warm sun (FC round 8, the support forearm).
 			float lum = max(dot(c, vec3(0.3, 0.59, 0.11)) * 2.4, 0.5);

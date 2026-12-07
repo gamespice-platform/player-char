@@ -75,9 +75,9 @@ const DETAIL := """
 		// a whole drawn forearm and it read as a flat olive tube again (FC judge 2026-12-07, marksman/sniper support arm).
 		// Fixed woodland tones (khaki, brown, near black) scaled by the sleeve's brightness: tones multiplied off the sleeve's
 		// own colour washed out to one olive under a warm sun (FC 2026-12-07, the support forearm still flat).
-		float camo_a = gs_noise(rest * 22.0 + 3.0);
-		float camo_b = gs_noise(rest * 17.0 + 11.0);
-		float camo_c = gs_noise(rest * 34.0 + 23.0);
+		float camo_a = gs_noise(rest * 44.0 + 3.0);
+		float camo_b = gs_noise(rest * 34.0 + 11.0);
+		float camo_c = gs_noise(rest * 68.0 + 23.0);
 		float lum = max(dot(sleeve_colour.rgb, vec3(0.3, 0.59, 0.11)) * 2.4, 0.5);
 		cloth = mix(cloth, vec3(0.46, 0.40, 0.26) * lum, smoothstep(0.48, 0.52, camo_b));
 		cloth = mix(cloth, vec3(0.17, 0.12, 0.07) * lum, smoothstep(0.50, 0.54, camo_a));
