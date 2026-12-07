@@ -1,0 +1,124 @@
+extends RefCounted
+
+## The support hand closed round a held gun's fore-end, after the support arm's two-bone IK has put the wrist there.
+## The IK turns the arm the least way to reach, so the hand kept the clip's roll (palm toward the body, the fingers
+## pointing past the barrel) and the grip clip's half-closed fingers: from outside the hand hung beside the fore-end
+## instead of round it (FC third-person carry judge D1). This rolls the forearm about its own line (the wrist does not
+## move) until the palm faces up into the gun, and curls the fingers past the grip clip's pose along the same axes.
+## One per figure; measured once per skeleton. Preloaded by path (no `class_name`).
+
+## How far past the grip clip's own bend the fingers close (1 is the grip clip's pose).
+const CURL := 1.7
+## The most a finger segment is bent from rest, radians: past it a finger folds through the palm.
+const CURL_MAX := 1.75
+## The most the forearm is rolled, radians, either way: past it the skin twists at the elbow.
+const ROLL_MAX := 1.6
+## The forearm, and the root of the finger whose bend says which way the palm faces.
+const ARM := "LowerArm.L"
+const PALM_FINGER := "Middle1.L"
+
+var _for := 0
+var _arm := -1
+var _upper := -1
+var _palm_root := -1
+## The palm's normal in the palm finger root's frame.
+var _palm := Vector3.ZERO
+## The bones from the skeleton root to the upper arm.
+var _chain := PackedInt32Array()
+## Every finger segment past the roots, and its curled pose.
+var _bones := PackedInt32Array()
+var _curled: Array[Quaternion] = []
+
+
+## Rolls and curls the support hand of [param skeleton] by [param weight] (0 to 1), facing the palm toward
+## [param palm_up] (skeleton space). [param anim] holds [param grip_clip], the closed hands; [param model] is the
+## node the clips' paths start from.
+func apply(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_clip: StringName, palm_up: Vector3, weight: float) -> void:
+	if weight <= 0.0 or skeleton == null:
+		return
+	if skeleton.get_instance_id() != _for:
+		_measure(skeleton, model, anim, grip_clip)
+	if _arm < 0:
+		return
+	var w := clampf(weight, 0.0, 1.0)
+	var upper := GSHumanoidIk.chain_pose(skeleton, _chain)
+	var lower := upper * skeleton.get_bone_pose(_arm)
+	var root := lower * skeleton.get_bone_pose(_palm_root)
+	var axis := root.origin - lower.origin
+	if axis.length_squared() < 1e-8 or palm_up.length_squared() < 1e-8:
+		return
+	axis = axis.normalized()
+	var palm := root.basis.get_rotation_quaternion() * _palm
+	var have := palm - axis * palm.dot(axis)
+	var want := palm_up - axis * palm_up.dot(axis)
+	if have.length_squared() > 1e-8 and want.length_squared() > 1e-8:
+		have = have.normalized()
+		want = want.normalized()
+		var angle := clampf(have.signed_angle_to(want, axis), -ROLL_MAX, ROLL_MAX) * w
+		var lower_rot := lower.basis.get_rotation_quaternion()
+		var rolled := (Quaternion(axis, angle) * lower_rot).normalized()
+		var local := (upper.basis.get_rotation_quaternion().inverse() * rolled).normalized()
+		skeleton.set_bone_pose_rotation(_arm, local)
+	for i in _bones.size():
+		var bone := _bones[i]
+		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(_curled[i], w))
+
+
+func _measure(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_clip: StringName) -> void:
+	_for = skeleton.get_instance_id()
+	_arm = -1
+	_bones.clear()
+	_curled.clear()
+	var arm := skeleton.find_bone(ARM)
+	var palm_root := skeleton.find_bone(PALM_FINGER)
+	var library := anim.get_animation_library(&"") if anim != null else null
+	if arm < 0 or palm_root < 0 or skeleton.get_bone_parent(palm_root) != arm or library == null or not library.has_animation(grip_clip):
+		return
+	var clip := library.get_animation(grip_clip)
+	var prefix := String(model.get_path_to(skeleton))
+	# The palm faces where the closed fingers' tips go: the middle finger's tip, closed against at rest, in its root's frame.
+	var rest_tip := Transform3D.IDENTITY
+	var closed_tip := Transform3D.IDENTITY
+	var walk := palm_root
+	while true:
+		var kids := skeleton.get_bone_children(walk)
+		if kids.is_empty():
+			break
+		walk = kids[0]
+		var rest := skeleton.get_bone_rest(walk)
+		rest_tip = rest_tip * rest
+		closed_tip = closed_tip * Transform3D(Basis(_closed(clip, prefix, skeleton, walk)), rest.origin)
+	# The last segment's own length, along its +Y, so its bend counts too.
+	var reach := Vector3(0.0, skeleton.get_bone_rest(walk).origin.length(), 0.0)
+	var palm := closed_tip * reach - rest_tip * reach
+	var along := rest_tip * reach
+	along = along.normalized() if along.length_squared() > 1e-10 else Vector3.UP
+	palm -= along * palm.dot(along)
+	if palm.length_squared() < 1e-10:
+		return
+	_palm = palm.normalized()
+	for finger in skeleton.get_bone_children(arm):
+		var todo: Array[int] = []
+		todo.append_array(Array(skeleton.get_bone_children(finger)))
+		while not todo.is_empty():
+			var bone: int = todo.pop_back()
+			todo.append_array(Array(skeleton.get_bone_children(bone)))
+			var rest_q := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+			var bend := (rest_q.inverse() * _closed(clip, prefix, skeleton, bone)).normalized()
+			var angle := bend.get_angle()
+			if angle < 0.001:
+				continue
+			_bones.append(bone)
+			_curled.append((rest_q * Quaternion(bend.get_axis(), minf(angle * CURL, CURL_MAX))).normalized())
+	_upper = skeleton.get_bone_parent(arm)
+	_chain = GSHumanoidIk.chain_to(skeleton, _upper)
+	_arm = arm
+	_palm_root = palm_root
+
+
+## [param bone]'s rotation in [param clip]'s first frame, else its rest.
+static func _closed(clip: Animation, prefix: String, skeleton: Skeleton3D, bone: int) -> Quaternion:
+	var track := clip.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(bone)]), Animation.TYPE_ROTATION_3D)
+	if track < 0:
+		return skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+	return clip.rotation_track_interpolate(track, 0.0)

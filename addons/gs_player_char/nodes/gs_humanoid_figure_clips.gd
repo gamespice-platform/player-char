@@ -304,9 +304,29 @@ func _apply_support() -> void:
 	if _pose_n != null:
 		_pose_n.call(&"support", _skeleton, PackedInt32Array(bones), chain, target,
 			_to_figure().basis.inverse() * SUPPORT_POLE, weight)
+		_wrap_w = _wrap_weight()
+		_wrap_support()
 		return
 	GSHumanoidIk.two_bone_under(_skeleton, bones, GSHumanoidIk.chain_pose(_skeleton, chain), target,
 		_to_figure().basis.inverse() * SUPPORT_POLE, weight)
+	_wrap_w = _wrap_weight()
+	_wrap_support()
+
+
+## How far the support hand is closed round a held gun this tick: on a gun's own foregrip only (not the carry's
+## guess, the free hand or the reload path), with the support and carry weights.
+func _wrap_weight() -> float:
+	if not support_point.is_finite() or downed or carry.style == null or not carry.style.two_handed:
+		return 0.0
+	return clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.reload, 0.0, 1.0)) \
+		* (1.0 - clampf(carry.swap, 0.0, 1.0))
+
+
+## The support hand rolled palm up under the fore-end and its fingers closed round it ([member _wrap]), after the IK.
+func _wrap_support() -> void:
+	if _wrap_w <= 0.0:
+		return
+	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, _skeleton.global_basis.inverse() * Vector3.UP, _wrap_w)
 
 
 ## Where the support hand goes in skeleton space: the held weapon's foregrip, else the carry's.
@@ -358,6 +378,7 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 			from_carry = 1.0 if not held.is_empty() and not support_point.is_finite() else 0.0
 		if weight > 0.0 and (from_carry > 0.0 or target.is_finite()):
 			bones = _support_packed_for(clip)
+	_wrap_w = _wrap_weight() if not bones.is_empty() and not held.is_empty() else 0.0
 	var pole := to.basis.inverse() * SUPPORT_POLE
 	var aim_plan: Variant = plan if plan != null else _no_floats
 	# Written in place: no array is built per tick (a batch still holding last tick's copies it on write).
@@ -391,6 +412,7 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 func _upper_done(grip: Vector3) -> void:
 	if _st_held:
 		carry.support_grip = grip
+		_wrap_support()
 		carry.ease_fingers(_skeleton, _anim.get_animation(clip))
 	else:
 		carry.ease_fingers_undrawn(_skeleton)
