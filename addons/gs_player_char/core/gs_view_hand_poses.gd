@@ -71,9 +71,9 @@ static func table() -> Dictionary:
 			&"ring": Vector3(78.0, 92.0, 60.0), &"pinky": Vector3(80.0, 90.0, 58.0), &"spread": 3.0},
 	}
 	out[SNIPER] = {
-		# The trigger pose, not the stock-wrist one: the sniper's wrist sits near the eye, and the wrist pose's down-pointing
-		# fingers showed only the back of the hand there, a brown lump on the stock (FC judge 2026-12-07).
-		&"firing": trigger.duplicate(),
+		# The stock-wrist pose: a bolt sniper has no pistol grip, and the trigger pose's fingers, pointing forward to close round
+		# an upright grip, lay straight along the stock's side and read as an open hand beside it (FC judge 2026-12-07, D1).
+		&"firing": wrist.duplicate(),
 		# The long handguard held from its left side, palm in and a little under it, the fingers forward and up, closing
 		# over its top; a palm-up hand under it showed its whole palm and sleeve over the gun.
 		&"support": {&"fingers": Vector3(-0.2, 0.4, 0.9), &"palm": Vector3(0.85, 0.5, 0.0), &"centre": Vector3(0.0, 0.065, 0.022),

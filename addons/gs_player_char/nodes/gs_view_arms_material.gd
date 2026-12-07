@@ -158,8 +158,10 @@ void fragment() {
 		float weave = mix(0.5, sin(p.x + p.z) * sin(p.y * 1.3 - p.z) * 0.5 + 0.5, gs_fine(fw, weave_scale * 1.3));
 		float wear = gs_noise(rest * 22.0);
 		// A long sleeve is a camouflage fatigue (blotches of a darker and a lighter tone of the sleeve's colour), so it reads as
-		// patterned cloth and not one flat tone (FC judge, marksman/sniper first person: flat olive tubes).
-		if (long_sleeves > 0.5 && hit < 0) {
+		// patterned cloth and not one flat tone (FC judge, marksman/sniper first person: flat olive tubes). The shirt's own
+		// swatch (a swap past the skin ones) is the sleeve too: printed only on the skin turned sleeve, the upper arm nearest
+		// the eye stayed one flat olive tone (FC judge round 6, sniper).
+		if (long_sleeves > 0.5 && (hit < 0 || hit >= skin_swaps)) {
 			float camo_a = gs_noise(rest * 30.0 + 3.0);
 			float camo_b = gs_noise(rest * 15.0 + 11.0);
 			c = mix(c, c * vec3(0.55, 0.55, 0.5), smoothstep(0.48, 0.6, camo_a));
