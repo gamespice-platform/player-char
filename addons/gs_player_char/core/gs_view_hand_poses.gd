@@ -27,6 +27,8 @@ const FISTS: StringName = &"fists"
 ## What a knife hand blends to as a throw winds up ([member GSPlayerViewArms.throw_grip]): the blade pinched between
 ## the thumb and the first two fingers, the others tucked.
 const KNIFE_THROW: StringName = &"knife_throw"
+## The firing hand hooked on a turn-bolt's knob: the digits half curled and fanned so each reads from behind (a closed pinch drew as a mitten).
+const BOLT_KNOB: StringName = &"bolt_knob"
 ## Melee and missile kinds, each on a weapon whose forward runs along its handle toward the head or blade (or, for
 ## a bow, up its handle, and for a crossbow, down its stock to the muzzle) and whose up is the side away from the
 ## blade's edge (toward the holder):
@@ -114,6 +116,9 @@ static func table() -> Dictionary:
 	out[KNIFE_THROW] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),
 		&"thumb": Vector3(8.0, 18.0, 14.0), &"index": Vector3(30.0, 34.0, 18.0), &"middle": Vector3(36.0, 40.0, 22.0),
 		&"ring": Vector3(80.0, 96.0, 56.0), &"pinky": Vector3(84.0, 94.0, 54.0), &"spread": 2.0}}
+	out[BOLT_KNOB] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),
+		&"thumb": Vector3(4.0, 10.0, 8.0), &"index": Vector3(22.0, 34.0, 20.0), &"middle": Vector3(34.0, 46.0, 26.0),
+		&"ring": Vector3(46.0, 58.0, 34.0), &"pinky": Vector3(56.0, 66.0, 40.0), &"spread": 16.0, &"size": 0.72}}
 	out[FISTS] = {&"firing": {&"fingers": Vector3(0.0, 0.0, 1.0), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.02),
 		&"thumb": Vector3(32.0, 40.0, 26.0), &"index": Vector3(86.0, 100.0, 62.0), &"middle": Vector3(88.0, 102.0, 62.0),
 		&"ring": Vector3(88.0, 102.0, 62.0), &"pinky": Vector3(88.0, 100.0, 60.0), &"spread": 0.0}}
@@ -168,6 +173,8 @@ static func blend(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	for key in b:
 		if a.has(key) and a[key] is Vector3:
 			out[key] = (a[key] as Vector3).lerp(b[key], t)
+		elif key == &"size":  # a pose without one is full size
+			out[key] = lerpf(float(a.get(key, 1.0)), float(b[key]), t)
 		elif a.has(key) and (a[key] is float or a[key] is int):
 			out[key] = lerpf(float(a[key]), float(b[key]), t)
 	return out

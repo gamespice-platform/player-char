@@ -560,12 +560,14 @@ func _grip_hands_now(grip: GSViewGrip) -> Array:
 func _bolt_pinch(firing: Dictionary) -> Dictionary:  # perf-lint: allow untyped_array a hand pose is GSViewHandPoses' untyped document
 	if is_same(_bolt_pinch_of, firing):
 		return _bolt_pinch_to
-	var pinch_hand: Dictionary = (hand_poses.get(GSViewHandPoses.KNIFE_THROW, {}) as Dictionary).get(&"firing", {})  # perf-lint: allow all once per firing pose, off the poses document
+	var pinch_hand: Dictionary = (hand_poses.get(GSViewHandPoses.BOLT_KNOB, {}) as Dictionary).get(&"firing", {})  # perf-lint: allow all once per firing pose, off the poses document
 	_bolt_pinch_of = firing
 	_bolt_pinch_to = firing.duplicate()  # perf-lint: allow alloc once per firing pose
 	for key: StringName in _DIGIT_KEYS:
 		if pinch_hand.has(key):
 			_bolt_pinch_to[key] = pinch_hand[key]
+	if pinch_hand.has(&"size"):
+		_bolt_pinch_to[&"size"] = pinch_hand[&"size"]
 	return _bolt_pinch_to
 
 
