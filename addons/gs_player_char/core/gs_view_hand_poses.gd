@@ -55,6 +55,12 @@ static func table() -> Dictionary:
 	var trigger := {&"fingers": Vector3(0.0, -0.34, 0.94), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
 		&"thumb": Vector3(18.0, 22.0, 12.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(78.0, 84.0, 24.0),
 		&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 0.0}
+	# A stock's wrist runs near level, so the fingers point down and forward across it (the knuckles on a diagonal)
+	# and close round its underside, the thumb over its top, the index finger forward to the trigger. With the
+	# pistol grip's forward fingers they stood straight out past its far side (FC judge: open palm).
+	var wrist := {&"fingers": Vector3(0.0, -0.7, 0.7), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),
+		&"thumb": Vector3(28.0, 32.0, 18.0), &"index": Vector3(34.0, 52.0, 22.0), &"middle": Vector3(80.0, 98.0, 58.0),
+		&"ring": Vector3(82.0, 98.0, 58.0), &"pinky": Vector3(84.0, 96.0, 56.0), &"spread": 0.0}
 	var out := {}
 	out[RIFLE] = {
 		&"firing": trigger.duplicate(),
@@ -65,6 +71,8 @@ static func table() -> Dictionary:
 			&"ring": Vector3(78.0, 92.0, 60.0), &"pinky": Vector3(80.0, 90.0, 58.0), &"spread": 3.0},
 	}
 	out[SNIPER] = {
+		# The trigger pose, not the stock-wrist one: the sniper's wrist sits near the eye, and the wrist pose's down-pointing
+		# fingers showed only the back of the hand there, a brown lump on the stock (FC judge 2026-12-07).
 		&"firing": trigger.duplicate(),
 		# The long handguard held from its left side, palm in and a little under it, the fingers forward and up, closing
 		# over its top; a palm-up hand under it showed its whole palm and sleeve over the gun.
@@ -73,12 +81,7 @@ static func table() -> Dictionary:
 			&"ring": Vector3(84.0, 98.0, 64.0), &"pinky": Vector3(86.0, 96.0, 62.0), &"spread": 1.0},
 	}
 	out[SHOTGUN] = {
-		# A stock's wrist runs near level, so the fingers point down and forward across it (the knuckles on a diagonal)
-		# and close round its underside, the thumb over its top, the index finger forward to the trigger. With the
-		# pistol grip's forward fingers they stood straight out past its far side (FC judge: open palm).
-		&"firing": {&"fingers": Vector3(0.0, -0.7, 0.7), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),
-			&"thumb": Vector3(28.0, 32.0, 18.0), &"index": Vector3(34.0, 52.0, 22.0), &"middle": Vector3(80.0, 98.0, 58.0),
-			&"ring": Vector3(82.0, 98.0, 58.0), &"pinky": Vector3(84.0, 96.0, 56.0), &"spread": 0.0},
+		&"firing": wrist.duplicate(),
 		# Round the pump: the fingers close up its right side.
 		&"support": {&"fingers": Vector3(0.95, 0.15, 0.3), &"palm": Vector3(-0.2, 1.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.026),
 			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(82.0, 96.0, 62.0), &"middle": Vector3(84.0, 98.0, 62.0),
