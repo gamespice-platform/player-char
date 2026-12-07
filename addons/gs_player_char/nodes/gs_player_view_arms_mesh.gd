@@ -258,12 +258,17 @@ func _under(skeleton: Skeleton3D, bone: int, roots: Array[String]) -> bool:
 func _make_hands(figure: GSHumanoidFigure) -> void:
 	var instance := figure.mesh()
 	var material: Material = instance.material_override if instance.material_override != null else instance.get_active_material(0)
+	# A registered body's hands draw with the stock body's material (GSViewArmsMaterial.for_hands), so they read the stock
+	# body's atlas, and both read its firing hand's spot: the registered body's UVs landed each hand on a different stock swatch,
+	# a dark-brown firing hand beside a tan support one (FC sniper judge 2026-12-07).
+	var registered := material is ShaderMaterial and GSHumanoidLook.registered.has(look.body)
+	var stock_uv := _stock_hand_uv() if registered else Vector2.ZERO
 	for right in [true, false]:
 		var hand := GSViewHand.new()
 		hand.name = "HandR" if right else "HandL"
 		hand.right = right
-		hand.skin_uv = _hand_uv(instance, figure.skeleton(), ".R" if right else ".L")
-		hand.material = GSViewArmsMaterial.for_hands(drawn_look, long_sleeves, glove_colour) if material is ShaderMaterial and GSHumanoidLook.registered.has(look.body) else material
+		hand.skin_uv = stock_uv if registered else _hand_uv(instance, figure.skeleton(), ".R" if right else ".L")
+		hand.material = GSViewArmsMaterial.for_hands(drawn_look, long_sleeves, glove_colour) if registered else material
 		hand.build()
 		hand.visible = false
 		add_child(hand)
@@ -280,6 +285,23 @@ func _hand_uv(instance: MeshInstance3D, skeleton: Skeleton3D, side: String) -> V
 		return cached[1]
 	var found := _scan_hand_uv(instance, skeleton, side)
 	_hand_uv_cache[uv_key] = [mesh, found]
+	return found
+
+
+## The stock body's (matt) firing-hand atlas spot, read once from its model; Vector2.ZERO when it does not load.
+func _stock_hand_uv() -> Vector2:
+	if _hand_uv_cache.has(&"stock"):
+		return _hand_uv_cache[&"stock"]
+	var found := Vector2.ZERO
+	var packed := GSHumanoidAssets.scene(GSHumanoidAssets.body_path(&"matt"))
+	if packed != null:
+		var model := packed.instantiate()
+		var skeleton := model.find_children("*", "Skeleton3D", true, false)  # perf-lint: allow node_lookup once, cached
+		var meshes := model.find_children("*", "MeshInstance3D", true, false)  # perf-lint: allow node_lookup once, cached
+		if not skeleton.is_empty() and not meshes.is_empty():
+			found = _scan_hand_uv(meshes[0] as MeshInstance3D, skeleton[0] as Skeleton3D, ".R")
+		model.free()
+	_hand_uv_cache[&"stock"] = found
 	return found
 
 

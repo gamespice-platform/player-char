@@ -668,7 +668,9 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 	var big := false
 	var forward := _grip.hand_forward_world(0)
 	var up := _grip.hand_up_world(0)
-	big = _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s * lerpf(1.0, CYCLE_HAND_SIZE, clampf(bolt_grip, 0.0, 1.0)), rate)
+	# The firing hand on a bolt handle keeps the support hand's size: drawn smaller it read as a different, child's hand on the
+	# same arms (FC sniper judge 2026-12-07); hand_max_life still shrinks it if it nears the eye.
+	big = _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s, rate)
 	if not left_on:
 		_report_size(big)
 		return

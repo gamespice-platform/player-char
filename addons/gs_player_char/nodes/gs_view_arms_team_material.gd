@@ -73,12 +73,15 @@ const DETAIL := """
 		// cloth and not one flat tone (FC judge, marksman/sniper first person).
 		// High-contrast patches a few centimetres across, several on every forearm: a hand or more across, one patch covered
 		// a whole drawn forearm and it read as a flat olive tube again (FC judge 2026-12-07, marksman/sniper support arm).
-		float camo_a = gs_noise(rest * 20.0 + 3.0);
-		float camo_b = gs_noise(rest * 12.0 + 11.0);
-		float camo_c = gs_noise(rest * 31.0 + 7.0);
-		cloth = mix(cloth, cloth * vec3(0.38, 0.4, 0.34), smoothstep(0.46, 0.52, camo_a));
-		cloth = mix(cloth, cloth * vec3(1.6, 1.4, 0.8), smoothstep(0.52, 0.58, camo_b));
-		cloth = mix(cloth, cloth * vec3(0.55, 0.5, 0.45), smoothstep(0.58, 0.63, camo_c));
+		// Fixed woodland tones (khaki, brown, near black) scaled by the sleeve's brightness: tones multiplied off the sleeve's
+		// own colour washed out to one olive under a warm sun (FC 2026-12-07, the support forearm still flat).
+		float camo_a = gs_noise(rest * 22.0 + 3.0);
+		float camo_b = gs_noise(rest * 17.0 + 11.0);
+		float camo_c = gs_noise(rest * 34.0 + 23.0);
+		float lum = max(dot(sleeve_colour.rgb, vec3(0.3, 0.59, 0.11)) * 2.4, 0.5);
+		cloth = mix(cloth, vec3(0.46, 0.40, 0.26) * lum, smoothstep(0.48, 0.52, camo_b));
+		cloth = mix(cloth, vec3(0.17, 0.12, 0.07) * lum, smoothstep(0.50, 0.54, camo_a));
+		cloth = mix(cloth, vec3(0.04, 0.05, 0.03), smoothstep(0.60, 0.64, camo_c));
 		warm = 0.0;
 	}
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);

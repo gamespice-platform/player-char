@@ -162,10 +162,17 @@ void fragment() {
 		// swatch (a swap past the skin ones) is the sleeve too: printed only on the skin turned sleeve, the upper arm nearest
 		// the eye stayed one flat olive tone (FC judge round 6, sniper).
 		if (long_sleeves > 0.5 && (hit < 0 || hit >= skin_swaps)) {
-			float camo_a = gs_noise(rest * 30.0 + 3.0);
-			float camo_b = gs_noise(rest * 15.0 + 11.0);
-			c = mix(c, c * vec3(0.55, 0.55, 0.5), smoothstep(0.48, 0.6, camo_a));
-			c = mix(c, c * vec3(1.3, 1.15, 0.8), smoothstep(0.55, 0.68, camo_b));
+			// Three tones in hard-edged blobs a few centimetres across (woodland): soft low-contrast blotches still read as a
+			// flat olive tube at arm's length (FC judge round 7, marksman/sniper).
+			float camo_a = gs_noise(rest * 22.0 + 3.0);
+			float camo_b = gs_noise(rest * 17.0 + 11.0);
+			float camo_c = gs_noise(rest * 34.0 + 23.0);
+			// Fixed woodland tones (khaki, brown, near black) over the sleeve's own: tones taken off the sleeve's colour were
+			// washed out to one olive under a warm sun (FC round 8, the support forearm).
+			float lum = max(dot(c, vec3(0.3, 0.59, 0.11)) * 2.4, 0.5);
+			c = mix(c, vec3(0.46, 0.40, 0.26) * lum, smoothstep(0.48, 0.52, camo_b));
+			c = mix(c, vec3(0.17, 0.12, 0.07) * lum, smoothstep(0.50, 0.54, camo_a));
+			c = mix(c, vec3(0.04, 0.05, 0.03), smoothstep(0.60, 0.64, camo_c));
 		}
 		c *= (0.82 + 0.26 * weave * detail) * (1.0 - 0.16 * wear * detail);
 		// A stitched seam down the sleeve's length and a ribbed cuff band, so the cloth reads as sewn fabric at arm's length.
