@@ -13,7 +13,7 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 
 ## Moving or standing, not firing: the low ready, muzzle down and across the body. Turned across, not only down: a
 ## gun pitched down while pointing ahead is drawn end-on from the front, a near-vertical stick down the chest (FC judge D5).
-@export var ready_grip := Vector3(0.16, 0.78, -0.32)
+@export var ready_grip := Vector3(0.16, 0.80, -0.24)
 @export var ready_turn := Vector3(-6.0, 14.0, 0.0)
 
 ## Firing or raised: shouldered, level with the view.
@@ -35,7 +35,7 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 
 ## Whether the other hand holds the gun, and where, in the gun's frame (metres from the grip, -Z along the barrel).
 @export var two_handed := true
-@export var support := Vector3(0.0, -0.03, -0.30)
+@export var support := Vector3(0.0, -0.03, -0.26)
 
 ## Gait sway at a walk and at a run: x the bob (metres, twice a stride), y the side sway (metres, once a
 ## stride), z the turn (degrees of yaw, with a little roll and pitch). Damped while firing.
@@ -79,10 +79,10 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.kick_climb = 9.0
 		"sniper", "marksman", "dmr":
 			c.id = &"sniper"
-			c.ready_grip = Vector3(0.16, 1.04, -0.28)
+			c.ready_grip = Vector3(0.15, 1.04, -0.20)
 			c.ready_turn = Vector3(-4.0, 6.0, 0.0)
 			c.aim_grip = Vector3(0.14, 0.80, -0.16)
-			c.support = Vector3(0.0, -0.03, -0.36)
+			c.support = Vector3(0.0, -0.03, -0.34)
 			c.kick = 0.07
 			c.kick_climb = 9.0
 			c.bolt = 0.9
