@@ -109,6 +109,10 @@ func set_held(grip: GSViewGrip) -> void:
 	_last_pole_left = Vector3.ZERO
 	_pole_speed_right = 0.0
 	_pole_speed_left = 0.0
+	# Nor keep its clearing turn: the scan eases from it, so a fresh draw starts its elbow scan from rest, not from the
+	# swivel the last weapon left.
+	_turn_right = 0.0
+	_turn_left = 0.0
 	_swap_cut = true
 	_grip = grip
 	_apply_mode()
@@ -541,10 +545,32 @@ func _grip_hands_now(grip: GSViewGrip) -> Array:
 			if pinch_hand.has(key):
 				target[key] = pinch_hand[key]
 		support = GSViewHandPoses.blend(support, target, clampf(cycle_grip, 0.0, 1.0))
+	# The firing hand on a turn-bolt's knob closes to the same pinch: kept wrapped round a grip that is not there, it drew as
+	# a fingerless fist on the knob (FC judge, sniper bolt cycle).
+	if bolt_grip > 0.0 and not firing.is_empty():
+		firing = GSViewHandPoses.blend(firing, _bolt_pinch(firing), clampf(bolt_grip, 0.0, 1.0))
 	# One pair reused: _grip_hands' memo is the only holder, and it is re-pointed on every fresh read.
 	_hands_pair[0] = firing
 	_hands_pair[1] = support if grip.is_two_hand() else _NO_HAND
 	return _hands_pair
+
+
+## The firing pose [param firing] with its digits closed to the knife throw's pinch, kept for the pose it was built from:
+## built once per firing pose, not per frame of a bolt's cycle.
+func _bolt_pinch(firing: Dictionary) -> Dictionary:  # perf-lint: allow untyped_array a hand pose is GSViewHandPoses' untyped document
+	if is_same(_bolt_pinch_of, firing):
+		return _bolt_pinch_to
+	var pinch_hand: Dictionary = (hand_poses.get(GSViewHandPoses.KNIFE_THROW, {}) as Dictionary).get(&"firing", {})  # perf-lint: allow all once per firing pose, off the poses document
+	_bolt_pinch_of = firing
+	_bolt_pinch_to = firing.duplicate()  # perf-lint: allow alloc once per firing pose
+	for key: StringName in _DIGIT_KEYS:
+		if pinch_hand.has(key):
+			_bolt_pinch_to[key] = pinch_hand[key]
+	return _bolt_pinch_to
+
+
+var _bolt_pinch_of: Dictionary = {}  # perf-lint: allow untyped_array the hand pose it was built from (an untyped document)
+var _bolt_pinch_to: Dictionary = {}  # perf-lint: allow untyped_array the pinched copy of that pose
 
 
 const _SUPPORT_KEY: StringName = &"support"
