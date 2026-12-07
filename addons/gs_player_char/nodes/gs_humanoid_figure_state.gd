@@ -64,6 +64,8 @@ const WALL_PROBE_SIDE_YAWS: Array[float] = [0.45, -0.45]
 ## The support arm's bones, and where its elbow points (figure space: left, down, a little back).
 const SUPPORT_BONES: Array[String] = ["UpperArm.L", "LowerArm.L", "Middle1.L"]
 const SUPPORT_POLE := Vector3(-0.5, -1.0, 0.4)
+## The most the support arm lengthens to reach a foregrip (see [method GSHumanoidFigureClips._reach_support]).
+const REACH_STRETCH := 1.25
 
 ## The look drawn, the height it was built to, and whether the art loaded (or a capsule stands in).
 var look: GSHumanoidLook = null
@@ -361,6 +363,10 @@ var _support_weight: float = 0.0
 ## The support hand closed round the fore-end after the IK ([method _wrap_support]), and the weight it is drawn at this tick.
 var _wrap := preload("gs_humanoid_support_wrap.gd").new()
 var _wrap_w := 0.0
+## Whether the support arm is stretched now, so it is put back to rest when the grip lets go.
+var _reached := false
+var _reach_links := {}
+var _reach_rest := {}
 ## Whether the sprint, support and crouch blends have taken their first targets outright (a figure's first stepped frame).
 var _blends_seeded := false
 var _support_seeded := false

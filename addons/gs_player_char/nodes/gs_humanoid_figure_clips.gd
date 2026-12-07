@@ -305,12 +305,54 @@ func _apply_support() -> void:
 		_pose_n.call(&"support", _skeleton, PackedInt32Array(bones), chain, target,
 			_to_figure().basis.inverse() * SUPPORT_POLE, weight)
 		_wrap_w = _wrap_weight()
+		_reach_support(_wrap_w)
 		_wrap_support()
 		return
 	GSHumanoidIk.two_bone_under(_skeleton, bones, GSHumanoidIk.chain_pose(_skeleton, chain), target,
 		_to_figure().basis.inverse() * SUPPORT_POLE, weight)
 	_wrap_w = _wrap_weight()
+	_reach_support(_wrap_w)
 	_wrap_support()
+
+
+## A foregrip the straightened support arm falls short of: the forearm and hand lengthen (at most [constant REACH_STRETCH])
+## so the wrist lands on it, a long gun's fore-end being past a short arm's reach. Set from the rest offsets each tick
+## (the clip does not key them), so it never builds up, and put back to rest when the grip is not held.
+func _reach_support(weight: float) -> void:
+	var bones := _support_bones_for(clip)
+	if bones.size() < 3:
+		return
+	var links := _reach_links_for(bones)
+	var rest: float = _reach_rest[bones[0]]
+	var k := 1.0
+	if weight > 0.0 and support_point.is_finite() and rest > 0.01:
+		var shoulder := GSHumanoidIk.global_pose(_skeleton, bones[0]).origin
+		var want := _support_target().distance_to(shoulder)
+		if want > rest:
+			k = 1.0 + (minf(want / rest, REACH_STRETCH) - 1.0) * clampf(weight, 0.0, 1.0)
+	if k == 1.0 and not _reached:
+		return
+	_reached = k != 1.0
+	for link in links:
+		_skeleton.set_bone_pose_position(link, _skeleton.get_bone_rest(link).origin * k)
+
+
+## The bones below the upper arm down to the one the IK aims, cached per arm with their summed rest offsets
+## in [member _reach_rest].
+func _reach_links_for(bones: Array[int]) -> PackedInt32Array:
+	var cached: Variant = _reach_links.get(bones[0])
+	if cached != null:
+		return cached
+	var links := PackedInt32Array()
+	var at := bones[2]
+	var rest := 0.0
+	while at >= 0 and at != bones[0]:
+		links.append(at)
+		rest += _skeleton.get_bone_rest(at).origin.length()
+		at = _skeleton.get_bone_parent(at)
+	_reach_links[bones[0]] = links
+	_reach_rest[bones[0]] = rest
+	return links
 
 
 ## How far the support hand is closed round a held gun this tick: on a gun's own foregrip only (not the carry's
@@ -412,6 +454,7 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 func _upper_done(grip: Vector3) -> void:
 	if _st_held:
 		carry.support_grip = grip
+		_reach_support(_wrap_w)
 		_wrap_support()
 		carry.ease_fingers(_skeleton, _anim.get_animation(clip))
 	else:
