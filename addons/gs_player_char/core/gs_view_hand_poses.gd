@@ -52,7 +52,7 @@ const FINGERS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pi
 
 ## [param pose] copied at hand [param size] (the sniper's rear hand sits nearest the eye and read 2.5x the support hand).
 static func _sized(pose: Dictionary, size: float) -> Dictionary:  # perf-lint: allow untyped_array a hand pose row
-	var out := pose.duplicate()
+	var out := pose.duplicate()  # perf-lint: allow alloc once per hand pose built, not per frame
 	out[&"size"] = size
 	return out
 
