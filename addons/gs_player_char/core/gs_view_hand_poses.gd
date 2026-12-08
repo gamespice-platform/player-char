@@ -50,6 +50,22 @@ const MAGAZINE: StringName = &"magazine"
 const FINGERS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pinky"]
 
 
+## [param pose] copied at hand [param size] (the sniper's rear hand sits nearest the eye and read 2.5x the support hand).
+static func _sized(pose: Dictionary, size: float) -> Dictionary:  # perf-lint: allow untyped_array a hand pose row
+	var out := pose.duplicate()
+	out[&"size"] = size
+	return out
+
+
+## The sniper's rear hand: the stock-wrist pose at 0.8 size with the fingers turned down round the wrist's underside and the index
+## laid forward on the trigger (palm down on top of the stock read as a block, FC judge).
+static func _sniper_wrist(wrist: Dictionary) -> Dictionary:  # perf-lint: allow untyped_array a hand pose row
+	var out := _sized(wrist, 0.8)
+	out[&"fingers"] = Vector3(0.0, -0.9, 0.45)
+	out[&"index"] = Vector3(16.0, 26.0, 14.0)
+	return out
+
+
 ## The stock grips, a fresh copy each call.
 static func table() -> Dictionary:
 	# The firing hand on a pistol grip raked back about 20 degrees, the index finger along the trigger guard; the other
@@ -75,7 +91,7 @@ static func table() -> Dictionary:
 	out[SNIPER] = {
 		# The stock-wrist pose: a bolt sniper has no pistol grip, and the trigger pose's fingers, pointing forward to close round
 		# an upright grip, lay straight along the stock's side and read as an open hand beside it (FC judge 2026-12-07, D1).
-		&"firing": wrist.duplicate(),
+		&"firing": _sniper_wrist(wrist),
 		# The long handguard held from its left side, palm in and a little under it, the fingers forward and up, closing
 		# over its top; a palm-up hand under it showed its whole palm and sleeve over the gun.
 		&"support": {&"fingers": Vector3(-0.2, 0.4, 0.9), &"palm": Vector3(0.85, 0.5, 0.0), &"centre": Vector3(0.0, 0.065, 0.022),
@@ -118,7 +134,7 @@ static func table() -> Dictionary:
 		&"ring": Vector3(80.0, 96.0, 56.0), &"pinky": Vector3(84.0, 94.0, 54.0), &"spread": 2.0}}
 	out[BOLT_KNOB] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),
 		&"thumb": Vector3(22.0, 30.0, 18.0), &"index": Vector3(56.0, 76.0, 44.0), &"middle": Vector3(68.0, 86.0, 50.0),
-		&"ring": Vector3(74.0, 90.0, 52.0), &"pinky": Vector3(78.0, 92.0, 54.0), &"spread": 14.0, &"size": 0.62}}
+		&"ring": Vector3(74.0, 90.0, 52.0), &"pinky": Vector3(78.0, 92.0, 54.0), &"spread": 14.0, &"size": 0.7}}
 	out[FISTS] = {&"firing": {&"fingers": Vector3(0.0, 0.0, 1.0), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.02),
 		&"thumb": Vector3(32.0, 40.0, 26.0), &"index": Vector3(86.0, 100.0, 62.0), &"middle": Vector3(88.0, 102.0, 62.0),
 		&"ring": Vector3(88.0, 102.0, 62.0), &"pinky": Vector3(88.0, 100.0, 60.0), &"spread": 0.0}}
