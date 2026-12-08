@@ -11,12 +11,29 @@ What a player looks like. It has four parts in one addon:
 
 It also includes ragdolls and death reactions, and a ready-made set of animated humanoid people. Neither drawing part loads anything until a catalogue points it at content.
 
-## Install
+## Install / Getting started
 
 1. Copy `addons/gs_player_char/`, `addons/gs_player/`, `addons/gs_animation/` and `addons/gs_core/` into your project.
 2. Enable all four in *Project > Project Settings > Plugins*.
 
+```bash
+git clone https://github.com/gamespice-platform/player-char
+cp -r player-char/addons/gs_player_char your-project/addons/   # then enable the plugin (copy gs_player, gs_animation and gs_core too)
+```
+
 Needs Godot 4.7 or newer.
+
+## What it does
+
+| Feature | State |
+| --- | --- |
+| Body metrics and a server-validated customisation document | Works |
+| 3D model rig with named mounts | Works |
+| 2D sprite sheets with layered overlays and facing | Works |
+| Locomotion state machine for 3D and 2D | Works |
+| Ragdolls and death reactions (`sv_ragdoll*` cvars) | Works |
+| Ready-made animated humanoid people | Works, see `docs/people.md` |
+| Gibbable avatars | Documented in `docs/gibbable-avatars.md`; not covered in this README |
 
 ## Body metrics
 
@@ -142,6 +159,14 @@ The whole collection is at [zeesgames.com](https://zeesgames.com).
 The other gestures are generated in code. Per-file details: `addons/gs_player_char/people/CREDITS.md` and `addons/gs_player_char/death/sounds/CREDITS.md`.
 
 More: [docs/design.md](docs/design.md), [docs/history.md](docs/history.md).
+
+## Documentation
+
+- [`docs/design.md`](docs/design.md): design.
+- [`docs/people.md`](docs/people.md): the ready-made people.
+- [`docs/ragdolls.md`](docs/ragdolls.md): dead bodies.
+- [`docs/avatar-prep.md`](docs/avatar-prep.md): preparing app-specific avatars for 64 players.
+- [`docs/kenney-characters.md`](docs/kenney-characters.md): Kenney's animated characters.
 
 ## Status
 
