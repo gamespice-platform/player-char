@@ -117,8 +117,8 @@ static func table() -> Dictionary:
 		&"thumb": Vector3(8.0, 18.0, 14.0), &"index": Vector3(30.0, 34.0, 18.0), &"middle": Vector3(36.0, 40.0, 22.0),
 		&"ring": Vector3(80.0, 96.0, 56.0), &"pinky": Vector3(84.0, 94.0, 54.0), &"spread": 2.0}}
 	out[BOLT_KNOB] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),
-		&"thumb": Vector3(4.0, 10.0, 8.0), &"index": Vector3(22.0, 34.0, 20.0), &"middle": Vector3(34.0, 46.0, 26.0),
-		&"ring": Vector3(46.0, 58.0, 34.0), &"pinky": Vector3(56.0, 66.0, 40.0), &"spread": 16.0, &"size": 0.72}}
+		&"thumb": Vector3(22.0, 30.0, 18.0), &"index": Vector3(56.0, 76.0, 44.0), &"middle": Vector3(68.0, 86.0, 50.0),
+		&"ring": Vector3(74.0, 90.0, 52.0), &"pinky": Vector3(78.0, 92.0, 54.0), &"spread": 14.0, &"size": 0.62}}
 	out[FISTS] = {&"firing": {&"fingers": Vector3(0.0, 0.0, 1.0), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.02),
 		&"thumb": Vector3(32.0, 40.0, 26.0), &"index": Vector3(86.0, 100.0, 62.0), &"middle": Vector3(88.0, 102.0, 62.0),
 		&"ring": Vector3(88.0, 102.0, 62.0), &"pinky": Vector3(88.0, 100.0, 60.0), &"spread": 0.0}}
