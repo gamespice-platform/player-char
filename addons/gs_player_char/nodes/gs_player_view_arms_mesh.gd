@@ -13,6 +13,24 @@ static var _strip_cache: Dictionary = {}
 ## The atlas spot of a stripped mesh's hand per mesh id and side.
 static var _hand_uv_cache: Dictionary = {}
 
+## The strip in progress ([method _strip_begin]): what it reads, what it fills, and the phase to run next.
+const _STRIP_DONE := 0
+const _STRIP_REDUCE := 1
+const _STRIP_SMOOTH := 2
+const _STRIP_CAP := 3
+const _STRIP_FINISH := 4
+var _strip_phase_at := 0
+var _strip_begun := false
+var _strip_surface := 0
+var _strip_old: Mesh = null
+var _strip_key: Array = []
+var _strip_instance: MeshInstance3D = null
+var _strip_skeleton: Skeleton3D = null
+var _strip_out: ArrayMesh = null
+var _strip_one: ArrayMesh = null
+var _strip_cut := Vector2.ZERO
+var _strip_arrays: Array = []  # perf-lint: allow untyped_array a surface-arrays list, untyped by the Mesh API
+
 
 ## The build's first stage: the figure, with the head, hidden and finger bones found.
 func _build_figure() -> void:
@@ -42,10 +60,9 @@ func _build_figure() -> void:
 					_fingers.append(f)
 
 
-## The build's second stage: the mesh stripped to arms, strays hidden, the palm measured, the arms' material.
+## The build's second stage, after the strip ([method _strip_phase]): strays hidden, the palm measured, the arms' material.
 func _build_dress(figure: GSHumanoidFigure) -> void:
 	var skeleton := figure.skeleton()
-	_strip_gear(figure)
 	_hide_strays(figure)
 	if skeleton != null and figure.mesh() != null and figure.mesh().skin != null:
 		_palm_x = _palm_from(skeleton, figure.mesh().skin)
@@ -79,7 +96,19 @@ func _reshape_arms(arrays: Array, skeleton: Skeleton3D, skin: Skin) -> void:  # 
 		_thicken_arms(arrays, skeleton, skin, clampf(arm_girth, 0.5, 2.5))
 
 
+## Strips the figure's mesh to arms whole: [method _strip_begin], then [method _strip_phase] until it says done.
 func _strip_gear(figure: GSHumanoidFigure) -> void:
+	_strip_begin(figure)
+	while not _strip_phase():
+		pass
+
+
+## The first of the strip's phases: the cached result when this body was stripped before (then [method _strip_phase]
+## has nothing left), else the empty meshes the phases fill. The strip is the dearest part of a first build, so it runs
+## in pieces ([method GSPlayerViewArms.build_step] does one a call): a surface's triangles dropped and the arms reshaped,
+## its smoothing, its cap and one-arm copy.
+func _strip_begin(figure: GSHumanoidFigure) -> void:
+	_strip_phase_at = _STRIP_DONE
 	var instance := figure.mesh()
 	var skeleton := figure.skeleton()
 
@@ -97,66 +126,119 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		_one_arm_mesh = hit[2]
 		_cut_past_shoulder = hit[4]
 		return
-	var out := ArrayMesh.new()
-	var one_arm := ArrayMesh.new()
-	var cut := _cut_region(skeleton, instance.skin)
+	_strip_old = old
+	_strip_key = cache_key
+	_strip_instance = instance
+	_strip_skeleton = skeleton
+	_strip_out = ArrayMesh.new()
+	_strip_one = ArrayMesh.new()
+	_strip_cut = _cut_region(skeleton, instance.skin)
+	_strip_surface = 0
+	_strip_phase_at = _STRIP_REDUCE if old.get_surface_count() > 0 else _STRIP_FINISH
 
-	for s in old.get_surface_count():
-		var arrays := old.surface_get_arrays(s)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
-		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
-		var per := bones.size() / maxi(verts.size(), 1)
-		var gear := PackedByteArray()
-		gear.resize(verts.size())
 
-		for v in verts.size():
-			if per < 1 or weights.size() < verts.size() * per:
-				break
+## One piece of the strip; true once it is whole (and when none is pending).
+func _strip_phase() -> bool:
+	match _strip_phase_at:
+		_STRIP_REDUCE:
+			_strip_reduce()
+			_strip_phase_at = _STRIP_SMOOTH
+		_STRIP_SMOOTH:
+			_strip_arrays = _SMOOTH.subdivide(_strip_arrays, sleeve_smooth_levels)
+			_strip_phase_at = _STRIP_CAP
+		_STRIP_CAP:
+			_strip_cap()
+			_strip_surface += 1
+			_strip_phase_at = _STRIP_REDUCE if _strip_surface < _strip_old.get_surface_count() else _STRIP_FINISH
+		_STRIP_FINISH:
+			_strip_finish()
+			_strip_phase_at = _STRIP_DONE
+			return true
+		_:
+			return true
+	return false
 
-			var best := 0
-			for k in per:
-				if weights[v * per + k] > weights[v * per + best]:
-					best = k
 
-			var bone := StringName(skeleton.get_bone_name(bones[v * per + best]))
-			gear[v] = 1 if _is_gear(bone, verts[v]) else 0
+## The surface's triangles without the gear, the arms reshaped, the rest positions and the hidden bones' triangles gone.
+func _strip_reduce() -> void:
+	var old := _strip_old
+	var s := _strip_surface
+	var instance := _strip_instance
+	var skeleton := _strip_skeleton
+	var arrays := old.surface_get_arrays(s)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+	var per := bones.size() / maxi(verts.size(), 1)
+	var gear := PackedByteArray()
+	gear.resize(verts.size())
 
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		if index.is_empty():
-			index.resize(verts.size())
-			for i in verts.size():
-				index[i] = i
+	for v in verts.size():
+		if per < 1 or weights.size() < verts.size() * per:
+			break
 
-		var kept := PackedInt32Array()
-		for t in range(0, index.size() - 2, 3):
-			if gear[index[t]] == 0 and gear[index[t + 1]] == 0 and gear[index[t + 2]] == 0:
-				kept.append_array(index.slice(t, t + 3))
+		var best := 0
+		for k in per:
+			if weights[v * per + k] > weights[v * per + best]:
+				best = k
 
-		arrays[Mesh.ARRAY_INDEX] = kept
-		_reshape_arms(arrays, skeleton, instance.skin)
-		arrays[Mesh.ARRAY_CUSTOM0] = _rest_positions(arrays[Mesh.ARRAY_VERTEX])
-		if mirror_support_forearm and instance.skin != null:
-			_mirror_forearm(arrays, skeleton, instance.skin)
-		# Shrunk to a point, a hidden bone still pulls every vertex that carries any of its weight: the collar and hip
-		# triangles blended onto the head or a leg stretched into a skin wedge across the lower view (PLAYLOT).
-		arrays[Mesh.ARRAY_INDEX] = _keep_off(arrays, skeleton, instance.skin, HIDDEN_BONES)
-		arrays = _SMOOTH.subdivide(arrays, sleeve_smooth_levels)
-		# The shoulder cut leaves each sleeve end open; a cap closes it (a hollow ring on the support arm of a two-handed gun otherwise).
-		arrays = _CAP.cut_and_cap(arrays, cut)
-		out.add_surface_from_arrays(old.surface_get_primitive_type(s), arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
-		out.surface_set_material(s, old.surface_get_material(s))
-		var one := arrays.duplicate()
-		one[Mesh.ARRAY_INDEX] = _keep_off(arrays, skeleton, instance.skin, LEFT_ARM_BONES)
-		one_arm.add_surface_from_arrays(old.surface_get_primitive_type(s), one, [], {}, GSViewArmsMaterial.REST_FORMAT)
-		one_arm.surface_set_material(s, old.surface_get_material(s))
+		var bone := StringName(skeleton.get_bone_name(bones[v * per + best]))
+		gear[v] = 1 if _is_gear(bone, verts[v]) else 0
 
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	if index.is_empty():
+		index.resize(verts.size())
+		for i in verts.size():
+			index[i] = i
+
+	var kept := PackedInt32Array()
+	for t in range(0, index.size() - 2, 3):
+		if gear[index[t]] == 0 and gear[index[t + 1]] == 0 and gear[index[t + 2]] == 0:
+			kept.append_array(index.slice(t, t + 3))
+
+	arrays[Mesh.ARRAY_INDEX] = kept
+	_reshape_arms(arrays, skeleton, instance.skin)
+	arrays[Mesh.ARRAY_CUSTOM0] = _rest_positions(arrays[Mesh.ARRAY_VERTEX])
+	if mirror_support_forearm and instance.skin != null:
+		_mirror_forearm(arrays, skeleton, instance.skin)
+	# Shrunk to a point, a hidden bone still pulls every vertex that carries any of its weight: the collar and hip
+	# triangles blended onto the head or a leg stretched into a skin wedge across the lower view (PLAYLOT).
+	arrays[Mesh.ARRAY_INDEX] = _keep_off(arrays, skeleton, instance.skin, HIDDEN_BONES)
+	_strip_arrays = arrays
+
+
+## The surface's shoulder cut closed and its one-arm copy.
+func _strip_cap() -> void:
+	var old := _strip_old
+	var s := _strip_surface
+	var instance := _strip_instance
+	var skeleton := _strip_skeleton
+	var arrays := _strip_arrays
+	# The shoulder cut leaves each sleeve end open; a cap closes it (a hollow ring on the support arm of a two-handed gun otherwise).
+	arrays = _CAP.cut_and_cap(arrays, _strip_cut)
+	_strip_out.add_surface_from_arrays(old.surface_get_primitive_type(s), arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
+	_strip_out.surface_set_material(s, old.surface_get_material(s))
+	var one := arrays.duplicate()
+	one[Mesh.ARRAY_INDEX] = _keep_off(arrays, skeleton, instance.skin, LEFT_ARM_BONES)
+	_strip_one.add_surface_from_arrays(old.surface_get_primitive_type(s), one, [], {}, GSViewArmsMaterial.REST_FORMAT)
+	_strip_one.surface_set_material(s, old.surface_get_material(s))
+	_strip_arrays = []
+
+
+## The strip's last piece: the cut handed to the material, the meshes seated and cached.
+func _strip_finish() -> void:
+	var instance := _strip_instance
 	# The material discards the same region per pixel; it must hear this body's, not the kit's.
-	instance.set_instance_shader_parameter(&"cut_region", cut)
-	instance.mesh = out
-	_two_arm_mesh = out
-	_one_arm_mesh = one_arm
-	_strip_cache[cache_key] = [old, out, one_arm, cut, _cut_past_shoulder]
+	instance.set_instance_shader_parameter(&"cut_region", _strip_cut)
+	instance.mesh = _strip_out
+	_two_arm_mesh = _strip_out
+	_one_arm_mesh = _strip_one
+	_strip_cache[_strip_key] = [_strip_old, _strip_out, _strip_one, _strip_cut, _cut_past_shoulder]
+	_strip_old = null
+	_strip_instance = null
+	_strip_skeleton = null
+	_strip_out = null
+	_strip_one = null
 
 
 ## [param arrays]' triangle indices less the triangles with a vertex carrying more than [constant TOUCH_WEIGHT] on a bone

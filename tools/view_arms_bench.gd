@@ -22,6 +22,10 @@ func _ready() -> void:
 	add_child(camera)
 	camera.position = Vector3(0, 1.7, 0)
 	camera.current = true
+	if _arg("build", 0) == 1:
+		await _build_stages(camera)
+		get_tree().quit()
+		return
 	var arms := GSPlayerViewArms.new()
 	arms.native_reach = _arg("native", 1) == 1
 	GSHumanoidNativeClips.strides = _arg("strides", 1) == 1
@@ -143,6 +147,26 @@ func _natives_ok() -> bool:
 		push_error("view_arms_bench: --need_native 1 but GameSpice Sim's reach_arm or stride kernels did not load (link addons/gs_sim to a build that has them)")
 		return false
 	return true
+
+
+## --build 1: the cost of each build_step of a first build (cold: nothing cached), then of a second rig of the same body (warm), in ms.
+## Prints `VIEW_ARMS_BUILD` rows: pass, begin, then one ms per stage; the longest stage is what a host's frame stalls on.
+func _build_stages(_camera: Camera3D) -> void:
+	for pass_index in 3:
+		var arms := GSPlayerViewArms.new()
+		add_child(arms)
+		var t0 := Time.get_ticks_usec()
+		arms.build_begin(GSHumanoidLook.stock(3), 1.8)
+		var row: Array[String] = ["pass=%d" % pass_index, "begin=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0)]
+		var done := false
+		while not done:
+			var t := Time.get_ticks_usec()
+			done = arms.build_step()
+			row.append("%.1f" % ((Time.get_ticks_usec() - t) / 1000.0))
+			await get_tree().process_frame
+		print("VIEW_ARMS_BUILD ", " ".join(row))
+		arms.queue_free()
+		await get_tree().process_frame
 
 
 func _arg(name: String, default: int) -> int:

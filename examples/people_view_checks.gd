@@ -250,5 +250,13 @@ func _staged() -> void:
 	while not staged.build_step():
 		steps += 1
 	suite._check(steps >= 3 and not staged.building(), "a staged build runs in several steps and finishes")
+	var whole := GSPlayerViewArms.new()
+	suite.add_child(whole)
+	whole.build(GSHumanoidLook.stock(3), 1.8)
+	var staged_mesh := (staged.arms() as GSHumanoidFigure).mesh().mesh
+	var whole_mesh := (whole.arms() as GSHumanoidFigure).mesh().mesh
+	suite._check(staged_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == whole_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() \
+		and staged_mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() == whole_mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size(), "a staged build strips the same mesh as build()")
+	whole.queue_free()
 	suite._check(staged.arms() is GSHumanoidFigure and staged.describe()["hidden_bones"] == 4, "a staged build ends like build()")
 	staged.queue_free()

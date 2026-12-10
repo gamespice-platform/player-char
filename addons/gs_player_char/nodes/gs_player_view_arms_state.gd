@@ -233,6 +233,10 @@ const _BUILD_FIGURE := 1
 const _BUILD_DRESS := 2
 const _BUILD_HANDS := 3
 const _BUILD_FINISH := 4
+## Before the figure: the shared clip set built off the frame ([method GSHumanoidAssets.prepare_libraries]); the figure
+## otherwise builds it whole inside its own stage, 280 ms the first time.
+const _BUILD_CLIPS := 5
+var _clips_asked := false
 var _bones: Array[int] = []
 var _fingers: Array[int] = []
 ## Where this body's palm begins, rest |x| (past the wrist, [constant PALM_AT] of elbow to finger roots); 0 when the rig

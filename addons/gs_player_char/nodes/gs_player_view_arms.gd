@@ -24,6 +24,8 @@ static func not_arm(bone_name: StringName, _rest: Vector3) -> bool:
 ## Builds the arms (once; a new [param p_look] rebuilds). Hidden until [method set_downed] says otherwise.
 func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 	build_begin(p_look, p_height)
+	if _build_stage == _BUILD_CLIPS:
+		_build_stage = _BUILD_FIGURE  # the figure builds the clip set itself; waiting on a worker here would only spin
 	while not build_step():
 		pass
 
@@ -40,7 +42,8 @@ func build_begin(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 		drawn_look.top = sleeve_colour
 	height = p_height
 	_clear()
-	_build_stage = _BUILD_FIGURE
+	_build_stage = _BUILD_CLIPS
+	_clips_asked = false
 
 	if arms_factory.is_valid():
 		_arms = arms_factory.call(look, height) as Node3D
@@ -56,12 +59,26 @@ func build_begin(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 ## pending). [method tick] leaves the arms alone until then.
 func build_step() -> bool:
 	match _build_stage:
+		_BUILD_CLIPS:
+			# The clip set (and this body's retarget of it) builds on a worker, or one body a call with no threads; the
+			# figure then finds it ready, where it built it whole in one frame (a 280 ms stall, FC's first held gun).
+			if not _clips_asked:
+				_clips_asked = true
+				GSHumanoidAssets.prepare_libraries([drawn_look.body])
+			if GSHumanoidAssets.poll_libraries():
+				_build_stage = _BUILD_FIGURE
 		_BUILD_FIGURE:
 			_build_figure()
 			_build_stage = _BUILD_DRESS
 		_BUILD_DRESS:
-			_build_dress(_arms as GSHumanoidFigure)
-			_build_stage = _BUILD_HANDS
+			# The mesh strip is the dearest stage of a first build: a piece of it a call (see [method _strip_begin]).
+			if not _strip_begun:
+				_strip_begin(_arms as GSHumanoidFigure)
+				_strip_begun = true
+			if _strip_phase():
+				_strip_begun = false
+				_build_dress(_arms as GSHumanoidFigure)
+				_build_stage = _BUILD_HANDS
 		_BUILD_HANDS:
 			var figure := _arms as GSHumanoidFigure
 			if real_hands and figure.skeleton() != null and figure.mesh() != null:
