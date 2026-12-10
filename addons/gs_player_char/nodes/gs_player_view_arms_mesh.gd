@@ -23,7 +23,7 @@ var _strip_phase_at := 0
 var _strip_begun := false
 var _strip_surface := 0
 var _strip_old: Mesh = null
-var _strip_key: Array = []
+var _strip_key: Array = []  # perf-lint: allow untyped_array cold build stage, not per tick
 var _strip_instance: MeshInstance3D = null
 var _strip_skeleton: Skeleton3D = null
 var _strip_out: ArrayMesh = null
@@ -117,8 +117,8 @@ func _strip_begin(figure: GSHumanoidFigure) -> void:
 
 	var old := instance.mesh
 	# The hide function by hash, never the Callable: a lambda held in this static outlives its script and corrupted the heap at exit.
-	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, arm_girth, sleeve_fit and real_hands, hide_vertex_fn.hash()]
-	var hit: Array = _strip_cache.get(cache_key, [])
+	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, arm_girth, sleeve_fit and real_hands, hide_vertex_fn.hash()]  # perf-lint: allow alloc cold build stage, not per tick
+	var hit: Array = _strip_cache.get(cache_key, [])  # perf-lint: allow all cold build stage, not per tick
 	if not hit.is_empty() and hit[0] == old:
 		instance.set_instance_shader_parameter(&"cut_region", hit[3])
 		instance.mesh = hit[1]
@@ -182,7 +182,7 @@ func _strip_reduce() -> void:
 			if weights[v * per + k] > weights[v * per + best]:
 				best = k
 
-		var bone := StringName(skeleton.get_bone_name(bones[v * per + best]))
+		var bone := StringName(skeleton.get_bone_name(bones[v * per + best]))  # perf-lint: allow alloc cold build stage, not per tick
 		gear[v] = 1 if _is_gear(bone, verts[v]) else 0
 
 	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
@@ -216,13 +216,13 @@ func _strip_cap() -> void:
 	var arrays := _strip_arrays
 	# The shoulder cut leaves each sleeve end open; a cap closes it (a hollow ring on the support arm of a two-handed gun otherwise).
 	arrays = _CAP.cut_and_cap(arrays, _strip_cut)
-	_strip_out.add_surface_from_arrays(old.surface_get_primitive_type(s), arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
+	_strip_out.add_surface_from_arrays(old.surface_get_primitive_type(s), arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)  # perf-lint: allow alloc cold build stage, not per tick
 	_strip_out.surface_set_material(s, old.surface_get_material(s))
-	var one := arrays.duplicate()
+	var one := arrays.duplicate()  # perf-lint: allow alloc cold build stage, not per tick
 	one[Mesh.ARRAY_INDEX] = _keep_off(arrays, skeleton, instance.skin, LEFT_ARM_BONES)
-	_strip_one.add_surface_from_arrays(old.surface_get_primitive_type(s), one, [], {}, GSViewArmsMaterial.REST_FORMAT)
+	_strip_one.add_surface_from_arrays(old.surface_get_primitive_type(s), one, [], {}, GSViewArmsMaterial.REST_FORMAT)  # perf-lint: allow alloc cold build stage, not per tick
 	_strip_one.surface_set_material(s, old.surface_get_material(s))
-	_strip_arrays = []
+	_strip_arrays = []  # perf-lint: allow alloc cold build stage, not per tick
 
 
 ## The strip's last piece: the cut handed to the material, the meshes seated and cached.
@@ -233,7 +233,7 @@ func _strip_finish() -> void:
 	instance.mesh = _strip_out
 	_two_arm_mesh = _strip_out
 	_one_arm_mesh = _strip_one
-	_strip_cache[_strip_key] = [_strip_old, _strip_out, _strip_one, _strip_cut, _cut_past_shoulder]
+	_strip_cache[_strip_key] = [_strip_old, _strip_out, _strip_one, _strip_cut, _cut_past_shoulder]  # perf-lint: allow alloc cold build stage, not per tick
 	_strip_old = null
 	_strip_instance = null
 	_strip_skeleton = null

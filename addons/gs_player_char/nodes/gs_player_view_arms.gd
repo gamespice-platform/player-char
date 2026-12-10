@@ -24,8 +24,7 @@ static func not_arm(bone_name: StringName, _rest: Vector3) -> bool:
 ## Builds the arms (once; a new [param p_look] rebuilds). Hidden until [method set_downed] says otherwise.
 func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 	build_begin(p_look, p_height)
-	if _build_stage == _BUILD_CLIPS:
-		_build_stage = _BUILD_FIGURE  # the figure builds the clip set itself; waiting on a worker here would only spin
+	if _build_stage == _BUILD_CLIPS: _build_stage = _BUILD_FIGURE  # the figure builds the clips itself; a worker wait would only spin
 	while not build_step():
 		pass
 
@@ -60,8 +59,7 @@ func build_begin(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
 func build_step() -> bool:
 	match _build_stage:
 		_BUILD_CLIPS:
-			# The clip set (and this body's retarget of it) builds on a worker, or one body a call with no threads; the
-			# figure then finds it ready, where it built it whole in one frame (a 280 ms stall, FC's first held gun).
+			# The clip set builds on a worker (one body a call with no threads), so the figure finds it ready, not a 280 ms stall.
 			if not _clips_asked:
 				_clips_asked = true
 				GSHumanoidAssets.prepare_libraries([drawn_look.body])

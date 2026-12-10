@@ -97,8 +97,7 @@ addons/gs_player_char/nodes/gs_humanoid_figure.gd::_apply_overlays::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_bone_mount::string_build	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_floor_plan::dynamic_call	2
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_lower_native::alloc	1
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::_lower_native::dynamic_call	2
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::_step_lower::dynamic_call	2
+addons/gs_player_char/nodes/gs_humanoid_figure.gd::_lower_native::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_step_open::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_step_state::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::describe::untyped_array	1
@@ -122,7 +121,7 @@ addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_upper::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_upper::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_upper::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_carry_args::untyped_array	1
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_for::alloc	21
+addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_for::alloc	2
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_for::dynamic_call	5
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_for::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_length::dynamic_call	1
@@ -226,7 +225,6 @@ addons/gs_player_char/nodes/gs_player_view_arms.gd::_place_hands::untyped_array	
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_pose_size::untyped_array	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_reach::alloc	5
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_reach::untyped_array	1
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_scale_left::alloc	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_seat::untyped_array	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::hand_error::alloc	2
@@ -240,7 +238,6 @@ addons/gs_player_char/nodes/gs_player_view_arms_mesh.gd::_mirror_forearm::alloc	
 addons/gs_player_char/nodes/gs_player_view_arms_mesh.gd::_mirror_forearm::string_build	1
 addons/gs_player_char/nodes/gs_player_view_arms_mesh.gd::_mirror_forearm::untyped_array	1
 addons/gs_player_char/nodes/gs_player_view_arms_mesh.gd::_mirror_forearm::untyped_var	2
-addons/gs_player_char/nodes/gs_player_view_arms_mesh.gd::_strip_gear::untyped_array	1
 addons/gs_player_char/nodes/gs_player_view_arms_state.gd::<members>::untyped_array	2
 addons/gs_player_char/nodes/gs_view_arms_material.gd::<members>::untyped_array	1
 addons/gs_player_char/nodes/gs_view_arms_material.gd::skin_swaps::untyped_array	1
