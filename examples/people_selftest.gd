@@ -274,6 +274,7 @@ func _test_figure() -> void:
 	_check(f.overlay == &"", "and ends")
 
 	_check_planted_foot(2.0, GSHumanoidClips.WALK, "a walker's")
+	_check_run_slide_vs_limit(4.76)
 	_check_stop_slide(4.3, 0.4)
 	_check_landing_slide(0.0, true)
 	_check_landing_slide(0.0, false)
@@ -408,6 +409,40 @@ func _check_landing_slide(pace: float, plant: bool) -> void:
 	_check(held == plant, "a jump landed at %.0f m/s with foot_land_plant %s: %s (%s m/s, limit %s)" % [pace, "on" if plant else "0",
 		"no planted foot skates over 0.2 s" if plant else "the air clip's feet slide back (the check can fail)", slide.get("value", "?"), slide.get("limit", "?")])
 	g.queue_free()
+
+
+## The planted foot's worst world speed (the clip metric's foot_slide, airdrift's limits) for a figure run up to [param pace] at [param rate] degrees a second of
+## [member GSHumanoidFigure.limb_turn_rate]; -1 when no foot stayed down long enough to time.
+func _run_slide(pace: float, rate: float) -> float:
+	var g := GSHumanoidFigure.new()
+	add_child(g)
+	g.limb_turn_rate = rate
+	g.build(GSHumanoidLook.stock(9), 1.372)
+	var sk := g.skeleton()
+	var m := GSClipMetrics.new()
+	var dt := 1.0 / 60.0
+	var speed := 0.0
+	for i in 180:
+		speed = minf(pace, speed + pace / 0.3 * dt)
+		g.set_motion({"on_floor": true, "vertical": 0.0, "crouched": false, "aim": 0.0})
+		g.position.z -= speed * dt
+		g.animate(speed, dt)
+		sk.force_update_all_bone_transforms()
+		m.add(m.pose_sample(i * dt, sk, g.global_position, true))
+	var worst := -1.0
+	for r in m.evaluate({"plant_height_m": 0.12, "slide_window_s": 0.05}):
+		if r["check"] == "foot_slide" and not r.get("skip", false):
+			worst = float(r["value"])
+	g.queue_free()
+	return worst
+
+
+## The leg turn limit trades knee pops for planted-foot slide at a run: a game that runs fast (airdrift, 4.8 m/s) raises
+## [member GSHumanoidFigure.limb_turn_rate] on its rig, and the slide must fall as it does (the default stays at the pop-safe 700).
+func _check_run_slide_vs_limit(pace: float) -> void:
+	var slow := _run_slide(pace, 700.0)
+	var quick := _run_slide(pace, 1300.0)
+	_check(slow >= 0.0 and quick >= 0.0 and quick < slow, "a run at %.1f m/s: a planted foot slides %.2f m/s at limb_turn_rate 700, %.2f at 1300 (a faster rate must not slide more)" % [pace, slow, quick])
 
 
 ## A walker carried forward at a steady pace keeps the foot it stands on still in the world.

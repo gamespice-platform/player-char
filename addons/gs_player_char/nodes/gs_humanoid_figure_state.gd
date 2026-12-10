@@ -138,6 +138,8 @@ var stride_max_rate: float = STRIDE_MAX_RATE:
 ## A clip run well past its own pace, a cut between clips or a foot let go by the floor IK otherwise swings a knee through 100 degrees in a frame or
 ## two. 700 (under 12 degrees a 60 fps frame) holds a knee to the 12 degrees a frame a pop is judged by: at 1300 a run's knee still
 ## stepped 13 to 20 degrees in a frame where the matched rate or a cut pushed it, while the walk and run lose nothing a viewer sees.
+## The cost is a fast runner's planted foot: the limit drags it (a 1.4 m figure at 4.8 m/s slid 4 m/s at 700 and under 1 at 1300), so a game whose people
+## run fast and have no knee pops sets 1300 on its rig, before [method build] (the default stays 700 for the pop-prone people of Fatal Contact).
 ## The arms keep [member arm_turn_rate]. Drawing only ([GSHumanoidTurnLimit]).
 var limb_turn_rate: float = 700.0:
 	set(value):
