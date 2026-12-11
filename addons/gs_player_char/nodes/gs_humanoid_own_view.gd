@@ -25,6 +25,12 @@ var hide_head: bool = false
 var look_down_back: float = 1.0
 ## Colour of the disc that closes the cut waist in LEGS mode (the look's top: the hem left at the waist); set before [method apply].
 var cap_colour := Color("2f3a4f")
+## Visual layers the first-person shadow (the shadow-only copy, or the mesh while `cl_legs` hides it) is drawn on
+## instead of the mesh's, 0 for the mesh's: a game's own-body layer, which the eye's flashlight leaves out of its
+## [member Light3D.shadow_caster_mask] so it does not throw your own head and shoulders on the wall in front of you.
+var shadow_layers: int = 0
+## The mesh's own layers while [member shadow_layers] stands in for them, 0 when they are its own.
+var _mesh_layers: int = 0
 var _shrunk: Array[int] = []
 var _want_next: Array[int] = []
 ## [method apply]'s cached bone lookup and what it was looked up for.
@@ -77,6 +83,20 @@ func apply(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	_sync_shadow(skeleton, mesh)
 	if mesh != null and mode != THIRD and not shown:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_sync_layers(mesh)
+
+
+## The mesh on [member shadow_layers] while it only casts a shadow, on its own layers otherwise.
+func _sync_layers(mesh: MeshInstance3D) -> void:
+	if mesh == null:
+		return
+	var only := mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and shadow_layers != 0
+	if only and mesh.layers != shadow_layers:
+		_mesh_layers = mesh.layers if _mesh_layers == 0 else _mesh_layers
+		mesh.layers = shadow_layers
+	elif not only and _mesh_layers != 0:
+		mesh.layers = _mesh_layers
+		_mesh_layers = 0
 
 
 ## Every bone at its own size again, for a respawn, then what this view hides.
@@ -158,6 +178,10 @@ func _sync_shadow(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 		return
 	if not is_instance_valid(_shadow):
 		_shadow = _shadow_of(skeleton, mesh)
+	var body := _shadow.get_child(0) as MeshInstance3D
+	var layers := shadow_layers if shadow_layers != 0 else (_mesh_layers if _mesh_layers != 0 else mesh.layers)
+	if body != null and body.layers != layers:
+		body.layers = layers
 	for i in skeleton.get_bone_count():
 		_shadow.set_bone_pose_position(i, skeleton.get_bone_pose_position(i))
 		_shadow.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i))
@@ -186,4 +210,4 @@ static func _shadow_of(skeleton: Skeleton3D, mesh: MeshInstance3D) -> Skeleton3D
 
 
 func describe() -> Dictionary:
-	return {"mode": mode, "shown": shown, "hide_head": hide_head, "shrunk": _shrunk.size(), "shadow": shadow() != null, "look_down_back": look_down_back}
+	return {"mode": mode, "shown": shown, "shadow_layers": shadow_layers, "hide_head": hide_head, "shrunk": _shrunk.size(), "shadow": shadow() != null, "look_down_back": look_down_back}

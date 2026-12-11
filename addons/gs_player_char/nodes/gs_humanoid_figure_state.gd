@@ -274,6 +274,14 @@ var own_body_shown: bool = true:
 		_own.shown = value
 		_own.apply(_skeleton, _mesh)
 
+## Visual layers your own shadow is drawn on in first person ([member GSHumanoidOwnView.shadow_layers]); 0 the mesh's.
+var own_shadow_layers: int:
+	get:
+		return _own.shadow_layers
+	set(value):
+		_own.shadow_layers = maxi(value, 0)
+		_own.apply(_skeleton, _mesh)
+
 ## Metres your own body trails behind the eye looking straight down in first person ([member GSHumanoidOwnView.look_down_back]); 0 when the game places the body itself.
 var own_look_down_back: float:
 	get:

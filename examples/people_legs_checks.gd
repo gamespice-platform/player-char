@@ -465,8 +465,31 @@ func _check_own_view() -> void:
 	g.hide_head = true
 	suite._check(scale_of.call("Head") < 0.01 and scale_of.call("Neck") > 0.9, "hide_head alone still takes only the head")
 	g.hide_head = false
+	_check_own_shadow_layers(g)
 	await _check_cl_legs(g)
 	g.queue_free()
+
+
+## A game's own-body layer: the first-person shadow is drawn on it alone (the eye's flashlight leaves that layer out of
+## its shadow casters, so your own head is not thrown on the wall), the drawn legs keep the mesh's layers.
+func _check_own_shadow_layers(g: GSHumanoidFigure) -> void:
+	var own := 1 << 18
+	var drawn := g.mesh().layers
+	g.own_shadow_layers = own
+	g.first_person = GSHumanoidOwnView.LEGS
+	g.animate(0.0, DT)
+	var copy := g._own.shadow().get_child(0) as MeshInstance3D if g._own.shadow() != null else null
+	suite._check(copy != null and copy.layers == own and g.mesh().layers == drawn,
+		"own shadow layers: the shadow copy is on the game's layer alone, the legs on the mesh's (%d)" % (copy.layers if copy != null else -1))
+	g.own_body_shown = false
+	g.animate(0.0, DT)
+	suite._check(g.mesh().layers == own, "own shadow layers: cl_legs off, the shadow-only mesh is on the game's layer")
+	g.own_body_shown = true
+	g.first_person = GSHumanoidOwnView.THIRD
+	g.own_shadow_layers = 0
+	g.animate(0.0, DT)
+	suite._check(g.mesh().layers == drawn and g.mesh().cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		"own shadow layers: third person is drawn on the mesh's layers again")
 
 
 ## `cl_legs` off: first person draws nothing of the body (no shrunk bones, cap or shadow copy), only a shadow; on again brings the legs back.
