@@ -131,3 +131,32 @@ static func _skeleton_prefix(animation: Animation) -> String:
 		if path.get_subname_count() > 0:
 			return String(path.get_concatenated_names())
 	return "Skeleton3D"
+
+
+## Puts every key of [param animation]'s foot controls on the end of its own leg as the clip draws it (in place, once,
+## when the clips are made). The foot bones are IK controls hung off the root, and the shoe is skinned to them: where a
+## clip keys a control away from the shin's end (the jump's and the landing's tucked legs), the shoe stretched off the
+## leg like a cane. Posed by arithmetic from the rests ([method _locals]), not on [param skeleton]: it is a bare node
+## out of the tree, built on a worker, and its global poses there were stale.
+static func _feet_on_legs(animation: Animation, skeleton: Skeleton3D) -> void:
+	var prefix := _skeleton_prefix(animation)
+	var rests := []  # perf-lint: allow alloc once per clip when the clips are made, never per frame
+	for i in skeleton.get_bone_count():
+		rests.append(skeleton.get_bone_rest(i))
+	var rest_g := _globals(rests, skeleton)
+	var placed: Dictionary[int, PackedVector3Array] = {}  # perf-lint: allow alloc once per clip when the clips are made, never per frame
+	for side in [".L", ".R"]:
+		var lower := skeleton.find_bone("LowerLeg" + side)  # perf-lint: allow string_build once per clip when the clips are made, never per frame
+		var foot := skeleton.find_bone("Foot" + side)  # perf-lint: allow string_build once per clip when the clips are made, never per frame
+		var t := animation.find_track(NodePath("%s:Foot%s" % [prefix, side]), Animation.TYPE_POSITION_3D)  # perf-lint: allow string_build once per clip when the clips are made, never per frame
+		if lower < 0 or foot < 0 or t < 0 or skeleton.get_bone_parent(foot) < 0:
+			continue
+		var end: Vector3 = (rest_g[lower] as Transform3D).affine_inverse() * (rest_g[foot] as Transform3D).origin
+		var at := PackedVector3Array()  # perf-lint: allow alloc once per foot when the clips are made, never per frame
+		for k in animation.track_get_key_count(t):
+			var g := _globals(_locals(animation, animation.track_get_key_time(t, k), skeleton), skeleton)
+			at.append((g[skeleton.get_bone_parent(foot)] as Transform3D).affine_inverse() * ((g[lower] as Transform3D) * end))  # perf-lint: allow alloc once per key when the clips are made, never per frame
+		placed[t] = at
+	for t: int in placed:
+		for k in placed[t].size():
+			animation.track_set_key_value(t, k, placed[t][k])

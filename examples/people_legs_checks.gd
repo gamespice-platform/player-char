@@ -37,16 +37,16 @@ func _figure() -> GSHumanoidFigure:
 	return g
 
 
-## The fall keeps each foot control (an IK bone off the root, the shoe skinned to it) on the end of the leg it draws.
-## Grounded to the idle's height with a drop read after the body was already lowered, its left control stayed up two
-## shins off the leg and the shoe stretched like a cane on the third-person frame after a jump.
+## Jump, fall and land keep each foot control (an IK bone off the root, the shoe skinned to it) on the end of the leg
+## they draw. Grounded with a drop read after the body was already lowered, the fall's left control stayed up two shins
+## off its leg; the jump and the landing keyed theirs up to a shin off. Either way the shoe stretched like a cane.
 func _check_air_feet() -> void:
 	var g := _figure()
 	var sk := g.skeleton()
 	var anim: AnimationPlayer = g.get("_anim")
 	var worst := 0.0
 	var where := ""
-	for clip: StringName in [GSHumanoidClips.FALL]:
+	for clip: StringName in [GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND]:
 		if not anim.has_animation(clip):
 			continue
 		var a := anim.get_animation(clip)
@@ -71,7 +71,7 @@ func _check_air_feet() -> void:
 					worst = gap
 					where = "%s %s at %.2f s" % [clip, names[2], t]
 			t += 0.05
-	suite._check(worst <= 0.3, "the fall keeps each foot on the end of its leg (worst %.2f shins off, %s)" % [worst, where])
+	suite._check(worst <= 0.3, "jump, fall and land keep each foot on the end of its leg (worst %.2f shins off, %s)" % [worst, where])
 	g.queue_free()
 
 
