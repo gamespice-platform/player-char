@@ -75,6 +75,7 @@ func run() -> void:
 	await _check_knife(arms, weapon, grip, hands)
 	await _check_extended_reach(arms, grip)
 	await _check_reload(arms, weapon, grip, fore, hands)
+	await _check_shoulder_still(arms, weapon, grip, fore)
 
 	arms.real_hands = false
 	arms.set_held(rifle)
@@ -276,6 +277,27 @@ func _check_extended_reach(arms: GSPlayerViewArms, grip: Vector3) -> void:
 	suite._check(errors[0] > 0.05, "a long forend is out of the arm's plain reach (%.3f m short; the check can fail)" % errors[0])
 	suite._check(errors[1] < 0.03 and arms.describe()["reach_extended"] > 0.0, "extend_reach moves the shoulder out so the support hand lands on it (%.3f m, moved %.3f)" % [errors[1], arms.describe()["reach_extended"]])
 	far.queue_free()
+
+
+## The held arms' shoulder stays put for one grip: the body's breath and weight shift (GSHumanoidSecondary) turned the
+## chest under it, so the same launcher drawn again after a pistol reached from a shoulder 3 cm off (FC swap suite).
+func _check_shoulder_still(arms: GSPlayerViewArms, weapon: Node3D, grip: Vector3, fore: Vector3) -> void:
+	var skeleton := (arms.get("_arms") as GSHumanoidFigure).skeleton()
+	var bone := skeleton.find_bone("UpperArm.R")
+	var rifle := GSViewGrip.two_hand(weapon, grip, fore)
+	var at: Array[Vector3] = []
+	for frames: int in [10, 28, 29, 30]:  # 0.9 to 1 s apart: a quarter of the breath and an eighth of the shift between
+		arms.set_held(rifle)
+		await _settle(arms, frames)
+		at.append(skeleton.get_bone_global_pose(bone).origin)
+		arms.set_held(GSViewGrip.one_hand(weapon, grip))
+		await _settle(arms, 4)
+	var worst := 0.0
+	for p in at:
+		worst = maxf(worst, p.distance_to(at[0]))
+	suite._check(worst < 0.002, "the held arms' shoulder holds still for one grip, drawn again after another (%.1f mm apart)" % (worst * 1000.0))
+	arms.set_held(rifle)
+	await _settle(arms, 4)
 
 
 ## GSViewReload: the support hand clasps the magazine, which leaves the well and comes back fresh; then all is put back.

@@ -237,6 +237,7 @@ func tick(speed: float, delta: float) -> void:
 
 		_fold = move_toward(_fold, 1.0 if _left_hidden() else 0.0, delta / swap_ease if swap_ease > 0.0 else 1.0)
 		_scale_left(skeleton, fore)
+		_hold_trunk(skeleton, delta)
 		_delta = delta
 		_reach(skeleton)
 		_swap_blend(skeleton, delta)
@@ -728,11 +729,6 @@ func _report_size(big: bool) -> void:
 
 func _gap(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	return (skeleton.global_transform * _arm_pose(skeleton, bones[2]).origin).distance_to(target)
-
-
-func _clip_of(figure: GSHumanoidFigure) -> Animation:
-	var player := figure.body_node().find_child("AnimationPlayer", true, false) as AnimationPlayer
-	return player.get_animation(figure.clip) if player != null and player.has_animation(figure.clip) else null
 
 
 ## The arms node, or null before [method build].
