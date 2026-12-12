@@ -33,6 +33,7 @@ static var _batches := -1
 static var _draws_as := -1
 static var _frees_legs: int = -1
 static var _frees_air_legs: int = -1
+static var _frees_air_stride: int = -1
 static var _eases := -1
 
 
@@ -76,6 +77,14 @@ static func frees_air_legs() -> bool:
 	if _frees_air_legs < 0:
 		_frees_air_legs = 1 if available() and ClassDB.class_has_method(LEGS_CLASS, &"frees_air_legs") else 0
 	return _frees_air_legs == 1
+
+
+## Whether the fused lower frees the stride limit in the air as well as the turn limit: the loaded `GSSimLegs` has
+## `frees_air_stride`. gs-sim 0.2.49 freed only the turn limit, so the figure turns the whole limit off in the air there.
+static func frees_air_stride() -> bool:
+	if _frees_air_stride < 0:
+		_frees_air_stride = 1 if available() and ClassDB.class_has_method(LEGS_CLASS, &"frees_air_stride") else 0
+	return _frees_air_stride == 1
 
 
 ## A `GSSimLegs` for one [GSHumanoidLegs], or null for the script path.

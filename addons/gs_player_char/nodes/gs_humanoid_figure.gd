@@ -211,12 +211,13 @@ func _step_lower(batch: Variant) -> void:
 	# and a knee held back from the take-off's tuck (about 1100 degrees a second) left the shoe half a shin off it (FC GPU probe).
 	var rate := deg_to_rad(limb_turn_rate) if seen and not clip in AIR_CLIPS else 0.0
 	# Off the floor the legs are drawn as posed even while the stride's clip still plays (a take-off's first frames): see
-	# [member air_legs_free]. A library whose fused lower cannot free the legs alone turns the whole limit off.
+	# [member air_legs_free]: neither the stride limit nor the turn limit holds them. On a library whose fused lower cannot free
+	# both ([method GSHumanoidNativeLegs.frees_air_stride]) the whole limit is off, fused or not, so both native paths pose alike.
 	_air_legs = air_legs_free and seen and on_wall <= 0.0 and not (downed or seated or driving) \
 			and "on_floor" in _motion and not bool(_motion["on_floor"]) \
 			and not ("wall_running" in _motion and bool(_motion["wall_running"])) \
 			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB
-	if _air_legs and GSHumanoidNativeLegs.lowers() and not GSHumanoidNativeLegs.frees_air_legs():
+	if _air_legs and _turn_limit._n != null and not GSHumanoidNativeLegs.frees_air_stride():
 		rate = 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
@@ -226,7 +227,8 @@ func _step_lower(batch: Variant) -> void:
 			if seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else INF
 	if _lower_native(seen, delta, on_wall, wall_up, rate, arm_rate, batch):
 		return
-	legs.on_wall_then_step(_skeleton, wall_run.wall, wall_up, on_wall, _stride_limit, rate, delta)
+	# A stride limit held in the air kept the knee back from the take-off's tuck: the FC shoe 0.68 shins off its leg.
+	legs.on_wall_then_step(_skeleton, wall_run.wall, wall_up, on_wall, _stride_limit, 0.0 if _air_legs else rate, delta)
 	var planted := _apply_floor(seen, delta)
 	# A foot stepping off its hold is the floor IK's: its leg is not held back from it (the native lower decides the same).
 	_turn_limit.free_legs = _floor_did == 2 or _air_legs
