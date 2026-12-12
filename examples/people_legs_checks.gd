@@ -20,6 +20,7 @@ func run() -> void:
 	await _check_walk(Vector3(0, 0, -1.6), "forward")
 	await _check_floor()
 	await _check_floor_lift()
+	_check_air_feet()
 	await _check_far_skip()
 	await _check_ranges()
 	await _check_offscreen()
@@ -34,6 +35,44 @@ func _figure() -> GSHumanoidFigure:
 	suite.add_child(g)
 	g.build(GSHumanoidLook.stock(9), 1.8)
 	return g
+
+
+## The fall keeps each foot control (an IK bone off the root, the shoe skinned to it) on the end of the leg it draws.
+## Grounded to the idle's height with a drop read after the body was already lowered, its left control stayed up two
+## shins off the leg and the shoe stretched like a cane on the third-person frame after a jump.
+func _check_air_feet() -> void:
+	var g := _figure()
+	var sk := g.skeleton()
+	var anim: AnimationPlayer = g.get("_anim")
+	var worst := 0.0
+	var where := ""
+	for clip: StringName in [GSHumanoidClips.FALL]:
+		if not anim.has_animation(clip):
+			continue
+		var a := anim.get_animation(clip)
+		var t := 0.0
+		while t <= a.length:
+			sk.reset_bone_poses()
+			for k in a.get_track_count():
+				var bone := sk.find_bone(String(a.track_get_path(k).get_concatenated_subnames()))
+				if bone < 0:
+					continue
+				if a.track_get_type(k) == Animation.TYPE_POSITION_3D:
+					sk.set_bone_pose_position(bone, a.position_track_interpolate(k, t))
+				elif a.track_get_type(k) == Animation.TYPE_ROTATION_3D:
+					sk.set_bone_pose_rotation(bone, a.rotation_track_interpolate(k, t))
+			sk.force_update_all_bone_transforms()
+			for names: Array in GSHumanoidLegs.LEGS:
+				var lower := sk.find_bone(names[1])
+				var foot := sk.find_bone(names[2])
+				var end := sk.get_bone_global_rest(lower).affine_inverse() * sk.get_bone_global_rest(foot).origin
+				var gap := (sk.get_bone_global_pose(foot).origin - sk.get_bone_global_pose(lower) * end).length() / end.length()
+				if gap > worst:
+					worst = gap
+					where = "%s %s at %.2f s" % [clip, names[2], t]
+			t += 0.05
+	suite._check(worst <= 0.3, "the fall keeps each foot on the end of its leg (worst %.2f shins off, %s)" % [worst, where])
+	g.queue_free()
 
 
 ## Holding a gun, the walk and run carry a drawn ankle (the end of the leg: the foot bones are IK controls) under

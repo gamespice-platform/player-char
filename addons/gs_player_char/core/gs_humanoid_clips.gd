@@ -679,22 +679,29 @@ static func _bob(animation: Animation, depth: float) -> void:
 
 ## Takes the clip's own rise out of [param animation]: at every key, the body and the bones that
 ## hang off the root with it (the feet and their pole targets) come down by however far the body
-## is above [param rest_y] then.
+## is above [param rest_y] then. Every drop is read off the body before any track is lowered: read
+## as it went, the controls after the body in the clip read the lowered body and stayed up, a foot
+## two shins off the end of its leg in the fall.
 static func _ground(animation: Animation, rest_y: float) -> void:
 	var body := _body_track(animation)
 	if body < 0 or rest_y == INF:
 		return
+	var drops: Array[PackedVector3Array] = []  # perf-lint: allow alloc once per clip when the clips are made, never per frame
+	var tracks: PackedInt32Array = []  # perf-lint: allow alloc once per clip when the clips are made, never per frame
 	for t in animation.get_track_count():
 		if animation.track_get_type(t) != Animation.TYPE_POSITION_3D:
 			continue
-		var bone := String(animation.track_get_path(t).get_concatenated_subnames())
-		if not ROOTED_BONES.has(bone):
+		if not ROOTED_BONES.has(String(animation.track_get_path(t).get_concatenated_subnames())):
 			continue
+		var lowered := PackedVector3Array()  # perf-lint: allow alloc once per clip track when the clips are made, never per frame
 		for k in animation.track_get_key_count(t):
-			var at := animation.track_get_key_time(t, k)
-			var lift := maxf(0.0, animation.position_track_interpolate(body, at).y - rest_y)
-			var p: Vector3 = animation.track_get_key_value(t, k)
-			animation.track_set_key_value(t, k, p - Vector3(0.0, lift, 0.0))
+			var lift := maxf(0.0, animation.position_track_interpolate(body, animation.track_get_key_time(t, k)).y - rest_y)
+			lowered.append((animation.track_get_key_value(t, k) as Vector3) - Vector3(0.0, lift, 0.0))  # perf-lint: allow alloc once per key when the clips are made, never per frame
+		tracks.append(t)
+		drops.append(lowered)
+	for i in tracks.size():
+		for k in drops[i].size():
+			animation.track_set_key_value(tracks[i], k, drops[i][k])
 
 
 static func _body_track(animation: Animation) -> int:
