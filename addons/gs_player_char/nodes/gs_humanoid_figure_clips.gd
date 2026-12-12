@@ -503,6 +503,7 @@ func _apply_carry() -> void:
 	if _skeleton == null or clip == GSHumanoidClips.DEATH or clip == GSHumanoidClips.SWIM:
 		carry.support_grip = Vector3.INF
 		return
+	carry.defer_ease = true
 	carry.apply(_skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(), _carry_pitch(),
 		height / 1.8, _sprint, _speed, _overlay_weight, _carry_n)
 

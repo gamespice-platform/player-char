@@ -8,6 +8,9 @@ extends RefCounted
 ## The gun arm (upper, lower, hand) and the bone the stance rides on.
 const ARM_BONES: Array[String] = ["UpperArm.R", "LowerArm.R", "Middle1.R"]
 const CHEST_BONE := "Torso"
+## The spine under the arms, eased with them on a clip change: a run into a jump re-posed the waist and chest in
+## one frame, and both arms and the held gun, which ride on them, snapped with it.
+const EASE_SPINE: Array[String] = ["Abdomen", "Torso"]
 
 ## Where the gun arm's elbow points, in the figure's frame: right, down, a little back.
 const POLE := Vector3(0.5, -1.0, 0.25)
@@ -131,6 +134,10 @@ var _native_stale := true
 ## The animation the fingers were last drawn for, their pose then, and the seconds left of the ease from it.
 var _finger_anim: Animation = null
 var _finger_last: Array[Quaternion] = []
+## When true, [method apply] leaves the finger, arm and spine ease to [method ease_due].
+var defer_ease := false
+## What [method apply] left for [method ease_due]: 0 nothing, 1 the undrawn ease, 2 the drawn one.
+var _ease_due := 0
 var _finger_left := 0.0
 ## Whether the arm was drawn last frame: a carry let go (an overlay holding the arms, a holster) or taken up again
 ## changes the fingers in one frame too, so it eases like a new clip.
@@ -221,10 +228,19 @@ func apply(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure
 		if not bones.is_empty():
 			_apply_script(skeleton, model, bones, animation, to_figure, _weight_under(under), phase, pitch, size, sprint, speed)
 			drawn = true
-	if drawn:
+	_ease_due = 2 if drawn else 1
+	if not defer_ease:
+		ease_due(skeleton, animation)
+
+
+## The ease [method apply] left for later when [member defer_ease] is set: run it once the support hand is drawn too, as
+## the fused native call does (the eased chest carries both arms, so the order changes the support hand's solve).
+func ease_due(skeleton: Skeleton3D, animation: Animation) -> void:
+	if _ease_due == 2:
 		ease_fingers(skeleton, animation)
-	else:
+	elif _ease_due == 1:
 		ease_fingers_undrawn(skeleton)
+	_ease_due = 0
 
 
 ## Eases the fingers from the last frame's pose for [constant FINGER_EASE] after [param animation] replaced the clip they
@@ -276,14 +292,14 @@ func _eased_bone(i: int, arm: PackedInt32Array) -> int:
 	return _grip_bones[i] if i < _grip_bones.size() else arm[i - _grip_bones.size()]
 
 
-## The gun arm's chain ([constant ARM_BONES]: the hand is a bone beside the finger roots, so the roots eased while the
-## hand landed at once on the next style's grip and the hand snapped instead), eased with the fingers.
+## The spine ([constant EASE_SPINE]) and the gun arm's chain ([constant ARM_BONES]: the hand is a bone beside the
+## finger roots, so the roots eased while the hand landed at once on the next style's grip and the hand snapped instead), eased with the fingers.
 func _ease_arm_bones(skeleton: Skeleton3D) -> PackedInt32Array:
 	var id := skeleton.get_instance_id()
 	if id != _ease_arm_for:
 		_ease_arm_for = id
 		_ease_arm.clear()
-		for named in ARM_BONES:
+		for named in EASE_SPINE + ARM_BONES:
 			var bone := skeleton.find_bone(named)
 			if bone >= 0:
 				_ease_arm.append(bone)

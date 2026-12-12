@@ -186,6 +186,8 @@ func _step_upper(batch: Variant) -> void:
 		_apply_carry()
 	if _st_seen and _st_far <= SUPPORT_RANGE:
 		_apply_support()
+	if _st_seen and _st_far <= ANIM_FAR:
+		carry.ease_due(_skeleton, _anim.get_animation(clip))
 
 
 ## The arms, swim and crawl, then the legs after the upper body: [method _lower_native], else wall, floor, turn limit and resettle.
