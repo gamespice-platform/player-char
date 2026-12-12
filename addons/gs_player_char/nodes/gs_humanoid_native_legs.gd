@@ -32,6 +32,7 @@ static var _lowers := -1
 static var _batches := -1
 static var _draws_as := -1
 static var _frees_legs: int = -1
+static var _frees_air_legs: int = -1
 static var _eases := -1
 
 
@@ -67,6 +68,14 @@ static func frees_legs() -> bool:
 	if _frees_legs < 0:
 		_frees_legs = 1 if not available() or ClassDB.class_has_method(TURN_CLASS, &"set_free_legs") else 0
 	return _frees_legs == 1
+
+
+## Whether the fused lower ([method lowers]) draws the legs of a body off the floor as posed when told so: the loaded
+## `GSSimLegs` has `frees_air_legs`. An older library ignores it, so the figure turns the whole limit off in the air instead.
+static func frees_air_legs() -> bool:
+	if _frees_air_legs < 0:
+		_frees_air_legs = 1 if available() and ClassDB.class_has_method(LEGS_CLASS, &"frees_air_legs") else 0
+	return _frees_air_legs == 1
 
 
 ## A `GSSimLegs` for one [GSHumanoidLegs], or null for the script path.

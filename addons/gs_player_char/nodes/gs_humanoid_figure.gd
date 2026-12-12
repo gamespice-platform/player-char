@@ -208,6 +208,14 @@ func _step_lower(batch: Variant) -> void:
 	# The air clips are drawn as posed: their foot controls are keyed on the end of each leg ([method GSHumanoidPoseMath._feet_on_legs]),
 	# and a knee held back from the take-off's tuck (about 1100 degrees a second) left the shoe half a shin off it (FC GPU probe).
 	var rate := deg_to_rad(limb_turn_rate) if seen and not clip in AIR_CLIPS else 0.0
+	# Off the floor the legs are drawn as posed even while the stride's clip still plays (a take-off's first frames): see
+	# [member air_legs_free]. A library whose fused lower cannot free the legs alone turns the whole limit off.
+	_air_legs = air_legs_free and seen and on_wall <= 0.0 and not (downed or seated or driving) \
+			and "on_floor" in _motion and not bool(_motion["on_floor"]) \
+			and not ("wall_running" in _motion and bool(_motion["wall_running"])) \
+			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB
+	if _air_legs and GSHumanoidNativeLegs.lowers() and not GSHumanoidNativeLegs.frees_air_legs():
+		rate = 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
 	var arm_rate := deg_to_rad(strike_turn_rate) if striking else (deg_to_rad(arm_turn_rate) if arm_turn_rate > 0.0 and seen else -1.0)
@@ -219,7 +227,7 @@ func _step_lower(batch: Variant) -> void:
 	legs.on_wall_then_step(_skeleton, wall_run.wall, wall_up, on_wall, _stride_limit, rate, delta)
 	var planted := _apply_floor(seen, delta)
 	# A foot stepping off its hold is the floor IK's: its leg is not held back from it (the native lower decides the same).
-	_turn_limit.free_legs = _floor_did == 2
+	_turn_limit.free_legs = _floor_did == 2 or _air_legs
 	_turn_limit.step(_skeleton, rate, delta, arm_rate)
 	# A leg held back can carry its ankle under the floor again; the lift only lifts, so a foot already up is left. A held foot
 	# stays where the leg was drawn down to, not where the hold first caught it.
@@ -459,6 +467,7 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 	a[8] = FOOT_HOLD_RELEASE
 	a[9] = floor_lift
 	a[10] = arm_rate
+	a[11] = 1.0 if _air_legs else 0.0
 	_st_plan = plan
 	var wall_at := to_skel * wall
 	var up_at := (to_skel.basis * up).normalized()
