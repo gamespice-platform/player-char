@@ -615,9 +615,9 @@ func _mirrored_cached(hand: Dictionary) -> Dictionary:  # perf-lint: allow untyp
 	return _mirror_out
 
 
-## The real hands' world size: life size on the held arms, by [member hand_size] and [member hand_scale] over the mitts' 0.5.
+## The real hands' world size: [method hand_life_size] in this node's scale.
 func _hand_world_size() -> float:
-	return held_scale * hand_size * hand_scale / 0.5 * global_transform.basis.get_scale().y
+	return hand_life_size() * global_transform.basis.get_scale().y
 
 
 ## A hand pose's own size against the arms' (its `size`, 1 when it has none).

@@ -397,3 +397,10 @@ func _most_hand_size(at: Vector3) -> float:
 		return INF
 	var off := maxf((global_transform.affine_inverse() * at).length(), 0.001)
 	return hand_max_life * off / HAND_LIFE_DEPTH * global_transform.basis.get_scale().y
+
+
+## The one hand-size rule (API 88): the real hands' size against life size, the held arms' [member held_scale] by
+## [member hand_size] and a game's per-weapon [member hand_scale] over the mitts' 0.5. A game reads it here instead of
+## writing the product out again (FC's swap suite had its own copy).
+func hand_life_size() -> float:
+	return held_scale * hand_size * hand_scale / 0.5

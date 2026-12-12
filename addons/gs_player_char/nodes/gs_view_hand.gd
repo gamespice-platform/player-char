@@ -15,10 +15,13 @@ const KNUCKLES: Array[Vector3] = [Vector3(0.031, 0.022, 0.007), Vector3(0.0425, 
 	Vector3(-0.016, 0.088, 0.0), Vector3(-0.0425, 0.079, 0.0)]
 const SEGMENTS: Array[Vector3] = [Vector3(0.042, 0.032, 0.026), Vector3(0.042, 0.025, 0.021), Vector3(0.046, 0.029, 0.022),
 	Vector3(0.043, 0.027, 0.021), Vector3(0.034, 0.021, 0.019)]
-## Segment radius at the knuckle and at the tip, per finger. A gloved hand, about a third broader than a bare one
-## (the palm and the knuckle spacing too): at life size the hand read as a narrow claw on the end of the sleeve.
-const RADII: Array[Vector2] = [Vector2(0.0192, 0.0135), Vector2(0.0152, 0.0122), Vector2(0.0158, 0.0126),
-	Vector2(0.015, 0.012), Vector2(0.0134, 0.0108)]
+## Segment radius at the knuckle and at the tip, per finger. A gloved hand, broader than a bare one, but each pair of
+## neighbouring fingers leaves at least [constant FINGER_GAP] between them at the knuckles: at 1.28 times these radii
+## (2026-12-12) the fingers overlapped at their bases and the support hand read as one flat paddle (FC judge, sidearms).
+const RADII: Array[Vector2] = [Vector2(0.015, 0.0105), Vector2(0.0119, 0.0095), Vector2(0.0123, 0.0098),
+	Vector2(0.0117, 0.0094), Vector2(0.0105, 0.0084)]
+## The least clear gap between two neighbouring fingers' knuckle capsules (metres).
+const FINGER_GAP := 0.004
 ## How the fingers fan out at rest (degrees about the palm normal; + toward the thumb).
 const SPLAY: Array[float] = [0.0, 4.0, 0.0, -4.0, -9.0]
 ## The thumb's rest direction from its base, and the way its joints bend (across the palm).
@@ -26,8 +29,9 @@ const THUMB_DIR := Vector3(0.62, 0.72, 0.3)
 const THUMB_BEND := Vector3(-0.55, 0.15, 0.82)
 ## The palm's cross sections from the wrist to the knuckles: y, half width, half thickness (metres). The first two taper
 ## into a round wrist below the heel of the hand, so the glove narrows into the sleeve rather than ending in a flat block.
-const PALM: Array[Vector3] = [Vector3(-0.062, 0.025, 0.02), Vector3(-0.047, 0.028, 0.022), Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.051, 0.022),
-	Vector3(0.065, 0.056, 0.019), Vector3(0.088, 0.053, 0.016), Vector3(0.097, 0.047, 0.013)]
+## About 10.4 cm across at the knuckles, just covering the index and pinky bases (11.2 cm read as a paddle).
+const PALM: Array[Vector3] = [Vector3(-0.062, 0.025, 0.02), Vector3(-0.047, 0.028, 0.022), Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.048, 0.022),
+	Vector3(0.065, 0.052, 0.019), Vector3(0.088, 0.05, 0.016), Vector3(0.097, 0.044, 0.013)]
 ## Rings below this y are the wrist cuff (the glove shader's band).
 const CUFF_Y := -0.04
 ## The knuckle heads on the back of the hand, per finger past the thumb: offset from the finger's base and half size

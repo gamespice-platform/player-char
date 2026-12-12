@@ -146,6 +146,7 @@ func _check_hand_mesh() -> void:
 	suite.add_child(left)
 	suite._check(hand.tip(&"thumb").x > 0.0 and left.tip(&"thumb").x < 0.0, "a left hand is the right one mirrored (thumb x %.3f / %.3f)" % [hand.tip(&"thumb").x, left.tip(&"thumb").x])
 	_check_hand_shape(hand)
+	_check_finger_gaps()
 	_check_grip_wrap(hand)
 	hand.queue_free()
 	left.queue_free()
@@ -173,6 +174,21 @@ func _check_hand_shape(hand: GSViewHand) -> void:
 				proud[f - 1] = maxf(proud[f - 1], -p.z)
 	suite._check(wrist > 0.0 and wrist < palm * 0.7, "the glove tapers to a wrist (half width %.3f m against the palm's %.3f m)" % [wrist, palm])
 	suite._check(proud.min() > 0.018, "four knuckle heads stand out of the back of the hand (least %.3f m behind the palm's centre)" % proud.min())
+
+
+## Neighbouring fingers stand apart at the knuckles (radii summed plus FINGER_GAP within the knuckle spacing), and the
+## palm just covers the outer two: overlapping bases drew the support hand as one flat paddle.
+func _check_finger_gaps() -> void:
+	var worst := INF
+	for f in range(1, 4):
+		var spacing := absf((GSViewHand.KNUCKLES[f] as Vector3).x - (GSViewHand.KNUCKLES[f + 1] as Vector3).x)
+		worst = minf(worst, spacing - (GSViewHand.RADII[f] as Vector2).x - (GSViewHand.RADII[f + 1] as Vector2).x)
+	suite._check(worst >= GSViewHand.FINGER_GAP, "neighbouring fingers stand apart at the knuckles (least gap %.1f mm, at least %.1f)" % [worst * 1000.0, GSViewHand.FINGER_GAP * 1000.0])
+	var widest := 0.0
+	for section: Vector3 in GSViewHand.PALM:
+		widest = maxf(widest, section.y)
+	var edge := (GSViewHand.KNUCKLES[1] as Vector3).x + (GSViewHand.RADII[1] as Vector2).x
+	suite._check(widest <= edge + 0.002, "the palm is no wider than the fingers it carries (half width %.3f m, index edge %.3f m)" % [widest, edge])
 
 
 ## API 58: the trigger hand's other three fingers wrap the grip, each tip on its far side and none through it.
