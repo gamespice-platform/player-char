@@ -21,6 +21,7 @@ func run() -> void:
 	await _check_floor()
 	await _check_floor_lift()
 	_check_air_feet()
+	await _check_takeoff_feet()
 	await _check_far_skip()
 	await _check_ranges()
 	await _check_offscreen()
@@ -74,6 +75,39 @@ func _check_air_feet() -> void:
 	suite._check(worst <= 0.3, "jump, fall and land keep each foot on the end of its leg (worst %.2f shins off, %s)" % [worst, where])
 	g.queue_free()
 
+
+## A running gun figure that takes off keeps each foot on its leg through the jump as drawn, not only in the clip alone:
+## the FC GPU probe read the shoe 0.37-0.56 shins off its leg at 0.16 s into every jump after a run (the clip by itself 0.26).
+func _check_takeoff_feet() -> void:
+	var g := GSHumanoidFigure.new()
+	suite.add_child(g)
+	g.build(GSHumanoidLook.stock(9), 1.8)
+	g.set_hold(GSHumanoidFigure.Hold.GUN)
+	await suite.get_tree().physics_frame
+	var sk := g.skeleton()
+	var worst := 0.0
+	var where := ""
+	var run := Vector3(0, 0, -5.0)
+	for i in 100:
+		var air := i >= 60
+		g.set_motion({"on_floor": not air, "alive": true, "vertical": 4.0 if air else 0.0, "velocity": run})
+		g.animate(run.length(), DT)
+		if not air:
+			continue
+		sk.force_update_all_bone_transforms()
+		for names: Array in GSHumanoidLegs.LEGS:
+			var lower := sk.find_bone(names[1])
+			var foot := sk.find_bone(names[2])
+			var end := sk.get_bone_global_rest(lower).affine_inverse() * sk.get_bone_global_rest(foot).origin
+			var gap := (sk.get_bone_global_pose(foot).origin - sk.get_bone_global_pose(lower) * end).length() / end.length()
+			if gap > worst:
+				worst = gap
+				where = "%s %s, frame %d of the air" % [g.clip, names[2], i - 60]
+	suite._check(worst <= 0.3, "a run into a jump keeps each foot on the end of its leg as drawn (worst %.2f shins off, %s)" % [worst, where])
+	g.queue_free()
+	# The next check's camera is read afresh only on a later frame (GSHumanoidFrames reads the eye once a frame).
+	await suite.get_tree().process_frame
+	await suite.get_tree().process_frame
 
 ## Holding a gun, the walk and run carry a drawn ankle (the end of the leg: the foot bones are IK controls) under
 ## the floor; the legs lift it back to its rest height, walking ahead, strafing and turning, at a short body's speeds.

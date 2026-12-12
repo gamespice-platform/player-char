@@ -205,7 +205,9 @@ func _step_lower(batch: Variant) -> void:
 	var on_wall := wall_run.step(_motion, delta, is_inside_tree())
 	if seen and _st_far <= ANIM_FAR and on_wall > 0.0:
 		wall_run.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), hold == Hold.NONE, hold != Hold.GUN)
-	var rate := deg_to_rad(limb_turn_rate) if seen else 0.0
+	# The air clips are drawn as posed: their foot controls are keyed on the end of each leg ([method GSHumanoidPoseMath._feet_on_legs]),
+	# and a knee held back from the take-off's tuck (about 1100 degrees a second) left the shoe half a shin off it (FC GPU probe).
+	var rate := deg_to_rad(limb_turn_rate) if seen and not clip in AIR_CLIPS else 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
 	var arm_rate := deg_to_rad(strike_turn_rate) if striking else (deg_to_rad(arm_turn_rate) if arm_turn_rate > 0.0 and seen else -1.0)
@@ -226,6 +228,10 @@ func _step_lower(batch: Variant) -> void:
 		legs.on_floor(_skeleton, _model.transform * _skel_to_model, _floor_ankles, floor_lift)
 		# The next step turns from the lifted legs, the pose drawn, not from the step's.
 		_turn_limit.drawn_as(_skeleton)
+
+
+## Clips drawn without the limb turn limit.
+const AIR_CLIPS: Array[StringName] = [GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND]
 
 
 ## Counts this frame against [member anim_step] and, when it is not a drawn one, carries its time and returns true.
