@@ -258,6 +258,8 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 	for name: StringName in [JUMP, FALL, LAND]:
 		if library.has_animation(name):
 			_ground(library.get_animation(name), rest_y)
+			if skeleton != null:
+				_feet_on_legs(library.get_animation(name), skeleton)
 
 	if skeleton != null:
 		if library.has_animation(SIT):
