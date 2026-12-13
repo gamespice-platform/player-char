@@ -10,6 +10,10 @@ const REST_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_S
 
 ## CUSTOM0.w of a [GSViewHand] vertex: the glove branch of the fragment (the kit arms write 1).
 const HAND_REGION := 2.0
+## Added to [constant HAND_REGION] on the thumb's vertices: the thumb is its own panel, so it reads over the grip.
+const THUMB_MARK := 1.0
+## Times a finger segment's back pad (0 to 1), added to [constant HAND_REGION] (under [constant THUMB_MARK]).
+const PAD_MARK := 0.4
 
 const _TEAM := preload("gs_view_arms_team_material.gd")
 
@@ -120,20 +124,36 @@ void fragment() {
 		// One stitched seam where the back meets the cuff. A stitch line repeated every centimetre down the back drew as
 		// wood grain, and the glove read as a plank in the hand (judged on Fatal Contact's real match).
 		float stitch = (1.0 - smoothstep(0.0006, 0.0014, abs(rest.y + 0.034))) * (1.0 - mark.g) * gs_fine(fw, 400.0);
+		// The knit and the dots are millimetres: at a hand drawn 150 px tall they are below a pixel and fade to the flat colour,
+		// and the glove read as a flat tan paddle (weapon-polish-loop r10/r11). What carries at that size is centimetres: a darker
+		// suede palm, the seam where it meets the back, a pad on each finger segment, a wrist strap and a thumb panel of its own.
+		float thumb = step(2.9, region);
+		float pad = clamp((region - 2.0 - thumb) / 0.4, 0.0, 1.0);
+		// Lines at least a pixel and a half wide, so they stay drawn as the hand shrinks.
+		float line = max(0.0015, 1.5 * fw);
 		vec3 back = glove_colour.rgb * (0.82 + 0.3 * knit);
-		// Moulded rubber pads on the knuckles, much darker than the knit: each finger's first segment reads on its own.
-		back = mix(back, glove_colour.rgb * 0.32, smoothstep(0.3, 0.6, mark.a));
-		vec3 palm = glove_colour.rgb * (0.85 + 0.45 * dots);
+		// The thumb's back is the palm's suede, a two-tone panel against the back of the hand (it vanished into the grip as one tone).
+		vec3 suede = mix(glove_colour.rgb, vec3(dot(glove_colour.rgb, vec3(0.3, 0.55, 0.15))), 0.35) * 0.5;
+		back = mix(back, suede * (0.9 + 0.2 * knit), thumb * 0.8);
+		// Moulded rubber pads on the knuckles and on every segment past them, much darker than the knit.
+		back = mix(back, glove_colour.rgb * 0.24, max(smoothstep(0.3, 0.6, mark.a), smoothstep(0.35, 0.75, pad)));
+		// A hook-and-loop strap across the back of the wrist, dark grey with a stitched edge.
+		float strap = (1.0 - mark.g) * (1.0 - thumb) * smoothstep(-0.031 - line, -0.031, rest.y) * (1.0 - smoothstep(-0.013, -0.013 + line, rest.y));
+		float strap_edge = (1.0 - smoothstep(0.0, line, abs(rest.y + 0.029))) + (1.0 - smoothstep(0.0, line, abs(rest.y + 0.015)));
+		back = mix(back, vec3(0.13, 0.13, 0.12) * (1.0 - 0.45 * strap_edge), strap);
+		vec3 palm = suede * (0.85 + 0.45 * dots);
 		c = mix(back, palm, mark.g);
 		// The elastic cuff is the sleeve's colour only over a long sleeve; on a bare arm it is the glove's own band, darker.
 		// The top's colour there drew a white or red stub at the wrist of a short-sleeved look (FC, judged 2026-12-02).
 		vec3 band = long_sleeves > 0.5 ? cuff_colour.rgb * 0.45 : glove_colour.rgb * 0.55;
 		c = mix(c, band * (0.85 + 0.2 * knit), mark.b);
 		c *= mix(0.25, 1.0, mark.r) * (1.0 - 0.25 * stitch);
+		// The seam where the palm's suede meets the back, round every finger's side and the thumb's.
+		c *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.14, abs(mark.g - 0.5)));
 		// Each finger darkens toward its own silhouette, so neighbours part even a few pixels wide (a flat tone read as a mitt).
 		float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-		c *= 1.0 - 0.55 * pow(edge, 1.5);
-		h = mix(knit * 0.0004, dots * 0.0006, mark.g) + mark.a * 0.0007;
+		c *= 1.0 - mix(0.55, 0.75, thumb) * pow(edge, 1.5);
+		h = mix(knit * 0.0004, dots * 0.0006, mark.g) + max(mark.a, pad) * 0.0007 + strap * 0.0004;
 		ROUGHNESS = mix(0.85, 0.65, mark.g);
 		SPECULAR = 0.2 + 0.2 * mark.a;
 	} else if (hit >= 0 && hit < skin_swaps && bare_arms < 0.5) {
@@ -214,7 +234,7 @@ void fragment() {
 	// The hands' glove lifts a little by its own colour, as the sleeves of a registered body do (EMISSION = ALBEDO * 0.08 in the team
 	// material): lit by a dim or shadowed match the glove (floored at a quarter by its creases) read as flat dark brown paddles
 	// with no knuckle detail, where the lab's light showed it tan (FC judge rounds 7 to 9, sniper).
-	EMISSION = (region > 1.5 ? c * 0.2 : vec3(0.0)) + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
+	EMISSION = (region > 1.5 ? c * 0.1 : vec3(0.0)) + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
 }
 """
 

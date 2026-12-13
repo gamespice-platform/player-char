@@ -76,6 +76,9 @@ var _b := PackedInt32Array()
 var _w := PackedFloat32Array()
 var _i := PackedInt32Array()
 var _c := PackedColorArray()
+## Per vertex, what CUSTOM0.w adds to [constant GSViewArmsMaterial.HAND_REGION]: [constant GSViewArmsMaterial.THUMB_MARK] on the
+## thumb, plus [constant GSViewArmsMaterial.PAD_MARK] times a finger segment's back pad (0 to 1).
+var _r := PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -168,6 +171,7 @@ func _build_mesh() -> ArrayMesh:
 	_w = PackedFloat32Array()
 	_i = PackedInt32Array()
 	_c = PackedColorArray()
+	_r = PackedFloat32Array()
 	_palm()
 	for f in range(1, FINGERS.size()):
 		var at: Vector3 = KNUCKLES[f] + KNUCKLE_OFFSET
@@ -196,9 +200,10 @@ func _build_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_COLOR] = _c
 	var rest := PackedFloat32Array()
-	for p: Vector3 in _v:
-		# w = GSViewArmsMaterial.HAND_REGION: the shader's glove, not the arms' kit cloth or skin.
-		rest.append_array([p.x, p.y, p.z, GSViewArmsMaterial.HAND_REGION])
+	for k in _v.size():
+		var p := _v[k]
+		# w = GSViewArmsMaterial.HAND_REGION: the shader's glove, not the arms' kit cloth or skin; plus the thumb and pad marks.
+		rest.append_array([p.x, p.y, p.z, GSViewArmsMaterial.HAND_REGION + _r[k]])
 	arrays[Mesh.ARRAY_CUSTOM0] = rest
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
@@ -207,9 +212,10 @@ func _build_mesh() -> ArrayMesh:
 
 ## One vertex, rigidly on [param bone]. [param mark] is the glove shader's per-vertex input: r = open (1) to creased (0),
 ## g = palm side, b = wrist cuff, a = knuckle.
-func _vertex(p: Vector3, n: Vector3, bone: int, mark: Color = Color.WHITE) -> int:
+func _vertex(p: Vector3, n: Vector3, bone: int, mark: Color = Color.WHITE, region: float = 0.0) -> int:
 	var at := _v.size()
 	_c.append(mark)
+	_r.append(region)
 	_v.append(p)
 	_n.append(n.normalized())
 	_b.append_array([bone, 0, 0, 0])
@@ -237,6 +243,8 @@ func _tri(a: int, b: int, c: int) -> void:
 ## [param sided]: a finger with neighbours, whose sides are shaded.
 func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int, joint: int = 1, sided: bool = false) -> void:
 	var first := _v.size()
+	# The thumb (the only finger without neighbours) is its own panel in the shader, so it stands off the grip and the palm.
+	var region := 0.0 if sided else GSViewArmsMaterial.THUMB_MARK
 	var rings: Array[Vector3] = []  # (y, radius, normal tilt toward +Y)
 	for k in CAP_RINGS:
 		var t := float(CAP_RINGS - k) / CAP_RINGS * PI * 0.5
@@ -263,15 +271,18 @@ func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int
 				open *= lerpf(1.0, 0.5, smoothstep(0.55, 0.95, absf(dir.x)))
 			var back := clampf(-dir.z * 2.0, 0.0, 1.0)
 			var knuckle := back * (1.0 - smoothstep(0.1, 0.6, t)) if joint == 0 else 0.0
-			_vertex(frame * local, frame.basis * normal, bone, Color(open, smoothstep(-0.2, 0.3, dir.z), 0.0, knuckle))
+			# A moulded pad on the back of each segment past the knuckle (the thumb's too), centimetres across: it reads at the
+			# drawn size, where the knit and dots fade to the flat colour (weapon-polish-loop r10: flat tan paddles).
+			var pad := back * smoothstep(0.12, 0.3, t) * smoothstep(0.88, 0.7, t) if joint > 0 or not sided else 0.0
+			_vertex(frame * local, frame.basis * normal, bone, Color(open, smoothstep(-0.2, 0.3, dir.z), 0.0, knuckle), region + GSViewArmsMaterial.PAD_MARK * pad)
 	_rings(first, rings.size())
-	_close(first, frame * Vector3(0.0, -r0 * 0.9, 0.0), -(frame.basis * Vector3.UP), bone, false)
-	_close(first + (rings.size() - 1) * AROUND, frame * Vector3(0.0, length + r1 * 0.9, 0.0), frame.basis * Vector3.UP, bone, true)
+	_close(first, frame * Vector3(0.0, -r0 * 0.9, 0.0), -(frame.basis * Vector3.UP), bone, false, region)
+	_close(first + (rings.size() - 1) * AROUND, frame * Vector3(0.0, length + r1 * 0.9, 0.0), frame.basis * Vector3.UP, bone, true, region)
 
 
 ## A fan closing the ring at [param ring_first] on a pole.
-func _close(ring_first: int, pole: Vector3, normal: Vector3, bone: int, top: bool) -> void:
-	var c := _vertex(pole, normal, bone)
+func _close(ring_first: int, pole: Vector3, normal: Vector3, bone: int, top: bool, region: float = 0.0) -> void:
+	var c := _vertex(pole, normal, bone, Color.WHITE, region)
 	for a in AROUND:
 		var p := ring_first + a
 		var q := ring_first + (a + 1) % AROUND
