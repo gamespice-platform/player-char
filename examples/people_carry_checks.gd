@@ -63,19 +63,7 @@ func run() -> void:
 	_free_hand(f)
 	f.carry.switching = false
 
-	f.carry.set_class(&"sniper")
-	_frames(f, 0.0, 130)
-	f.carry.fired()
-	_frames(f, 0.0, 40)
-	var worked := _gun(f)
-	_frames(f, 0.0, 40)
-	var settled := _gun(f)
-	suite._check(f.carry.style.bolt > 0.0 and worked.basis.x.angle_to(settled.basis.x) > deg_to_rad(5.0),
-		"a sniper works its bolt after a shot: the gun rolls (%.1f degrees off its hold)" % rad_to_deg(worked.basis.x.angle_to(settled.basis.x)))
-	_frames(f, 0.0, 130)
-	var rifle_style := GSHumanoidCarry.for_class(&"rifle")
-	suite._check(rifle_style.bolt == 0.0 and f.carry.aim < 0.01, "a rifle has no bolt to work; the sniper is back at the ready")
-	f.carry.set_class(&"rifle")
+	_bolt(f)
 
 	f.set_motion({"swimming": true})
 	_frames(f, 2.0, 30)
@@ -91,8 +79,25 @@ func run() -> void:
 	suite._check(GSHumanoidCarry.for_class(&"knife") == null and GSHumanoidCarry.for_class(&"carbine").id == &"rifle",
 		"a class held without a stance has none; a carbine reads as a rifle")
 	_heavy(f)
+	_fore_end_reach(f)
 	f.queue_free()
 	await suite.get_tree().process_frame
+
+
+func _bolt(f: GSHumanoidFigure) -> void:
+	f.carry.set_class(&"sniper")
+	_frames(f, 0.0, 130)
+	f.carry.fired()
+	_frames(f, 0.0, 40)
+	var worked := _gun(f)
+	_frames(f, 0.0, 40)
+	var settled := _gun(f)
+	suite._check(f.carry.style.bolt > 0.0 and worked.basis.x.angle_to(settled.basis.x) > deg_to_rad(5.0),
+		"a sniper works its bolt after a shot: the gun rolls (%.1f degrees off its hold)" % rad_to_deg(worked.basis.x.angle_to(settled.basis.x)))
+	_frames(f, 0.0, 130)
+	var rifle_style := GSHumanoidCarry.for_class(&"rifle")
+	suite._check(rifle_style.bolt == 0.0 and f.carry.aim < 0.01, "a rifle has no bolt to work; the sniper is back at the ready")
+	f.carry.set_class(&"rifle")
 
 
 func _frames(f: GSHumanoidFigure, speed: float, n: int) -> void:
@@ -201,3 +206,38 @@ func _heavy(f: GSHumanoidFigure) -> void:
 		"the support point is ahead of the grip, no higher than it (%s)" % support)
 	suite._check(-g.basis.z.normalized().y < 0.25, "the muzzle is not cocked up over the shoulder (%s)" % -g.basis.z)
 	f.carry.set_class(&"rifle")
+
+
+## The longest a fore-end can sit ahead of the gun hand (metres on a 1.8 m figure) for each class before the support arm, stretched as far
+## as [constant GSHumanoidFigure.REACH_STRETCH] lets it, cannot take it: the weapon packs' guns put the fore-end 0.3 to 0.45 m ahead of the grip,
+## a minigun or launcher 0.65 m. A carry that holds the gun out of the other shoulder's reach leaves the hand in the air (fc-weapons 2026-12-14: 11 guns,
+## the left hand 0.3 to 0.65 m short of the fore-end).
+const FORE_END := {&"rifle": 0.32, &"smg": 0.25, &"shotgun": 0.35, &"sniper": 0.32, &"heavy": 0.35}
+## The share of the stretched arm a hand may be asked to reach: the elbow never quite straightens.
+const REACH_MARGIN := 0.93
+
+
+func _fore_end_reach(f: GSHumanoidFigure) -> void:
+	var sk := f.skeleton()
+	var rest := 0.0
+	var at := sk.find_bone("Middle1.L")
+	var shoulder_bone := sk.find_bone("UpperArm.L")
+	while at >= 0 and at != shoulder_bone:
+		rest += sk.get_bone_rest(at).origin.length()
+		at = sk.get_bone_parent(at)
+	var reach := rest * GSHumanoidFigure.REACH_STRETCH * REACH_MARGIN * f.height / 1.8
+	for kind: StringName in FORE_END:
+		f.carry.set_class(kind)
+		for stance in [&"ready", &"aim"]:
+			f.carry.raised = stance == &"aim"
+			_frames(f, 0.0, 80)
+			var g := _gun(f)
+			var s := f.height / 1.8
+			var point := g * Vector3(0.0, f.carry.style.support.y * s, -float(FORE_END[kind]) * s)
+			var shoulder: Vector3 = f._to_figure() * sk.get_bone_global_pose(shoulder_bone).origin
+			var miss := point.distance_to(shoulder) - reach
+			suite._check(miss <= 0.0, "%s, %s: a fore-end %.2f m ahead of the grip is within the support arm's reach (%+.0f cm, shoulder %.2f of %.2f m)"
+					% [kind, stance, FORE_END[kind], -miss * 100.0, point.distance_to(shoulder), reach])
+	f.carry.raised = false
+	f.carry.set_class(&"rifle")
+	_frames(f, 0.0, 40)

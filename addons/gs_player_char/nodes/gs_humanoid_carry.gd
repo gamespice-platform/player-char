@@ -13,11 +13,11 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 
 ## Moving or standing, not firing: the low ready, muzzle down and across the body. Turned across, not only down: a
 ## gun pitched down while pointing ahead is drawn end-on from the front, a near-vertical stick down the chest (FC judge D5).
-@export var ready_grip := Vector3(0.16, 0.80, -0.24)
+@export var ready_grip := Vector3(0.09, 0.85, -0.14)
 @export var ready_turn := Vector3(-6.0, 14.0, 0.0)
 
 ## Firing or raised: shouldered, level with the view.
-@export var aim_grip := Vector3(0.15, 0.86, -0.36)
+@export var aim_grip := Vector3(0.08, 0.92, -0.05)
 @export var aim_turn := Vector3(0.0, 2.0, 0.0)
 
 ## Sprinting: port arms, the gun up in front of the chest with the muzzle forward and a little up and across, clear of the
@@ -70,18 +70,20 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 		"smg":
 			c.id = &"smg"
 			c.ready_turn = Vector3(-8.0, 16.0, 0.0)
-			c.aim_grip = Vector3(0.14, 0.85, -0.38)
+			c.aim_grip = Vector3(0.08, 0.91, -0.12)
 			c.support = Vector3(0.0, -0.03, -0.22)
 			c.kick = 0.02
 		"shotgun":
 			c.id = &"shotgun"
+			c.ready_grip = Vector3(0.12, 0.85, -0.06)
+			c.aim_grip = Vector3(0.08, 0.91, -0.02)
 			c.kick = 0.06
 			c.kick_climb = 9.0
 		"sniper", "marksman", "dmr":
 			c.id = &"sniper"
-			c.ready_grip = Vector3(0.15, 1.04, -0.20)
+			c.ready_grip = Vector3(0.09, 1.02, -0.06)
 			c.ready_turn = Vector3(-4.0, 6.0, 0.0)
-			c.aim_grip = Vector3(0.14, 0.80, -0.16)
+			c.aim_grip = Vector3(0.08, 0.86, -0.02)
 			c.support = Vector3(0.0, -0.03, -0.34)
 			c.kick = 0.07
 			c.kick_climb = 9.0
@@ -89,9 +91,9 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.crouch_lift = 30.0
 		"heavy", "minigun", "launcher":
 			c.id = &"heavy"
-			c.ready_grip = Vector3(0.18, 1.16, -0.34)
+			c.ready_grip = Vector3(0.10, 1.06, -0.04)
 			c.ready_turn = Vector3(-4.0, 4.0, 0.0)
-			c.aim_grip = Vector3(0.17, 1.28, -0.40)
+			c.aim_grip = Vector3(0.09, 1.10, -0.04)
 			c.aim_turn = Vector3(0.0, 2.0, 0.0)
 			c.sprint_grip = Vector3(0.14, 0.66, -0.22)
 			c.sprint_turn = Vector3(-30.0, 30.0, -15.0)
