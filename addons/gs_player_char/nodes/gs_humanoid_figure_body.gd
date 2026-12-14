@@ -113,7 +113,7 @@ func _fit_to_height() -> void:
 	# from the mesh rather than assumed.
 	var tall := GSHumanoidFrames.measure(_mesh, _model)
 	var s := height / maxf(tall, 0.01)
-	_model_basis = Basis(Vector3.UP, PI).scaled(Vector3.ONE * s)
+	_model_basis = Basis(Vector3.UP, PI).scaled(Vector3(s * girth, s, s * girth))
 	_model_origin = Vector3.ZERO
 	_model.transform = Transform3D(_model_basis, _model_origin)
 	_floor_ankles.clear()
