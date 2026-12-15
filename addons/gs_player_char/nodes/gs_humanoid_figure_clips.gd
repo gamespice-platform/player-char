@@ -279,9 +279,13 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 
 
 ## Where the support hand goes: the weapon's foregrip, [constant Vector3.INF] when the gun is held with one
-## hand or none. In world space; called every frame by the held weapon, since it moves with the gun.
+## hand or none. In world space; called every frame by the held weapon, since it moves with the gun. Kept in
+## skeleton space ([member _support_local]): the body moves before the next arm IK, and a world point left the
+## hand where the gun was a frame earlier (0.1 m behind the fore-end at a 5.7 m/s run).
 func set_support_grip(point: Vector3) -> void:
 	support_point = point
+	_support_local = _skeleton.global_transform.affine_inverse() * point \
+		if point.is_finite() and _skeleton != null and _skeleton.is_inside_tree() else Vector3.INF
 
 
 ## Two-bone IK on the left arm toward [member support_point], blended by the support weight, after the clip,
@@ -383,9 +387,11 @@ func _wrap_support() -> void:
 	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, _skeleton.global_basis.inverse() * Vector3.UP, _wrap_w)
 
 
-## Where the support hand goes in skeleton space: the held weapon's foregrip, else the carry's.
+## Where the support hand goes in skeleton space: the held weapon's foregrip as handed over, else the carry's.
 func _support_target() -> Vector3:
-	return _skeleton.global_transform.affine_inverse() * support_point if support_point.is_finite() else carry.support_grip
+	if not support_point.is_finite():
+		return carry.support_grip
+	return _support_local if _support_local.is_finite() else _skeleton.global_transform.affine_inverse() * support_point
 
 
 ## The bones from the root down to the support arm's parent, cached per arm.

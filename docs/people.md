@@ -160,7 +160,7 @@ A replay that only knows where a body stood and how fast it moved cannot redraw 
 
 ## Sprinting and the support hand
 
-`set_motion` reads `"sprinting"`; `sprint_blend` eases over `SPRINT_SECONDS` and `_apply_aim` drops the gun arm by `SPRINT_DROP`. `set_support_grip(global_transform)` makes `_apply_support` reach the left hand there (two-bone IK, pole `SUPPORT_POLE`, weighted by `_support_weight`); a one-handed weapon passes none. `held_scale` is 1.7, times the weapon pose's world factor.
+`set_motion` reads `"sprinting"`; `sprint_blend` eases over `SPRINT_SECONDS` and `_apply_aim` drops the gun arm by `SPRINT_DROP`. `set_support_grip(point)` (world space, kept in skeleton space when handed over, so a body moved before the next IK still lands the hand on the gun, not where it was a frame earlier) makes `_apply_support` reach the left hand there (two-bone IK, pole `SUPPORT_POLE`, weighted by `_support_weight`); a one-handed weapon passes none. `held_scale` is 1.7, times the weapon pose's world factor.
 
 ## Carrying a gun
 

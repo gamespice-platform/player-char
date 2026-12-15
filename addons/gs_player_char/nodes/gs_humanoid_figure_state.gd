@@ -383,6 +383,8 @@ var _lift_reach := -1.0
 
 ## Where the support hand goes, in world space, with a two-handed gun; INF for none ([method set_support_grip]).
 var support_point := Vector3.INF
+## [member support_point] in skeleton space when it was handed over, so the hand follows the body moving after it.
+var _support_local := Vector3.INF
 var _support_weight: float = 0.0
 ## The support hand closed round the fore-end after the IK ([method _wrap_support]), and the weight it is drawn at this tick.
 var _wrap := preload("gs_humanoid_support_wrap.gd").new()
