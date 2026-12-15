@@ -69,7 +69,7 @@ const CROUCH_WALK_RISE := 0.09
 
 ## How much of the walk's step (each ankle's reach ahead of and behind the hips) a crouch walk
 ## keeps: short steps on bent legs.
-const CROUCH_WALK_STRIDE := 0.8
+const CROUCH_WALK_STRIDE := 0.5
 
 ## How much of the torso's forward lean a crouch walk's upper arms follow, and how far (radians) its
 ## elbows bend from the upper arm, and how far (radians) each forearm turns in toward the middle: the hands

@@ -13,6 +13,10 @@ const CURL := 1.7
 const CURL_MAX := 1.75
 ## The most the forearm is rolled, radians, either way: past it the skin twists at the elbow.
 const ROLL_MAX := 1.6
+## How much of the way each finger's tip is turned toward the palm finger's, 0 to 1. The grip clip's fingers close
+## fanned out (the pinky's tip 80 degrees from the index's, wider than the hand hangs open): the glove look. Turned
+## together they lie side by side across the fore-end.
+const CLOSE_FAN := 0.8
 ## The forearm, and the root of the finger whose bend says which way the palm faces.
 const ARM := "LowerArm.L"
 const PALM_FINGER := "Middle1.L"
@@ -28,6 +32,8 @@ var _chain := PackedInt32Array()
 ## Every finger segment past the roots, and its curled pose.
 var _bones := PackedInt32Array()
 var _curled: Array[Quaternion] = []
+## The finger roots but the thumb and the palm finger: the ones turned toward its tip.
+var _fingers := PackedInt32Array()
 
 
 ## Rolls and curls the support hand of [param skeleton] by [param weight] (0 to 1), facing the palm toward
@@ -62,12 +68,44 @@ func apply(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_clip: 
 	for i in _bones.size():
 		var bone := _bones[i]
 		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(_curled[i], w))
+	_close_fan(skeleton, upper, w)
+
+
+## Turns each finger root so its tip points [constant CLOSE_FAN] of the way to the palm finger's tip.
+func _close_fan(skeleton: Skeleton3D, upper: Transform3D, w: float) -> void:
+	var lower := upper * skeleton.get_bone_pose(_arm)
+	var lower_rot := lower.basis.get_rotation_quaternion()
+	var target := _tip(skeleton, lower, _palm_root)
+	if target.length_squared() < 1e-8:
+		return
+	for root in _fingers:
+		var tip := _tip(skeleton, lower, root)
+		if tip.length_squared() < 1e-8:
+			continue
+		var turn := Quaternion(tip, target).slerp(Quaternion.IDENTITY, 1.0 - CLOSE_FAN * w)
+		var global := lower_rot * skeleton.get_bone_pose_rotation(root)
+		skeleton.set_bone_pose_rotation(root, (lower_rot.inverse() * turn * global).normalized())
+
+
+## The direction from finger [param root]'s joint to its last segment's joint, in the space [param lower] is in.
+static func _tip(skeleton: Skeleton3D, lower: Transform3D, root: int) -> Vector3:
+	var t := lower * skeleton.get_bone_pose(root)
+	var start := t.origin
+	var walk := root
+	while true:
+		var kids := skeleton.get_bone_children(walk)
+		if kids.is_empty():
+			break
+		walk = kids[0]
+		t = t * skeleton.get_bone_pose(walk)
+	return (t.origin - start).normalized()
 
 
 func _measure(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_clip: StringName) -> void:
 	_for = skeleton.get_instance_id()
 	_arm = -1
 	_bones.clear()
+	_fingers.clear()
 	_curled.clear()
 	var arm := skeleton.find_bone(ARM)
 	var palm_root := skeleton.find_bone(PALM_FINGER)
@@ -98,6 +136,8 @@ func _measure(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_cli
 		return
 	_palm = palm.normalized()
 	for finger in skeleton.get_bone_children(arm):
+		if finger != palm_root and not skeleton.get_bone_name(finger).begins_with("Thumb"):
+			_fingers.append(finger)
 		var todo: Array[int] = []
 		todo.append_array(Array(skeleton.get_bone_children(finger)))
 		while not todo.is_empty():
@@ -122,3 +162,4 @@ static func _closed(clip: Animation, prefix: String, skeleton: Skeleton3D, bone:
 	if track < 0:
 		return skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
 	return clip.rotation_track_interpolate(track, 0.0)
+
