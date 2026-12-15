@@ -55,6 +55,8 @@ const AIM_LIMIT := 1.15
 
 ## Seconds to ease the sprint carry in or out.
 const SPRINT_SECONDS := 0.2
+## Seconds to ease a held gun into the climb carry on a ladder and back out ([member climb_carry]).
+const CLIMB_CARRY_SECONDS := 0.3
 ## Seconds between the wall casts of [method GSHumanoidFigure._gun_at_wall], and the heights (metres on a 1.8 m figure) they leave from.
 const WALL_PROBE_SECONDS := 0.12
 const WALL_PROBE_HEIGHTS: Array[float] = [1.25, 0.85]
@@ -322,6 +324,13 @@ var _sprint: float = 0.0
 var sprint_raw: float:
 	get:
 		return _sprint
+## How far a held gun is in its climb carry, 0 to 1, eased over [constant CLIMB_CARRY_SECONDS]: on a ladder the gun rides at
+## the high port (the class's sprint stance) with the view's pitch faded out, so the climb clip's raised arms never aim it
+## at the sky (FC footage 4Rrf: a bot on a ladder held its shotgun straight up).
+var climb_carry: float:
+	get:
+		return _climb
+var _climb: float = 0.0
 ## The gun as others see it carried: [method GSHumanoidCarryPose.set_class], [method GSHumanoidCarryPose.fired],
 ## and its raised / reloading / switching flags. A rifle unless set; drawn only, never the hit zones.
 var carry := GSHumanoidCarryPose.new()

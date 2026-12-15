@@ -1,10 +1,10 @@
 extends RefCounted
 
-## The people suite's carry-in-motion section: a rifle the game chose, carried through stand, run, sprint, slide, jump and
-## wall run, stepped frame by frame on a script-posed and a native-posed figure, measuring what the owner's footage showed
-## going wrong: the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside the gun),
-## the support hand off the fore-end, and the barrel through the thigh while running. Reports through the suite's
-## `_section` and `_check`; always four checks.
+## The people suite's carry-in-motion section: a rifle the game chose, carried through stand, run, sprint, slide, jump,
+## wall run and a ladder climb, stepped frame by frame on a script-posed and a native-posed figure, measuring what the owner's
+## footage showed going wrong: the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside
+## the gun), the support hand off the fore-end, the barrel through the thigh while running, and the gun held straight up on a
+## ladder (FC 4Rrf). Reports through the suite's `_section` and `_check`; always five checks.
 
 const DT := 1.0 / 60.0
 ## The most a carried gun may turn in one 60 Hz frame: a stride sways it a few degrees, a flip is 60 or more.
@@ -17,6 +17,8 @@ const MIN_THIGH_ROOM := 0.09
 const BARREL := 0.6
 ## The wall run's wall, 0.3 m to the right of the figure's path.
 const WALL_X := 0.3
+## The most the barrel may stand off level, up or down, through a ladder climb (the climb clip's raised arms aimed it at the sky).
+const MAX_CLIMB_BARREL_DEG := 45.0
 
 ## Name, speed, motion keys and frames of each stretch; an airborne stretch's vertical speed falls through it.
 const PHASES := [
@@ -29,7 +31,8 @@ const PHASES := [
 	[&"run", 4.0, {}, 20],
 	[&"wall run", 5.0, {"on_floor": false, "wall_running": true}, 40],
 	[&"run", 4.0, {}, 20],
-	[&"stand", 0.0, {}, 30],
+	[&"climb", 0.0, {"climbing": true, "on_floor": false, "vertical": 2.0, "aim": 0.6}, 150],
+	[&"off ladder", 0.0, {"aim": 0.0}, 30],
 ]
 
 var suite: Node
@@ -58,6 +61,7 @@ func run() -> void:
 	var sent := {}
 	var aimed := {}
 	var room := {}
+	var steep := {}
 	var last: Array[Basis] = [Basis(), Basis()]
 	for f in figures:
 		_settle(f)
@@ -70,7 +74,7 @@ func run() -> void:
 				var f := figures[k]
 				var motion: Dictionary = (phase[2] as Dictionary).duplicate()
 				motion["velocity"] = Vector3(0.0, 0.0, -float(phase[1]))
-				if not bool(motion.get("on_floor", true)):
+				if not bool(motion.get("on_floor", true)) and not motion.has("vertical"):
 					motion["vertical"] = 3.0 - i * 0.2 if not motion.has("wall_running") else 0.0
 				if motion.has("wall_running"):
 					motion["wall"] = Plane(Vector3(-1.0, 0.0, 0.0), -(f.position.x + WALL_X))
@@ -93,6 +97,9 @@ func run() -> void:
 					var fore := f._to_figure().affine_inverse() * (g * (f.carry.style.support * (f.height / 1.8)))
 					aimed[key] = maxf(float(aimed.get(key, 0.0)), grip.distance_to(fore))
 				room[key] = minf(float(room.get(key, INF)), _thigh_room(f, g))
+				if motion.has("climbing"):
+					var up := rad_to_deg(asin(clampf((-g.basis.z).normalized().y, -1.0, 1.0)))
+					steep[names[k]] = maxf(float(steep.get(names[k], 0.0)), absf(up))
 	var turned := _worst(turn, true)
 	suite._check(turned[0] < MAX_TURN_DEG, "the carried rifle never turns more than %.0f degrees in a frame (worst %.1f, %s; %s)"
 		% [MAX_TURN_DEG, turned[0], turned[1], _list(turn, "%.0f")])
@@ -107,6 +114,9 @@ func run() -> void:
 	var thigh := _worst(room, false)
 	suite._check(thigh[0] > MIN_THIGH_ROOM, "the barrel stays clear of the thighs (least %.3f m between the axes, %s; %s)"
 		% [thigh[0], thigh[1], _list(room, "%.2f")])
+	var climb := _worst(steep, true)
+	suite._check(not steep.is_empty() and climb[0] < MAX_CLIMB_BARREL_DEG, "on a ladder the barrel stays within %.0f degrees of level, not up at the sky (worst %.1f, %s; %s)"
+		% [MAX_CLIMB_BARREL_DEG, climb[0], climb[1], _list(steep, "%.0f")])
 	world.queue_free()
 	await suite.get_tree().process_frame
 

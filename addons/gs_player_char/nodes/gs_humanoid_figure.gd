@@ -246,6 +246,7 @@ func _step_lower(batch: Variant) -> void:
 		legs.on_floor(_skeleton, _model.transform * _skel_to_model, _floor_ankles, floor_lift)
 		# The next step turns from the lifted legs, the pose drawn, not from the step's.
 		_turn_limit.drawn_as(_skeleton)
+	_regrip()
 
 
 ## Clips drawn without the limb turn limit.
@@ -291,7 +292,10 @@ func _step_state(delta: float, speed: float) -> void:
 	var sprint_to := 1.0 if port and hold == Hold.GUN and not downed else 0.0
 	_sprint = move_toward(_sprint, sprint_to, delta / SPRINT_SECONDS)
 	var standing := not (downed or seated or driving) and _action_full == &"" and state != GSPlayerAnimState.DEAD
-	carry.step(delta, hold == Hold.GUN and standing and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB)
+	# Carried on a ladder too, at the climb port: switched off there, the climb clip's raised arms held the gun straight up.
+	var climb_to := 1.0 if state == GSPlayerAnimState.CLIMB and hold == Hold.GUN and not downed else 0.0
+	_climb = move_toward(_climb, climb_to, delta / CLIMB_CARRY_SECONDS)
+	carry.step(delta, hold == Hold.GUN and standing and state != GSPlayerAnimState.SWIM)
 	var grip := support_point.is_finite() or carry.support_grip.is_finite()
 	var support_to := 1.0 if grip and hold == Hold.GUN and not downed else 0.0
 	_support_weight = move_toward(_support_weight, support_to, delta / 0.15)
@@ -300,6 +304,7 @@ func _step_state(delta: float, speed: float) -> void:
 		# ready pose the blends ease out of; the support hand below is the same, else the clip's splayed arm shows (the judge's frame-0 flung arm).
 		_blends_seeded = true
 		_sprint = sprint_to
+		_climb = climb_to
 		crouch_amount = crouch_to
 	if not _support_seeded and hold == Hold.GUN and not downed and (support_to > 0.0 or (carry.explicit and carry.style != null and carry.style.two_handed)):
 		# The carry's own support point is known only once it has been drawn, so a two-handed class is taken as gripping from the first frame.

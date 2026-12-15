@@ -482,16 +482,22 @@ func _carry_args() -> Array:
 		carry.support_grip = Vector3.INF
 		return _NO_ARGS
 	return carry.native_args(_carry_n, _skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(),
-		_carry_pitch(), height / 1.8, _sprint, _speed, _overlay_weight)
+		_carry_pitch(), height / 1.8, _carry_sprint(), _speed, _overlay_weight)
 
 
 ## The view's pitch the carry takes: [member aim_pitch] with the muzzle lifted by the class's [member GSHumanoidCarry.crouch_lift]
 ## while crouched, aiming or not (the chest folds the same), so a long gun does not follow the folded chest to the floor.
+## On a ladder the view's pitch fades out under [member climb_carry]: a climber looks up the ladder, and the gun must not follow.
 func _carry_pitch() -> float:
 	var lift: float = carry.style.crouch_lift if carry.style != null else 0.0
-	if lift <= 0.0:
-		return aim_pitch
-	return aim_pitch + deg_to_rad(lift) * clampf(crouch_amount, 0.0, 1.0)
+	var pitch := aim_pitch if lift <= 0.0 else aim_pitch + deg_to_rad(lift) * clampf(crouch_amount, 0.0, 1.0)
+	return pitch * (1.0 - _climb)
+
+
+## The sprint stance's share the carry takes: the sprint blend, or on a ladder the climb carry ([member climb_carry]), the
+## high port clear of the rungs.
+func _carry_sprint() -> float:
+	return maxf(_sprint, _climb)
 
 
 ## Steps [member secondary] over this frame's motion and lays it on the clip pose, faded out from [constant ANIM_NEAR] to
@@ -520,7 +526,7 @@ func _apply_carry() -> void:
 		return
 	carry.defer_ease = true
 	carry.apply(_skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(), _carry_pitch(),
-		height / 1.8, _sprint, _speed, _overlay_weight, _carry_n)
+		height / 1.8, _carry_sprint(), _speed, _overlay_weight, _carry_n)
 
 
 ## The support arm's bone indices if [param clip_id] keys them (a bone no track writes keeps last frame's pose), else empty; cached per clip.
@@ -711,6 +717,17 @@ func _step_shut() -> void:
 func _lower_done(holding: bool) -> void:
 	if _st_plan & 3 == 2:
 		_landing = _landing and holding
+	_regrip()
+
+
+## The arm limit held the support arm back from the gun it grips: the gun is carried smoothly, but a cut between clips
+## turns the solved arm with the clip's own roll (the climb clip's raised arms, 40 degrees in a frame), and held back the
+## hand sat 0.16 m off the fore-end. The hand goes back on the grip and the limit turns on from there.
+func _regrip() -> void:
+	if not _st_seen or _st_far > SUPPORT_RANGE or _reach_weight() <= 0.0 or not _turn_limit.turned():
+		return
+	_apply_support()
+	_turn_limit.drawn_as(_skeleton)
 
 
 func _skeleton_up() -> Vector3:
