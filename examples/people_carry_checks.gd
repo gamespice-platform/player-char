@@ -5,6 +5,8 @@ extends RefCounted
 ## gate. Reports through the suite's `_section` and `_check`.
 
 const DT := 1.0 / 60.0
+const SNIPER_HAND_OVER_SHOULDER_M := 0.0
+const SNIPER_MAX_DOWN_DEG := 12.0
 
 var suite: Node
 
@@ -80,6 +82,8 @@ func run() -> void:
 		"a class held without a stance has none; a carbine reads as a rifle")
 	_heavy(f)
 	_fore_end_reach(f)
+	_sniper_hold(f)
+	_wall_pull(f)
 	f.queue_free()
 	await suite.get_tree().process_frame
 	await preload("res://examples/people_carry_motion_checks.gd").new(suite).run()
@@ -99,6 +103,57 @@ func _bolt(f: GSHumanoidFigure) -> void:
 	var rifle_style := GSHumanoidCarry.for_class(&"rifle")
 	suite._check(rifle_style.bolt == 0.0 and f.carry.aim < 0.01, "a rifle has no bolt to work; the sniper is back at the ready")
 	f.carry.set_class(&"rifle")
+
+
+## The long gun at the ready, standing and running (FC third-person rail rifle): the gun hand no higher than the shoulder
+## (a long stock behind a hand at the face stood over the shoulder as a dark block) and the muzzle near level, not
+## tipped to the floor by the running chest.
+func _sniper_hold(f: GSHumanoidFigure) -> void:
+	f.carry.set_class(&"sniper")
+	var sk := f.skeleton()
+	var shoulder_bone := sk.find_bone("UpperArm.R")
+	for speed: float in [0.0, 5.0]:
+		_frames(f, speed, 60)
+		var worst_down := 0.0
+		var worst_over := -1.0
+		for _i in 30:
+			_frames(f, speed, 1)
+			var gun := _gun(f)
+			var shoulder := (f._to_figure() * sk.get_bone_global_pose(shoulder_bone)).origin
+			worst_down = maxf(worst_down, rad_to_deg(asin(clampf(gun.basis.z.normalized().y, -1.0, 1.0))))
+			worst_over = maxf(worst_over, gun.origin.y - shoulder.y)
+		var what := "standing" if speed == 0.0 else "running"
+		suite._check(worst_over < SNIPER_HAND_OVER_SHOULDER_M,
+			"a sniper %s: the gun hand at the ready is not above the shoulder (%+.3f m over, under %.2f)" % [what, worst_over, SNIPER_HAND_OVER_SHOULDER_M])
+		suite._check(worst_down < SNIPER_MAX_DOWN_DEG,
+			"a sniper %s: the muzzle stays near level, not toward the floor (%.0f deg down, under %.0f)" % [what, worst_down, SNIPER_MAX_DOWN_DEG])
+	f.carry.set_class(&"rifle")
+	_frames(f, 0.0, 60)
+
+
+## A wall ahead pulls the gun back along its barrel by [member GSHumanoidCarryPose.wall_pull], so the muzzle stops at
+## the wall; drawn on the native path's figure too (it falls back to the script arm while pulled).
+func _wall_pull(f: GSHumanoidFigure) -> void:
+	f.carry.set_class(&"sniper")
+	_frames(f, 0.0, 60)
+	var free := _gun(f)
+	f.carry.wall_pull = 0.1
+	_frames(f, 0.0, 3)
+	var pulled := _gun(f)
+	var back := (pulled.origin - free.origin).dot(free.basis.z.normalized())
+	suite._check(back > 0.08 and back < 0.12, "a near wall draws the gun back along its barrel (%.3f m of 0.1)" % back)
+	f.carry.wall_pull = 0.4
+	_frames(f, 0.0, 3)
+	pulled = _gun(f)
+	back = (pulled.origin - free.origin).dot(free.basis.z.normalized())
+	var up := rad_to_deg(asin(clampf(free.basis.z.normalized().y, -1.0, 1.0)) - asin(clampf(pulled.basis.z.normalized().y, -1.0, 1.0)))
+	suite._check(back > 0.08, "a close wall still draws the gun back (%.3f m)" % back)
+	suite._check(up > 15.0, "and raises the muzzle past the hand's reach (%.1f deg)" % up)
+	f.carry.wall_pull = 0.0
+	_frames(f, 0.0, 60)
+	suite._check(_gun(f).origin.distance_to(free.origin) < 0.02, "and it comes back out when the wall is gone (%.3f m)" % _gun(f).origin.distance_to(free.origin))
+	f.carry.set_class(&"rifle")
+	_frames(f, 0.0, 20)
 
 
 func _frames(f: GSHumanoidFigure, speed: float, n: int) -> void:

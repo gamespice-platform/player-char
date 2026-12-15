@@ -86,6 +86,17 @@ var raised := false
 var reloading := false
 var switching := false
 
+## How far a wall in front pulls the gun back along its barrel this frame, in metres of the figure's frame (0 for no
+## wall): the gun hand draws in so the muzzle stops at the wall instead of passing into it. The game measures the wall
+## (a ray from the shoulder along the barrel) and sets it each tick; drawn by the script arm while above 0.
+var wall_pull := 0.0
+
+## How far [member wall_pull] draws the gun hand back, as a share of the figure's size; the rest raises the muzzle.
+const WALL_DRAW := 0.15
+## Degrees the muzzle rises for each metre of [member wall_pull] past [constant WALL_DRAW], up to [constant WALL_TILT_MAX].
+const WALL_TILT_PER_M := 150.0
+const WALL_TILT_MAX := 60.0
+
 ## Where the other hand goes this frame, in skeleton space; INF for nowhere. The last finite one is kept for
 ## [method free_hand], which lowers the hand from there.
 var support_grip := Vector3.INF:
@@ -221,7 +232,7 @@ func step(delta: float, active: bool) -> void:
 func apply(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure: Transform3D, animation: Animation,
 		phase: float, pitch: float, size: float, sprint: float, speed: float, under: float, native: RefCounted = null) -> void:
 	var drawn := false
-	if native != null:
+	if native != null and wall_pull <= 0.0:
 		var args := native_args(native, skeleton, model, anim, to_figure, animation, phase, pitch, size, sprint, speed, under)
 		if not args.is_empty():
 			support_grip = native.call(&"carry", skeleton, args[0], args[1], to_figure, args[2])
@@ -384,6 +395,13 @@ func _apply_script(skeleton: Skeleton3D, model: Node3D, bones: Array[int], anima
 	var tilt := Quaternion(Vector3.RIGHT, pitch * share)
 	grip = shoulder + tilt * (grip - shoulder)
 	turn = tilt * turn
+	# A wall ahead: the whole gun drawn back along its barrel so the muzzle stops at the wall.
+	# The hand folds back at most WALL_DRAW of the figure's size; past that the muzzle is raised (a high port) instead.
+	if wall_pull > 0.0:
+		var draw := minf(wall_pull, WALL_DRAW * size)
+		grip += turn * Vector3(0.0, 0.0, draw)
+		if wall_pull > draw:
+			turn = turn * Quaternion(Vector3.RIGHT, minf((wall_pull - draw) * deg_to_rad(WALL_TILT_PER_M), deg_to_rad(WALL_TILT_MAX)))
 	# The kick: back along the barrel and the muzzle up.
 	if _kick > 0.0:
 		grip += turn * Vector3(0.0, 0.0, s.kick * _kick * size)

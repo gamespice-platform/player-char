@@ -81,8 +81,9 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.kick_climb = 9.0
 		"sniper", "marksman", "dmr":
 			c.id = &"sniper"
-			c.ready_grip = Vector3(0.09, 1.02, -0.06)
-			c.ready_turn = Vector3(-4.0, 6.0, 0.0)
+			c.ready_grip = Vector3(0.09, 0.84, -0.08)
+			c.ready_turn = Vector3(-2.0, 8.0, 0.0)
+			c.sprint_grip = Vector3(0.13, 0.82, -0.28)
 			c.aim_grip = Vector3(0.08, 0.86, -0.02)
 			c.support = Vector3(0.0, -0.03, -0.34)
 			c.kick = 0.07
