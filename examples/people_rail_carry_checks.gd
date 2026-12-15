@@ -34,6 +34,11 @@ func run() -> void:
 		"the carry's support fingers fan %.1f degrees index to pinky, %.1f more than the hand hangs open (at most %.0f more)" % [rad_to_deg(armed.splay), rad_to_deg(extra), rad_to_deg(MAX_EXTRA_SPLAY)])
 	suite._check(float(armed.wrap) >= MIN_WRAP,
 		"the carry's support fingers are curled (least finger bend %.2f rad, at least %.1f)" % [armed.wrap, MIN_WRAP])
+	suite._section("a figure drawn again after hidden frames starts from the held stance, not the pose frozen when hidden")
+	var stale := _shown_after_swap(world, false)
+	var fresh := _shown_after_swap(world, true)
+	suite._check(stale > 0.5, "without resume the first frame back still holds the swap %.2f (the frozen pose the real match showed)" % stale)
+	suite._check(fresh < 0.01, "after resume the first frame back holds the swap %.2f (at most 0.01)" % fresh)
 	world.queue_free()
 	await suite.get_tree().process_frame
 
@@ -79,3 +84,24 @@ func _run_figure(world: Node3D, gun: bool) -> Dictionary:
 	var splay: float = (tips["Index"] as Vector3).angle_to(tips["Pinky"])
 	f.queue_free()
 	return {"half": half, "splay": splay, "wrap": wrap}
+
+
+## A swap held until the body is hidden, finished while it is not animated, then one frame drawn: the carry's swap blend.
+func _shown_after_swap(world: Node3D, resume: bool) -> float:
+	var f := GSHumanoidFigure.new()
+	world.add_child(f)
+	f.build(GSHumanoidLook.stock(9), 1.8)
+	f.set_hold(GSHumanoidFigure.Hold.GUN)
+	f.carry.set_class(&"sniper")
+	f.carry.switching = true
+	for i in 30:
+		f.set_motion({"velocity": Vector3.ZERO})
+		f.animate(0.0, DT)
+	f.carry.switching = false
+	if resume:
+		f.resume()
+	f.set_motion({"velocity": Vector3.ZERO})
+	f.animate(0.0, DT)
+	var swap := f.carry.swap
+	f.queue_free()
+	return swap

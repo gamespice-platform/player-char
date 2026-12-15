@@ -493,14 +493,6 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 	return true
 
 
-## Puts back whatever a death took off: every bone at its own size again. For a respawn.
-func mend() -> void:
-	_turn_limit.clear()
-	_stride_limit.clear()
-	secondary.forget()
-	_own.mend(_skeleton, _mesh)
-
-
 ## Everything else about how the player moves, as [method GSPlayerAnimState.advance] reads it, plus `downed`,
 ## `wall_running`, `sliding`, `velocity` (world; turns the legs), `wall` (a world [Plane]), `seated`
 ## ([method seat_height]), `driving` and `aim` (radians, up positive; left out, it stays).

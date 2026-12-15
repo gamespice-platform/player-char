@@ -216,3 +216,24 @@ static func material_count() -> int:
 ## Drops every shared scene, library, material, shader and atlas so a process can exit without leaking them.
 static func clear_cache() -> void:
 	GSHumanoidAssets.clear_cache()
+
+
+## Puts back whatever a death took off: every bone at its own size again. For a respawn.
+func mend() -> void:
+	_turn_limit.clear()
+	_stride_limit.clear()
+	secondary.forget()
+	_own.mend(_skeleton, _mesh)
+
+
+## Drawn again after frames it was not animated (a game's own body hidden in first person): the next frame is the held
+## stance, seeded like a first frame, not eased out of the pose frozen when it was hidden. Without it the first third-person
+## frame after a weapon swap showed the last weapon's raised free arm and the gun at its old angle (Fatal Contact real match).
+func resume() -> void:
+	_blends_seeded = false
+	_support_seeded = false
+	_ease.clear()
+	_turn_limit.clear()
+	_stride_limit.clear()
+	secondary.forget()
+	carry.resume()

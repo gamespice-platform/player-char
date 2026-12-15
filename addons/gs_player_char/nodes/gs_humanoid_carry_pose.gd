@@ -194,6 +194,17 @@ func fired() -> void:
 	_bolt = style.bolt if style != null else 0.0
 
 
+## The eases snapped to where they are heading, the next [method step] seeded like a first one: for a figure drawn again
+## after frames it was not animated ([method GSHumanoidFigure.resume]).
+func resume() -> void:
+	_stepped = false
+	aim = 1.0 if raised else 0.0
+	reload = 1.0 if reloading else 0.0
+	swap = 1.0 if switching else 0.0
+	_finger_left = 0.0
+	_finger_last.clear()
+
+
 ## Eases the blends by [param delta]; [param active] says whether the carry is drawn at all. Every frame, LOD or not.
 func step(delta: float, active: bool) -> void:
 	if active and style == null and not explicit:
