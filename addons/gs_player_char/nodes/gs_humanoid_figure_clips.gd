@@ -492,11 +492,12 @@ func _carry_args() -> Array:
 
 
 ## The view's pitch the carry takes: [member aim_pitch] with the muzzle lifted by the class's [member GSHumanoidCarry.crouch_lift]
-## while crouched, aiming or not (the chest folds the same), so a long gun does not follow the folded chest to the floor.
+## scaled by how far the clip folds the chest ([member _fold]: crouched, part of it in the sprint clip, lowered in a slide), aiming or
+## not, so a long gun does not follow the folded chest to the floor, nor rise overhead with a slide's lean back.
 ## On a ladder the view's pitch fades out under [member climb_carry]: a climber looks up the ladder, and the gun must not follow.
 func _carry_pitch() -> float:
 	var lift: float = carry.style.crouch_lift if carry.style != null else 0.0
-	var pitch := aim_pitch if lift <= 0.0 else aim_pitch + deg_to_rad(lift) * clampf(crouch_amount, 0.0, 1.0)
+	var pitch := aim_pitch if lift <= 0.0 else aim_pitch + deg_to_rad(lift) * clampf(_fold, -1.0, 1.0)
 	return pitch * (1.0 - _climb)
 
 

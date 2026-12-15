@@ -284,8 +284,7 @@ func _skip_frame(p_delta: float) -> bool:
 func _step_state(delta: float, speed: float) -> void:
 	_machine.land_stride_speed = land_stride_speed
 	state = _machine.advance(_motion, delta, speed)
-	var crouch_to := clampf(float(_motion["crouch"]), 0.0, 1.0) if _motion.has("crouch") else (1.0 if bool(_motion.get("crouched", false)) or bool(_motion.get("sliding", false)) else 0.0)
-	crouch_amount = move_toward(crouch_amount, crouch_to, delta / CROUCH_BLEND)
+	_ease_stance(delta)
 	_end_action_if_moved()
 	var carry_sprint := sprinting if _motion.has("sprinting") else state == GSPlayerAnimState.RUN
 	var port := carry_sprint or _gun_at_wall(delta)
@@ -305,7 +304,7 @@ func _step_state(delta: float, speed: float) -> void:
 		_blends_seeded = true
 		_sprint = sprint_to
 		_climb = climb_to
-		crouch_amount = crouch_to
+		_ease_stance(INF)
 	if not _support_seeded and hold == Hold.GUN and not downed and (support_to > 0.0 or (carry.explicit and carry.style != null and carry.style.two_handed)):
 		# The carry's own support point is known only once it has been drawn, so a two-handed class is taken as gripping from the first frame.
 		# Held at full until the grip is known, so the weight does not decay in the frames before it arrives.

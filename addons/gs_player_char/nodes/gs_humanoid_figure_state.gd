@@ -29,6 +29,13 @@ const SLIDE_BLEND := 0.35
 ## Seconds the drawn crouch amount takes to go from standing to crouched or back ([member crouch_amount]), and the blend into or out of a crouched clip.
 const CROUCH_BLEND := 0.25
 
+## The share of the class's [member GSHumanoidCarry.crouch_lift] the sprint clip takes: it leans the chest forward
+## too, and a long gun at the ready followed it to 12 degrees down (FC's run at 5.7 m/s plays it without the sprint stance).
+const SPRINT_FOLD := 0.4
+## The slide clip leans the chest back: a fold the other way, so the lift lowers a long gun the 9 degrees the chest
+## raised it (at none the Rail Rifle still rode 0.2 m over the shoulder, muzzle up, through every slide).
+const SLIDE_FOLD := -0.55
+
 ## How far back a propped, downed body leans about the hips, in radians.
 const PROP_LEAN := 1.2
 
@@ -252,6 +259,16 @@ var run_clip_max_speed: float = 5.5
 var _sprint_clip: bool = false
 
 ## Ground speed above which the figure runs, and below which a runner walks again ([member GSPlayerAnimState.run_speed], [member GSPlayerAnimState.run_exit_speed]). A game whose walking pace is near the default 4.0 raises them so a walk does not play the hunched run clip.
+## Eases [member crouch_amount] toward the motion's crouch and [member _fold] toward the clip's fold by [param delta]
+## seconds ([constant CROUCH_BLEND] for the whole way; INF sets both at once).
+func _ease_stance(delta: float) -> void:
+	var sliding := bool(_motion.get("sliding", false))
+	var crouch_to := clampf(float(_motion["crouch"]), 0.0, 1.0) if _motion.has("crouch") else (1.0 if sliding or bool(_motion.get("crouched", false)) else 0.0)
+	crouch_amount = move_toward(crouch_amount, crouch_to, delta / CROUCH_BLEND)
+	var fold_to := SLIDE_FOLD if sliding else maxf(crouch_to, SPRINT_FOLD if clip == GSHumanoidClips.SPRINT else 0.0)
+	_fold = move_toward(_fold, fold_to, delta / CROUCH_BLEND)
+
+
 func set_run_speeds(run_speed: float, run_exit_speed: float) -> void:
 	_machine.run_speed = run_speed
 	_machine.run_exit_speed = run_exit_speed
@@ -346,6 +363,10 @@ var _overlay_weight := 0.0
 var _slide_lift := 0.0
 ## The drawn crouch, 0 standing to 1 crouched or sliding: the game's `crouch` key (or its `crouched` / `sliding` flag) moved toward over [constant CROUCH_BLEND], so a stance that arrives as a flip is drawn as a change. Render side only.
 var crouch_amount := 0.0
+## How far the clip folds the chest forward, eased like [member crouch_amount]: the crouch, [constant SPRINT_FOLD] in the
+## sprint clip, [constant SLIDE_FOLD] in a slide (the slide clip leans back, and the crouch lift on top threw a long gun overhead).
+## [method _carry_pitch] lifts the muzzle by it. Render side only.
+var _fold := 0.0
 
 ## Physics layers the drawn body is stood on (0 = off; the default is the shooter layout's `world`). A body whose origin is drawn under the floor beneath it, as one interpolated between ticks is across a step's riser or a
 ## slope's crest, is raised onto it by up to [member floor_reach] metres ([method GSHumanoidLegs.floor_lift]). Drawing only: the origin, the hull and the hit zones are not moved.
