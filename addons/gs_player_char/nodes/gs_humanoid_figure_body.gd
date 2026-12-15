@@ -232,6 +232,8 @@ func mend() -> void:
 func resume() -> void:
 	_blends_seeded = false
 	_support_seeded = false
+	_clip_seeded = false
+	_grip_stale = true
 	_ease.clear()
 	_turn_limit.clear()
 	_stride_limit.clear()

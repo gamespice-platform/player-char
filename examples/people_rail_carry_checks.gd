@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The people suite's Rail Rifle carry section (Fatal Contact owner footage): a crouch-run under the gun carry must not
 ## open the legs wider than the hips are high, and the support hand must close round the fore-end, its fingers curled
-## side by side, not fanned out wider than the same hand hangs open. Always three checks.
+## side by side, not fanned out wider than the same hand hangs open. A figure drawn again after hidden frames must start from the held stance, the hips up and the hand on the fore-end.
 
 const DT := 1.0 / 60.0
 const FRAMES := 150
@@ -13,6 +13,16 @@ const MAX_HALF_ANGLE := deg_to_rad(36.0)
 const MAX_EXTRA_SPLAY := deg_to_rad(5.0)
 ## The least a finger's three segments bend together to count as wrapped (radians).
 const MIN_WRAP := 2.0
+## The first frame drawn after the body was hidden (first person to third): the farthest the support hand may sit off the
+## fore-end (FC real match: 0.632 m, the hips 0.85 of standing); its hips may sit no lower than the steady sprint's stride.
+const MAX_SHOWN_GAP := 0.05
+const HIDDEN_FRAMES := 45
+## The motion the body was last drawn in before it was hidden.
+const HIDDEN_IN := {
+	"sprinting": {"sprinting": true},
+	"sliding": {"crouched": true, "crouch": 1.0, "sliding": true},
+	"crouched": {"crouched": true, "crouch": 1.0},
+}
 
 var suite: Node
 
@@ -39,6 +49,18 @@ func run() -> void:
 	var fresh := _shown_after_swap(world, true)
 	suite._check(stale > 0.5, "without resume the first frame back still holds the swap %.2f (the frozen pose the real match showed)" % stale)
 	suite._check(fresh < 0.01, "after resume the first frame back holds the swap %.2f (at most 0.01)" % fresh)
+	suite._section("a Rail Rifle sprinter drawn again after moving unseen stands at the hips and grips the fore-end on that first frame")
+	var was := GSHumanoidNativeLegs.native
+	for native in [false, true]:
+		GSHumanoidNativeLegs.native = native
+		for hid: String in HIDDEN_IN:
+			var back := _sprint_shown_again(world, HIDDEN_IN[hid])
+			var legs := ("native" if native else "script") + " legs, hidden " + hid
+			suite._check(float(back.hips) >= float(back.low),
+				"%s: the first frame back stands the hips %.3f m high (the steady sprint's stride, at least %.3f m)" % [legs, back.hips, back.low])
+			suite._check(float(back.gap) <= MAX_SHOWN_GAP,
+				"%s: the first frame back has the support hand %.3f m off the fore-end (at most %.2f)" % [legs, back.gap, MAX_SHOWN_GAP])
+	GSHumanoidNativeLegs.native = was
 	world.queue_free()
 	await suite.get_tree().process_frame
 
@@ -105,3 +127,52 @@ func _shown_after_swap(world: Node3D, resume: bool) -> float:
 	var swap := f.carry.swap
 	f.queue_free()
 	return swap
+
+
+## A sprinting sniper carry, then [constant HIDDEN_FRAMES] frames moving on without being animated (the own body hidden in
+## first person), then resume and one frame drawn: its hips, the steady sprint's lowest, and the support hand's gap.
+func _sprint_shown_again(world: Node3D, before: Dictionary) -> Dictionary:
+	var f := GSHumanoidFigure.new()
+	world.add_child(f)
+	f.build(GSHumanoidLook.stock(9), 1.8)
+	f.set_hold(GSHumanoidFigure.Hold.GUN)
+	f.carry.set_class(&"sniper")
+	var dir := Vector3(0.0, 0.0, -SPEED * 1.5)
+	var low := INF
+	for i in 60:
+		_sprint_frame(f, dir, true)
+		if i >= 30:
+			low = minf(low, _hips(f))
+	for _i in 20:
+		_sprint_frame(f, dir, true, before)
+	for _i in HIDDEN_FRAMES:
+		_sprint_frame(f, dir, false)
+	f.resume()
+	_sprint_frame(f, dir, true)
+	var hand := _hand(f)
+	var back := {"hips": _hips(f), "low": low, "gap": hand.distance_to(preload("people_support_grip_checks.gd")._fore_end(f))}
+	f.queue_free()
+	return back
+
+
+func _sprint_frame(f: GSHumanoidFigure, dir: Vector3, drawn: bool, motion := {"sprinting": true}) -> void:
+	f.position += dir * DT
+	if not drawn:
+		return
+	f.set_support_grip(preload("people_support_grip_checks.gd")._fore_end(f))
+	var m := motion.duplicate()
+	m["velocity"] = dir
+	f.set_motion(m)
+	f.animate(dir.length(), DT)
+
+
+## The hips' height above the figure's feet level, in the figure's own frame.
+static func _hips(f: GSHumanoidFigure) -> float:
+	var sk := f.skeleton()
+	var to := f._to_figure()
+	return (to * sk.get_bone_global_pose(sk.find_bone("UpperLeg.L")).origin + to * sk.get_bone_global_pose(sk.find_bone("UpperLeg.R")).origin).y * 0.5
+
+
+static func _hand(f: GSHumanoidFigure) -> Vector3:
+	var sk := f.skeleton()
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin

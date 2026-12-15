@@ -417,6 +417,10 @@ var _reach_rest := {}
 ## Whether the sprint, support and crouch blends have taken their first targets outright (a figure's first stepped frame).
 var _blends_seeded := false
 var _support_seeded := false
+## False after [method resume] until the next clip change, which is then cut to rather than crossfaded from the frozen one.
+var _clip_seeded := true
+## True from [method resume] to the end of the next drawn frame: the handed foregrip is stale ([method _handed]).
+var _grip_stale := false
 var _support_cache: Dictionary = {}
 ## The bones from the root to the support arm's parent, per upper-arm bone, for [method GSHumanoidIk.chain_pose].
 var _support_chains: Dictionary = {}

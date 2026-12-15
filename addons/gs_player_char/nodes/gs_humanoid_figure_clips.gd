@@ -165,6 +165,7 @@ func _play(wanted: StringName, rate: float) -> void:
 	# Already playing it, so it exists: skip the library lookups every steady frame.
 	if clip == wanted:
 		_set_clip_rate(rate)
+		_clip_seeded = true
 		return
 	# An action uploaded after the clips were baked: this figure goes back to its mixer.
 	if _clips != null and _anim.has_animation(wanted) and not bool(_clips.call(&"has_animation", wanted)):
@@ -175,6 +176,13 @@ func _play(wanted: StringName, rate: float) -> void:
 			return
 	_set_clip_rate(rate)
 	if clip == wanted:
+		return
+	if not _clip_seeded:
+		# The first clip after resume is cut to, not crossfaded: the clip frozen when hidden (a slide, a crouch) is stale, and easing
+		# out of it drew a kneeling sprinter with the support hand off the gun (FC real match, first third-person frame).
+		_clip_seeded = true
+		clip = wanted
+		_play_clip(wanted, 0.0)
 		return
 	var from := _stride_fraction()
 	var low_from := clip == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.CROUCH or clip == GSHumanoidClips.CROUCH_WALK
@@ -296,7 +304,7 @@ func _apply_support() -> void:
 		return
 	var weight := maxf(_support_weight, carry.free_weight())
 	var target := _support_target() if weight > 0.0 else Vector3.INF
-	if not target.is_finite() and not support_point.is_finite():
+	if not target.is_finite() and not _handed():
 		weight = carry.free_weight()
 		target = carry.free_hand(_skeleton, _to_figure(), height / 1.8) if weight > 0.0 else Vector3.INF
 	if not target.is_finite():
@@ -389,9 +397,15 @@ func _wrap_support() -> void:
 
 ## Where the support hand goes in skeleton space: the held weapon's foregrip as handed over, else the carry's.
 func _support_target() -> Vector3:
-	if not support_point.is_finite():
+	if not _handed():
 		return carry.support_grip
 	return _support_local if _support_local.is_finite() else _skeleton.global_transform.affine_inverse() * support_point
+
+
+## Whether a foregrip handed over is the one to hold. The first frame after [method resume] it was read off the gun as frozen
+## when hidden (a crouch, a slide), so the carry's own grip, solved from this frame's gun hand, is held instead.
+func _handed() -> bool:
+	return support_point.is_finite() and not _grip_stale
 
 
 ## The bones from the root down to the support arm's parent, cached per arm.
@@ -429,13 +443,13 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 	if seen and far <= SUPPORT_RANGE and not downed:
 		# The carry's frame ends in whether the other hand holds the gun; when it lets go, the hand hangs free.
 		var held_frame: PackedFloat64Array = held[2] if not held.is_empty() else _no_floats
-		var free := not held_frame.is_empty() and not support_point.is_finite() and held_frame[held_frame.size() - 1] == 0.0
+		var free := not held_frame.is_empty() and not _handed() and held_frame[held_frame.size() - 1] == 0.0
 		if free:
 			weight = carry.free_weight()
 			target = carry.free_hand(_skeleton, to, height / 1.8) if weight > 0.0 else Vector3.INF
 		elif weight > 0.0:
 			target = _support_target()
-			from_carry = 1.0 if not held.is_empty() and not support_point.is_finite() else 0.0
+			from_carry = 1.0 if not held.is_empty() and not _handed() else 0.0
 		if weight > 0.0 and (from_carry > 0.0 or target.is_finite()):
 			bones = _support_packed_for(clip)
 	_wrap_w = _wrap_weight() if not bones.is_empty() and not held.is_empty() else 0.0
@@ -716,6 +730,7 @@ func _step_close() -> void:
 
 
 func _step_shut() -> void:
+	_grip_stale = false
 	_frame_tf_on = false
 	_frame_tf_ok = false
 
