@@ -48,6 +48,7 @@ func run() -> void:
 	var supported := 0
 	var split := 0.0
 	var apart := 0.0
+	var where := ""
 	# A sniper, chosen by the game: the carry gives the other hand the foregrip, and its shots work the bolt.
 	for f: GSHumanoidFigure in [by_script, by_native, by_steps] + batched:
 		f.carry.set_class(&"sniper")
@@ -65,18 +66,15 @@ func run() -> void:
 		GSHumanoidNativeLegs.fused = true
 		apart = maxf(apart, _batch_gap(by_native, batched, Motion.speed(i)))
 		split = maxf(split, Motion.gap(by_native.skeleton(), by_steps.skeleton()))
-		var d := Motion.gap(by_script.skeleton(), by_native.skeleton())
-		var grip_a := by_script.carry.support_grip
-		var grip_b := by_native.carry.support_grip
-		if grip_a.is_finite() or grip_b.is_finite():
-			var g := (grip_a - grip_b).abs()
-			d = maxf(d, maxf(g.x, maxf(g.y, g.z)) if grip_a.is_finite() and grip_b.is_finite() else INF)
+		var d := _pair_gap(by_script, by_native)
+		if by_script.carry.support_grip.is_finite() or by_native.carry.support_grip.is_finite():
 			supported += 1
 		if by_script.carry.weight > 0.001:
 			carried += 1
 		worst = maxf(worst, d)
 		if d > TOLERANCE:
 			differ += 1
+			where = _first_gap(i, by_script, by_native) if where == "" else where
 		if not by_script.legs._saved.is_empty():
 			legs_posed += 1
 		if by_script.legs.holding():
@@ -88,9 +86,9 @@ func run() -> void:
 	suite._check((native and on_native and differ == 0 and legs_posed > Motion.FRAMES / 4 and held > 0 and walled > 0
 		and carried > Motion.FRAMES / 2 and supported > 0 and (by_native._carry_n != null) == GSHumanoidNativeLegs.carries())
 		or (not native and not required),
-		"%d frames of stand, walk, sprint, crouch, jump and wall run, aiming, firing and reloading a carried sniper, match the scripts: worst bone gap %s (%d frames over %s; legs posed %d, feet held %d, limbs held back %d, on a wall %d, gun carried %d, foregrip held %d, carry native %s)%s"
+		"%d frames of stand, walk, sprint, crouch, jump and wall run, aiming, firing and reloading a carried sniper, match the scripts: worst bone gap %s (%d frames over %s; legs posed %d, feet held %d, limbs held back %d, on a wall %d, gun carried %d, foregrip held %d, carry native %s)%s%s"
 		% [Motion.FRAMES, String.num_scientific(worst), differ, String.num_scientific(TOLERANCE), legs_posed, held, limited, walled,
-			carried, supported, by_native._carry_n != null,
+			carried, supported, by_native._carry_n != null, where,
 			"" if native else "; skipped, no library"])
 	suite._check(by_script.legs._n == null and by_script._turn_limit._n == null and by_script._pose_n == null and by_script._carry_n == null,
 		"native off keeps the scripts posing the legs, aim and support hand")
@@ -110,6 +108,36 @@ func _check_split(native: bool, split: float, apart: float) -> void:
 	suite._check(apart == 0.0,
 		"two figures stepped together through GSHumanoidFigureBatch (one native call a step for both: %s) pose like one stepped alone: gap %s"
 		% [GSHumanoidNativeLegs.batches(), String.num_scientific(apart)])
+
+
+## How far apart two figures are drawn: the worst bone, or the support grip (INF when only one holds it).
+static func _pair_gap(a: GSHumanoidFigure, b: GSHumanoidFigure) -> float:
+	var d := Motion.gap(a.skeleton(), b.skeleton())
+	var grip_a := a.carry.support_grip
+	var grip_b := b.carry.support_grip
+	if grip_a.is_finite() or grip_b.is_finite():
+		var g := (grip_a - grip_b).abs()
+		d = maxf(d, maxf(g.x, maxf(g.y, g.z)) if grip_a.is_finite() and grip_b.is_finite() else INF)
+	return d
+
+
+## Where two figures first part, for the failure line: the frame, the bone, and what the library supports.
+static func _first_gap(i: int, a: GSHumanoidFigure, b: GSHumanoidFigure) -> String:
+	return "; first at frame %d, %s (library frees legs %s, air stride %s)" % [i, _worst_bone(a.skeleton(), b.skeleton()),
+		GSHumanoidNativeLegs.frees_legs(), GSHumanoidNativeLegs.frees_air_stride()]
+
+
+## The bone two skeletons pose furthest apart, by name, and how far (or the support grip, when the bones agree).
+static func _worst_bone(a: Skeleton3D, b: Skeleton3D) -> String:
+	var worst := 0.0
+	var named := "the support grip"
+	for i in a.get_bone_count():
+		var d := maxf(a.get_bone_pose_rotation(i).angle_to(b.get_bone_pose_rotation(i)),
+			a.get_bone_pose_position(i).distance_to(b.get_bone_pose_position(i)))
+		if d > worst:
+			worst = d
+			named = "%s by %.3f" % [a.get_bone_name(i), d]
+	return named
 
 
 static var _rounds := 0

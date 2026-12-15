@@ -305,13 +305,13 @@ func _apply_support() -> void:
 		_pose_n.call(&"support", _skeleton, PackedInt32Array(bones), chain, target,
 			_to_figure().basis.inverse() * SUPPORT_POLE, weight)
 		_wrap_w = _wrap_weight()
-		_reach_support(_wrap_w)
+		_reach_support(_reach_weight())
 		_wrap_support()
 		return
 	GSHumanoidIk.two_bone_under(_skeleton, bones, GSHumanoidIk.chain_pose(_skeleton, chain), target,
 		_to_figure().basis.inverse() * SUPPORT_POLE, weight)
 	_wrap_w = _wrap_weight()
-	_reach_support(_wrap_w)
+	_reach_support(_reach_weight())
 	_wrap_support()
 
 
@@ -325,7 +325,7 @@ func _reach_support(weight: float) -> void:
 	var links := _reach_links_for(bones)
 	var rest: float = _reach_rest[bones[0]]
 	var k := 1.0
-	if weight > 0.0 and support_point.is_finite() and rest > 0.01:
+	if weight > 0.0 and rest > 0.01:
 		var shoulder := GSHumanoidIk.global_pose(_skeleton, bones[0]).origin
 		var want := _support_target().distance_to(shoulder)
 		if want > rest:
@@ -353,6 +353,18 @@ func _reach_links_for(bones: Array[int]) -> PackedInt32Array:
 	_reach_links[bones[0]] = links
 	_reach_rest[bones[0]] = rest
 	return links
+
+
+## How far the support arm stretches toward its grip this tick ([method _reach_support]): a two-handed gun's foregrip, the
+## game's or the carry's own fore-end, never the free hand. On the game's foregrip only, a sprint's port arms left the
+## carry's own fore-end 0.1 m past the straightened arm, the hand beside the gun.
+func _reach_weight() -> float:
+	if downed or carry.style == null or not carry.style.two_handed:
+		return 0.0
+	if not support_point.is_finite() and not carry.support_grip.is_finite():
+		return 0.0
+	return clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.reload, 0.0, 1.0)) \
+		* (1.0 - clampf(carry.swap, 0.0, 1.0))
 
 
 ## How far the support hand is closed round a held gun this tick: on a gun's own foregrip only (not the carry's
@@ -439,6 +451,7 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 	_upper_values[12] = weight
 	_upper_values[13] = from_carry
 	_st_held = not held.is_empty()
+	_st_supported = not bones.is_empty()
 	var arm: Variant = held[0] if _st_held else _no_ints
 	var keyed: Variant = held[1] if _st_held else _no_bytes
 	var frame: Variant = held[2] if _st_held else _no_floats
@@ -454,9 +467,11 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 func _upper_done(grip: Vector3) -> void:
 	if _st_held:
 		carry.support_grip = grip
-		_reach_support(_wrap_w)
+		_reach_support(_reach_weight())
 		_wrap_support()
 		carry.ease_fingers(_skeleton, _anim.get_animation(clip))
+		if carry.eased and _st_supported:
+			_apply_support()
 	else:
 		carry.ease_fingers_undrawn(_skeleton)
 

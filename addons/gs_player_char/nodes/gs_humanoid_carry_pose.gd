@@ -145,6 +145,9 @@ var _finger_drawn := false
 ## [constant ARM_BONES] on the skeleton (instance id [member _ease_arm_for]), eased after the fingers in [member _finger_last].
 var _ease_arm := PackedInt32Array()
 var _ease_arm_for := 0
+## Whether this frame's [method ease_due] (or [method ease_fingers]) turned the spine and gun arm off the pose the support hand was
+## solved on: [member support_grip] has moved with the gun hand, and the support arm wants solving again (the figure does it).
+var eased := false
 
 
 ## How the gun is carried: a class ([constant GSHumanoidCarry.CLASSES]: &"rifle", &"pistol", &"sniper", ...), a
@@ -236,6 +239,7 @@ func apply(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure
 ## The ease [method apply] left for later when [member defer_ease] is set: run it once the support hand is drawn too, as
 ## the fused native call does (the eased chest carries both arms, so the order changes the support hand's solve).
 func ease_due(skeleton: Skeleton3D, animation: Animation) -> void:
+	eased = false
 	if _ease_due == 2:
 		ease_fingers(skeleton, animation)
 	elif _ease_due == 1:
@@ -246,6 +250,7 @@ func ease_due(skeleton: Skeleton3D, animation: Animation) -> void:
 ## Eases the fingers from the last frame's pose for [constant FINGER_EASE] after [param animation] replaced the clip they
 ## were drawn for, then remembers this frame's. Run after the arm is drawn, by [method apply] or by whoever ran it fused.
 func ease_fingers(skeleton: Skeleton3D, animation: Animation) -> void:
+	eased = false
 	if animation != _finger_anim or not _finger_drawn:
 		_finger_left = FINGER_EASE if not _finger_last.is_empty() else 0.0
 		_finger_anim = animation
@@ -257,6 +262,7 @@ func ease_fingers(skeleton: Skeleton3D, animation: Animation) -> void:
 ## The frame [method apply] (or whoever ran it fused) drew no arm: the fingers ease from the carry's last pose to the
 ## clip's for [constant FINGER_EASE] instead of landing in one frame. Costs nothing once the carry has eased out.
 func ease_fingers_undrawn(skeleton: Skeleton3D) -> void:
+	eased = false
 	if _finger_last.is_empty() or _finger_last.size() != _fingers.size() + _grip_bones.size() + _ease_arm_bones(skeleton).size():
 		_finger_drawn = false
 		return
@@ -273,9 +279,17 @@ func _ease_fingers_from_last(skeleton: Skeleton3D) -> void:
 	if _finger_left > 0.0 and _finger_last.size() == count + arm.size():
 		# Smoothstep, not linear: a linear ease starts at full speed, and its first frame read as a snap of its own.
 		var t := smoothstep(0.0, 1.0, 1.0 - _finger_left / FINGER_EASE)
+		# The spine and gun arm turn under a support hand already solved on the uneased gun: the grip rides the gun hand
+		# from where it was to where it is eased, and the figure solves the support arm again ([member eased]). Without it
+		# the support hand stood up to 0.3 m off the fore-end for the ease's ten frames after every clip change.
+		var hand_ok := _hand_bone >= 0 and _hand_bone < skeleton.get_bone_count()
+		var from := GSHumanoidIk.global_pose(skeleton, _hand_bone) if hand_ok else Transform3D.IDENTITY
 		for i in count + arm.size():
 			var bone := _eased_bone(i, arm)
 			skeleton.set_bone_pose_rotation(bone, _finger_last[i].slerp(skeleton.get_bone_pose_rotation(bone), t))
+		eased = not arm.is_empty()
+		if hand_ok and support_grip.is_finite():
+			support_grip = GSHumanoidIk.global_pose(skeleton, _hand_bone) * (from.affine_inverse() * support_grip)
 
 
 func _record_fingers(skeleton: Skeleton3D) -> void:

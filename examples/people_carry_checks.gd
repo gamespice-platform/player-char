@@ -82,6 +82,7 @@ func run() -> void:
 	_fore_end_reach(f)
 	f.queue_free()
 	await suite.get_tree().process_frame
+	await preload("res://examples/people_carry_motion_checks.gd").new(suite).run()
 
 
 func _bolt(f: GSHumanoidFigure) -> void:

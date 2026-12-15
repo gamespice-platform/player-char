@@ -1,0 +1,173 @@
+extends RefCounted
+
+## The people suite's carry-in-motion section: a rifle the game chose, carried through stand, run, sprint, slide, jump and
+## wall run, stepped frame by frame on a script-posed and a native-posed figure, measuring what the owner's footage showed
+## going wrong: the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside the gun),
+## the support hand off the fore-end, and the barrel through the thigh while running. Reports through the suite's
+## `_section` and `_check`; always four checks.
+
+const DT := 1.0 / 60.0
+## The most a carried gun may turn in one 60 Hz frame: a stride sways it a few degrees, a flip is 60 or more.
+const MAX_TURN_DEG := 20.0
+## The furthest the support hand's grip bone may sit from the fore-end it was sent to (metres on a 1.8 m figure).
+const MAX_OFF_FORE_END := 0.05
+## The least room between the barrel's axis and a thigh bone's: a thigh about 0.07 m round plus a barrel's 0.02.
+const MIN_THIGH_ROOM := 0.09
+## How far ahead of the grip the barrel is measured (metres on a 1.8 m figure): a rifle's muzzle.
+const BARREL := 0.6
+## The wall run's wall, 0.3 m to the right of the figure's path.
+const WALL_X := 0.3
+
+## Name, speed, motion keys and frames of each stretch; an airborne stretch's vertical speed falls through it.
+const PHASES := [
+	[&"stand", 0.0, {}, 40],
+	[&"run", 4.0, {}, 40],
+	[&"sprint", 6.0, {"sprinting": true}, 40],
+	[&"slide", 5.0, {"sliding": true, "crouched": true}, 30],
+	[&"run", 4.0, {}, 20],
+	[&"jump", 4.0, {"on_floor": false}, 30],
+	[&"run", 4.0, {}, 20],
+	[&"wall run", 5.0, {"on_floor": false, "wall_running": true}, 40],
+	[&"run", 4.0, {}, 20],
+	[&"stand", 0.0, {}, 30],
+]
+
+var suite: Node
+
+
+func _init(host: Node) -> void:
+	suite = host
+
+
+func run() -> void:
+	suite._section("a carried rifle through run, sprint, slide, jump and wall run")
+	var world := Node3D.new()
+	suite.add_child(world)
+	var was := GSHumanoidNativeLegs.native
+	GSHumanoidNativeLegs.native = false
+	var by_script := _figure(world)
+	GSHumanoidNativeLegs.native = true
+	var by_native := _figure(world)
+	GSHumanoidNativeLegs.native = was
+	var figures: Array[GSHumanoidFigure] = [by_script, by_native]
+	var names := ["script", "native" if by_native._carry_n != null else "native (none loaded)"]
+	# Per figure, per phase: the worst turn a frame, frames let go, the worst hand off the fore-end, the least thigh room.
+	var turn := {}
+	var lost := {}
+	var off := {}
+	var sent := {}
+	var aimed := {}
+	var room := {}
+	var last: Array[Basis] = [Basis(), Basis()]
+	for f in figures:
+		_settle(f)
+	for k in figures.size():
+		last[k] = _gun(figures[k]).basis.orthonormalized()
+	for phase: Array in PHASES:
+		var label: StringName = phase[0]
+		for i: int in phase[3]:
+			for k in figures.size():
+				var f := figures[k]
+				var motion: Dictionary = (phase[2] as Dictionary).duplicate()
+				motion["velocity"] = Vector3(0.0, 0.0, -float(phase[1]))
+				if not bool(motion.get("on_floor", true)):
+					motion["vertical"] = 3.0 - i * 0.2 if not motion.has("wall_running") else 0.0
+				if motion.has("wall_running"):
+					motion["wall"] = Plane(Vector3(-1.0, 0.0, 0.0), -(f.position.x + WALL_X))
+				f.position += (motion["velocity"] as Vector3) * DT
+				f.set_motion(motion)
+				f.animate(float(phase[1]), DT)
+				var g := _gun(f)
+				var now := g.basis.orthonormalized()
+				var key := "%s|%s" % [names[k], label]
+				turn[key] = maxf(float(turn.get(key, 0.0)), rad_to_deg(now.get_rotation_quaternion().angle_to(last[k].get_rotation_quaternion())))
+				last[k] = now
+				var grip := f.carry.support_grip
+				if not grip.is_finite():
+					lost[key] = int(lost.get(key, 0)) + 1
+				else:
+					off[key] = maxf(float(off.get(key, 0.0)), _hand_off(f, g))
+					var sk := f.skeleton()
+					var hand := sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
+					sent[key] = maxf(float(sent.get(key, 0.0)), hand.distance_to(grip))
+					var fore := f._to_figure().affine_inverse() * (g * (f.carry.style.support * (f.height / 1.8)))
+					aimed[key] = maxf(float(aimed.get(key, 0.0)), grip.distance_to(fore))
+				room[key] = minf(float(room.get(key, INF)), _thigh_room(f, g))
+	var turned := _worst(turn, true)
+	suite._check(turned[0] < MAX_TURN_DEG, "the carried rifle never turns more than %.0f degrees in a frame (worst %.1f, %s; %s)"
+		% [MAX_TURN_DEG, turned[0], turned[1], _list(turn, "%.0f")])
+	var let_go := 0
+	for key: String in lost:
+		let_go += int(lost[key])
+	suite._check(let_go == 0, "the support hand holds it every frame, running, sliding, jumping and on a wall (%d frames let go: %s)"
+		% [let_go, _list(lost, "%d")])
+	var reach := _worst(off, true)
+	suite._check(reach[0] < MAX_OFF_FORE_END, "the support hand is on the fore-end, not beside the gun (worst %.3f m off, %s; %s; the hand off the grip it was sent: %s; that grip off the fore-end: %s)"
+		% [reach[0], reach[1], _list(off, "%.2f"), _list(sent, "%.2f"), _list(aimed, "%.2f")])
+	var thigh := _worst(room, false)
+	suite._check(thigh[0] > MIN_THIGH_ROOM, "the barrel stays clear of the thighs (least %.3f m between the axes, %s; %s)"
+		% [thigh[0], thigh[1], _list(room, "%.2f")])
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
+func _figure(world: Node3D) -> GSHumanoidFigure:
+	var f := GSHumanoidFigure.new()
+	world.add_child(f)
+	f.build(GSHumanoidLook.stock(9), 1.8)
+	f.set_hold(GSHumanoidFigure.Hold.GUN)
+	f.carry.set_class(&"rifle")
+	return f
+
+
+func _settle(f: GSHumanoidFigure) -> void:
+	f.set_motion({})
+	for _i in 30:
+		f.animate(0.0, DT)
+
+
+## The gun's frame (the hand's frame for a weapon model) in the figure's.
+static func _gun(f: GSHumanoidFigure) -> Transform3D:
+	var sk := f.skeleton()
+	return f._to_figure() * sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE)) * f.carry._hand_frame
+
+
+## How far the support hand's grip bone is from the fore-end of the gun as finally drawn [param g], in metres.
+static func _hand_off(f: GSHumanoidFigure, g: Transform3D) -> float:
+	var sk := f.skeleton()
+	var hand := f._to_figure() * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
+	return hand.distance_to(g * (f.carry.style.support * (f.height / 1.8)))
+
+
+## The least distance between the barrel's axis (the grip to [constant BARREL] ahead) and either thigh bone.
+static func _thigh_room(f: GSHumanoidFigure, g: Transform3D) -> float:
+	var sk := f.skeleton()
+	var to := f._to_figure()
+	var s := f.height / 1.8
+	var muzzle := g.origin + (-g.basis.z).normalized() * BARREL * s
+	var least := INF
+	for side in ["L", "R"]:
+		var hip := to * sk.get_bone_global_pose(sk.find_bone("UpperLeg." + side)).origin
+		var knee := to * sk.get_bone_global_pose(sk.find_bone("LowerLeg." + side)).origin
+		var near := Geometry3D.get_closest_points_between_segments(g.origin, muzzle, hip, knee)
+		least = minf(least, near[0].distance_to(near[1]) / s)
+	return least
+
+
+## The worst value in [param by] (the most, or the least) and the key it was at.
+static func _worst(by: Dictionary, most: bool) -> Array:
+	var worst := 0.0 if most else INF
+	var at := "none"
+	for key: String in by:
+		var v := float(by[key])
+		if (most and v > worst) or (not most and v < worst):
+			worst = v
+			at = key.replace("|", ", ")
+	return [worst, at]
+
+
+static func _list(by: Dictionary, fmt: String) -> String:
+	var parts := PackedStringArray()
+	for key: String in by:
+		parts.append("%s %s" % [key.replace("|", " "), fmt % by[key]])
+	return ", ".join(parts) if not parts.is_empty() else "none"

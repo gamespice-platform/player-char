@@ -188,6 +188,9 @@ func _step_upper(batch: Variant) -> void:
 		_apply_support()
 	if _st_seen and _st_far <= ANIM_FAR:
 		carry.ease_due(_skeleton, _anim.get_animation(clip))
+		# The ease turned the spine and gun arm under the solved support hand: solve it again on the eased gun.
+		if carry.eased and _st_far <= SUPPORT_RANGE:
+			_apply_support()
 
 
 ## The arms, swim and crawl, then the legs after the upper body: [method _lower_native], else wall, floor, turn limit and resettle.
@@ -217,7 +220,10 @@ func _step_lower(batch: Variant) -> void:
 			and "on_floor" in _motion and not bool(_motion["on_floor"]) \
 			and not ("wall_running" in _motion and bool(_motion["wall_running"])) \
 			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB
-	if _air_legs and _turn_limit._n != null and not GSHumanoidNativeLegs.frees_air_stride():
+	# The script path too when the library is there: it frees the legs only through the library's [method
+	# GSHumanoidNativeLegs.frees_legs], so on an older library it held them back while the native figure drew them free (the
+	# people parity check 0.2 apart at a jump's take-off).
+	if _air_legs and (_turn_limit._n != null or GSHumanoidNativeLegs.available()) and not GSHumanoidNativeLegs.frees_air_stride():
 		rate = 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
