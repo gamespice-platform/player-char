@@ -18,6 +18,8 @@ func run() -> void:
 	await _check_walk(Vector3(0, 0, 1.6), "backward")
 	await _check_walk(Vector3(1.6, 0, 0), "strafing right")
 	await _check_walk(Vector3(0, 0, -1.6), "forward")
+	await _check_crouch_strafe(Vector3(1.6, 0, 0), "right")
+	await _check_crouch_strafe(Vector3(-1.6, 0, 0), "left")
 	await _check_floor()
 	await _check_floor_lift()
 	_check_air_feet()
@@ -401,6 +403,33 @@ func _check_walk(velocity: Vector3, who: String) -> void:
 		"%s: the stride clip plays %s (backward %s)" % [who, "in reverse" if back else "forward", g.legs.backward])
 	suite._check(is_equal_approx(g.legs.twist, expect) and absf(absf(turn) - absf(want_turn)) < 12.0,
 		"%s: the hips turn %.0f degrees from the chest (twist %.0f, wanted %.0f)" % [who, turn, want_turn, rad_to_deg(expect)])
+	g.queue_free()
+	await suite.get_tree().process_frame
+
+
+## Crouched and strafing at [param velocity], the legs' twist leaves the hips and the head over the spot the clip
+## draws them on: the turn pivots at the hips. Turned about the floor point under them, the crouched hips (a hand
+## behind it) swung the upper body sideways off the head hit zone (FC's crouch walk HeadMid got 2 of 64 shots).
+func _check_crouch_strafe(velocity: Vector3, side: String) -> void:
+	var g := _figure()
+	g.secondary.amount = 0.0
+	var sk := g.skeleton()
+	for i in 120:
+		g.position += velocity * DT
+		g.set_motion({"on_floor": true, "velocity": velocity, "crouched": true})
+		g.animate(velocity.length(), DT)
+	sk.force_update_all_bone_transforms()
+	var bones := [sk.find_bone("Hips"), sk.find_bone("Head")]
+	var drawn: Array = bones.map(func(b: int) -> Vector3: return sk.get_bone_global_pose(b).origin)
+	var twist := rad_to_deg(g.legs.twist)
+	g.legs.restore(sk)
+	sk.force_update_all_bone_transforms()
+	var worst := 0.0
+	for k in bones.size():
+		var off: Vector3 = drawn[k] - sk.get_bone_global_pose(bones[k]).origin
+		worst = maxf(worst, Vector2(off.x, off.z).length())
+	suite._check(absf(twist) > 60.0 and worst < 0.01,
+		"crouch strafing %s: the hips and head stay over the clip's spot through the %.0f degree twist (%.3f m off)" % [side, twist, worst])
 	g.queue_free()
 	await suite.get_tree().process_frame
 

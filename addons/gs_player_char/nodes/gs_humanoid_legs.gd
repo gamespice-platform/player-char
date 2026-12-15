@@ -34,6 +34,8 @@ var along_speed: float = 0.0
 var wall_weight: float = 0.0
 
 var _saved: Dictionary = {}
+# [method apply]'s Root position as the clip left it (NAN until it has moved it).
+var _saved_root_at: Vector3 = Vector3(NAN, NAN, NAN)
 # The twist and up the last [method apply] turned by (NAN until one has).
 var _applied_twist: float = NAN
 var _applied_up: Vector3 = Vector3.ZERO
@@ -99,6 +101,9 @@ func restore(skeleton: Skeleton3D) -> void:
 	for bone: int in _saved:
 		skeleton.set_bone_pose_rotation(bone, _saved[bone])
 	_saved.clear()
+	if not is_nan(_saved_root_at.x):
+		skeleton.set_bone_pose_position(_turn_root, _saved_root_at)
+		_saved_root_at = Vector3(NAN, NAN, NAN)
 
 
 ## Whether [method restore] then [method apply] with [param up] would write back exactly the poses already on the
@@ -115,7 +120,9 @@ func fused_twist(up: Vector3) -> RefCounted:
 	return null if is_zero_approx(twist) else _n
 
 
-## Turns the root by [member twist] about [param up] (skeleton space) and the hips back by as much.
+## Turns the root by [member twist] about [param up] (skeleton space) and the hips back by as much. The turn pivots
+## at the hips, so the upper body stays over the clip's spot: about the root's floor point, crouched hips (a hand
+## behind it) swung the head sideways off its hit zone.
 func apply(skeleton: Skeleton3D, up: Vector3) -> void:
 	_applied_twist = twist
 	_applied_up = up
@@ -135,9 +142,14 @@ func apply(skeleton: Skeleton3D, up: Vector3) -> void:
 		return
 	_saved[root] = skeleton.get_bone_pose_rotation(root)
 	_saved[hips] = skeleton.get_bone_pose_rotation(hips)
+	_saved_root_at = skeleton.get_bone_pose_position(root)
+	var hips_at := GSHumanoidIk.global_pose(skeleton, hips).origin
 	var turn := Quaternion(up.normalized(), twist)
 	var root_parent := GSHumanoidIk.chain_rotation(skeleton, skeleton.get_bone_parent(root))
 	skeleton.set_bone_pose_rotation(root, (root_parent.inverse() * turn * root_parent * _saved[root]).normalized())
+	var parent_pose := GSHumanoidIk.global_pose(skeleton, skeleton.get_bone_parent(root))
+	var root_at := parent_pose * _saved_root_at
+	skeleton.set_bone_pose_position(root, parent_pose.affine_inverse() * (hips_at + turn * (root_at - hips_at)))
 	var hips_parent := GSHumanoidIk.chain_rotation(skeleton, skeleton.get_bone_parent(hips))
 	skeleton.set_bone_pose_rotation(hips, (hips_parent.inverse() * turn.inverse() * hips_parent * _saved[hips]).normalized())
 
