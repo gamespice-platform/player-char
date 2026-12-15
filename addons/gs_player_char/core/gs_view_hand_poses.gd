@@ -77,16 +77,16 @@ static func table() -> Dictionary:
 	# and close round its underside, the thumb over its top, the index finger forward to the trigger. With the
 	# pistol grip's forward fingers they stood straight out past its far side (FC judge: open palm).
 	var wrist := {&"fingers": Vector3(0.0, -0.7, 0.7), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),
-		&"thumb": Vector3(28.0, 32.0, 18.0), &"index": Vector3(34.0, 52.0, 22.0), &"middle": Vector3(80.0, 98.0, 58.0),
-		&"ring": Vector3(82.0, 98.0, 58.0), &"pinky": Vector3(84.0, 96.0, 56.0), &"spread": 0.0}
+		&"thumb": Vector3(28.0, 32.0, 18.0), &"index": Vector3(34.0, 52.0, 22.0), &"middle": Vector3(78.0, 96.0, 56.0),
+		&"ring": Vector3(88.0, 100.0, 62.0), &"pinky": Vector3(94.0, 104.0, 66.0), &"spread": 5.0}
 	var out := {}
 	out[RIFLE] = {
 		&"firing": trigger.duplicate(),
 		# The handguard cupped from its left side and under, palm in and up, the fingers forward and closing over its top.
 		# Palm up under it, the fingers closed round its far side out of sight and the eye saw a fingerless nub (FC judge D2).
 		&"support": {&"fingers": Vector3(-0.1, 0.45, 0.85), &"palm": Vector3(0.8, 0.6, 0.0), &"centre": Vector3(0.0, 0.066, 0.022),
-			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(72.0, 88.0, 58.0), &"middle": Vector3(76.0, 92.0, 60.0),
-			&"ring": Vector3(78.0, 92.0, 60.0), &"pinky": Vector3(80.0, 90.0, 58.0), &"spread": 3.0},
+			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(66.0, 84.0, 54.0), &"middle": Vector3(76.0, 92.0, 60.0),
+			&"ring": Vector3(84.0, 98.0, 64.0), &"pinky": Vector3(90.0, 102.0, 68.0), &"spread": 7.0},
 	}
 	out[SNIPER] = {
 		# The stock-wrist pose: a bolt sniper has no pistol grip, and the trigger pose's fingers, pointing forward to close round
@@ -95,22 +95,22 @@ static func table() -> Dictionary:
 		# The long handguard held from its left side, palm in and a little under it, the fingers forward and up, closing
 		# over its top; a palm-up hand under it showed its whole palm and sleeve over the gun.
 		&"support": {&"fingers": Vector3(-0.2, 0.4, 0.9), &"palm": Vector3(0.85, 0.5, 0.0), &"centre": Vector3(0.0, 0.065, 0.022),
-			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(78.0, 94.0, 62.0), &"middle": Vector3(82.0, 98.0, 64.0),
-			&"ring": Vector3(84.0, 98.0, 64.0), &"pinky": Vector3(86.0, 96.0, 62.0), &"spread": 1.0},
+			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(70.0, 88.0, 58.0), &"middle": Vector3(80.0, 96.0, 62.0),
+			&"ring": Vector3(88.0, 100.0, 66.0), &"pinky": Vector3(92.0, 104.0, 68.0), &"spread": 7.0},
 	}
 	out[SHOTGUN] = {
 		&"firing": wrist.duplicate(),
 		# Round the pump: the fingers close up its right side.
 		&"support": {&"fingers": Vector3(0.95, 0.15, 0.3), &"palm": Vector3(-0.2, 1.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.026),
-			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(82.0, 96.0, 62.0), &"middle": Vector3(84.0, 98.0, 62.0),
-			&"ring": Vector3(86.0, 98.0, 62.0), &"pinky": Vector3(86.0, 98.0, 62.0), &"spread": 0.0},
+			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(70.0, 86.0, 54.0), &"middle": Vector3(80.0, 96.0, 60.0),
+			&"ring": Vector3(88.0, 100.0, 64.0), &"pinky": Vector3(94.0, 104.0, 68.0), &"spread": 8.0},
 	}
 	out[LAUNCHER] = {
 		&"firing": trigger.duplicate(),
 		# A vertical fore grip, palm in from the left, thumb up.
 		&"support": {&"fingers": Vector3(0.0, -0.25, 1.0), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
 			&"thumb": Vector3(16.0, 20.0, 12.0), &"index": Vector3(76.0, 84.0, 26.0), &"middle": Vector3(78.0, 84.0, 24.0),
-			&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 0.0},
+			&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 6.0},
 	}
 	var pistol: Dictionary = trigger.duplicate()
 	pistol[&"fingers"] = Vector3(0.0, -0.24, 0.97)
