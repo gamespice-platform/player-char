@@ -722,9 +722,10 @@ func _lower_done(holding: bool) -> void:
 
 ## The arm limit held the support arm back from the gun it grips: the gun is carried smoothly, but a cut between clips
 ## turns the solved arm with the clip's own roll (the climb clip's raised arms, 40 degrees in a frame), and held back the
-## hand sat 0.16 m off the fore-end. The hand goes back on the grip and the limit turns on from there.
+## hand sat 0.16 m off the fore-end. The hand goes back on the grip and the limit turns on from there. Only around a ladder
+## (the climb carry on or easing out): in a wall run the snap made the hand jump 0.29 m in a frame in game-fatal-contact.
 func _regrip() -> void:
-	if not _st_seen or _st_far > SUPPORT_RANGE or _reach_weight() <= 0.0 or not _turn_limit.turned():
+	if _climb <= 0.0 or not _st_seen or _st_far > SUPPORT_RANGE or _reach_weight() <= 0.0 or not _turn_limit.turned():
 		return
 	_apply_support()
 	_turn_limit.drawn_as(_skeleton)
