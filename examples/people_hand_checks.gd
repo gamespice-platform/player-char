@@ -258,6 +258,15 @@ func _check_grip_wrap(hand: GSViewHand) -> void:
 			ok = false
 			worst = "%s tip %.3f m from it" % [finger, gap]
 	suite._check(ok, "the trigger hand's fingers wrap a 45 x 30 mm grip to its far side, tips on its skin (%s)" % (worst if worst != "" else "all within 4 to 20 mm"))
+	# The thumb closes over the grip's near side, its tip forward of the palm across the grip's depth, and the four fingers
+	# sit apart at the tips: a thumb standing off it and fingers laid together read as an open, flat glove (FC judge, SMG
+	# round 4, #22266).
+	var thumb := hand.tip(&"thumb")
+	suite._check(thumb.z > centre.z, "the trigger hand's thumb closes over the grip (tip %.3f m out of the palm, the grip's centre %.3f m)" % [thumb.z, centre.z])
+	var apart := INF
+	for f in range(2, 4):
+		apart = minf(apart, hand.tip(GSViewHandPoses.FINGERS[f]).distance_to(hand.tip(GSViewHandPoses.FINGERS[f + 1])))
+	suite._check(apart > 0.012, "the trigger hand's wrapped fingertips stand apart (least %.1f mm between neighbours)" % (apart * 1000.0))
 
 
 ## The melee and missile grips: a one-hand sword, the rest held in both hands, each hand a proper frame, the left

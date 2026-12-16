@@ -69,10 +69,13 @@ static func _sniper_wrist(wrist: Dictionary) -> Dictionary:  # perf-lint: allow 
 ## The stock grips, a fresh copy each call.
 static func table() -> Dictionary:
 	# The firing hand on a pistol grip raked back about 20 degrees, the index finger along the trigger guard; the other
-	# three wrap a 45 x 30 mm grip skin to skin (closed further, their tips went through it).
+	# three wrap a 45 x 30 mm grip skin to skin (closed further, their tips went through it). The thumb closes over the
+	# grip's left side and the pinky round its heel, and the fingers sit a little apart so each reads on its own: with the
+	# thumb at 18 degrees and the pinky at 50 the hand read as an open, flat glove beside the grip (FC judge, SMG and
+	# rifle round 4, #22266: "open/flat gloves, firing fingers").
 	var trigger := {&"fingers": Vector3(0.0, -0.34, 0.94), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
-		&"thumb": Vector3(18.0, 22.0, 12.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(78.0, 84.0, 24.0),
-		&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 0.0}
+		&"thumb": Vector3(34.0, 40.0, 22.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(78.0, 84.0, 24.0),
+		&"ring": Vector3(70.0, 84.0, 36.0), &"pinky": Vector3(58.0, 68.0, 50.0), &"spread": 4.0}
 	# A stock's wrist runs near level, so the fingers point down and forward across it (the knuckles on a diagonal)
 	# and close round its underside, the thumb over its top, the index finger forward to the trigger. With the
 	# pistol grip's forward fingers they stood straight out past its far side (FC judge: open palm).
@@ -85,7 +88,7 @@ static func table() -> Dictionary:
 		# The handguard cupped from its left side and under, palm in and up, the fingers forward and closing over its top.
 		# Palm up under it, the fingers closed round its far side out of sight and the eye saw a fingerless nub (FC judge D2).
 		&"support": {&"fingers": Vector3(-0.1, 0.45, 0.85), &"palm": Vector3(0.8, 0.6, 0.0), &"centre": Vector3(0.0, 0.066, 0.022),
-			&"thumb": Vector3(6.0, 8.0, 4.0), &"index": Vector3(48.0, 66.0, 40.0), &"middle": Vector3(58.0, 78.0, 46.0),
+			&"thumb": Vector3(20.0, 24.0, 14.0), &"index": Vector3(54.0, 70.0, 42.0), &"middle": Vector3(60.0, 80.0, 48.0),
 			&"ring": Vector3(68.0, 88.0, 54.0), &"pinky": Vector3(76.0, 94.0, 58.0), &"spread": 11.0},
 	}
 	out[SNIPER] = {
