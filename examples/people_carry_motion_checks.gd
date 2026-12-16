@@ -19,6 +19,9 @@ const BARREL := 0.6
 const WALL_X := 0.3
 ## The most the barrel may stand off level, up or down, through a ladder climb (the climb clip's raised arms aimed it at the sky).
 const MAX_CLIMB_BARREL_DEG := 45.0
+## The most a slide may lean the head back past a stand's lean (degrees): the baked slide at 0.55 hull fit sat 16 degrees back,
+## a splayed seat in the real match; the cap catches a regression, the fit now leans slightly forward.
+const MAX_SLIDE_LEAN_BACK_DEG := 8.0
 
 ## Name, speed, motion keys and frames of each stretch; an airborne stretch's vertical speed falls through it.
 const PHASES := [
@@ -62,6 +65,8 @@ func run() -> void:
 	var aimed := {}
 	var room := {}
 	var steep := {}
+	var lean_stand := {}
+	var lean_slide := {}
 	var last: Array[Basis] = [Basis(), Basis()]
 	for f in figures:
 		_settle(f)
@@ -96,6 +101,10 @@ func run() -> void:
 					sent[key] = maxf(float(sent.get(key, 0.0)), hand.distance_to(grip))
 					var fore := f._to_figure().affine_inverse() * (g * (f.carry.style.support * (f.height / 1.8)))
 					aimed[key] = maxf(float(aimed.get(key, 0.0)), grip.distance_to(fore))
+				if label == &"stand":
+					lean_stand[names[k]] = _lean(f)
+				elif label == &"slide":
+					lean_slide[names[k]] = maxf(float(lean_slide.get(names[k], -90.0)), _lean(f))
 				room[key] = minf(float(room.get(key, INF)), _thigh_room(f, g))
 				if motion.has("climbing"):
 					var up := rad_to_deg(asin(clampf((-g.basis.z).normalized().y, -1.0, 1.0)))
@@ -117,8 +126,21 @@ func run() -> void:
 	var climb := _worst(steep, true)
 	suite._check(not steep.is_empty() and climb[0] < MAX_CLIMB_BARREL_DEG, "on a ladder the barrel stays within %.0f degrees of level, not up at the sky (worst %.1f, %s; %s)"
 		% [MAX_CLIMB_BARREL_DEG, climb[0], climb[1], _list(steep, "%.0f")])
+	var back := -90.0
+	for n: String in lean_slide:
+		back = maxf(back, float(lean_slide[n]) - float(lean_stand.get(n, 0.0)))
+	suite._check(not lean_slide.is_empty() and back < MAX_SLIDE_LEAN_BACK_DEG,
+		"a slide does not lean the head back past a stand (%.1f degrees, cap %.0f)" % [back, MAX_SLIDE_LEAN_BACK_DEG])
 	world.queue_free()
 	await suite.get_tree().process_frame
+
+
+## Pitch of hips to head in the figure's space, degrees (positive: the head behind the hips).
+static func _lean(f: GSHumanoidFigure) -> float:
+	var sk := f.skeleton()
+	var t := f._to_figure()
+	var d: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("Head")).origin - t * sk.get_bone_global_pose(sk.find_bone("UpperLeg.L")).origin
+	return rad_to_deg(atan2(d.z, d.y))
 
 
 func _figure(world: Node3D) -> GSHumanoidFigure:

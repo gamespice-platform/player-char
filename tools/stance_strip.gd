@@ -40,6 +40,7 @@ func _initialize() -> void:
 	root.add_child(_fig)
 	_fig.build(GSHumanoidLook.stock(3), 1.8)
 	_fig.set_hold(GSHumanoidFigure.Hold.GUN)
+	_fig.carry.set_class(&"rifle")
 	var cam := Camera3D.new()
 	root.add_child(cam)
 	cam.current = true

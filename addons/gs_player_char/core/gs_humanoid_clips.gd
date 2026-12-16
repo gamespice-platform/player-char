@@ -38,7 +38,7 @@ const SPRINT := &"ual_sprint"
 ## The slide, baked from the Universal Animation Library (CC0); a figure without it crouches through a slide.
 const SLIDE := &"ual_slide"
 ## How far the slide's pose is turned toward the crouch's ([method _raise_slide]): 0 is the library's flat slide, 1 a crouch.
-const SLIDE_HULL_FIT := 0.55
+const SLIDE_HULL_FIT := 0.75
 
 ## The library's zombie idle and shuffling walk, only from `people/people_ual.res`; a figure with [member GSHumanoidFigure.zombie_gait] but without them plays the made ones.
 const ZOMBIE_IDLE := &"ual_zombie_idle"
