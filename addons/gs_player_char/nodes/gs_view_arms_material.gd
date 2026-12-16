@@ -131,7 +131,11 @@ void fragment() {
 		float pad = clamp((region - 2.0 - thumb) / 0.4, 0.0, 1.0);
 		// Lines at least a pixel and a half wide, so they stay drawn as the hand shrinks.
 		float line = max(0.0015, 1.5 * fw);
-		vec3 back = glove_colour.rgb * (0.82 + 0.3 * knit);
+		// A ripstop grid every 4 mm over the knit, the fabric relief that still reaches a pixel on a hand drawn 300 px tall
+		// (the knit alone is sub-pixel there and the back read as smooth plastic).
+		vec2 rip = abs(fract(rest.xy * 250.0) - 0.5);
+		float ripstop = (1.0 - smoothstep(0.38, 0.47, min(rip.x, rip.y))) * gs_fine(fw, 250.0 * 6.2832);
+		vec3 back = glove_colour.rgb * (0.82 + 0.3 * knit) * (1.0 - 0.12 * ripstop);
 		// The thumb's back is the palm's suede, a two-tone panel against the back of the hand (it vanished into the grip as one tone).
 		vec3 suede = mix(glove_colour.rgb, vec3(dot(glove_colour.rgb, vec3(0.3, 0.55, 0.15))), 0.35) * 0.5;
 		back = mix(back, suede * (0.9 + 0.2 * knit), thumb * 0.8);
@@ -153,7 +157,7 @@ void fragment() {
 		// Each finger darkens toward its own silhouette, so neighbours part even a few pixels wide (a flat tone read as a mitt).
 		float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 		c *= 1.0 - mix(0.55, 0.75, thumb) * pow(edge, 1.5);
-		h = mix(knit * 0.0004, dots * 0.0006, mark.g) + max(mark.a, pad) * 0.0007 + strap * 0.0004;
+		h = mix(knit * 0.0004 + ripstop * 0.0003, dots * 0.0006, mark.g) + max(mark.a, pad) * 0.0007 + strap * 0.0004;
 		ROUGHNESS = mix(0.85, 0.65, mark.g);
 		SPECULAR = 0.2 + 0.2 * mark.a;
 	} else if (hit >= 0 && hit < skin_swaps && bare_arms < 0.5) {

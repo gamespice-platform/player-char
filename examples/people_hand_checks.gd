@@ -174,6 +174,16 @@ func _check_hand_shape(hand: GSViewHand) -> void:
 			if absf(p.x - at.x) < 0.006 and absf(p.y - at.y) < 0.008:
 				proud[f - 1] = maxf(proud[f - 1], -p.z)
 	suite._check(wrist > 0.0 and wrist < palm * 0.7, "the glove tapers to a wrist (half width %.3f m against the palm's %.3f m)" % [wrist, palm])
+	# The cuff is a shape: its strap stands proud of the glove's waist just above it (a colour band on a smooth tube read as
+	# a painted stripe, Lane B glove judge 2026-12-16).
+	var strap := 0.0
+	var waist := INF
+	for section: Vector3 in GSViewHand.PALM:
+		if section.x < GSViewHand.CUFF_Y:
+			strap = maxf(strap, section.y)
+		elif section.x < 0.0:
+			waist = minf(waist, section.y)
+	suite._check(strap >= waist + 0.0015, "the cuff's strap stands proud of the glove's waist above it (half width %.4f m against %.4f m)" % [strap, waist])
 	suite._check(proud.min() > 0.018, "four knuckle heads stand out of the back of the hand (least %.3f m behind the palm's centre)" % proud.min())
 
 

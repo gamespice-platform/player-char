@@ -85,8 +85,8 @@ static func table() -> Dictionary:
 		# The handguard cupped from its left side and under, palm in and up, the fingers forward and closing over its top.
 		# Palm up under it, the fingers closed round its far side out of sight and the eye saw a fingerless nub (FC judge D2).
 		&"support": {&"fingers": Vector3(-0.1, 0.45, 0.85), &"palm": Vector3(0.8, 0.6, 0.0), &"centre": Vector3(0.0, 0.066, 0.022),
-			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(66.0, 84.0, 54.0), &"middle": Vector3(76.0, 92.0, 60.0),
-			&"ring": Vector3(84.0, 98.0, 64.0), &"pinky": Vector3(90.0, 102.0, 68.0), &"spread": 7.0},
+			&"thumb": Vector3(6.0, 8.0, 4.0), &"index": Vector3(48.0, 66.0, 40.0), &"middle": Vector3(58.0, 78.0, 46.0),
+			&"ring": Vector3(68.0, 88.0, 54.0), &"pinky": Vector3(76.0, 94.0, 58.0), &"spread": 11.0},
 	}
 	out[SNIPER] = {
 		# The stock-wrist pose: a bolt sniper has no pistol grip, and the trigger pose's fingers, pointing forward to close round
@@ -102,8 +102,8 @@ static func table() -> Dictionary:
 		&"firing": wrist.duplicate(),
 		# Round the pump: the fingers close up its right side.
 		&"support": {&"fingers": Vector3(0.95, 0.15, 0.3), &"palm": Vector3(-0.2, 1.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.026),
-			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(70.0, 86.0, 54.0), &"middle": Vector3(80.0, 96.0, 60.0),
-			&"ring": Vector3(88.0, 100.0, 64.0), &"pinky": Vector3(94.0, 104.0, 68.0), &"spread": 8.0},
+			&"thumb": Vector3(8.0, 10.0, 6.0), &"index": Vector3(54.0, 72.0, 44.0), &"middle": Vector3(66.0, 84.0, 52.0),
+			&"ring": Vector3(76.0, 92.0, 58.0), &"pinky": Vector3(84.0, 98.0, 62.0), &"spread": 11.0},
 	}
 	out[LAUNCHER] = {
 		&"firing": trigger.duplicate(),
@@ -121,10 +121,12 @@ static func table() -> Dictionary:
 	pistol[&"pinky"] = Vector3(58.0, 70.0, 60.0)
 	out[PISTOL] = {
 		&"firing": pistol,
-		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in.
-		&"support": {&"fingers": Vector3(0.25, -0.75, 0.6), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
-			&"thumb": Vector3(10.0, 12.0, 8.0), &"index": Vector3(60.0, 80.0, 50.0), &"middle": Vector3(78.0, 92.0, 60.0),
-			&"ring": Vector3(84.0, 96.0, 60.0), &"pinky": Vector3(62.0, 76.0, 56.0), &"spread": 8.0},
+		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in. The fingers run steeply down so
+		# the thumb (square to them) lies forward along the frame; at (0.25, -0.75, 0.6) it stood up beside the hammer (FC
+		# judge, revolver, 2026-12-16), and a little curl lays its tip on the frame.
+		&"support": {&"fingers": Vector3(0.2, -0.88, 0.43), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
+			&"thumb": Vector3(10.0, 14.0, 10.0), &"index": Vector3(48.0, 68.0, 42.0), &"middle": Vector3(62.0, 80.0, 50.0),
+			&"ring": Vector3(72.0, 90.0, 54.0), &"pinky": Vector3(58.0, 74.0, 52.0), &"spread": 12.0},
 	}
 	# A ball in the fingers, the hand under and behind it.
 	out[GRENADE] = {&"firing": {&"fingers": Vector3(-0.25, 0.55, 0.8), &"palm": Vector3(-0.55, 0.55, -0.35), &"centre": Vector3(0.0, 0.088, 0.036),
