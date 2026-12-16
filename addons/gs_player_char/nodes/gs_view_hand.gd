@@ -29,8 +29,11 @@ const THUMB_DIR := Vector3(0.62, 0.72, 0.3)
 const THUMB_BEND := Vector3(-0.55, 0.15, 0.82)
 ## The palm's cross sections from the wrist to the knuckles: y, half width, half thickness (metres). The first two taper
 ## into a round wrist below the heel of the hand, so the glove narrows into the sleeve rather than ending in a flat block.
-## About 10.4 cm across at the knuckles, just covering the index and pinky bases (11.2 cm read as a paddle).
-const PALM: Array[Vector3] = [Vector3(-0.062, 0.025, 0.02), Vector3(-0.047, 0.028, 0.022), Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.048, 0.022),
+## About 10.4 cm across at the knuckles, just covering the index and pinky bases (11.2 cm read as a paddle). The first four
+## are the cuff as its own shape: a mouth flared over the sleeve, then a strap standing proud of the wrist above it (the
+## glove's waist), so the cuff reads as a band with an edge, not a colour change on a smooth tube.
+const PALM: Array[Vector3] = [Vector3(-0.064, 0.028, 0.023), Vector3(-0.056, 0.026, 0.021), Vector3(-0.047, 0.03, 0.025), Vector3(-0.0415, 0.029, 0.024),
+	Vector3(-0.037, 0.027, 0.021), Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.048, 0.022),
 	Vector3(0.065, 0.052, 0.019), Vector3(0.088, 0.05, 0.016), Vector3(0.097, 0.044, 0.013)]
 ## Rings below this y are the wrist cuff (the glove shader's band).
 const CUFF_Y := -0.04
