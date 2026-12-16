@@ -4,7 +4,7 @@ extends RefCounted
 ## wall run and a ladder climb, stepped frame by frame on a script-posed and a native-posed figure, measuring what the owner's
 ## footage showed going wrong: the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside
 ## the gun), the support hand off the fore-end, the barrel through the thigh while running, and the gun held straight up on a
-## ladder (FC 4Rrf). Reports through the suite's `_section` and `_check`; always five checks.
+## ladder (FC 4Rrf). Reports through the suite's `_section` and `_check`; always six checks.
 
 const DT := 1.0 / 60.0
 ## The most a carried gun may turn in one 60 Hz frame: a stride sways it a few degrees, a flip is 60 or more.
@@ -22,6 +22,14 @@ const MAX_CLIMB_BARREL_DEG := 45.0
 ## The most a slide may lean the head back past a stand's lean (degrees): the baked slide at 0.55 hull fit sat 16 degrees back,
 ## a splayed seat in the real match; the cap catches a regression, the fit now leans slightly forward.
 const MAX_SLIDE_LEAN_BACK_DEG := 8.0
+## A run or sprint's legs, as a share of the figure's height: the hips stay this far over the lowest ankle (a stand is 0.24 to 0.27,
+## a run dips to 0.21; the footage's "seated" pose sat near 0.1) and the ankles never spread wider than this (a run reaches 0.46;
+## a split is past 0.7).
+## Frames a stretch gets to blend into its pose before its legs are measured: the first frames out of a stand or a slide dip the hips
+## to 0.14 and spread the feet to 0.6 for under five frames (a blend, not a pose; noted on the nightly item).
+const SETTLE_FRAMES := 6
+const MIN_RUN_HIP := 0.15
+const MAX_RUN_SPREAD := 0.6
 
 ## Name, speed, motion keys and frames of each stretch; an airborne stretch's vertical speed falls through it.
 const PHASES := [
@@ -67,6 +75,8 @@ func run() -> void:
 	var steep := {}
 	var lean_stand := {}
 	var lean_slide := {}
+	var hip_low := {}
+	var spread := {}
 	var last: Array[Basis] = [Basis(), Basis()]
 	for f in figures:
 		_settle(f)
@@ -106,6 +116,10 @@ func run() -> void:
 				elif label == &"slide":
 					lean_slide[names[k]] = maxf(float(lean_slide.get(names[k], -90.0)), _lean(f))
 				room[key] = minf(float(room.get(key, INF)), _thigh_room(f, g))
+				if (label == &"run" or label == &"sprint") and i >= SETTLE_FRAMES:
+					var lm := _legs(f)
+					hip_low[key] = minf(float(hip_low.get(key, INF)), lm[0])
+					spread[key] = maxf(float(spread.get(key, 0.0)), lm[2])
 				if motion.has("climbing"):
 					var up := rad_to_deg(asin(clampf((-g.basis.z).normalized().y, -1.0, 1.0)))
 					steep[names[k]] = maxf(float(steep.get(names[k], 0.0)), absf(up))
@@ -131,6 +145,11 @@ func run() -> void:
 		back = maxf(back, float(lean_slide[n]) - float(lean_stand.get(n, 0.0)))
 	suite._check(not lean_slide.is_empty() and back < MAX_SLIDE_LEAN_BACK_DEG,
 		"a slide does not lean the head back past a stand (%.1f degrees, cap %.0f)" % [back, MAX_SLIDE_LEAN_BACK_DEG])
+	var hip := _worst(hip_low, false)
+	var wide := _worst(spread, true)
+	suite._check(not hip_low.is_empty() and hip[0] > MIN_RUN_HIP and wide[0] < MAX_RUN_SPREAD,
+		"a run or sprint keeps the hips up and the feet together, no seat or split (hip %.2f over the ankle, least %.2f, %s; feet %.2f apart, most %.2f, %s; shares of height)"
+		% [hip[0], MIN_RUN_HIP, hip[1], wide[0], MAX_RUN_SPREAD, wide[1]])
 	world.queue_free()
 	await suite.get_tree().process_frame
 
@@ -203,3 +222,22 @@ static func _list(by: Dictionary, fmt: String) -> String:
 	for key: String in by:
 		parts.append("%s %s" % [key.replace("|", " "), fmt % by[key]])
 	return ", ".join(parts) if not parts.is_empty() else "none"
+
+
+## The legs of [param f] as a share of its height: [hip height over the lowest ankle, the least knee angle (degrees, 180 straight),
+## the ankles' furthest spread apart].
+static func _legs(f: GSHumanoidFigure) -> Array:
+	var sk := f.skeleton()
+	var t := f._to_figure()
+	var hip_l: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("UpperLeg.L")).origin
+	var hip_r: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("UpperLeg.R")).origin
+	var foot_l: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("Foot.L")).origin
+	var foot_r: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("Foot.R")).origin
+	var low := minf(foot_l.y, foot_r.y)
+	var knee_least := 180.0
+	for side in ["L", "R"]:
+		var a: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("UpperLeg." + side)).origin
+		var b: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("LowerLeg." + side)).origin
+		var c: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("Foot." + side)).origin
+		knee_least = minf(knee_least, rad_to_deg((a - b).angle_to(c - b)))
+	return [((hip_l.y + hip_r.y) * 0.5 - low) / f.height, knee_least, foot_l.distance_to(foot_r) / f.height]
