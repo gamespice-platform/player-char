@@ -114,12 +114,17 @@ static func table() -> Dictionary:
 	}
 	var pistol: Dictionary = trigger.duplicate()
 	pistol[&"fingers"] = Vector3(0.0, -0.24, 0.97)
+	# Fanned and staggered so the four fingers read one by one round the grip, not as one closed paddle (FC judge, revolver).
+	pistol[&"spread"] = 7.0
+	pistol[&"middle"] = Vector3(70.0, 84.0, 24.0)
+	pistol[&"ring"] = Vector3(78.0, 92.0, 38.0)
+	pistol[&"pinky"] = Vector3(58.0, 70.0, 60.0)
 	out[PISTOL] = {
 		&"firing": pistol,
 		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in.
 		&"support": {&"fingers": Vector3(0.25, -0.75, 0.6), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
-			&"thumb": Vector3(10.0, 12.0, 8.0), &"index": Vector3(72.0, 86.0, 56.0), &"middle": Vector3(76.0, 90.0, 60.0),
-			&"ring": Vector3(80.0, 92.0, 60.0), &"pinky": Vector3(84.0, 90.0, 60.0), &"spread": 0.0},
+			&"thumb": Vector3(10.0, 12.0, 8.0), &"index": Vector3(60.0, 80.0, 50.0), &"middle": Vector3(78.0, 92.0, 60.0),
+			&"ring": Vector3(84.0, 96.0, 60.0), &"pinky": Vector3(62.0, 76.0, 56.0), &"spread": 8.0},
 	}
 	# A ball in the fingers, the hand under and behind it.
 	out[GRENADE] = {&"firing": {&"fingers": Vector3(-0.25, 0.55, 0.8), &"palm": Vector3(-0.55, 0.55, -0.35), &"centre": Vector3(0.0, 0.088, 0.036),
