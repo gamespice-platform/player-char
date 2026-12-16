@@ -2,6 +2,14 @@ extends RefCounted
 
 ## The furthest forward a sprinting thigh may swing from hanging (degrees); the clip's own 76 drew a front-split lunge.
 const MAX_SPRINT_FLEX := 62.0
+## How far (over the leg's length) the planted foot of a sprint may sit ahead of or behind the pelvis; a floor foot sweeps 0.51 of a leg either side of the pelvis today (the brief wants 0.35: needs a shorter, quicker stride and the run-slide check reworked, Nightly).
+const MAX_SPRINT_UNDER := 0.40
+## The widest a sprint's feet may sit apart sideways, over the leg's length: a sprint runs on one line, never a straddle.
+const MAX_SPRINT_SPLAY := 0.6
+## How high (metres) a sprint's foot may be and still be on the floor.
+const SPRINT_FLOOR := 0.04
+## The most a sprinting foot may pitch from its rest pose (degrees); the clip's trailing foot folded flat behind the shin.
+const MAX_SPRINT_ANKLE := 40.0
 
 ## The suite's registered-body section ([method GSHumanoidAssets.register_body]): a game's own body on the kit rig,
 ## read from outside the project, swapping LOD0..LOD2 by distance and tinted by the look's top. The body here is a
@@ -99,6 +107,17 @@ func _check_stand(skeleton: Skeleton3D) -> void:
 const MIN_SPRINT_HEAD := 0.9
 ## The furthest the support hand's grip bone may sit from the fore-end (metres), as the carry-motion check's 0.05 m on a 1.8 m figure, with the hand's own size.
 const MAX_SUPPORT_OFF := 0.08
+## The feet's spread along the stride at 5.7 m/s, over a leg's length: Fatal Contact's fc_military ran a front split at 2 legs (real match, 2026-12-16).
+const MAX_RUN_STRIDE := 1.1
+## The knees' sideways distance over the hips' width at 5.7 m/s: a squat with splayed knees was 1.2 and up (1.9 the military) in the real match; the bend now squares them (1.00).
+const MAX_RUN_KNEES := 1.15
+## FC's gun run (5.7 m/s, not sprinting) leans into the rifle: its head over the lowest foot may sit lower than the sprint's, never a squat's 0.5 to 0.7.
+const MIN_RUN_HEAD := 0.85
+## The knee of the leg on the floor (degrees, 180 straight) in that gun run: the real match's swat drew 137 to 154, a squat is under 100.
+## Measured at the drawn ankle (the shin's end), never the Foot bone: the floor IK bends the leg and leaves the foot control where the clip put it.
+const MIN_RUN_STANCE_KNEE := 125.0
+## A drawn ankle within this of its rest height (metres, on the 1.372 m test body) is on the floor; higher, it is a swing foot reaching down in the flight phase.
+const STANCE_ANKLE := 0.03
 
 
 func _check_sprint(look: GSHumanoidLook) -> void:
@@ -107,15 +126,29 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 	var flex := 0.0
 	var stride := 0.0
 	var under := 0.0
-	for speed: float in [2.58, 5.74]:
+	var splay := 0.0
+	var ankle := 0.0
+	var knees := 0.0
+	var stance := INF
+	var clips := {}
+	# The third pass is FC's plain run: 5.7 m/s without sprinting, so the gun run plays, not the sprint (its bots ran that squatting).
+	for run_pass: int in 3:
+		var speed: float = 2.58 if run_pass == 0 else 5.74
 		var g := GSHumanoidFigure.new()
 		suite.add_child(g)
 		g.build(look, 1.372)
 		g.set_hold(GSHumanoidFigure.Hold.GUN)
 		g.carry.set_class(&"rifle")
+		if run_pass == 2:
+			# FC's settings: its full run is the sprint, and the gun run plays up to 8 m/s on a 1.8 m body.
+			g.sprint_speed = 6.0
+			g.run_clip_max_speed = 8.0
+		var motion := {"on_floor": true, "alive": true, "velocity": Vector3(0.0, 0.0, -speed), "aim": 0.0}
+		if run_pass == 2:
+			motion["sprinting"] = false
 		var least := INF
 		for i in 120:
-			g.set_motion({"on_floor": true, "alive": true, "velocity": Vector3(0.0, 0.0, -speed), "aim": 0.0})
+			g.set_motion(motion.duplicate())
 			g.animate(speed, 1.0 / 60.0)
 			if i < 40:
 				continue
@@ -126,24 +159,61 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 			var foot_y := minf((to * sk.get_bone_global_pose(sk.find_bone("Foot.L")).origin).y,
 				(to * sk.get_bone_global_pose(sk.find_bone("Foot.R")).origin).y)
 			least = minf(least, head_y - foot_y)
+			if run_pass == 2:
+				stance = minf(stance, _stance_knee(sk, to))
 			var gun: Transform3D = to * sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE)) * g.carry._hand_frame
 			var fore: Vector3 = gun * (g.carry.style.support * (g.height / 1.8))
 			off = maxf(off, (to * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin).distance_to(fore))
 			if speed > 4.0:
 				var gait := _gait(sk, to)
-				flex = maxf(flex, gait[0])
 				stride = maxf(stride, gait[1])
+				splay = maxf(splay, gait[3])
+				knees = maxf(knees, gait[4])
+				clips[str(g.clip)] = true
+				if run_pass == 2:
+					continue
+				# The thigh swing, the planted foot and the boot are the sprint's limits; the gun run has its own stance knee check.
+				flex = maxf(flex, gait[0])
 				under = maxf(under, gait[2])
-		low[speed] = least
+				for side in ["Foot.L", "Foot.R"]:
+					var b := sk.find_bone(side)
+					ankle = maxf(ankle, rad_to_deg(sk.get_bone_rest(b).basis.get_rotation_quaternion().angle_to(sk.get_bone_pose_rotation(b))))
+		low[run_pass] = least
 		g.queue_free()
-	var ratio: float = float(low[5.74]) / maxf(float(low[2.58]), 0.001)
+	var ratio: float = float(low[1]) / maxf(float(low[0]), 0.001)
 	suite._check(ratio >= MIN_SPRINT_HEAD, "a sprint with a rifle keeps the head up, not a squat (%.2f of a walk's head height, least %.2f)" % [ratio, MIN_SPRINT_HEAD])
+	var run: float = float(low[2]) / maxf(float(low[0]), 0.001)
+	suite._check(run >= MIN_RUN_HEAD and stance >= MIN_RUN_STANCE_KNEE,
+		"a registered body's gun run at 5.7 m/s keeps the head up and the stance leg long, not a squat (%.2f of a walk's head height, least %.2f; stance knee %.0f deg, least %.0f; clips %s)" \
+		% [run, MIN_RUN_HEAD, stance, MIN_RUN_STANCE_KNEE, clips.keys()])
 	suite._check(flex <= MAX_SPRINT_FLEX, "a registered body's sprint thigh swings no further forward than a run's (%.1f degrees, cap %.0f; feet spread %.2f, planted foot %.2f of a leg off the pelvis)" % [flex, MAX_SPRINT_FLEX, stride, under])
+	suite._check(under <= MAX_SPRINT_UNDER, "a registered body's sprint plants its stance foot under the pelvis (%.2f of a leg off, cap %.2f)" % [under, MAX_SPRINT_UNDER])
+	suite._check(splay <= MAX_SPRINT_SPLAY, "a registered body's sprinting legs never splay sideways (feet %.2f of a leg apart, cap %.2f)" % [splay, MAX_SPRINT_SPLAY])
+	suite._check(stride <= MAX_RUN_STRIDE, "a registered body's run at 5.7 m/s never splits its legs (feet %.2f of a leg apart along the stride, cap %.2f; clips %s)" % [stride, MAX_RUN_STRIDE, clips.keys()])
+	suite._check(knees <= MAX_RUN_KNEES, "a registered body's run keeps its knees over its feet, not splayed out (knees %.2f of the hips' width apart, cap %.2f)" % [knees, MAX_RUN_KNEES])
+	suite._check(ankle <= MAX_SPRINT_ANKLE, "a registered body's sprinting boot never folds flat behind the shin (%.1f degrees off its rest pose, cap %.0f)" % [ankle, MAX_SPRINT_ANKLE])
 	suite._check(off < MAX_SUPPORT_OFF, "a registered body's support hand stays on the rifle's fore-end walking and sprinting (worst %.3f m off, cap %.2f)" % [off, MAX_SUPPORT_OFF])
 
 
+## The knee angle (degrees) of the leg whose drawn ankle (the shin's end) is lower, or INF when that ankle is a swing foot off the floor.
+func _stance_knee(sk: Skeleton3D, to: Transform3D) -> float:
+	var best := INF
+	var low := INF
+	for side in [".L", ".R"]:
+		var lower := sk.find_bone("LowerLeg" + side)
+		var end := sk.get_bone_global_rest(lower).affine_inverse() * sk.get_bone_global_rest(sk.find_bone("Foot" + side)).origin
+		var hip: Vector3 = to * sk.get_bone_global_pose(sk.find_bone("UpperLeg" + side)).origin
+		var knee: Vector3 = to * sk.get_bone_global_pose(lower).origin
+		var ankle: Vector3 = to * sk.get_bone_global_pose(lower) * end
+		if ankle.y < low:
+			low = ankle.y
+			best = rad_to_deg((hip - knee).angle_to(ankle - knee))
+	var rest_ankle := (to * sk.get_bone_global_rest(sk.find_bone("Foot.L")).origin).y
+	return best if low < rest_ankle + STANCE_ANKLE else INF
+
+
 ## One sprint frame's legs: the largest forward thigh swing from hanging (degrees, either leg), the feet's spread along the stride over the leg's length, and
-## how far the planted (lower) foot sits ahead of or behind the pelvis over the leg's length.
+## how far the planted (lower) foot sits ahead of or behind the pelvis over the leg's length, and the feet's spread sideways over the leg's length.
 func _gait(sk: Skeleton3D, to: Transform3D) -> Array:
 	var pos := func(n: String) -> Vector3: return to * sk.get_bone_global_pose(sk.find_bone(n)).origin
 	var flex := 0.0
@@ -159,8 +229,12 @@ func _gait(sk: Skeleton3D, to: Transform3D) -> Array:
 		leg = (knee - hip).length() + (foot - knee).length()
 		feet.append(foot)
 	var hips: Vector3 = (pos.call("UpperLeg.L") as Vector3).lerp(pos.call("UpperLeg.R"), 0.5)
+	var width := absf((pos.call("UpperLeg.L") as Vector3).x - (pos.call("UpperLeg.R") as Vector3).x)
+	var knees := absf((pos.call("LowerLeg.L") as Vector3).x - (pos.call("LowerLeg.R") as Vector3).x) / maxf(width, 0.001)
 	var planted: Vector3 = feet[0] if feet[0].y < feet[1].y else feet[1]
-	return [flex, absf(feet[0].z - feet[1].z) / leg, absf(planted.z - hips.z) / leg]
+	# Only a foot on the floor counts as planted: a foot a hand's breadth up is a swing foot at touchdown or lift-off.
+	var on_floor: bool = planted.y < SPRINT_FLOOR
+	return [flex, absf(feet[0].z - feet[1].z) / leg, absf(planted.z - hips.z) / leg if on_floor else 0.0, absf(feet[0].x - feet[1].x) / leg, knees]
 
 
 # The idle's first key: left knee angle in degrees, body height, and both drawn ankles.

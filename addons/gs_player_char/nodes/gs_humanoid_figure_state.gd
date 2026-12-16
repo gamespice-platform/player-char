@@ -238,6 +238,8 @@ static func _rate_ok(what: String, value: float, zero := "0: no limit") -> bool:
 const STRIDE_STATES: Array[StringName] = [GSPlayerAnimState.WALK, GSPlayerAnimState.RUN, GSPlayerAnimState.CROUCH_WALK]
 ## How fast [member run_flight_floor_m] lowers and raises the body, m/s at 1.8 m.
 const RUN_FLIGHT_DROP_MPS := 3.0
+## The most [member run_flight_floor_m] lowers a running body, metres at 1.8 m: a little off the glide, never a squat.
+const RUN_FLIGHT_DROP_MAX_M := 0.04
 const NO_LIFT_STATES: Array[StringName] = [GSPlayerAnimState.SWIM, GSPlayerAnimState.CLIMB, GSPlayerAnimState.DEAD]
 const OFF_FLOOR_STATES: Array[StringName] = [GSPlayerAnimState.SWIM, GSPlayerAnimState.CLIMB, GSPlayerAnimState.DEAD,
 	GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL]
@@ -406,6 +408,12 @@ var _lift_reach := -1.0
 var support_point := Vector3.INF
 ## [member support_point] in skeleton space when it was handed over, so the hand follows the body moving after it.
 var _support_local := Vector3.INF
+## The node on the held gun the support hand closes on (the weapon model's fore-end), read at the arm IK from the gun
+## hand's pose this frame; wins over [member support_point] while a two-handed grip is handed over and no reload moves
+## the hand. Null for none ([method set_support_node]).
+var support_node: Node3D = null
+## Where on [member support_node] the hand closes, in its own space.
+var support_node_offset := Vector3.ZERO
 var _support_weight: float = 0.0
 ## The support hand closed round the fore-end after the IK ([method _wrap_support]), and the weight it is drawn at this tick.
 var _wrap := preload("gs_humanoid_support_wrap.gd").new()
@@ -421,6 +429,11 @@ var _support_seeded := false
 var _clip_seeded := true
 ## True from [method resume] to the end of the next drawn frame: the handed foregrip is stale ([method _handed]).
 var _grip_stale := false
+## Drawn frames since [method set_support_grip] last handed a foregrip over. A held weapon hands it over every frame; one
+## that stopped (Fatal Contact's fc_swat sprint, 2026-12-16: the point left 22 m behind, the hand held 0.48 m off the gun
+## in skeleton space) is let go after [constant GRIP_FRESH_STEPS], and the carry's own grip from this frame's gun hand is held.
+var _grip_age := 0
+const GRIP_FRESH_STEPS := 3
 var _support_cache: Dictionary = {}
 ## The bones from the root to the support arm's parent, per upper-arm bone, for [method GSHumanoidIk.chain_pose].
 var _support_chains: Dictionary = {}

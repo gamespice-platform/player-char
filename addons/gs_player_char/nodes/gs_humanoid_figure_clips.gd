@@ -292,8 +292,36 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 ## hand where the gun was a frame earlier (0.1 m behind the fore-end at a 5.7 m/s run).
 func set_support_grip(point: Vector3) -> void:
 	support_point = point
+	_grip_age = 0
 	_support_local = _skeleton.global_transform.affine_inverse() * point \
 		if point.is_finite() and _skeleton != null and _skeleton.is_inside_tree() else Vector3.INF
+
+
+## The weapon model's own fore-end node for the support hand, with [param offset] in its space; null for none. Read at
+## the arm IK every frame, from the gun hand's pose this frame when the node hangs off a [BoneAttachment3D] of this
+## skeleton (a point handed over in world space was read off last frame's gun, and pulled short of the gun when a
+## game judged it out of reach: FC's fc_swat ran with the hand 0.24 m off the AK's fore-end). Without the node, or
+## while it is hidden, the hand goes to [member support_point] as before.
+func set_support_node(node: Node3D, offset: Vector3 = Vector3.ZERO) -> void:
+	support_node = node
+	support_node_offset = offset
+
+
+## [member support_node]'s point in skeleton space as drawn this frame; INF when there is none or it is hidden.
+func _support_node_local() -> Vector3:
+	if _skeleton == null or not is_instance_valid(support_node) or not support_node.is_visible_in_tree():
+		return Vector3.INF
+	var rel := Transform3D.IDENTITY
+	var walk: Node = support_node
+	while walk != null and walk != _skeleton:
+		if walk is BoneAttachment3D:
+			var bone := (walk as BoneAttachment3D).bone_idx
+			if bone >= 0 and walk.get_parent() == _skeleton:
+				return _skeleton.get_bone_global_pose(bone) * rel * support_node_offset
+			break
+		rel = (walk as Node3D).transform * rel if walk is Node3D else rel
+		walk = walk.get_parent()
+	return _skeleton.global_transform.affine_inverse() * (support_node.global_transform * support_node_offset)
 
 
 ## Two-bone IK on the left arm toward [member support_point], blended by the support weight, after the clip,
@@ -399,13 +427,17 @@ func _wrap_support() -> void:
 func _support_target() -> Vector3:
 	if not _handed():
 		return carry.support_grip
+	if support_node != null and carry.reload <= 0.0:
+		var on_node := _support_node_local()
+		if on_node.is_finite():
+			return on_node
 	return _support_local if _support_local.is_finite() else _skeleton.global_transform.affine_inverse() * support_point
 
 
 ## Whether a foregrip handed over is the one to hold. The first frame after [method resume] it was read off the gun as frozen
 ## when hidden (a crouch, a slide), so the carry's own grip, solved from this frame's gun hand, is held instead.
 func _handed() -> bool:
-	return support_point.is_finite() and not _grip_stale
+	return support_point.is_finite() and not _grip_stale and _grip_age <= GRIP_FRESH_STEPS
 
 
 ## The bones from the root down to the support arm's parent, cached per arm.
@@ -731,6 +763,7 @@ func _step_close() -> void:
 
 func _step_shut() -> void:
 	_grip_stale = false
+	_grip_age += 1
 	_frame_tf_on = false
 	_frame_tf_ok = false
 

@@ -4,7 +4,7 @@ extends RefCounted
 ## wall run and a ladder climb, stepped frame by frame on a script-posed and a native-posed figure, measuring what the owner's
 ## footage showed going wrong: the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside
 ## the gun), the support hand off the fore-end, the barrel through the thigh while running, and the gun held straight up on a
-## ladder (FC 4Rrf). Reports through the suite's `_section` and `_check`; always six checks.
+## ladder (FC 4Rrf). Reports through the suite's `_section` and `_check`; always seven checks.
 
 const DT := 1.0 / 60.0
 ## The most a carried gun may turn in one 60 Hz frame: a stride sways it a few degrees, a flip is 60 or more.
@@ -15,6 +15,9 @@ const MAX_OFF_FORE_END := 0.05
 const MIN_THIGH_ROOM := 0.09
 ## How far ahead of the grip the barrel is measured (metres on a 1.8 m figure): a rifle's muzzle.
 const BARREL := 0.6
+## The most a crouch-walking rifle's barrel may point below level (degrees): the folded chest hung it vertical, muzzle to the floor
+## (FC footage, swat), before the class's crouch lift.
+const MAX_CROUCH_DOWN_DEG := 40.0
 ## The wall run's wall, 0.3 m to the right of the figure's path.
 const WALL_X := 0.3
 ## The most the barrel may stand off level, up or down, through a ladder climb (the climb clip's raised arms aimed it at the sky).
@@ -44,6 +47,7 @@ const PHASES := [
 	[&"run", 4.0, {}, 20],
 	[&"climb", 0.0, {"climbing": true, "on_floor": false, "vertical": 2.0, "aim": 0.6}, 150],
 	[&"off ladder", 0.0, {"aim": 0.0}, 30],
+	[&"crouch walk", 1.6, {"crouched": true}, 60],
 ]
 
 var suite: Node
@@ -73,6 +77,7 @@ func run() -> void:
 	var aimed := {}
 	var room := {}
 	var steep := {}
+	var down := {}
 	var lean_stand := {}
 	var lean_slide := {}
 	var hip_low := {}
@@ -120,11 +125,14 @@ func run() -> void:
 					var lm := _legs(f)
 					hip_low[key] = minf(float(hip_low.get(key, INF)), lm[0])
 					spread[key] = maxf(float(spread.get(key, 0.0)), lm[2])
+				if label == &"crouch walk" and i >= SETTLE_FRAMES:
+					var dip := -rad_to_deg(asin(clampf((-g.basis.z).normalized().y, -1.0, 1.0)))
+					down[names[k]] = maxf(float(down.get(names[k], -90.0)), dip)
 				if motion.has("climbing"):
 					var up := rad_to_deg(asin(clampf((-g.basis.z).normalized().y, -1.0, 1.0)))
 					steep[names[k]] = maxf(float(steep.get(names[k], 0.0)), absf(up))
 	_check_hands(turn, lost, off, sent, aimed)
-	_check_pose(room, steep, lean_stand, lean_slide, hip_low, spread)
+	_check_pose(room, steep, lean_stand, lean_slide, hip_low, spread, down)
 	world.queue_free()
 	await suite.get_tree().process_frame
 
@@ -145,7 +153,7 @@ func _check_hands(turn: Dictionary, lost: Dictionary, off: Dictionary, sent: Dic
 
 
 ## The thigh room, ladder barrel, slide lean and run hips and feet checks, from the per-key worst values `run` collected.
-func _check_pose(room: Dictionary, steep: Dictionary, lean_stand: Dictionary, lean_slide: Dictionary, hip_low: Dictionary, spread: Dictionary) -> void:
+func _check_pose(room: Dictionary, steep: Dictionary, lean_stand: Dictionary, lean_slide: Dictionary, hip_low: Dictionary, spread: Dictionary, down: Dictionary) -> void:
 	var thigh := _worst(room, false)
 	suite._check(thigh[0] > MIN_THIGH_ROOM, "the barrel stays clear of the thighs (least %.3f m between the axes, %s; %s)"
 		% [thigh[0], thigh[1], _list(room, "%.2f")])
@@ -162,6 +170,9 @@ func _check_pose(room: Dictionary, steep: Dictionary, lean_stand: Dictionary, le
 	suite._check(not hip_low.is_empty() and hip[0] > MIN_RUN_HIP and wide[0] < MAX_RUN_SPREAD,
 		"a run or sprint keeps the hips up and the feet together, no seat or split (hip %.2f over the ankle, least %.2f, %s; feet %.2f apart, most %.2f, %s; shares of height)"
 		% [hip[0], MIN_RUN_HIP, hip[1], wide[0], MAX_RUN_SPREAD, wide[1]])
+	var low := _worst(down, true)
+	suite._check(not down.is_empty() and low[0] < MAX_CROUCH_DOWN_DEG, "a crouch-walking rifle's barrel is not hung muzzle-down (%.1f degrees below level at most, cap %.0f; %s)"
+		% [low[0], MAX_CROUCH_DOWN_DEG, _list(down, "%.0f")])
 
 
 ## Pitch of hips to head in the figure's space, degrees (positive: the head behind the hips).

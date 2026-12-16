@@ -3,7 +3,7 @@ extends RefCounted
 ## The people suite's moving-foregrip section: a game hands the figure its gun's foregrip in world space each frame
 ## ([method GSHumanoidFigure.set_support_grip]), then the body moves before the next arm IK. The hand must land on the
 ## gun as drawn after that move, not where the gun was a frame earlier (FC's Rail Rifle: the hand 0.1 m behind the
-## fore-end at a run). Run on a script-posed and a native-posed figure; always two checks.
+## fore-end at a run). Run on a script-posed and a native-posed figure; always four checks.
 
 const DT := 1.0 / 60.0
 ## FC's run speed, where the owner saw the hand come off the rifle.
@@ -13,6 +13,8 @@ const FRAMES := 40
 const MAX_EXTRA := 0.02
 ## The most a handed-over foregrip may shift in skeleton space when the body moves 1 m before the IK (metres).
 const MAX_SHIFT := 0.001
+## How far short of the gun a game's reach clamp may hand the foregrip over (metres): FC fc_swat's measured gap.
+const SHORT := 0.25
 
 var suite: Node
 
@@ -46,9 +48,75 @@ func run() -> void:
 	var shift := f._support_target().distance_to(handed)
 	suite._check(handed.is_finite() and shift < MAX_SHIFT,
 		"a handed-over foregrip is held relative to the body: moving it 1.4 m shifts the hand's target %.4f m (under %.3f)" % [shift, MAX_SHIFT])
+	# Handed over once and never again (a held weapon that stopped ticking): let go after a few drawn frames, the carry's own grip held.
+	for _i in GSHumanoidFigure.GRIP_FRESH_STEPS + 2:
+		f.animate(0.0, DT)
+	suite._check(not f._handed(), "a foregrip not handed over again for %d drawn frames is let go (the hand goes to the carry's own grip)"
+		% (GSHumanoidFigure.GRIP_FRESH_STEPS + 2))
+	f.set_support_grip(_fore_end(f))
+	suite._check(f._handed(), "a foregrip handed over again is held at once")
 	f.queue_free()
+	_node_checks(world, still)
 	world.queue_free()
 	await suite.get_tree().process_frame
+
+
+## The weapon model's own fore-end node ([method GSHumanoidFigure.set_support_node]): with a world point handed over
+## 0.25 m short of the gun (a game's reach clamp, FC fc_swat), the hand still lands on the node; hidden, the point wins.
+func _node_checks(world: Node3D, still: Dictionary) -> void:
+	var was := GSHumanoidNativeLegs.native
+	var worst := 0.0
+	for native in [false, true]:
+		GSHumanoidNativeLegs.native = native
+		var f := _figure(world)
+		var fore := _socket(f)
+		var velocity := Vector3(0.0, 0.0, -SPEED)
+		for _i in FRAMES:
+			f.set_support_grip(fore.global_position + f.global_basis.z * SHORT)
+			f.set_support_node(fore)
+			fore.get_parent().transform = f.carry._hand_frame
+			f.position += velocity * DT
+			f.set_motion({"velocity": velocity})
+			f.animate(SPEED, DT)
+			var sk := f.skeleton()
+			var hand := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
+			worst = maxf(worst, hand.distance_to(sk.global_transform * f._support_node_local()))
+		f.queue_free()
+	GSHumanoidNativeLegs.native = was
+	var base := 0.0
+	for name: String in still:
+		base = maxf(base, float(still[name]))
+	suite._check(worst < base + MAX_EXTRA,
+		"a fore-end node beats a foregrip handed over %.2f m short: the running hand is %.3f m off the node (in place, on the point: %.3f)" % [SHORT, worst, base])
+	var g := _figure(world)
+	var node := _socket(g)
+	var point := _fore_end(g) + g.global_basis.z * SHORT
+	g.set_support_grip(point)
+	g.set_support_node(node)
+	var on_node := g._support_target()
+	node.visible = false
+	var hidden := g._support_target()
+	var wanted := g.skeleton().global_transform.affine_inverse() * point
+	suite._check(on_node.is_finite() and hidden.distance_to(wanted) < MAX_SHIFT and on_node.distance_to(wanted) > 0.1,
+		"the support hand targets the fore-end node when shown (%.3f m from the handed point) and the handed point when it is hidden (%.4f m)"
+		% [on_node.distance_to(wanted), hidden.distance_to(wanted)])
+	g.queue_free()
+
+
+## A fore-end node hung off the gun hand as a game's held weapon is: a [BoneAttachment3D] on the hand bone, the gun's
+## frame under it, the node at the carry's foregrip.
+static func _socket(f: GSHumanoidFigure) -> Node3D:
+	var sk := f.skeleton()
+	var at := BoneAttachment3D.new()
+	at.bone_name = GSHumanoidFigure.HAND_BONE
+	sk.add_child(at)
+	var gun := Node3D.new()
+	gun.transform = f.carry._hand_frame
+	at.add_child(gun)
+	var fore := Node3D.new()
+	fore.position = f.carry.style.support * (f.height / 1.8)
+	gun.add_child(fore)
+	return fore
 
 
 func _figure(world: Node3D) -> GSHumanoidFigure:
