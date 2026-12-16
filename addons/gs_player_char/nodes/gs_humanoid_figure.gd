@@ -418,9 +418,12 @@ func _apply_floor(feet: bool = true, delta: float = 0.0) -> bool:
 ## Lowers a running body through its clip's flight phase so its lower foot is never more than [member run_flight_floor_m] (at 1.8 m) above the floor: the
 ## kit run clip has both feet up to 0.21 m off the floor for half of each stride, which reads as a figure gliding over the ground. Eased at
 ## [constant RUN_FLIGHT_DROP_MPS] (a body dropped in one frame jerks the held gun), only in [constant GSPlayerAnimState.RUN] on the floor; 0 turns it off.
+## At most [constant RUN_FLIGHT_DROP_MAX_M]: the whole 0.13 m drop sank the hips below the stance's every flight phase, a runner bobbing
+## down into a squat where a real one is highest (FC real match, 2026-12-16: hip 0.39 m in flight against 0.52 m at stance).
 func _drop_flight(grounded: bool, delta: float) -> void:
 	var size := height / 1.8
-	var wanted := maxf(0.0, _flight_gap - run_flight_floor_m * size) if grounded and is_finite(_flight_gap) else 0.0
+	var wanted := clampf(_flight_gap - run_flight_floor_m * size, 0.0, RUN_FLIGHT_DROP_MAX_M * size) \
+			if grounded and is_finite(_flight_gap) else 0.0
 	var drop := move_toward(_flight_drop, wanted, RUN_FLIGHT_DROP_MPS * size * delta)
 	if drop != _flight_drop:
 		_flight_drop = drop

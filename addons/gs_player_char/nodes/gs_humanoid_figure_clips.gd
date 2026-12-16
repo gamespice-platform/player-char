@@ -292,6 +292,7 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 ## hand where the gun was a frame earlier (0.1 m behind the fore-end at a 5.7 m/s run).
 func set_support_grip(point: Vector3) -> void:
 	support_point = point
+	_grip_age = 0
 	_support_local = _skeleton.global_transform.affine_inverse() * point \
 		if point.is_finite() and _skeleton != null and _skeleton.is_inside_tree() else Vector3.INF
 
@@ -436,7 +437,7 @@ func _support_target() -> Vector3:
 ## Whether a foregrip handed over is the one to hold. The first frame after [method resume] it was read off the gun as frozen
 ## when hidden (a crouch, a slide), so the carry's own grip, solved from this frame's gun hand, is held instead.
 func _handed() -> bool:
-	return support_point.is_finite() and not _grip_stale
+	return support_point.is_finite() and not _grip_stale and _grip_age <= GRIP_FRESH_STEPS
 
 
 ## The bones from the root down to the support arm's parent, cached per arm.
@@ -762,6 +763,7 @@ func _step_close() -> void:
 
 func _step_shut() -> void:
 	_grip_stale = false
+	_grip_age += 1
 	_frame_tf_on = false
 	_frame_tf_ok = false
 

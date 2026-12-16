@@ -48,6 +48,13 @@ func run() -> void:
 	var shift := f._support_target().distance_to(handed)
 	suite._check(handed.is_finite() and shift < MAX_SHIFT,
 		"a handed-over foregrip is held relative to the body: moving it 1.4 m shifts the hand's target %.4f m (under %.3f)" % [shift, MAX_SHIFT])
+	# Handed over once and never again (a held weapon that stopped ticking): let go after a few drawn frames, the carry's own grip held.
+	for _i in GSHumanoidFigure.GRIP_FRESH_STEPS + 2:
+		f.animate(0.0, DT)
+	suite._check(not f._handed(), "a foregrip not handed over again for %d drawn frames is let go (the hand goes to the carry's own grip)"
+		% (GSHumanoidFigure.GRIP_FRESH_STEPS + 2))
+	f.set_support_grip(_fore_end(f))
+	suite._check(f._handed(), "a foregrip handed over again is held at once")
 	f.queue_free()
 	_node_checks(world, still)
 	world.queue_free()

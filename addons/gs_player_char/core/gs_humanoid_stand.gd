@@ -22,6 +22,9 @@ const SPRINT_STANCE := 0.08
 const SPRINT_MAX_ANKLE := 35.0
 ## How much of a leg's length a stood-up leg may reach across, so the knee keeps a little bend and never snaps straight.
 const STAND_REACH := 0.97
+## The clips a registered body's stride and ankles are limited in ([method limit_sprint_reach], [method limit_sprint_ankles]): every clip a bot runs in, not
+## only the sprint (FC's bots run aiming, the gun run, at sprint pace).
+const STRIDE_LIMITED: Array[StringName] = [GSHumanoidClips.SPRINT, GSHumanoidClips.RUN_GUN, GSHumanoidClips.RUN]
 
 
 ## [param library]'s [constant STANDING] clips (in place) with the hips raised [param amount] of the way from each key's height back to the rest's, and the legs
@@ -91,10 +94,12 @@ static func upright_sprint(library: AnimationLibrary, skeleton: Skeleton3D) -> v
 
 ## [param library]'s sprint clip (in place) with its stride drawn shorter: every key's feet pulled toward the pelvis along the stride (forward and back
 ## only, so the legs never splay sideways) by one factor, so the stance foot plants no further than [constant SPRINT_REACH] of a leg off, and each leg bent
-## again to reach its foot. The foot bones are IK controls off the root (the boot is skinned to them), so the controls move and the shin follows them.
+## again to reach its foot with the knee squared over it (`_bend_leg` square). The foot bones are IK controls off the root (the boot is skinned to them), so the controls move and the shin follows them.
 ## Once per body, on the clip build.
-static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
-	if library == null or skeleton == null or not library.has_animation(GSHumanoidClips.SPRINT):
+## [param clip] is the clip shortened: the sprint by default, and the gun run and run as well ([constant STRIDE_LIMITED]), whose kit stride split the legs
+## 1.1 of the head's height apart at 5.7 m/s and sat the hips 0.44 of it up (FC real match, military: a run squat).
+static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName = GSHumanoidClips.SPRINT) -> void:
+	if library == null or skeleton == null or not library.has_animation(clip):
 		return
 	var legs: Array = []
 	for side in [".L", ".R"]:
@@ -106,7 +111,7 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D) 
 		legs.append([thigh, knee, skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(foot).origin, foot,
 			skeleton.find_bone("PoleTarget" + side)])
 	var leg_len := skeleton.get_bone_global_rest(legs[0][0]).origin.distance_to(skeleton.get_bone_global_rest(legs[0][3]).origin)
-	var animation := library.get_animation(GSHumanoidClips.SPRINT)
+	var animation := library.get_animation(clip)
 	var prefix := _skeleton_prefix(animation)
 	var written: Array = []
 	for leg: Array in legs:
@@ -139,9 +144,8 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D) 
 			var foot: Vector3 = (g[leg[3]] as Transform3D).origin
 			if foot.y <= lowest + SPRINT_STANCE * leg_len:
 				far = maxf(far, absf(foot.z - pelvis))
-	if far <= SPRINT_REACH * leg_len:
-		return
-	var shrink := SPRINT_REACH * leg_len / far
+	# A stride already short enough is still bent again: its knees are squared over its feet.
+	var shrink := minf(1.0, SPRINT_REACH * leg_len / maxf(far, 0.001))
 	var poses: Array = []
 	for g: Array in frames:
 		var pelvis: float = ((g[legs[0][0]] as Transform3D).origin.z + (g[legs[1][0]] as Transform3D).origin.z) * 0.5
@@ -150,7 +154,7 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D) 
 			var by := Vector3(0.0, 0.0, pelvis + (foot.origin.z - pelvis) * shrink - foot.origin.z)
 			var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
 			var ankle: Vector3 = (g[leg[1]] as Transform3D) * (leg[2] as Vector3) + by
-			_bend_leg(g, skeleton, leg, ankle)
+			_bend_leg(g, skeleton, leg, ankle, true)
 			_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, by))
 			if leg[4] >= 0:
 				_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
@@ -169,11 +173,12 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D) 
 			var _k := animation.track_insert_key(t, times[i], value)
 
 
-## [param library]'s sprint clip (in place) with each foot's rotation held within [constant SPRINT_MAX_ANKLE] of its rest pose, so the trailing boot never folds flat behind the shin.
-static func limit_sprint_ankles(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
-	if library == null or skeleton == null or not library.has_animation(GSHumanoidClips.SPRINT):
+## [param library]'s [param clip] (in place, the sprint by default) with each foot's rotation held within [constant SPRINT_MAX_ANKLE] of its rest pose, so the trailing
+## boot never folds flat behind the shin (the gun run's pitched its toe 85 degrees down and past: FC real match, military and swat).
+static func limit_sprint_ankles(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName = GSHumanoidClips.SPRINT) -> void:
+	if library == null or skeleton == null or not library.has_animation(clip):
 		return
-	var animation := library.get_animation(GSHumanoidClips.SPRINT)
+	var animation := library.get_animation(clip)
 	var prefix := _skeleton_prefix(animation)
 	for name in ["Foot.L", "Foot.R"]:
 		var foot := skeleton.find_bone(name)
@@ -244,8 +249,9 @@ static func _stood(g: Array, skeleton: Skeleton3D, body: int, legs: Array, rest_
 
 
 ## Leg [param leg] ([thigh, knee, the shin's end in the knee's frame]) of [param g] (skeleton space, changed) bent again so the shin's end reaches
-## [param ankle], the knee kept in the plane it was in.
-static func _bend_leg(g: Array, skeleton: Skeleton3D, leg: Array, ankle: Vector3) -> void:
+## [param ankle], the knee kept in the plane it was in; [param square] turns that plane upright through the hip and the ankle, so the knee bends straight
+## forward over the foot, never out to the side (the gun run's swing knee stood 1.9 of the hips' width out of line: FC real match, military, a bow-legged squat).
+static func _bend_leg(g: Array, skeleton: Skeleton3D, leg: Array, ankle: Vector3, square := false) -> void:
 	var thigh: int = leg[0]
 	var knee: int = leg[1]
 	var hip: Vector3 = (g[thigh] as Transform3D).origin
@@ -255,7 +261,10 @@ static func _bend_leg(g: Array, skeleton: Skeleton3D, leg: Array, ankle: Vector3
 	var to := ankle - hip
 	var along := to.normalized()
 	var reach := clampf(to.length(), 0.001, (upper + lower) * 0.999)
-	var pole := (knee_was - hip) - along * along.dot(knee_was - hip)
+	var bend := knee_was - hip
+	if square:
+		bend.x = 0.0
+	var pole := bend - along * along.dot(bend)
 	if pole.is_zero_approx():
 		pole = Vector3.BACK - along * along.dot(Vector3.BACK)
 	var cos_hip := clampf((upper * upper + reach * reach - lower * lower) / (2.0 * upper * reach), -1.0, 1.0)

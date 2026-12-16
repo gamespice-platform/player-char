@@ -189,8 +189,13 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 	GSHumanoidStand.upright_sprint(out, to)
 	# A registered body's legs are real proportions: the kit's long sprint stride reads as a lunge there (the kit's own people keep it).
 	if stand_up > 0.0:
-		GSHumanoidStand.limit_sprint_reach(out, to)
+		for clip in GSHumanoidStand.STRIDE_LIMITED:
+			GSHumanoidStand.limit_sprint_reach(out, to, clip)
 	GSHumanoidStand.limit_sprint_ankles(out, to)
+	# The runs' ankles only on a registered body, as their stride: the kit's own people keep their clips.
+	if stand_up > 0.0:
+		for clip in GSHumanoidStand.STRIDE_LIMITED.slice(1):
+			GSHumanoidStand.limit_sprint_ankles(out, to, clip)
 	GSHumanoidStand.stand(out, to, stand_up)
 	return out
 
