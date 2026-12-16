@@ -9,6 +9,9 @@ const STANDING: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_
 	GSHumanoidClips.WALK_GUN, GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SLASH, GSHumanoidClips.STAB, GSHumanoidClips.PUNCH,
 	GSHumanoidClips.HIT, GSHumanoidClips.WAVE, GSHumanoidClips.YES, GSHumanoidClips.NO, GSHumanoidClips.SPRINT,
 	&"ual_idle", &"ual_walk", &"ual_jog"]
+## The most the sprint clip leans the trunk forward (degrees from upright, hips to head). The clip's own 34 sat the head 0.65 m over the lowest foot
+## against the walk's 0.79 (FC real match, 1.37 m bodies: 0.78 to 0.95 against 1.04 to 1.11, read as a lunge); past this the hips are pitched back (every retargeted body; the kit's own body keeps the clip).
+const SPRINT_MAX_LEAN := 15.0
 ## How much of a leg's length a stood-up leg may reach across, so the knee keeps a little bend and never snaps straight.
 const STAND_REACH := 0.97
 
@@ -33,6 +36,49 @@ static func stand(library: AnimationLibrary, skeleton: Skeleton3D, amount: float
 	for clip in STANDING:
 		if library.has_animation(clip):
 			_stand_clip(library.get_animation(clip), skeleton, body, legs, rest_y, amount)
+
+
+## [param library]'s sprint clip (in place) with its trunk leaned no further than [constant SPRINT_MAX_LEAN] as a person holding a gun is drawn (the gun clip's
+## abdomen to head over the clip's hips, which is what the figure plays): where a frame leans more, the hips are pitched back by the excess. The thighs hang off
+## the body, not the hips, so the legs and their planted feet stay where the clip put them. Once per body, on the clip build.
+static func upright_sprint(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
+	if library == null or skeleton == null or not library.has_animation(GSHumanoidClips.SPRINT):
+		return
+	var hips := skeleton.find_bone("Hips")
+	var head := skeleton.find_bone("Head")
+	if hips < 0 or head < 0:
+		return
+	var animation := library.get_animation(GSHumanoidClips.SPRINT)
+	var track := animation.find_track(NodePath("%s:Hips" % _skeleton_prefix(animation)), Animation.TYPE_ROTATION_3D)
+	if track < 0:
+		return
+	var held: Array[int] = []
+	var held_locals: Array = []
+	if library.has_animation(GSHumanoidClips.IDLE_GUN):
+		var gun := _locals(library.get_animation(GSHumanoidClips.IDLE_GUN), 0.0, skeleton)
+		for bone_name in ["Abdomen", "Torso", "Neck", "Head"]:
+			var bone := skeleton.find_bone(bone_name)
+			if bone >= 0:
+				held.append(bone)
+				held_locals.append(gun[bone])
+	var limit := deg_to_rad(SPRINT_MAX_LEAN)
+	var parent := skeleton.get_bone_parent(hips)
+	for k in animation.track_get_key_count(track):
+		var time := animation.track_get_key_time(track, k)
+		var locals := _locals(animation, time, skeleton)
+		var drawn := locals.duplicate()
+		for i in held.size():
+			drawn[held[i]] = held_locals[i]
+		var g := _globals(drawn, skeleton)
+		var up: Vector3 = (g[head] as Transform3D).origin - (g[hips] as Transform3D).origin
+		var flat := Vector3(up.x, 0.0, up.z)
+		var lean := atan2(flat.length(), up.y)
+		if lean <= limit or flat.is_zero_approx():
+			continue
+		var turn := Basis(Vector3.UP.cross(flat).normalized(), -(lean - limit))
+		var pb: Basis = (g[parent] as Transform3D).basis if parent >= 0 else Basis.IDENTITY
+		var hips_g: Basis = pb * (locals[hips] as Transform3D).basis
+		animation.track_set_key_value(track, k, (pb.inverse() * turn * hips_g).get_rotation_quaternion().normalized())
 
 
 static func _stand_clip(animation: Animation, skeleton: Skeleton3D, body: int, legs: Array, rest_y: float, amount: float) -> void:
