@@ -3,7 +3,9 @@ extends RefCounted
 ## The furthest forward a sprinting thigh may swing from hanging (degrees); the clip's own 76 drew a front-split lunge.
 const MAX_SPRINT_FLEX := 62.0
 ## How far (over the leg's length) the planted foot of a sprint may sit ahead of or behind the pelvis; a floor foot sweeps 0.51 of a leg either side of the pelvis today (the brief wants 0.35: needs a shorter, quicker stride and the run-slide check reworked, Nightly).
-const MAX_SPRINT_UNDER := 0.55
+const MAX_SPRINT_UNDER := 0.40
+## The widest a sprint's feet may sit apart sideways, over the leg's length: a sprint runs on one line, never a straddle.
+const MAX_SPRINT_SPLAY := 0.6
 ## How high (metres) a sprint's foot may be and still be on the floor.
 const SPRINT_FLOOR := 0.04
 ## The most a sprinting foot may pitch from its rest pose (degrees); the clip's trailing foot folded flat behind the shin.
@@ -113,6 +115,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 	var flex := 0.0
 	var stride := 0.0
 	var under := 0.0
+	var splay := 0.0
 	var ankle := 0.0
 	for speed: float in [2.58, 5.74]:
 		var g := GSHumanoidFigure.new()
@@ -141,6 +144,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 				flex = maxf(flex, gait[0])
 				stride = maxf(stride, gait[1])
 				under = maxf(under, gait[2])
+				splay = maxf(splay, gait[3])
 				for side in ["Foot.L", "Foot.R"]:
 					var b := sk.find_bone(side)
 					ankle = maxf(ankle, rad_to_deg(sk.get_bone_rest(b).basis.get_rotation_quaternion().angle_to(sk.get_bone_pose_rotation(b))))
@@ -149,13 +153,14 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 	var ratio: float = float(low[5.74]) / maxf(float(low[2.58]), 0.001)
 	suite._check(ratio >= MIN_SPRINT_HEAD, "a sprint with a rifle keeps the head up, not a squat (%.2f of a walk's head height, least %.2f)" % [ratio, MIN_SPRINT_HEAD])
 	suite._check(flex <= MAX_SPRINT_FLEX, "a registered body's sprint thigh swings no further forward than a run's (%.1f degrees, cap %.0f; feet spread %.2f, planted foot %.2f of a leg off the pelvis)" % [flex, MAX_SPRINT_FLEX, stride, under])
-	suite._check(under <= MAX_SPRINT_UNDER, "a registered body's sprint plants its stance foot under the pelvis (%.2f of a leg off, cap %.2f; a regression guard, the target is 0.35)" % [under, MAX_SPRINT_UNDER])
+	suite._check(under <= MAX_SPRINT_UNDER, "a registered body's sprint plants its stance foot under the pelvis (%.2f of a leg off, cap %.2f)" % [under, MAX_SPRINT_UNDER])
+	suite._check(splay <= MAX_SPRINT_SPLAY, "a registered body's sprinting legs never splay sideways (feet %.2f of a leg apart, cap %.2f)" % [splay, MAX_SPRINT_SPLAY])
 	suite._check(ankle <= MAX_SPRINT_ANKLE, "a registered body's sprinting boot never folds flat behind the shin (%.1f degrees off its rest pose, cap %.0f)" % [ankle, MAX_SPRINT_ANKLE])
 	suite._check(off < MAX_SUPPORT_OFF, "a registered body's support hand stays on the rifle's fore-end walking and sprinting (worst %.3f m off, cap %.2f)" % [off, MAX_SUPPORT_OFF])
 
 
 ## One sprint frame's legs: the largest forward thigh swing from hanging (degrees, either leg), the feet's spread along the stride over the leg's length, and
-## how far the planted (lower) foot sits ahead of or behind the pelvis over the leg's length.
+## how far the planted (lower) foot sits ahead of or behind the pelvis over the leg's length, and the feet's spread sideways over the leg's length.
 func _gait(sk: Skeleton3D, to: Transform3D) -> Array:
 	var pos := func(n: String) -> Vector3: return to * sk.get_bone_global_pose(sk.find_bone(n)).origin
 	var flex := 0.0
@@ -174,7 +179,7 @@ func _gait(sk: Skeleton3D, to: Transform3D) -> Array:
 	var planted: Vector3 = feet[0] if feet[0].y < feet[1].y else feet[1]
 	# Only a foot on the floor counts as planted: a foot a hand's breadth up is a swing foot at touchdown or lift-off.
 	var on_floor: bool = planted.y < SPRINT_FLOOR
-	return [flex, absf(feet[0].z - feet[1].z) / leg, absf(planted.z - hips.z) / leg if on_floor else 0.0]
+	return [flex, absf(feet[0].z - feet[1].z) / leg, absf(planted.z - hips.z) / leg if on_floor else 0.0, absf(feet[0].x - feet[1].x) / leg]
 
 
 # The idle's first key: left knee angle in degrees, body height, and both drawn ankles.

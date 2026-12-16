@@ -12,8 +12,12 @@ const STANDING: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_
 ## The most the sprint clip leans the trunk forward (degrees from upright, hips to head). The clip's own 34 sat the head 0.65 m over the lowest foot
 ## against the walk's 0.79 (FC real match, 1.37 m bodies: 0.78 to 0.95 against 1.04 to 1.11, read as a lunge); past this the hips are pitched back (every retargeted body; the kit's own body keeps the clip).
 const SPRINT_MAX_LEAN := 15.0
-## How much of the sprint clip's thigh swing is kept (its own reaches 76 degrees forward, a front-split lunge on a body with real proportions: FC real match, military and swat).
-const SPRINT_SWING := 0.8
+## How far ahead of or behind the pelvis a sprinting stance foot may plant, over the leg's length (hip to ankle). The kit's clip plants it 0.51 of a leg
+## off (FC real match, military and swat: a front-split lunge); the stride is drawn shorter about the pelvis, foot and leg together, and the stride table
+## then plays it faster, so the cadence rises and the feet still do not skate. A real sprinter lands about a third of a leg ahead. Registered bodies only (the clip build's stand-up above 0).
+const SPRINT_REACH := 0.32
+## A foot within this much of a leg of the clip's lowest foot is planted (stance), not swinging.
+const SPRINT_STANCE := 0.08
 ## The most a sprinting foot may pitch from its rest pose (degrees); the clip's trailing foot folds flat behind the shin (a twisted ankle on FC's military and swat bodies).
 const SPRINT_MAX_ANKLE := 35.0
 ## How much of a leg's length a stood-up leg may reach across, so the knee keeps a little bend and never snaps straight.
@@ -85,22 +89,84 @@ static func upright_sprint(library: AnimationLibrary, skeleton: Skeleton3D) -> v
 		animation.track_set_key_value(track, k, (pb.inverse() * turn * hips_g).get_rotation_quaternion().normalized())
 
 
-## [param library]'s sprint clip (in place) with each thigh's swing about its rest pose scaled by [constant SPRINT_SWING], so the stride is shorter and the thigh
-## stays near 60 degrees (the playback rate follows the stride table, so the feet still do not skate). Once per body, on the clip build.
-static func limit_sprint_stride(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
+## [param library]'s sprint clip (in place) with its stride drawn shorter: every key's feet pulled toward the pelvis along the stride (forward and back
+## only, so the legs never splay sideways) by one factor, so the stance foot plants no further than [constant SPRINT_REACH] of a leg off, and each leg bent
+## again to reach its foot. The foot bones are IK controls off the root (the boot is skinned to them), so the controls move and the shin follows them.
+## Once per body, on the clip build.
+static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
 	if library == null or skeleton == null or not library.has_animation(GSHumanoidClips.SPRINT):
 		return
+	var legs: Array = []
+	for side in [".L", ".R"]:
+		var thigh := skeleton.find_bone("UpperLeg" + side)
+		var knee := skeleton.find_bone("LowerLeg" + side)
+		var foot := skeleton.find_bone("Foot" + side)
+		if thigh < 0 or knee < 0 or foot < 0:
+			return
+		legs.append([thigh, knee, skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(foot).origin, foot,
+			skeleton.find_bone("PoleTarget" + side)])
+	var leg_len := skeleton.get_bone_global_rest(legs[0][0]).origin.distance_to(skeleton.get_bone_global_rest(legs[0][3]).origin)
 	var animation := library.get_animation(GSHumanoidClips.SPRINT)
 	var prefix := _skeleton_prefix(animation)
-	for name in ["UpperLeg.L", "UpperLeg.R"]:
-		var thigh := skeleton.find_bone(name)
-		if thigh < 0:
-			continue
-		var t := animation.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(thigh)]), Animation.TYPE_ROTATION_3D)
-		var rest := skeleton.get_bone_rest(thigh).basis.get_rotation_quaternion()
+	var written: Array = []
+	for leg: Array in legs:
+		written.append([leg[0], Animation.TYPE_ROTATION_3D])
+		written.append([leg[1], Animation.TYPE_ROTATION_3D])
+		written.append([leg[3], Animation.TYPE_POSITION_3D])
+		if leg[4] >= 0:
+			written.append([leg[4], Animation.TYPE_POSITION_3D])
+	var at := {}
+	for w: Array in written:
+		var t := animation.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])]), w[1])
 		for k in (animation.track_get_key_count(t) if t >= 0 else 0):
-			var q: Quaternion = animation.track_get_key_value(t, k)
-			animation.track_set_key_value(t, k, rest.slerp(q, SPRINT_SWING).normalized())
+			at[animation.track_get_key_time(t, k)] = true
+	if at.is_empty() or leg_len <= 0.0:
+		return
+	var times: Array = at.keys()
+	times.sort()
+	var frames: Array = []
+	var lowest := INF
+	for time: float in times:
+		var g := _globals(_locals(animation, time, skeleton), skeleton)
+		frames.append(g)
+		for leg: Array in legs:
+			lowest = minf(lowest, (g[leg[3]] as Transform3D).origin.y)
+	# The farthest a planted foot sits from the pelvis along the stride (z: the kit's people face along it).
+	var far := 0.0
+	for g: Array in frames:
+		var pelvis: float = ((g[legs[0][0]] as Transform3D).origin.z + (g[legs[1][0]] as Transform3D).origin.z) * 0.5
+		for leg: Array in legs:
+			var foot: Vector3 = (g[leg[3]] as Transform3D).origin
+			if foot.y <= lowest + SPRINT_STANCE * leg_len:
+				far = maxf(far, absf(foot.z - pelvis))
+	if far <= SPRINT_REACH * leg_len:
+		return
+	var shrink := SPRINT_REACH * leg_len / far
+	var poses: Array = []
+	for g: Array in frames:
+		var pelvis: float = ((g[legs[0][0]] as Transform3D).origin.z + (g[legs[1][0]] as Transform3D).origin.z) * 0.5
+		for leg: Array in legs:
+			var foot: Transform3D = g[leg[3]]
+			var by := Vector3(0.0, 0.0, pelvis + (foot.origin.z - pelvis) * shrink - foot.origin.z)
+			var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
+			var ankle: Vector3 = (g[leg[1]] as Transform3D) * (leg[2] as Vector3) + by
+			_bend_leg(g, skeleton, leg, ankle)
+			_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, by))
+			if leg[4] >= 0:
+				_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
+		poses.append(_back_to_locals(g, skeleton))
+	for w: Array in written:
+		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])])
+		var t := animation.find_track(path, w[1])
+		if t < 0:
+			t = animation.add_track(w[1])
+			animation.track_set_path(t, path)
+		for k in range(animation.track_get_key_count(t) - 1, -1, -1):
+			animation.track_remove_key(t, k)
+		for i in times.size():
+			var local: Transform3D = poses[i][w[0]]
+			var value: Variant = local.origin if w[1] == Animation.TYPE_POSITION_3D else local.basis.get_rotation_quaternion().normalized()
+			var _k := animation.track_insert_key(t, times[i], value)
 
 
 ## [param library]'s sprint clip (in place) with each foot's rotation held within [constant SPRINT_MAX_ANKLE] of its rest pose, so the trailing boot never folds flat behind the shin.
@@ -173,21 +239,27 @@ static func _stood(g: Array, skeleton: Skeleton3D, body: int, legs: Array, rest_
 		return _back_to_locals(g, skeleton)
 	_move_subtree(g, skeleton, body, Transform3D(Basis.IDENTITY, Vector3.UP * rise))
 	for i in legs.size():
-		var thigh: int = legs[i][0]
-		var knee: int = legs[i][1]
-		var hip: Vector3 = (g[thigh] as Transform3D).origin
-		var knee_was: Vector3 = (g[knee] as Transform3D).origin
-		var upper := (knee_was - hip).length()
-		var lower := ((g[knee] as Transform3D) * (legs[i][2] as Vector3) - knee_was).length()
-		var to := ankles[i] - hip
-		var along := to.normalized()
-		var reach := clampf(to.length(), 0.001, (upper + lower) * 0.999)
-		var pole := (knee_was - hip) - along * along.dot(knee_was - hip)
-		if pole.is_zero_approx():
-			pole = Vector3.BACK - along * along.dot(Vector3.BACK)
-		var cos_hip := clampf((upper * upper + reach * reach - lower * lower) / (2.0 * upper * reach), -1.0, 1.0)
-		var knee_at := hip + (along * cos_hip + pole.normalized() * sqrt(1.0 - cos_hip * cos_hip)) * upper
-		var _t := _turn_subtree(g, skeleton, thigh, knee_was - hip, knee_at - hip)
-		var bent: Transform3D = g[knee]
-		var _s := _turn_subtree(g, skeleton, knee, bent * (legs[i][2] as Vector3) - bent.origin, ankles[i] - bent.origin)
+		_bend_leg(g, skeleton, legs[i], ankles[i])
 	return _back_to_locals(g, skeleton)
+
+
+## Leg [param leg] ([thigh, knee, the shin's end in the knee's frame]) of [param g] (skeleton space, changed) bent again so the shin's end reaches
+## [param ankle], the knee kept in the plane it was in.
+static func _bend_leg(g: Array, skeleton: Skeleton3D, leg: Array, ankle: Vector3) -> void:
+	var thigh: int = leg[0]
+	var knee: int = leg[1]
+	var hip: Vector3 = (g[thigh] as Transform3D).origin
+	var knee_was: Vector3 = (g[knee] as Transform3D).origin
+	var upper := (knee_was - hip).length()
+	var lower := ((g[knee] as Transform3D) * (leg[2] as Vector3) - knee_was).length()
+	var to := ankle - hip
+	var along := to.normalized()
+	var reach := clampf(to.length(), 0.001, (upper + lower) * 0.999)
+	var pole := (knee_was - hip) - along * along.dot(knee_was - hip)
+	if pole.is_zero_approx():
+		pole = Vector3.BACK - along * along.dot(Vector3.BACK)
+	var cos_hip := clampf((upper * upper + reach * reach - lower * lower) / (2.0 * upper * reach), -1.0, 1.0)
+	var knee_at := hip + (along * cos_hip + pole.normalized() * sqrt(1.0 - cos_hip * cos_hip)) * upper
+	var _t := _turn_subtree(g, skeleton, thigh, knee_was - hip, knee_at - hip)
+	var bent: Transform3D = g[knee]
+	var _s := _turn_subtree(g, skeleton, knee, bent * (leg[2] as Vector3) - bent.origin, ankle - bent.origin)
