@@ -107,13 +107,21 @@ func _prepare_animation() -> void:
 		_mesh.visibility_range_end = draw_range
 
 
+## How much of [member girth] the body's depth takes (the width takes all of it): the stride is along the depth, so it stays near the legs' reach.
+const DEPTH_GIRTH := 0.35
+
+
 ## Scales the body to the height asked for and measures where its ankles rest.
 func _fit_to_height() -> void:
 	# The kit faces +Z and this family's forward is -Z; scaled to the height asked for, measured
 	# from the mesh rather than assumed.
 	var tall := GSHumanoidFrames.measure(_mesh, _model)
 	var s := height / maxf(tall, 0.01)
-	_model_basis = Basis(Vector3.UP, PI).scaled(Vector3(s * girth, s, s * girth))
+	# Width takes the whole girth; depth only [constant DEPTH_GIRTH] of it. Depth is the way the legs swing, so a body as deep as it is wide
+	# strides 1.2 times as far as its legs reach and the hips drop into a hurdler's split at the stride's peak (real-match footage, head
+	# 0.83 m over the foot against 1.08 walking).
+	var depth := 1.0 + (girth - 1.0) * DEPTH_GIRTH
+	_model_basis = Basis(Vector3.UP, PI).scaled(Vector3(s * girth, s, s * depth))
 	_model_origin = Vector3.ZERO
 	_model.transform = Transform3D(_model_basis, _model_origin)
 	_floor_ankles.clear()
