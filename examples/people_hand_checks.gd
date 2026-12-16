@@ -34,6 +34,7 @@ func run() -> void:
 	var firing: Dictionary = (GSViewHandPoses.table()[GSViewHandPoses.RIFLE] as Dictionary)[&"firing"]
 	var held := hands[0].global_transform * (firing[&"centre"] as Vector3)
 	suite._check(held.distance_to(rifle.grip_world()) < 0.01, "the grip point is inside the firing hand (%.3f m off)" % held.distance_to(rifle.grip_world()))
+	_check_support_seen(weapon, fore, hands[1])
 	await _check_hand_axes(arms, rifle, hands)
 
 	var near := Node3D.new()
@@ -89,6 +90,45 @@ func run() -> void:
 
 
 ## Level 84: a hand's own axes (a bolt handle worked) turn that hand only, still closed on its grip point; INF gives the weapon's back.
+## The support hand seen from the eye (FC judge, rifle/LMG/SMG: "no support hand"): its wrist and five fingertips are
+## projected through a 75 degree, 16:9 lens at the arms' origin and traced back to the eye past a 44 x 50 mm handguard
+## round the fore-end. It fails if the wrist is off screen or more than half the points are hidden behind the gun.
+func _check_support_seen(weapon: Node3D, fore: Vector3, hand: GSViewHand) -> void:
+	var guard := weapon.global_transform * fore
+	var half := Vector3(0.022, 0.025, 0.25)
+	var tan_v := tan(deg_to_rad(75.0) * 0.5)
+	var points: Array[Vector3] = [hand.global_position]
+	for finger in GSViewHand.FINGERS:
+		points.append(hand.global_transform * hand.tip(finger))
+	var hidden := 0
+	for point in points:
+		hidden += int(_behind_box(point, guard, half))
+	var wrist := points[0]
+	var on_screen := wrist.z < 0.0 and absf(wrist.y / -wrist.z) <= tan_v and absf(wrist.x / -wrist.z) <= tan_v * 16.0 / 9.0
+	var share := float(hidden) / points.size()
+	suite._check(hand.visible and on_screen and share <= 0.5, "the support hand is on screen and at most half hidden behind the handguard (%d of %d points hidden)" % [hidden, points.size()])
+
+
+## Whether the segment from the eye (the origin) to `point` passes through the box (centre, half extents) before it.
+func _behind_box(point: Vector3, centre: Vector3, half: Vector3) -> bool:
+	var lo := centre - half
+	var hi := centre + half
+	var near := 0.0
+	var far := 0.985
+	for i in 3:
+		if absf(point[i]) < 1e-9:
+			if 0.0 < lo[i] or 0.0 > hi[i]:
+				return false
+			continue
+		var a := lo[i] / point[i]
+		var b := hi[i] / point[i]
+		near = maxf(near, minf(a, b))
+		far = minf(far, maxf(a, b))
+		if near > far:
+			return false
+	return true
+
+
 func _check_hand_axes(arms: GSPlayerViewArms, rifle: GSViewGrip, hands: Array) -> void:
 	var firing_was: Basis = (hands[0] as Node3D).global_basis
 	var support_was: Basis = (hands[1] as Node3D).global_basis
