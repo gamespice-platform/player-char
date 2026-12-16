@@ -1,5 +1,8 @@
 extends RefCounted
 
+## The furthest forward a sprinting thigh may swing from hanging (degrees); the clip's own 76 drew a front-split lunge.
+const MAX_SPRINT_FLEX := 62.0
+
 ## The suite's registered-body section ([method GSHumanoidAssets.register_body]): a game's own body on the kit rig,
 ## read from outside the project, swapping LOD0..LOD2 by distance and tinted by the look's top. The body here is a
 ## stock one re-exported with three detail meshes, so no private art is needed. Reports through the suite's `_check`.
@@ -101,6 +104,9 @@ const MAX_SUPPORT_OFF := 0.08
 func _check_sprint(look: GSHumanoidLook) -> void:
 	var low := {}
 	var off := 0.0
+	var flex := 0.0
+	var stride := 0.0
+	var under := 0.0
 	for speed: float in [2.58, 5.74]:
 		var g := GSHumanoidFigure.new()
 		suite.add_child(g)
@@ -123,11 +129,38 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 			var gun: Transform3D = to * sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE)) * g.carry._hand_frame
 			var fore: Vector3 = gun * (g.carry.style.support * (g.height / 1.8))
 			off = maxf(off, (to * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin).distance_to(fore))
+			if speed > 4.0:
+				var gait := _gait(sk, to)
+				flex = maxf(flex, gait[0])
+				stride = maxf(stride, gait[1])
+				under = maxf(under, gait[2])
 		low[speed] = least
 		g.queue_free()
 	var ratio: float = float(low[5.74]) / maxf(float(low[2.58]), 0.001)
 	suite._check(ratio >= MIN_SPRINT_HEAD, "a sprint with a rifle keeps the head up, not a squat (%.2f of a walk's head height, least %.2f)" % [ratio, MIN_SPRINT_HEAD])
+	suite._check(flex <= MAX_SPRINT_FLEX, "a registered body's sprint thigh swings no further forward than a run's (%.1f degrees, cap %.0f; feet spread %.2f, planted foot %.2f of a leg off the pelvis)" % [flex, MAX_SPRINT_FLEX, stride, under])
 	suite._check(off < MAX_SUPPORT_OFF, "a registered body's support hand stays on the rifle's fore-end walking and sprinting (worst %.3f m off, cap %.2f)" % [off, MAX_SUPPORT_OFF])
+
+
+## One sprint frame's legs: the largest forward thigh swing from hanging (degrees, either leg), the feet's spread along the stride over the leg's length, and
+## how far the planted (lower) foot sits ahead of or behind the pelvis over the leg's length.
+func _gait(sk: Skeleton3D, to: Transform3D) -> Array:
+	var pos := func(n: String) -> Vector3: return to * sk.get_bone_global_pose(sk.find_bone(n)).origin
+	var flex := 0.0
+	var leg := 0.0
+	var feet: Array[Vector3] = []
+	for side in ["L", "R"]:
+		var hip: Vector3 = pos.call("UpperLeg." + side)
+		var knee: Vector3 = pos.call("LowerLeg." + side)
+		var foot: Vector3 = pos.call("Foot." + side)
+		var thigh := knee - hip
+		# Forward is -z; the swing is the thigh's angle from straight down in the sagittal plane.
+		flex = maxf(flex, rad_to_deg(atan2(-thigh.z, -thigh.y)))
+		leg = (knee - hip).length() + (foot - knee).length()
+		feet.append(foot)
+	var hips: Vector3 = (pos.call("UpperLeg.L") as Vector3).lerp(pos.call("UpperLeg.R"), 0.5)
+	var planted: Vector3 = feet[0] if feet[0].y < feet[1].y else feet[1]
+	return [flex, absf(feet[0].z - feet[1].z) / leg, absf(planted.z - hips.z) / leg]
 
 
 # The idle's first key: left knee angle in degrees, body height, and both drawn ankles.

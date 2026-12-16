@@ -12,6 +12,8 @@ const STANDING: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_
 ## The most the sprint clip leans the trunk forward (degrees from upright, hips to head). The clip's own 34 sat the head 0.65 m over the lowest foot
 ## against the walk's 0.79 (FC real match, 1.37 m bodies: 0.78 to 0.95 against 1.04 to 1.11, read as a lunge); past this the hips are pitched back (every retargeted body; the kit's own body keeps the clip).
 const SPRINT_MAX_LEAN := 15.0
+## How much of the sprint clip's thigh swing is kept (its own reaches 76 degrees forward, a front-split lunge on a body with real proportions: FC real match, military and swat).
+const SPRINT_SWING := 0.8
 ## How much of a leg's length a stood-up leg may reach across, so the knee keeps a little bend and never snaps straight.
 const STAND_REACH := 0.97
 
@@ -79,6 +81,24 @@ static func upright_sprint(library: AnimationLibrary, skeleton: Skeleton3D) -> v
 		var pb: Basis = (g[parent] as Transform3D).basis if parent >= 0 else Basis.IDENTITY
 		var hips_g: Basis = pb * (locals[hips] as Transform3D).basis
 		animation.track_set_key_value(track, k, (pb.inverse() * turn * hips_g).get_rotation_quaternion().normalized())
+
+
+## [param library]'s sprint clip (in place) with each thigh's swing about its rest pose scaled by [constant SPRINT_SWING], so the stride is shorter and the thigh
+## stays near 60 degrees (the playback rate follows the stride table, so the feet still do not skate). Once per body, on the clip build.
+static func limit_sprint_stride(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
+	if library == null or skeleton == null or not library.has_animation(GSHumanoidClips.SPRINT):
+		return
+	var animation := library.get_animation(GSHumanoidClips.SPRINT)
+	var prefix := _skeleton_prefix(animation)
+	for name in ["UpperLeg.L", "UpperLeg.R"]:
+		var thigh := skeleton.find_bone(name)
+		if thigh < 0:
+			continue
+		var t := animation.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(thigh)]), Animation.TYPE_ROTATION_3D)
+		var rest := skeleton.get_bone_rest(thigh).basis.get_rotation_quaternion()
+		for k in (animation.track_get_key_count(t) if t >= 0 else 0):
+			var q: Quaternion = animation.track_get_key_value(t, k)
+			animation.track_set_key_value(t, k, rest.slerp(q, SPRINT_SWING).normalized())
 
 
 static func _stand_clip(animation: Animation, skeleton: Skeleton3D, body: int, legs: Array, rest_y: float, amount: float) -> void:
