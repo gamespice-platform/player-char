@@ -133,6 +133,15 @@ func run() -> void:
 				if motion.has("climbing"):
 					var up := rad_to_deg(asin(clampf((-g.basis.z).normalized().y, -1.0, 1.0)))
 					steep[names[k]] = maxf(float(steep.get(names[k], 0.0)), absf(up))
+	_check_hands(turn, lost, off, sent, aimed)
+	_check_pose(room, steep, lean_stand, lean_slide, hip_low, spread, down)
+	world.queue_free()
+	await suite.get_tree().process_frame
+	await _shifts()
+
+
+## The turn, hold and fore-end checks, from the per-key values `run` collected.
+func _check_hands(turn: Dictionary, lost: Dictionary, off: Dictionary, sent: Dictionary, aimed: Dictionary) -> void:
 	var turned := _worst(turn, true)
 	suite._check(turned[0] < MAX_TURN_DEG, "the carried rifle never turns more than %.0f degrees in a frame (worst %.1f, %s; %s)"
 		% [MAX_TURN_DEG, turned[0], turned[1], _list(turn, "%.0f")])
@@ -144,6 +153,10 @@ func run() -> void:
 	var reach := _worst(off, true)
 	suite._check(reach[0] < MAX_OFF_FORE_END, "the support hand is on the fore-end, not beside the gun (worst %.3f m off, %s; %s; the hand off the grip it was sent: %s; that grip off the fore-end: %s)"
 		% [reach[0], reach[1], _list(off, "%.2f"), _list(sent, "%.2f"), _list(aimed, "%.2f")])
+
+
+## The thigh room, ladder barrel, slide lean and run hips and feet checks, from the per-key worst values `run` collected.
+func _check_pose(room: Dictionary, steep: Dictionary, lean_stand: Dictionary, lean_slide: Dictionary, hip_low: Dictionary, spread: Dictionary, down: Dictionary) -> void:
 	var thigh := _worst(room, false)
 	suite._check(thigh[0] > MIN_THIGH_ROOM, "the barrel stays clear of the thighs (least %.3f m between the axes, %s; %s)"
 		% [thigh[0], thigh[1], _list(room, "%.2f")])
@@ -163,9 +176,6 @@ func run() -> void:
 	var low := _worst(down, true)
 	suite._check(not down.is_empty() and low[0] < MAX_CROUCH_DOWN_DEG, "a crouch-walking rifle's barrel is not hung muzzle-down (%.1f degrees below level at most, cap %.0f; %s)"
 		% [low[0], MAX_CROUCH_DOWN_DEG, _list(down, "%.0f")])
-	world.queue_free()
-	await suite.get_tree().process_frame
-	await _shifts()
 
 
 ## Stance changes: a figure standing at the ready fires, stops, sprints and fires out of the sprint, on the script and the native

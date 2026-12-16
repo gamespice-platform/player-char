@@ -180,7 +180,7 @@ var reach_extend_max: float = 0.3
 ## The most [member extend_reach] lengthens a forearm whose finger roots are shrunk away (the real hands), as a factor of
 ## its length; the rest goes on the upper arm. Those roots draw the wrist's skin to one point, which a long forearm pulls
 ## apart (a marksman rifle's support wrist, at twice its length, was torn); 0 is no limit.
-var reach_forearm_max: float = 1.6
+var reach_forearm_max: float = 1.3
 ## Metres between the hand and its target after the last solve (firing hand, support hand); 0 when that hand is unused.
 var hand_gap_right: float = 0.0
 var hand_gap_left: float = 0.0

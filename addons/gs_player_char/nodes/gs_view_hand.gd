@@ -29,8 +29,11 @@ const THUMB_DIR := Vector3(0.62, 0.72, 0.3)
 const THUMB_BEND := Vector3(-0.55, 0.15, 0.82)
 ## The palm's cross sections from the wrist to the knuckles: y, half width, half thickness (metres). The first two taper
 ## into a round wrist below the heel of the hand, so the glove narrows into the sleeve rather than ending in a flat block.
-## About 10.4 cm across at the knuckles, just covering the index and pinky bases (11.2 cm read as a paddle).
-const PALM: Array[Vector3] = [Vector3(-0.062, 0.025, 0.02), Vector3(-0.047, 0.028, 0.022), Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.048, 0.022),
+## About 10.4 cm across at the knuckles, just covering the index and pinky bases (11.2 cm read as a paddle). The first four
+## are the cuff as its own shape: a mouth flared over the sleeve, then a strap standing proud of the wrist above it (the
+## glove's waist), so the cuff reads as a band with an edge, not a colour change on a smooth tube.
+const PALM: Array[Vector3] = [Vector3(-0.064, 0.028, 0.023), Vector3(-0.056, 0.026, 0.021), Vector3(-0.047, 0.03, 0.025), Vector3(-0.0415, 0.029, 0.024),
+	Vector3(-0.037, 0.027, 0.021), Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.048, 0.022),
 	Vector3(0.065, 0.052, 0.019), Vector3(0.088, 0.05, 0.016), Vector3(0.097, 0.044, 0.013)]
 ## Rings below this y are the wrist cuff (the glove shader's band).
 const CUFF_Y := -0.04
@@ -39,6 +42,12 @@ const CUFF_Y := -0.04
 const KNUCKLE_OFFSET := Vector3(0.0, -0.003, -0.013)
 const KNUCKLE_SIZE := Vector3(0.0105, 0.009, 0.007)
 const KNUCKLE_RINGS := 5
+## The middle and end knuckles: a bump on the back of each finger joint past the first, as a share of the finger's radius
+## there (half size across, along and out of the back), on the segment below the joint so it rides the bend. Without them a
+## closed finger was one smooth tube and a gloved hand read as a mitten (FC judge, lane B 2026-12-16).
+const JOINT_KNUCKLE := Vector3(0.62, 0.5, 0.34)
+## How far each segment swells at its middle against its ends, so the segments read apart rather than as one tube.
+const SEGMENT_SWELL := 1.07
 ## Vertices around each ring of a capsule or the palm, and rings in each rounded end.
 const AROUND := 12
 const CAP_RINGS := 3
@@ -187,6 +196,10 @@ func _build_mesh() -> ArrayMesh:
 			along += lengths[j]
 			var r1 := lerpf(radii.x, radii.y, along / total)
 			_capsule(_skeleton.get_bone_global_rest(bone), lengths[j], r0, r1, bone, j, f > 0)
+			if j < 2:
+				# The next joint's knuckle, on the back (-Z) at this segment's end.
+				var half := JOINT_KNUCKLE * r1
+				_bump(Vector3(0.0, lengths[j], -r1 * 0.72), half, bone, _skeleton.get_bone_global_rest(bone))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _v
@@ -250,6 +263,7 @@ func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int
 		var t := float(CAP_RINGS - k) / CAP_RINGS * PI * 0.5
 		rings.append(Vector3(-sin(t) * r0 * 0.9, cos(t) * r0, -sin(t)))
 	rings.append(Vector3(0.0, r0, 0.0))
+	rings.append(Vector3(length * 0.5, (r0 + r1) * 0.5 * SEGMENT_SWELL, 0.0))
 	rings.append(Vector3(length, r1, 0.0))
 	for k in range(1, CAP_RINGS + 1):
 		var t := float(k) / CAP_RINGS * PI * 0.5
@@ -269,7 +283,9 @@ func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int
 			# The sides that face a neighbouring finger are shaded, so each finger keeps its own outline (the thumb has none).
 			if sided and absf(dir.x) > 0.5:
 				open *= lerpf(1.0, 0.5, smoothstep(0.55, 0.95, absf(dir.x)))
-			var back := clampf(-dir.z * 2.0, 0.0, 1.0)
+			# Only the middle of the back: a mark over its whole back half wrapped the finger's sides and the trigger finger, seen
+			# side on, read as dark rings (FC judge, rifle, lane B 2026-12-16).
+			var back := clampf(-dir.z * 2.5 - 1.2, 0.0, 1.0)
 			var knuckle := back * (1.0 - smoothstep(0.1, 0.6, t)) if joint == 0 else 0.0
 			# A moulded pad on the back of each segment past the knuckle (the thumb's too), centimetres across: it reads at the
 			# drawn size, where the knit and dots fade to the flat colour (weapon-polish-loop r10: flat tan paddles).
@@ -313,8 +329,9 @@ func _palm() -> void:
 	_close(first + (PALM.size() - 1) * AROUND, Vector3(0.0, high.x + 0.004, 0.0), Vector3.UP, 0, true)
 
 
-## An ellipsoid of half size [param half] round [param centre] on [param bone], marked as a knuckle.
-func _bump(centre: Vector3, half: Vector3, bone: int) -> void:
+## An ellipsoid of half size [param half] round [param centre] on [param bone], marked as a knuckle; [param centre] and
+## [param half] are in [param frame] (a bone's rest, so a finger joint's bump follows the finger's turn).
+func _bump(centre: Vector3, half: Vector3, bone: int, frame: Transform3D = Transform3D.IDENTITY) -> void:
 	var first := _v.size()
 	for k in range(1, KNUCKLE_RINGS):
 		var lat := PI * (float(k) / KNUCKLE_RINGS - 0.5)
@@ -322,10 +339,10 @@ func _bump(centre: Vector3, half: Vector3, bone: int) -> void:
 			var angle := TAU * a / AROUND
 			var unit := Vector3(cos(angle) * cos(lat), sin(lat), sin(angle) * cos(lat))
 			var normal := Vector3(unit.x / half.x, unit.y / half.y, unit.z / half.z)
-			_vertex(centre + unit * half, normal, bone, Color(1.0, 0.0, 0.0, clampf(-unit.z * 2.0, 0.0, 1.0)))
+			_vertex(frame * (centre + unit * half), frame.basis * normal, bone, Color(1.0, 0.0, 0.0, clampf(-unit.z * 2.0, 0.0, 1.0)))
 	_rings(first, KNUCKLE_RINGS - 1)
-	_close(first, centre - Vector3(0.0, half.y, 0.0), Vector3.DOWN, bone, false)
-	_close(first + (KNUCKLE_RINGS - 2) * AROUND, centre + Vector3(0.0, half.y, 0.0), Vector3.UP, bone, true)
+	_close(first, frame * (centre - Vector3(0.0, half.y, 0.0)), frame.basis * Vector3.DOWN, bone, false)
+	_close(first + (KNUCKLE_RINGS - 2) * AROUND, frame * (centre + Vector3(0.0, half.y, 0.0)), frame.basis * Vector3.UP, bone, true)
 
 
 ## Closes the fingers to [param curls] (a [GSViewHandPoses] hand: finger name to Vector3 joint degrees, `spread` in

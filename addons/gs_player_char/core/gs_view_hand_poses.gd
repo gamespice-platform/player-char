@@ -69,10 +69,13 @@ static func _sniper_wrist(wrist: Dictionary) -> Dictionary:  # perf-lint: allow 
 ## The stock grips, a fresh copy each call.
 static func table() -> Dictionary:
 	# The firing hand on a pistol grip raked back about 20 degrees, the index finger along the trigger guard; the other
-	# three wrap a 45 x 30 mm grip skin to skin (closed further, their tips went through it).
+	# three wrap a 45 x 30 mm grip skin to skin (closed further, their tips went through it). The thumb closes over the
+	# grip's left side and the pinky round its heel, and the fingers sit a little apart so each reads on its own: with the
+	# thumb at 18 degrees and the pinky at 50 the hand read as an open, flat glove beside the grip (FC judge, SMG and
+	# rifle round 4, #22266: "open/flat gloves, firing fingers").
 	var trigger := {&"fingers": Vector3(0.0, -0.34, 0.94), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
-		&"thumb": Vector3(18.0, 22.0, 12.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(78.0, 84.0, 24.0),
-		&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 0.0}
+		&"thumb": Vector3(34.0, 40.0, 22.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(78.0, 84.0, 24.0),
+		&"ring": Vector3(70.0, 84.0, 36.0), &"pinky": Vector3(58.0, 68.0, 50.0), &"spread": 4.0}
 	# A stock's wrist runs near level, so the fingers point down and forward across it (the knuckles on a diagonal)
 	# and close round its underside, the thumb over its top, the index finger forward to the trigger. With the
 	# pistol grip's forward fingers they stood straight out past its far side (FC judge: open palm).
@@ -85,8 +88,8 @@ static func table() -> Dictionary:
 		# The handguard cupped from its left side and under, palm in and up, the fingers forward and closing over its top.
 		# Palm up under it, the fingers closed round its far side out of sight and the eye saw a fingerless nub (FC judge D2).
 		&"support": {&"fingers": Vector3(-0.1, 0.45, 0.85), &"palm": Vector3(0.8, 0.6, 0.0), &"centre": Vector3(0.0, 0.066, 0.022),
-			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(66.0, 84.0, 54.0), &"middle": Vector3(76.0, 92.0, 60.0),
-			&"ring": Vector3(84.0, 98.0, 64.0), &"pinky": Vector3(90.0, 102.0, 68.0), &"spread": 7.0},
+			&"thumb": Vector3(20.0, 24.0, 14.0), &"index": Vector3(54.0, 70.0, 42.0), &"middle": Vector3(60.0, 80.0, 48.0),
+			&"ring": Vector3(68.0, 88.0, 54.0), &"pinky": Vector3(76.0, 94.0, 58.0), &"spread": 11.0},
 	}
 	out[SNIPER] = {
 		# The stock-wrist pose: a bolt sniper has no pistol grip, and the trigger pose's fingers, pointing forward to close round
@@ -98,20 +101,7 @@ static func table() -> Dictionary:
 			&"thumb": Vector3(14.0, 20.0, 12.0), &"index": Vector3(70.0, 88.0, 58.0), &"middle": Vector3(80.0, 96.0, 62.0),
 			&"ring": Vector3(88.0, 100.0, 66.0), &"pinky": Vector3(92.0, 104.0, 68.0), &"spread": 7.0},
 	}
-	out[SHOTGUN] = {
-		&"firing": wrist.duplicate(),
-		# Round the pump: the fingers close up its right side.
-		&"support": {&"fingers": Vector3(0.95, 0.15, 0.3), &"palm": Vector3(-0.2, 1.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.026),
-			&"thumb": Vector3(16.0, 22.0, 12.0), &"index": Vector3(70.0, 86.0, 54.0), &"middle": Vector3(80.0, 96.0, 60.0),
-			&"ring": Vector3(88.0, 100.0, 64.0), &"pinky": Vector3(94.0, 104.0, 68.0), &"spread": 8.0},
-	}
-	out[LAUNCHER] = {
-		&"firing": trigger.duplicate(),
-		# A vertical fore grip, palm in from the left, thumb up.
-		&"support": {&"fingers": Vector3(0.0, -0.25, 1.0), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
-			&"thumb": Vector3(16.0, 20.0, 12.0), &"index": Vector3(76.0, 84.0, 26.0), &"middle": Vector3(78.0, 84.0, 24.0),
-			&"ring": Vector3(68.0, 82.0, 34.0), &"pinky": Vector3(50.0, 56.0, 58.0), &"spread": 6.0},
-	}
+	_add_shotgun_launcher(out, trigger, wrist)
 	var pistol: Dictionary = trigger.duplicate()
 	pistol[&"fingers"] = Vector3(0.0, -0.24, 0.97)
 	# Fanned and staggered so the four fingers read one by one round the grip, not as one closed paddle (FC judge, revolver).
@@ -121,28 +111,17 @@ static func table() -> Dictionary:
 	pistol[&"pinky"] = Vector3(58.0, 70.0, 60.0)
 	out[PISTOL] = {
 		&"firing": pistol,
-		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in.
-		&"support": {&"fingers": Vector3(0.25, -0.75, 0.6), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
-			&"thumb": Vector3(10.0, 12.0, 8.0), &"index": Vector3(60.0, 80.0, 50.0), &"middle": Vector3(78.0, 92.0, 60.0),
-			&"ring": Vector3(84.0, 96.0, 60.0), &"pinky": Vector3(62.0, 76.0, 56.0), &"spread": 8.0},
+		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in. The fingers run steeply down so
+		# the thumb (square to them) lies forward along the frame; at (0.25, -0.75, 0.6) it stood up beside the hammer (FC
+		# judge, revolver, 2026-12-16), and a little curl lays its tip on the frame. The eye sees this hand's back: the first
+		# joints bend less and the fingers fan wider so each finger's back reads as its own roll over the firing hand; closed
+		# 62-72 degrees at the knuckle they folded out of sight behind it and the back read as a fingerless mitt (FC judge,
+		# revolver round 5, #22229).
+		&"support": {&"fingers": Vector3(0.2, -0.88, 0.43), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
+			&"thumb": Vector3(10.0, 14.0, 10.0), &"index": Vector3(36.0, 62.0, 40.0), &"middle": Vector3(44.0, 72.0, 46.0),
+			&"ring": Vector3(52.0, 80.0, 50.0), &"pinky": Vector3(48.0, 70.0, 48.0), &"spread": 18.0},
 	}
-	# A ball in the fingers, the hand under and behind it.
-	out[GRENADE] = {&"firing": {&"fingers": Vector3(-0.25, 0.55, 0.8), &"palm": Vector3(-0.55, 0.55, -0.35), &"centre": Vector3(0.0, 0.088, 0.036),
-		&"thumb": Vector3(26.0, 26.0, 16.0), &"index": Vector3(40.0, 46.0, 30.0), &"middle": Vector3(42.0, 48.0, 32.0),
-		&"ring": Vector3(44.0, 48.0, 32.0), &"pinky": Vector3(46.0, 46.0, 30.0), &"spread": 10.0}}
-	# A fist round the handle, which runs along the thumb's line to the blade: fingers down, palm in, thumb forward.
-	out[KNIFE] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),
-		&"thumb": Vector3(26.0, 30.0, 16.0), &"index": Vector3(78.0, 96.0, 56.0), &"middle": Vector3(80.0, 98.0, 58.0),
-		&"ring": Vector3(82.0, 98.0, 58.0), &"pinky": Vector3(84.0, 96.0, 56.0), &"spread": 0.0, &"size": 0.8}}
-	out[KNIFE_THROW] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),
-		&"thumb": Vector3(8.0, 18.0, 14.0), &"index": Vector3(30.0, 34.0, 18.0), &"middle": Vector3(36.0, 40.0, 22.0),
-		&"ring": Vector3(80.0, 96.0, 56.0), &"pinky": Vector3(84.0, 94.0, 54.0), &"spread": 2.0}}
-	out[BOLT_KNOB] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),
-		&"thumb": Vector3(22.0, 30.0, 18.0), &"index": Vector3(56.0, 76.0, 44.0), &"middle": Vector3(68.0, 86.0, 50.0),
-		&"ring": Vector3(74.0, 90.0, 52.0), &"pinky": Vector3(78.0, 92.0, 54.0), &"spread": 14.0, &"size": 0.7}}
-	out[FISTS] = {&"firing": {&"fingers": Vector3(0.0, 0.0, 1.0), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.02),
-		&"thumb": Vector3(32.0, 40.0, 26.0), &"index": Vector3(86.0, 100.0, 62.0), &"middle": Vector3(88.0, 102.0, 62.0),
-		&"ring": Vector3(88.0, 102.0, 62.0), &"pinky": Vector3(88.0, 100.0, 60.0), &"spread": 0.0}}
+	_add_held_items(out)
 	# A magazine clasped from the left by its body below the well: palm in, fingers forward and down its far side, thumb on
 	# its back edge. Only a support hand: GSViewReload names it while the hand carries a magazine.
 	out[MAGAZINE] = {&"support": {&"fingers": Vector3(0.0, -0.3, 0.95), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.02),
@@ -150,6 +129,58 @@ static func table() -> Dictionary:
 		&"ring": Vector3(74.0, 88.0, 58.0), &"pinky": Vector3(76.0, 86.0, 56.0), &"spread": 0.0}}
 	_add_melee(out)
 	return out
+
+
+## The shotgun and the launcher: the stock wrist and trigger poses with the thumb and fingers closed further.
+static func _add_shotgun_launcher(out: Dictionary, trigger: Dictionary, wrist: Dictionary) -> void:  # perf-lint: allow untyped_array a hand pose row
+	# The shotgun's wrist hand with the thumb closed over the top and the index hooked onto the trigger: the stock wrist pose
+	# showed the thumb and index standing off the gun, an open glove at the hip (FC judge, shotgun, lane B 2026-12-16).
+	var shotgun_firing := wrist.duplicate()  # perf-lint: allow alloc once per hand pose built, not per frame
+	shotgun_firing[&"thumb"] = Vector3(40.0, 44.0, 26.0)  # perf-lint: allow alloc a pose table built once
+	shotgun_firing[&"index"] = Vector3(46.0, 66.0, 34.0)  # perf-lint: allow alloc a pose table built once
+	out[SHOTGUN] = {  # perf-lint: allow alloc a pose table built once
+		&"firing": shotgun_firing,
+		# Round the pump: the fingers close up its right side.
+		&"support": {&"fingers": Vector3(0.95, 0.15, 0.3), &"palm": Vector3(-0.2, 1.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.026),  # perf-lint: allow alloc a pose table built once
+			&"thumb": Vector3(8.0, 10.0, 6.0), &"index": Vector3(54.0, 72.0, 44.0), &"middle": Vector3(66.0, 84.0, 52.0),
+			&"ring": Vector3(76.0, 92.0, 58.0), &"pinky": Vector3(84.0, 98.0, 62.0), &"spread": 11.0},  # perf-lint: allow alloc a pose table built once
+	}
+	# The launcher's grip is thicker than a rifle's: the trigger pose's half-closed ring and pinky stood off it as an open
+	# glove, so the three lower fingers close further and the thumb wraps (FC judge, launcher, lane B 2026-12-16).
+	var launcher_firing := trigger.duplicate()  # perf-lint: allow alloc once per hand pose built, not per frame
+	launcher_firing[&"thumb"] = Vector3(42.0, 46.0, 26.0)  # perf-lint: allow alloc a pose table built once
+	launcher_firing[&"middle"] = Vector3(84.0, 90.0, 30.0)  # perf-lint: allow alloc a pose table built once
+	launcher_firing[&"ring"] = Vector3(82.0, 92.0, 42.0)  # perf-lint: allow alloc a pose table built once
+	launcher_firing[&"pinky"] = Vector3(74.0, 84.0, 56.0)  # perf-lint: allow alloc a pose table built once
+	out[LAUNCHER] = {  # perf-lint: allow alloc a pose table built once
+		&"firing": launcher_firing,
+		# A vertical fore grip, palm in from the left, thumb up. The fingers fan and stagger so each reads on its own: at a
+		# 6 degree spread with even curls they drew as one paddle (FC judge, launcher, lane B 2026-12-16).
+		&"support": {&"fingers": Vector3(0.0, -0.25, 1.0), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),  # perf-lint: allow alloc a pose table built once
+			&"thumb": Vector3(22.0, 26.0, 16.0), &"index": Vector3(70.0, 80.0, 30.0), &"middle": Vector3(80.0, 88.0, 28.0),
+			&"ring": Vector3(74.0, 88.0, 38.0), &"pinky": Vector3(62.0, 72.0, 54.0), &"spread": 12.0},  # perf-lint: allow alloc a pose table built once
+	}
+
+
+## The grenade, knives, bolt knob and fists: a hand round a held item.
+static func _add_held_items(out: Dictionary) -> void:  # perf-lint: allow untyped_array a hand pose row
+	# A ball in the fingers, the hand under and behind it.
+	out[GRENADE] = {&"firing": {&"fingers": Vector3(-0.25, 0.55, 0.8), &"palm": Vector3(-0.55, 0.55, -0.35), &"centre": Vector3(0.0, 0.088, 0.036),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(26.0, 26.0, 16.0), &"index": Vector3(40.0, 46.0, 30.0), &"middle": Vector3(42.0, 48.0, 32.0),
+		&"ring": Vector3(44.0, 48.0, 32.0), &"pinky": Vector3(46.0, 46.0, 30.0), &"spread": 10.0}}
+	# A fist round the handle, which runs along the thumb's line to the blade: fingers down, palm in, thumb forward.
+	out[KNIFE] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(26.0, 30.0, 16.0), &"index": Vector3(78.0, 96.0, 56.0), &"middle": Vector3(80.0, 98.0, 58.0),
+		&"ring": Vector3(82.0, 98.0, 58.0), &"pinky": Vector3(84.0, 96.0, 56.0), &"spread": 0.0, &"size": 0.8}}
+	out[KNIFE_THROW] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(8.0, 18.0, 14.0), &"index": Vector3(30.0, 34.0, 18.0), &"middle": Vector3(36.0, 40.0, 22.0),
+		&"ring": Vector3(80.0, 96.0, 56.0), &"pinky": Vector3(84.0, 94.0, 54.0), &"spread": 2.0}}
+	out[BOLT_KNOB] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(22.0, 30.0, 18.0), &"index": Vector3(56.0, 76.0, 44.0), &"middle": Vector3(68.0, 86.0, 50.0),
+		&"ring": Vector3(74.0, 90.0, 52.0), &"pinky": Vector3(78.0, 92.0, 54.0), &"spread": 14.0, &"size": 0.7}}
+	out[FISTS] = {&"firing": {&"fingers": Vector3(0.0, 0.0, 1.0), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.02),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(32.0, 40.0, 26.0), &"index": Vector3(86.0, 100.0, 62.0), &"middle": Vector3(88.0, 102.0, 62.0),
+		&"ring": Vector3(88.0, 102.0, 62.0), &"pinky": Vector3(88.0, 100.0, 60.0), &"spread": 0.0}}
 
 
 ## The sword, haft, shield, bow and crossbow grips. A left (support) hand is written for the left: its palm +x

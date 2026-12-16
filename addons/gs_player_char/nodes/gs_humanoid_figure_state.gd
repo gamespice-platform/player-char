@@ -34,7 +34,7 @@ const CROUCH_BLEND := 0.25
 const SPRINT_FOLD := 0.4
 ## The slide clip leans the chest back: a fold the other way, so the lift lowers a long gun the 9 degrees the chest
 ## raised it (at none the Rail Rifle still rode 0.2 m over the shoulder, muzzle up, through every slide).
-const SLIDE_FOLD := -0.55
+const SLIDE_FOLD := -0.2
 
 ## How far back a propped, downed body leans about the hips, in radians.
 const PROP_LEAN := 1.2

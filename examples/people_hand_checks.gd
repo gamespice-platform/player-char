@@ -34,6 +34,7 @@ func run() -> void:
 	var firing: Dictionary = (GSViewHandPoses.table()[GSViewHandPoses.RIFLE] as Dictionary)[&"firing"]
 	var held := hands[0].global_transform * (firing[&"centre"] as Vector3)
 	suite._check(held.distance_to(rifle.grip_world()) < 0.01, "the grip point is inside the firing hand (%.3f m off)" % held.distance_to(rifle.grip_world()))
+	_check_support_seen(weapon, fore, hands[1])
 	await _check_hand_axes(arms, rifle, hands)
 
 	var near := Node3D.new()
@@ -89,6 +90,45 @@ func run() -> void:
 
 
 ## Level 84: a hand's own axes (a bolt handle worked) turn that hand only, still closed on its grip point; INF gives the weapon's back.
+## The support hand seen from the eye (FC judge, rifle/LMG/SMG: "no support hand"): its wrist and five fingertips are
+## projected through a 75 degree, 16:9 lens at the arms' origin and traced back to the eye past a 44 x 50 mm handguard
+## round the fore-end. It fails if the wrist is off screen or more than half the points are hidden behind the gun.
+func _check_support_seen(weapon: Node3D, fore: Vector3, hand: GSViewHand) -> void:
+	var guard := weapon.global_transform * fore
+	var half := Vector3(0.022, 0.025, 0.25)
+	var tan_v := tan(deg_to_rad(75.0) * 0.5)
+	var points: Array[Vector3] = [hand.global_position]
+	for finger in GSViewHand.FINGERS:
+		points.append(hand.global_transform * hand.tip(finger))
+	var hidden := 0
+	for point in points:
+		hidden += int(_behind_box(point, guard, half))
+	var wrist := points[0]
+	var on_screen := wrist.z < 0.0 and absf(wrist.y / -wrist.z) <= tan_v and absf(wrist.x / -wrist.z) <= tan_v * 16.0 / 9.0
+	var share := float(hidden) / points.size()
+	suite._check(hand.visible and on_screen and share <= 0.5, "the support hand is on screen and at most half hidden behind the handguard (%d of %d points hidden)" % [hidden, points.size()])
+
+
+## Whether the segment from the eye (the origin) to `point` passes through the box (centre, half extents) before it.
+func _behind_box(point: Vector3, centre: Vector3, half: Vector3) -> bool:
+	var lo := centre - half
+	var hi := centre + half
+	var near := 0.0
+	var far := 0.985
+	for i in 3:
+		if absf(point[i]) < 1e-9:
+			if 0.0 < lo[i] or 0.0 > hi[i]:
+				return false
+			continue
+		var a := lo[i] / point[i]
+		var b := hi[i] / point[i]
+		near = maxf(near, minf(a, b))
+		far = minf(far, maxf(a, b))
+		if near > far:
+			return false
+	return true
+
+
 func _check_hand_axes(arms: GSPlayerViewArms, rifle: GSViewGrip, hands: Array) -> void:
 	var firing_was: Basis = (hands[0] as Node3D).global_basis
 	var support_was: Basis = (hands[1] as Node3D).global_basis
@@ -174,6 +214,16 @@ func _check_hand_shape(hand: GSViewHand) -> void:
 			if absf(p.x - at.x) < 0.006 and absf(p.y - at.y) < 0.008:
 				proud[f - 1] = maxf(proud[f - 1], -p.z)
 	suite._check(wrist > 0.0 and wrist < palm * 0.7, "the glove tapers to a wrist (half width %.3f m against the palm's %.3f m)" % [wrist, palm])
+	# The cuff is a shape: its strap stands proud of the glove's waist just above it (a colour band on a smooth tube read as
+	# a painted stripe, Lane B glove judge 2026-12-16).
+	var strap := 0.0
+	var waist := INF
+	for section: Vector3 in GSViewHand.PALM:
+		if section.x < GSViewHand.CUFF_Y:
+			strap = maxf(strap, section.y)
+		elif section.x < 0.0:
+			waist = minf(waist, section.y)
+	suite._check(strap >= waist + 0.0015, "the cuff's strap stands proud of the glove's waist above it (half width %.4f m against %.4f m)" % [strap, waist])
 	suite._check(proud.min() > 0.018, "four knuckle heads stand out of the back of the hand (least %.3f m behind the palm's centre)" % proud.min())
 
 
@@ -208,6 +258,15 @@ func _check_grip_wrap(hand: GSViewHand) -> void:
 			ok = false
 			worst = "%s tip %.3f m from it" % [finger, gap]
 	suite._check(ok, "the trigger hand's fingers wrap a 45 x 30 mm grip to its far side, tips on its skin (%s)" % (worst if worst != "" else "all within 4 to 20 mm"))
+	# The thumb closes over the grip's near side, its tip forward of the palm across the grip's depth, and the four fingers
+	# sit apart at the tips: a thumb standing off it and fingers laid together read as an open, flat glove (FC judge, SMG
+	# round 4, #22266).
+	var thumb := hand.tip(&"thumb")
+	suite._check(thumb.z > centre.z, "the trigger hand's thumb closes over the grip (tip %.3f m out of the palm, the grip's centre %.3f m)" % [thumb.z, centre.z])
+	var apart := INF
+	for f in range(2, 4):
+		apart = minf(apart, hand.tip(GSViewHandPoses.FINGERS[f]).distance_to(hand.tip(GSViewHandPoses.FINGERS[f + 1])))
+	suite._check(apart > 0.012, "the trigger hand's wrapped fingertips stand apart (least %.1f mm between neighbours)" % (apart * 1000.0))
 
 
 ## The melee and missile grips: a one-hand sword, the rest held in both hands, each hand a proper frame, the left
