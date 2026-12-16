@@ -406,6 +406,12 @@ var _lift_reach := -1.0
 var support_point := Vector3.INF
 ## [member support_point] in skeleton space when it was handed over, so the hand follows the body moving after it.
 var _support_local := Vector3.INF
+## The node on the held gun the support hand closes on (the weapon model's fore-end), read at the arm IK from the gun
+## hand's pose this frame; wins over [member support_point] while a two-handed grip is handed over and no reload moves
+## the hand. Null for none ([method set_support_node]).
+var support_node: Node3D = null
+## Where on [member support_node] the hand closes, in its own space.
+var support_node_offset := Vector3.ZERO
 var _support_weight: float = 0.0
 ## The support hand closed round the fore-end after the IK ([method _wrap_support]), and the weight it is drawn at this tick.
 var _wrap := preload("gs_humanoid_support_wrap.gd").new()
