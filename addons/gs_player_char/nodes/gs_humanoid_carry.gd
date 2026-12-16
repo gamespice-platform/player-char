@@ -67,8 +67,10 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 	match String(kind).to_lower():
 		"rifle", "assault", "carbine", "ar", "lmg":
 			c.id = &"rifle"
+			c.crouch_lift = 25.0
 		"smg":
 			c.id = &"smg"
+			c.crouch_lift = 20.0
 			c.ready_turn = Vector3(-8.0, 16.0, 0.0)
 			c.aim_grip = Vector3(0.08, 0.91, -0.12)
 			c.support = Vector3(0.0, -0.03, -0.22)
