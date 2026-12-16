@@ -94,10 +94,13 @@ func _check_stand(skeleton: Skeleton3D) -> void:
 # A registered body sprinting with a rifle holds its head up: the head over the lowest foot stays within
 # MIN_SPRINT_HEAD of a walk's (the footage's bots sat at 0.5 to 0.7 of it, a stooped squat).
 const MIN_SPRINT_HEAD := 0.9
+## The furthest the support hand's grip bone may sit from the fore-end (metres), as the carry-motion check's 0.05 m on a 1.8 m figure, with the hand's own size.
+const MAX_SUPPORT_OFF := 0.08
 
 
 func _check_sprint(look: GSHumanoidLook) -> void:
 	var low := {}
+	var off := 0.0
 	for speed: float in [2.58, 5.74]:
 		var g := GSHumanoidFigure.new()
 		suite.add_child(g)
@@ -117,10 +120,14 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 			var foot_y := minf((to * sk.get_bone_global_pose(sk.find_bone("Foot.L")).origin).y,
 				(to * sk.get_bone_global_pose(sk.find_bone("Foot.R")).origin).y)
 			least = minf(least, head_y - foot_y)
+			var gun: Transform3D = to * sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE)) * g.carry._hand_frame
+			var fore: Vector3 = gun * (g.carry.style.support * (g.height / 1.8))
+			off = maxf(off, (to * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin).distance_to(fore))
 		low[speed] = least
 		g.queue_free()
 	var ratio: float = float(low[5.74]) / maxf(float(low[2.58]), 0.001)
 	suite._check(ratio >= MIN_SPRINT_HEAD, "a sprint with a rifle keeps the head up, not a squat (%.2f of a walk's head height, least %.2f)" % [ratio, MIN_SPRINT_HEAD])
+	suite._check(off < MAX_SUPPORT_OFF, "a registered body's support hand stays on the rifle's fore-end walking and sprinting (worst %.3f m off, cap %.2f)" % [off, MAX_SUPPORT_OFF])
 
 
 # The idle's first key: left knee angle in degrees, body height, and both drawn ankles.
