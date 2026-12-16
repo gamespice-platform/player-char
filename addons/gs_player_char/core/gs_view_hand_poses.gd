@@ -121,9 +121,11 @@ static func table() -> Dictionary:
 	pistol[&"pinky"] = Vector3(58.0, 70.0, 60.0)
 	out[PISTOL] = {
 		&"firing": pistol,
-		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in.
-		&"support": {&"fingers": Vector3(0.25, -0.75, 0.6), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
-			&"thumb": Vector3(4.0, 6.0, 4.0), &"index": Vector3(48.0, 68.0, 42.0), &"middle": Vector3(62.0, 80.0, 50.0),
+		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in. The fingers run steeply down so
+		# the thumb (square to them) lies forward along the frame; at (0.25, -0.75, 0.6) it stood up beside the hammer (FC
+		# judge, revolver, 2026-12-16), and a little curl lays its tip on the frame.
+		&"support": {&"fingers": Vector3(0.2, -0.88, 0.43), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
+			&"thumb": Vector3(10.0, 14.0, 10.0), &"index": Vector3(48.0, 68.0, 42.0), &"middle": Vector3(62.0, 80.0, 50.0),
 			&"ring": Vector3(72.0, 90.0, 54.0), &"pinky": Vector3(58.0, 74.0, 52.0), &"spread": 12.0},
 	}
 	# A ball in the fingers, the hand under and behind it.
