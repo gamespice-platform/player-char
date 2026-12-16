@@ -123,10 +123,13 @@ static func table() -> Dictionary:
 		&"firing": pistol,
 		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in. The fingers run steeply down so
 		# the thumb (square to them) lies forward along the frame; at (0.25, -0.75, 0.6) it stood up beside the hammer (FC
-		# judge, revolver, 2026-12-16), and a little curl lays its tip on the frame.
+		# judge, revolver, 2026-12-16), and a little curl lays its tip on the frame. The eye sees this hand's back: the first
+		# joints bend less and the fingers fan wider so each finger's back reads as its own roll over the firing hand; closed
+		# 62-72 degrees at the knuckle they folded out of sight behind it and the back read as a fingerless mitt (FC judge,
+		# revolver round 5, #22229).
 		&"support": {&"fingers": Vector3(0.2, -0.88, 0.43), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
-			&"thumb": Vector3(10.0, 14.0, 10.0), &"index": Vector3(48.0, 68.0, 42.0), &"middle": Vector3(62.0, 80.0, 50.0),
-			&"ring": Vector3(72.0, 90.0, 54.0), &"pinky": Vector3(58.0, 74.0, 52.0), &"spread": 12.0},
+			&"thumb": Vector3(10.0, 14.0, 10.0), &"index": Vector3(36.0, 62.0, 40.0), &"middle": Vector3(44.0, 72.0, 46.0),
+			&"ring": Vector3(52.0, 80.0, 50.0), &"pinky": Vector3(48.0, 70.0, 48.0), &"spread": 18.0},
 	}
 	_add_held_items(out)
 	# A magazine clasped from the left by its body below the well: palm in, fingers forward and down its far side, thumb on
