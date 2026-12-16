@@ -265,6 +265,11 @@ static func for_hands(look: GSHumanoidLook, sleeves: bool = false, glove: Color 
 	return material
 
 
+## The camouflage tones (light, brown, near black) a registered body's sleeve of [param sleeve] colour is drawn in, woodland without it (the team material's own).
+static func set_sleeve_camo(sleeve: Color, light: Color, brown: Color, dark: Color) -> void:
+	_TEAM.set_sleeve_camo(sleeve, light, brown, dark)
+
+
 ## The arms' material for [param look]: [GSHumanoidAssets]' swap for it, with the detail on top. One per look and dress.
 ## [param sleeves] draws the forearms in the look's top (a long-sleeved shirt to the glove) instead of bare skin;
 ## [param glove] is the gloves' colour (alpha 0: [method glove_colour] of the look). A registered body has no top swatch to

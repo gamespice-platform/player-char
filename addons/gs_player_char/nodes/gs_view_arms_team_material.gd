@@ -23,6 +23,10 @@ instance uniform float palm_from = 0.0;
 instance uniform vec2 cut_region = vec2(0.30, 0.78);
 // GSPlayerViewArms.long_sleeves: the arm's painted skin (not the hands) drawn as a sleeve of this colour; alpha 0 keeps the skin.
 uniform vec4 sleeve_colour = vec4(0.0);
+// The sleeve's camouflage tones (light patch, brown patch, near black), woodland unless set_sleeve_camo names others for the sleeve colour.
+uniform vec3 camo_light = vec3(0.46, 0.40, 0.26);
+uniform vec3 camo_brown = vec3(0.17, 0.12, 0.07);
+uniform vec3 camo_dark = vec3(0.04, 0.05, 0.03);
 
 float gs_hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -79,9 +83,9 @@ const DETAIL := """
 		float camo_b = gs_noise(rest * 34.0 + 11.0);
 		float camo_c = gs_noise(rest * 68.0 + 23.0);
 		float lum = max(dot(sleeve_colour.rgb, vec3(0.3, 0.59, 0.11)) * 2.4, 0.5);
-		cloth = mix(cloth, vec3(0.46, 0.40, 0.26) * lum, smoothstep(0.48, 0.52, camo_b));
-		cloth = mix(cloth, vec3(0.17, 0.12, 0.07) * lum, smoothstep(0.50, 0.54, camo_a));
-		cloth = mix(cloth, vec3(0.04, 0.05, 0.03), smoothstep(0.60, 0.64, camo_c));
+		cloth = mix(cloth, camo_light * lum, smoothstep(0.48, 0.52, camo_b));
+		cloth = mix(cloth, camo_brown * lum, smoothstep(0.50, 0.54, camo_a));
+		cloth = mix(cloth, camo_dark, smoothstep(0.60, 0.64, camo_c));
 		// The cuff: a fitted forearm's vertex colour (g = 0, a = the way from elbow to wrist, GSPlayerViewArmsMesh): a hem
 		// line, then a darker ribbed band, so the sleeve ends in a cuff at the glove (the white of a bare mesh means none).
 		if (COLOR.g < 0.5) {
@@ -115,6 +119,7 @@ static var _materials: Dictionary[int, ShaderMaterial] = {}
 static var _crowds: Dictionary[int, ShaderMaterial] = {}
 ## Sleeved materials per crowd material id and sleeve colour (the crowd material is held in [member _crowds] too).
 static var _sleeved: Dictionary[String, ShaderMaterial] = {}
+static var _camo: Dictionary[String, PackedColorArray] = {}
 
 
 ## The view material for [param look] (a registered body's): the crowd's colours and texture, both faces, with the view uniforms.
@@ -127,6 +132,11 @@ static func for_look(look: GSHumanoidLook, sleeve: Color = Color(0, 0, 0, 0)) ->
 	if not _sleeved.has(key):
 		var material := plain.duplicate() as ShaderMaterial  # perf-lint: allow alloc once per look and sleeve, cached
 		material.set_shader_parameter(&"sleeve_colour", sleeve)
+		if _camo.has(sleeve.to_html(false)):
+			var tones: PackedColorArray = _camo[sleeve.to_html(false)]
+			material.set_shader_parameter(&"camo_light", Vector3(tones[0].r, tones[0].g, tones[0].b))
+			material.set_shader_parameter(&"camo_brown", Vector3(tones[1].r, tones[1].g, tones[1].b))
+			material.set_shader_parameter(&"camo_dark", Vector3(tones[2].r, tones[2].g, tones[2].b))
 		_sleeved[key] = material
 	return _sleeved[key]
 
@@ -146,6 +156,13 @@ static func _plain(look: GSHumanoidLook) -> ShaderMaterial:
 	_materials[key] = material
 	_crowds[key] = crowd
 	return material
+
+
+## Names the camouflage tones (light patch, brown patch, near black) a registered body's sleeve of [param sleeve] colour is drawn in, instead of woodland:
+## a tan body's arms match its multicam. Call before the arms are built; the tones are the patches' own colours (the light and brown ones are scaled by the sleeve's brightness).
+static func set_sleeve_camo(sleeve: Color, light: Color, brown: Color, dark: Color) -> void:
+	_camo[sleeve.to_html(false)] = PackedColorArray([light, brown, dark])
+	_sleeved.clear()
 
 
 static func clear_cache() -> void:
