@@ -99,7 +99,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure.gd::_floor_plan::dynamic_call	2
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_lower_native::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_lower_native::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_step_open::dynamic_call	1
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::_step_state::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::set_motion::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd::_lower::alloc	2

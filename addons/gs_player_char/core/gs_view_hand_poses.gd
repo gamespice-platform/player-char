@@ -128,23 +128,7 @@ static func table() -> Dictionary:
 			&"thumb": Vector3(10.0, 14.0, 10.0), &"index": Vector3(48.0, 68.0, 42.0), &"middle": Vector3(62.0, 80.0, 50.0),
 			&"ring": Vector3(72.0, 90.0, 54.0), &"pinky": Vector3(58.0, 74.0, 52.0), &"spread": 12.0},
 	}
-	# A ball in the fingers, the hand under and behind it.
-	out[GRENADE] = {&"firing": {&"fingers": Vector3(-0.25, 0.55, 0.8), &"palm": Vector3(-0.55, 0.55, -0.35), &"centre": Vector3(0.0, 0.088, 0.036),
-		&"thumb": Vector3(26.0, 26.0, 16.0), &"index": Vector3(40.0, 46.0, 30.0), &"middle": Vector3(42.0, 48.0, 32.0),
-		&"ring": Vector3(44.0, 48.0, 32.0), &"pinky": Vector3(46.0, 46.0, 30.0), &"spread": 10.0}}
-	# A fist round the handle, which runs along the thumb's line to the blade: fingers down, palm in, thumb forward.
-	out[KNIFE] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),
-		&"thumb": Vector3(26.0, 30.0, 16.0), &"index": Vector3(78.0, 96.0, 56.0), &"middle": Vector3(80.0, 98.0, 58.0),
-		&"ring": Vector3(82.0, 98.0, 58.0), &"pinky": Vector3(84.0, 96.0, 56.0), &"spread": 0.0, &"size": 0.8}}
-	out[KNIFE_THROW] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),
-		&"thumb": Vector3(8.0, 18.0, 14.0), &"index": Vector3(30.0, 34.0, 18.0), &"middle": Vector3(36.0, 40.0, 22.0),
-		&"ring": Vector3(80.0, 96.0, 56.0), &"pinky": Vector3(84.0, 94.0, 54.0), &"spread": 2.0}}
-	out[BOLT_KNOB] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),
-		&"thumb": Vector3(22.0, 30.0, 18.0), &"index": Vector3(56.0, 76.0, 44.0), &"middle": Vector3(68.0, 86.0, 50.0),
-		&"ring": Vector3(74.0, 90.0, 52.0), &"pinky": Vector3(78.0, 92.0, 54.0), &"spread": 14.0, &"size": 0.7}}
-	out[FISTS] = {&"firing": {&"fingers": Vector3(0.0, 0.0, 1.0), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.02),
-		&"thumb": Vector3(32.0, 40.0, 26.0), &"index": Vector3(86.0, 100.0, 62.0), &"middle": Vector3(88.0, 102.0, 62.0),
-		&"ring": Vector3(88.0, 102.0, 62.0), &"pinky": Vector3(88.0, 100.0, 60.0), &"spread": 0.0}}
+	_add_held_items(out)
 	# A magazine clasped from the left by its body below the well: palm in, fingers forward and down its far side, thumb on
 	# its back edge. Only a support hand: GSViewReload names it while the hand carries a magazine.
 	out[MAGAZINE] = {&"support": {&"fingers": Vector3(0.0, -0.3, 0.95), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.02),
@@ -152,6 +136,27 @@ static func table() -> Dictionary:
 		&"ring": Vector3(74.0, 88.0, 58.0), &"pinky": Vector3(76.0, 86.0, 56.0), &"spread": 0.0}}
 	_add_melee(out)
 	return out
+
+
+## The grenade, knives, bolt knob and fists: a hand round a held item.
+static func _add_held_items(out: Dictionary) -> void:  # perf-lint: allow untyped_array a hand pose row
+	# A ball in the fingers, the hand under and behind it.
+	out[GRENADE] = {&"firing": {&"fingers": Vector3(-0.25, 0.55, 0.8), &"palm": Vector3(-0.55, 0.55, -0.35), &"centre": Vector3(0.0, 0.088, 0.036),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(26.0, 26.0, 16.0), &"index": Vector3(40.0, 46.0, 30.0), &"middle": Vector3(42.0, 48.0, 32.0),
+		&"ring": Vector3(44.0, 48.0, 32.0), &"pinky": Vector3(46.0, 46.0, 30.0), &"spread": 10.0}}
+	# A fist round the handle, which runs along the thumb's line to the blade: fingers down, palm in, thumb forward.
+	out[KNIFE] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.024),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(26.0, 30.0, 16.0), &"index": Vector3(78.0, 96.0, 56.0), &"middle": Vector3(80.0, 98.0, 58.0),
+		&"ring": Vector3(82.0, 98.0, 58.0), &"pinky": Vector3(84.0, 96.0, 56.0), &"spread": 0.0, &"size": 0.8}}
+	out[KNIFE_THROW] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(8.0, 18.0, 14.0), &"index": Vector3(30.0, 34.0, 18.0), &"middle": Vector3(36.0, 40.0, 22.0),
+		&"ring": Vector3(80.0, 96.0, 56.0), &"pinky": Vector3(84.0, 94.0, 54.0), &"spread": 2.0}}
+	out[BOLT_KNOB] = {&"firing": {&"fingers": Vector3(0.0, -1.0, 0.25), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.105, 0.018),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(22.0, 30.0, 18.0), &"index": Vector3(56.0, 76.0, 44.0), &"middle": Vector3(68.0, 86.0, 50.0),
+		&"ring": Vector3(74.0, 90.0, 52.0), &"pinky": Vector3(78.0, 92.0, 54.0), &"spread": 14.0, &"size": 0.7}}
+	out[FISTS] = {&"firing": {&"fingers": Vector3(0.0, 0.0, 1.0), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.07, 0.02),  # perf-lint: allow alloc a pose table built once
+		&"thumb": Vector3(32.0, 40.0, 26.0), &"index": Vector3(86.0, 100.0, 62.0), &"middle": Vector3(88.0, 102.0, 62.0),
+		&"ring": Vector3(88.0, 102.0, 62.0), &"pinky": Vector3(88.0, 100.0, 60.0), &"spread": 0.0}}
 
 
 ## The sword, haft, shield, bow and crossbow grips. A left (support) hand is written for the left: its palm +x
