@@ -188,6 +188,7 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 
 	GSHumanoidStand.upright_sprint(out, to)
 	GSHumanoidStand.limit_sprint_stride(out, to)
+	GSHumanoidStand.limit_sprint_ankles(out, to)
 	GSHumanoidStand.stand(out, to, stand_up)
 	return out
 

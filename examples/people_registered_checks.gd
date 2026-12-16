@@ -2,6 +2,8 @@ extends RefCounted
 
 ## The furthest forward a sprinting thigh may swing from hanging (degrees); the clip's own 76 drew a front-split lunge.
 const MAX_SPRINT_FLEX := 62.0
+## The most a sprinting foot may pitch from its rest pose (degrees); the clip's trailing foot folded flat behind the shin.
+const MAX_SPRINT_ANKLE := 40.0
 
 ## The suite's registered-body section ([method GSHumanoidAssets.register_body]): a game's own body on the kit rig,
 ## read from outside the project, swapping LOD0..LOD2 by distance and tinted by the look's top. The body here is a
@@ -107,6 +109,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 	var flex := 0.0
 	var stride := 0.0
 	var under := 0.0
+	var ankle := 0.0
 	for speed: float in [2.58, 5.74]:
 		var g := GSHumanoidFigure.new()
 		suite.add_child(g)
@@ -134,11 +137,15 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 				flex = maxf(flex, gait[0])
 				stride = maxf(stride, gait[1])
 				under = maxf(under, gait[2])
+				for side in ["Foot.L", "Foot.R"]:
+					var b := sk.find_bone(side)
+					ankle = maxf(ankle, rad_to_deg(sk.get_bone_rest(b).basis.get_rotation_quaternion().angle_to(sk.get_bone_pose_rotation(b))))
 		low[speed] = least
 		g.queue_free()
 	var ratio: float = float(low[5.74]) / maxf(float(low[2.58]), 0.001)
 	suite._check(ratio >= MIN_SPRINT_HEAD, "a sprint with a rifle keeps the head up, not a squat (%.2f of a walk's head height, least %.2f)" % [ratio, MIN_SPRINT_HEAD])
 	suite._check(flex <= MAX_SPRINT_FLEX, "a registered body's sprint thigh swings no further forward than a run's (%.1f degrees, cap %.0f; feet spread %.2f, planted foot %.2f of a leg off the pelvis)" % [flex, MAX_SPRINT_FLEX, stride, under])
+	suite._check(ankle <= MAX_SPRINT_ANKLE, "a registered body's sprinting boot never folds flat behind the shin (%.1f degrees off its rest pose, cap %.0f)" % [ankle, MAX_SPRINT_ANKLE])
 	suite._check(off < MAX_SUPPORT_OFF, "a registered body's support hand stays on the rifle's fore-end walking and sprinting (worst %.3f m off, cap %.2f)" % [off, MAX_SUPPORT_OFF])
 
 

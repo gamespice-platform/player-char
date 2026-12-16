@@ -14,6 +14,8 @@ const STANDING: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_
 const SPRINT_MAX_LEAN := 15.0
 ## How much of the sprint clip's thigh swing is kept (its own reaches 76 degrees forward, a front-split lunge on a body with real proportions: FC real match, military and swat).
 const SPRINT_SWING := 0.8
+## The most a sprinting foot may pitch from its rest pose (degrees); the clip's trailing foot folds flat behind the shin (a twisted ankle on FC's military and swat bodies).
+const SPRINT_MAX_ANKLE := 35.0
 ## How much of a leg's length a stood-up leg may reach across, so the knee keeps a little bend and never snaps straight.
 const STAND_REACH := 0.97
 
@@ -99,6 +101,25 @@ static func limit_sprint_stride(library: AnimationLibrary, skeleton: Skeleton3D)
 		for k in (animation.track_get_key_count(t) if t >= 0 else 0):
 			var q: Quaternion = animation.track_get_key_value(t, k)
 			animation.track_set_key_value(t, k, rest.slerp(q, SPRINT_SWING).normalized())
+
+
+## [param library]'s sprint clip (in place) with each foot's rotation held within [constant SPRINT_MAX_ANKLE] of its rest pose, so the trailing boot never folds flat behind the shin.
+static func limit_sprint_ankles(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
+	if library == null or skeleton == null or not library.has_animation(GSHumanoidClips.SPRINT):
+		return
+	var animation := library.get_animation(GSHumanoidClips.SPRINT)
+	var prefix := _skeleton_prefix(animation)
+	for name in ["Foot.L", "Foot.R"]:
+		var foot := skeleton.find_bone(name)
+		if foot < 0:
+			continue
+		var t := animation.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(foot)]), Animation.TYPE_ROTATION_3D)
+		var rest := skeleton.get_bone_rest(foot).basis.get_rotation_quaternion()
+		for k in (animation.track_get_key_count(t) if t >= 0 else 0):
+			var q: Quaternion = animation.track_get_key_value(t, k)
+			var angle := rest.angle_to(q)
+			if angle > deg_to_rad(SPRINT_MAX_ANKLE):
+				animation.track_set_key_value(t, k, rest.slerp(q, deg_to_rad(SPRINT_MAX_ANKLE) / angle).normalized())
 
 
 static func _stand_clip(animation: Animation, skeleton: Skeleton3D, body: int, legs: Array, rest_y: float, amount: float) -> void:
