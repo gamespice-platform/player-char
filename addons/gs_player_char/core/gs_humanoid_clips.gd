@@ -186,6 +186,7 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 
 		var _added := out.add_animation(clip, animation)
 
+	GSHumanoidStand.upright_sprint(out, to)
 	GSHumanoidStand.stand(out, to, stand_up)
 	return out
 

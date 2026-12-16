@@ -83,7 +83,7 @@ func _hull(id: StringName, path: String) -> void:
 	suite._check(now >= MIN_HULL_FILL, "%s at girth %.1f fills %.2f of the hull, at least %.2f" % [id, GAME_GIRTH, now, MIN_HULL_FILL])
 
 
-## The girth is drawn: the body is that much wider and deeper and no taller.
+## The girth is drawn: the body is that much wider, a third of that deeper, and no taller.
 func _girth_drawn() -> void:
 	var widths: Array[Vector3] = []
 	for g in [1.0, GAME_GIRTH]:
@@ -94,8 +94,8 @@ func _girth_drawn() -> void:
 		var basis: Basis = f.get_node("Body").transform.basis
 		widths.append(Vector3(basis.x.length(), basis.y.length(), basis.z.length()))
 		f.queue_free()
-	suite._check(is_equal_approx(widths[1].x / widths[0].x, GAME_GIRTH) and is_equal_approx(widths[1].z / widths[0].z, GAME_GIRTH) and is_equal_approx(widths[1].y, widths[0].y),
-		"girth %.1f widens and deepens the drawn body by that much and leaves its height (%s)" % [GAME_GIRTH, str(widths)])
+	suite._check(is_equal_approx(widths[1].x / widths[0].x, GAME_GIRTH) and is_equal_approx(widths[1].z / widths[0].z, 1.0 + (GAME_GIRTH - 1.0) * GSHumanoidFigure.DEPTH_GIRTH) and is_equal_approx(widths[1].y, widths[0].y),
+		"girth %.1f widens the drawn body by that much, deepens it by DEPTH_GIRTH of it (the stride runs along the depth) and leaves its height (%s)" % [GAME_GIRTH, str(widths)])
 
 
 func _extent(verts: PackedVector3Array, y0: float, y1: float, cx: float, half: float) -> Vector3:

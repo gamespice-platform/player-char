@@ -80,7 +80,7 @@ const REACH_STRETCH := 1.25
 var look: GSHumanoidLook = null
 var height: float = 1.8
 
-## How much wider (left to right and front to back) than tall the body is drawn, 1 = the model's own build. Height is fixed by
+## How much wider (left to right, and front to back by a third of that, see GSHumanoidFigure.DEPTH_GIRTH) than tall the body is drawn, 1 = the model's own build. Height is fixed by
 ## [member height], so a game whose hull is wide for its height (Fatal Contact: 0.61 m across on a 1.37 m person) widens the
 ## person to fill it rather than leaving a thin figure in a fat capsule. Set before [method build].
 var girth: float = 1.0
