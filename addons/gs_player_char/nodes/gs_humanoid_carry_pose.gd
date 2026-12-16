@@ -339,6 +339,12 @@ func _ease_arm_bones(skeleton: Skeleton3D) -> PackedInt32Array:
 			var bone := skeleton.find_bone(named)
 			if bone >= 0:
 				_ease_arm.append(bone)
+			# The shoulder between the chest and the upper arm too: left to the next clip, a cut from the idle into the
+			# sprint turned the eased arm, hand and rifle 10.7 degrees in one frame (FC footage: the rifle snapped forward).
+			if named == ARM_BONES[0] and bone >= 0:
+				var shoulder := skeleton.get_bone_parent(bone)
+				if shoulder >= 0 and not _ease_arm.has(shoulder):
+					_ease_arm.append(shoulder)
 	return _ease_arm
 
 

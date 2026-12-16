@@ -4,11 +4,13 @@ extends RefCounted
 ## wall run and a ladder climb, stepped frame by frame on a script-posed and a native-posed figure, measuring what the owner's
 ## footage showed going wrong: the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside
 ## the gun), the support hand off the fore-end, the barrel through the thigh while running, and the gun held straight up on a
-## ladder (FC 4Rrf). Reports through the suite's `_section` and `_check`; always seven checks.
+## ladder (FC 4Rrf), and a stance change snapping the gun. Reports through the suite's `_section` and `_check`; always eight checks.
 
 const DT := 1.0 / 60.0
 ## The most a carried gun may turn in one 60 Hz frame: a stride sways it a few degrees, a flip is 60 or more.
 const MAX_TURN_DEG := 20.0
+## The most a stance change (ready, fire, sprint) may turn the carried gun in one 60 Hz frame: an ease, not a snap.
+const MAX_SHIFT_TURN_DEG := 6.0
 ## The furthest the support hand's grip bone may sit from the fore-end it was sent to (metres on a 1.8 m figure).
 const MAX_OFF_FORE_END := 0.05
 ## The least room between the barrel's axis and a thigh bone's: a thigh about 0.07 m round plus a barrel's 0.02.
@@ -161,6 +163,50 @@ func run() -> void:
 	var low := _worst(down, true)
 	suite._check(not down.is_empty() and low[0] < MAX_CROUCH_DOWN_DEG, "a crouch-walking rifle's barrel is not hung muzzle-down (%.1f degrees below level at most, cap %.0f; %s)"
 		% [low[0], MAX_CROUCH_DOWN_DEG, _list(down, "%.0f")])
+	world.queue_free()
+	await suite.get_tree().process_frame
+	await _shifts()
+
+
+## Stance changes: a figure standing at the ready fires, stops, sprints and fires out of the sprint, on the script and the native
+## path. Each change eases the gun across in frames, never snaps it (FC footage: a rifle low across the chest swung forward
+## over three captured frames).
+func _shifts() -> void:
+	suite._section("a carried rifle eased between ready, fire and sprint")
+	var world := Node3D.new()
+	suite.add_child(world)
+	var was := GSHumanoidNativeLegs.native
+	var figures: Array[GSHumanoidFigure] = []
+	for native in [false, true]:
+		GSHumanoidNativeLegs.native = native
+		figures.append(_figure(world))
+	GSHumanoidNativeLegs.native = was
+	var steps := [
+		[&"ready to fire", {}, 2.0, true],
+		[&"fire to ready", {}, 0.0, false],
+		[&"ready to sprint", {"sprinting": true}, 6.0, false],
+		[&"sprint to fire", {}, 2.0, true],
+	]
+	var worst := {}
+	for k in figures.size():
+		var f := figures[k]
+		_settle(f)
+		var last := _gun(f).basis.orthonormalized().get_rotation_quaternion()
+		for s: Array in steps:
+			var motion: Dictionary = (s[1] as Dictionary).duplicate()
+			motion["velocity"] = Vector3(0.0, 0.0, -float(s[2]))
+			for i in 90:
+				if bool(s[3]) and i % 6 == 0 and i < 40:
+					f.carry.fired()
+				f.set_motion(motion)
+				f.animate(float(s[2]), DT)
+				var now := _gun(f).basis.orthonormalized().get_rotation_quaternion()
+				var key := "%s|%s" % ["script" if k == 0 else "native", s[0]]
+				worst[key] = maxf(float(worst.get(key, 0.0)), rad_to_deg(now.angle_to(last)))
+				last = now
+	var w := _worst(worst, true)
+	suite._check(w[0] < MAX_SHIFT_TURN_DEG, "a stance change turns the carried rifle at most %.0f degrees a frame (worst %.1f, %s; %s)"
+		% [MAX_SHIFT_TURN_DEG, w[0], w[1], _list(worst, "%.1f")])
 	world.queue_free()
 	await suite.get_tree().process_frame
 
