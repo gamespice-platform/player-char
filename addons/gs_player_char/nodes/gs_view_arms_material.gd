@@ -140,7 +140,10 @@ void fragment() {
 		vec3 suede = mix(glove_colour.rgb, vec3(dot(glove_colour.rgb, vec3(0.3, 0.55, 0.15))), 0.35) * 0.5;
 		back = mix(back, suede * (0.9 + 0.2 * knit), thumb * 0.8);
 		// Moulded rubber pads on the knuckles and on every segment past them, much darker than the knit.
-		back = mix(back, glove_colour.rgb * 0.24, max(smoothstep(0.3, 0.6, mark.a), smoothstep(0.35, 0.75, pad)));
+		// Worn patches a couple of centimetres across, the surface variation that still reads at a hand drawn 150 px tall.
+		float worn = gs_noise(rest * 60.0 + 7.0);
+		back *= 0.9 + 0.2 * worn;
+		back = mix(back, glove_colour.rgb * 0.34, max(smoothstep(0.3, 0.6, mark.a), smoothstep(0.35, 0.75, pad)));
 		// A hook-and-loop strap across the back of the wrist, dark grey with a stitched edge.
 		float strap = (1.0 - mark.g) * (1.0 - thumb) * smoothstep(-0.031 - line, -0.031, rest.y) * (1.0 - smoothstep(-0.013, -0.013 + line, rest.y));
 		float strap_edge = (1.0 - smoothstep(0.0, line, abs(rest.y + 0.029))) + (1.0 - smoothstep(0.0, line, abs(rest.y + 0.015)));
