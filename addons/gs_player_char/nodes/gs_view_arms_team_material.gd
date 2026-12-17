@@ -136,9 +136,11 @@ static func for_look(look: GSHumanoidLook, sleeve: Color = Color(0, 0, 0, 0)) ->
 		material.set_shader_parameter(&"sleeve_colour", sleeve)
 		if _camo.has(sleeve.to_html(false)):
 			var tones: PackedColorArray = _camo[sleeve.to_html(false)]
-			material.set_shader_parameter(&"camo_light", Vector3(tones[0].r, tones[0].g, tones[0].b))
-			material.set_shader_parameter(&"camo_brown", Vector3(tones[1].r, tones[1].g, tones[1].b))
-			material.set_shader_parameter(&"camo_dark", Vector3(tones[2].r, tones[2].g, tones[2].b))
+			# As Colors: a source_color uniform converts a Color from sRGB, a Vector3 is taken as linear and drew a 605c41
+			# patch a pale a5a088 (FC judge 2026-12-17, "pale tan/white blob camo" sleeves).
+			material.set_shader_parameter(&"camo_light", Color(tones[0], 1.0))
+			material.set_shader_parameter(&"camo_brown", Color(tones[1], 1.0))
+			material.set_shader_parameter(&"camo_dark", Color(tones[2], 1.0))
 		_sleeved[key] = material
 	return _sleeved[key]
 
