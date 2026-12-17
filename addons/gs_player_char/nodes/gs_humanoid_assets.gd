@@ -88,10 +88,12 @@ void fragment() {
 	// (fc-avatar-footage-parts-1). No side (amount 0) keeps the fabric, lifted to a drab cloth: the marker's own fabric is dark
 	// (luma 0 to 0.14, the range the dye reads) and undyed it drew a flat black oval on the back (FC judge 2026-12-17). The drab
 	// is a fixed cloth shaded by the fabric's luma, not the fabric scaled up: at the low tier's texture quality the patch samples
-	// a blacker mip and a scaled-up black stayed black (FC judge, low tier, same day).
+	// a blacker mip and a scaled-up black stayed black (FC judge, low tier, same day). It is a dark olive with the fabric's
+	// weave kept (0.65 to 1.2): a 0.30 drab with a flat shade read as a white disc on the back and a cream lump on the elbow
+	// in full sun (FC judge, dm_box, same day).
 	float marked = smoothstep(0.3, 0.7, COLOR.g) * (1.0 - smoothstep(0.3, 0.7, COLOR.b));
 	float side = clamp(amount * 4.0, 0.0, 1.0);
-	ALBEDO = mix(ALBEDO, vec3(0.30, 0.29, 0.23) * clamp(0.8 + 2.0 * luma, 0.8, 1.1), marked * (1.0 - side));
+	ALBEDO = mix(ALBEDO, vec3(0.16, 0.155, 0.115) * clamp(0.65 + 4.0 * luma, 0.65, 1.2), marked * (1.0 - side));
 	ALBEDO = mix(ALBEDO, tint.rgb * clamp(0.75 + 2.5 * luma, 0.75, 1.1), marked * side);
 	ROUGHNESS = 0.8;
 	// A little self-fill so full sun and shadow do not crush a helmet, face or boot to black.
