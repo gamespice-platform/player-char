@@ -47,6 +47,11 @@ func run() -> void:
 		"its own texture, tinted by the top")
 	var cousin := GSHumanoidLook.make(ID, Color("f1d2b6"), Color("8c8c8c"), look.top, Color("2a2f38"))
 	suite._check(GSHumanoidAssets.material_for(cousin) == material, "one material per top, whatever the other colours")
+	GSHumanoidAssets.set_atlas_mip_bias(-1.5)
+	var sharpened := is_equal_approx(float(material.get_shader_parameter(&"mip_bias")), -1.5)
+	GSHumanoidAssets.set_atlas_mip_bias(0.0)
+	suite._check(sharpened and is_equal_approx(float(material.get_shader_parameter(&"mip_bias")), 0.0),
+		"set_atlas_mip_bias reaches a team material already made, and back (a blurred low tier's counter-bias)")
 	var view := GSViewArmsMaterial.for_look(look)
 	var view_code := view.shader.code if view != null and view.shader != null else ""
 	suite._check(view != null and view != material and view.get_shader_parameter(&"albedo_tex") == material.get_shader_parameter(&"albedo_tex")

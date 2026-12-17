@@ -64,9 +64,11 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float amount = 0.0;
 uniform float flash = 0.0;
+// Added to the mip the hardware picks (GSHumanoidAssets.atlas_mip_bias); negative is sharper.
+uniform float mip_bias = 0.0;
 
 void fragment() {
-	vec3 c = texture(albedo_tex, UV).rgb;
+	vec3 c = texture(albedo_tex, UV, mip_bias).rgb;
 	vec3 w = vec3(0.299, 0.587, 0.114);
 	// Skin is warm (red over green over blue) and keeps its colour, so a face never turns team blue.
 	float warm = smoothstep(0.02, 0.08, c.r - c.g) * smoothstep(0.0, 0.03, c.g - c.b);
@@ -108,6 +110,11 @@ static var lod_distances := PackedFloat32Array([22.0, 45.0])
 ## How far a registered body's standing clips are stood up from the kit's bent knees ([method GSHumanoidClips.stand]): 0 keeps the kit's stance, 1 lifts the hips
 ## back to the rest height as far as the legs reach. Read when a body's clips are built.
 static var registered_stand := 1.0
+## Mip levels added to a registered body's atlas lookups (negative is sharper), on every team material at once through
+## [method set_atlas_mip_bias]. A game whose low texture quality blurs the whole viewport (a positive
+## `Viewport.texture_mipmap_bias`) cancels it here: a body atlas packs parts in small tiles, and two mips coarser the face,
+## eyes and collar sampled their neighbours (a pale face, a white eye band and a pink collar V at FC's low tier, 2026-12-17).
+static var atlas_mip_bias := 0.0
 
 static var _scenes: Dictionary = {}
 static var _team_shader: Shader = null
@@ -446,8 +453,17 @@ static func _team_material(p_look: GSHumanoidLook) -> ShaderMaterial:
 	material.set_shader_parameter(&"albedo_tex", _albedo_of(p_look.body))
 	material.set_shader_parameter(&"tint", p_look.top)
 	material.set_shader_parameter(&"amount", team_tint)
+	material.set_shader_parameter(&"mip_bias", atlas_mip_bias)
 	_materials[key] = material
 	return material
+
+
+## Sets [member atlas_mip_bias] and pushes it to every registered body's material already made (one per look, shared).
+static func set_atlas_mip_bias(p_bias: float) -> void:
+	atlas_mip_bias = p_bias
+	for material in _materials.values():
+		if material is ShaderMaterial and (material as ShaderMaterial).shader == _team_shader and _team_shader != null:
+			(material as ShaderMaterial).set_shader_parameter(&"mip_bias", p_bias)
 
 
 # The texture the body's glb painted its first mesh with.

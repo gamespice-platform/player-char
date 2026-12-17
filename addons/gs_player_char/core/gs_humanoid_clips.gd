@@ -67,8 +67,9 @@ const CROUCH_WALK_BOB := 0.03
 ## How far a crouch walk's hips ride over the idle crouch's, in the clip body's units, so its bent knees
 ## open toward the crouch's near-square ones rather than squatting under them. A game's crouch hit zones
 ## must reach the head this draws: FC's grew to 54 of 72 units for it (at 36 a rise of 0.05 missed head shots). At 0.09 the knees were
-## square and the thighs level, read as seated with the backside hanging (FC real match judge, 2026-12-16).
-const CROUCH_WALK_RISE := 0.15
+## square and the thighs level, read as seated with the backside hanging (FC real match judge, 2026-12-16); at 0.15 the
+## judge still saw a deep knees-out frog squat (#22475). FC lifts its crouched zones with it (fc_avatar_crouch_zone_lift_units).
+const CROUCH_WALK_RISE := 0.21
 
 ## How much of the walk's step (each ankle's reach ahead of and behind the hips) a crouch walk
 ## keeps: short steps on bent legs.
