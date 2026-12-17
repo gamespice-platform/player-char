@@ -176,19 +176,27 @@ static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: Packed
 	for b in bind_bone.size():
 		wanted[b] = 1 if bind_bone[b] >= 0 and bones.has(bind_bone[b]) else 0
 	var to_world := skeleton.global_transform
-	var out_v := PackedVector3Array()
-	var out_n := PackedVector3Array()
-	var out_uv := PackedVector2Array()
+	# One baked surface per source surface, with its vertex colours and its own material: a team body's shader dyes by
+	# vertex colour, and a piece without it was dyed whole (the navy cloth limb on the floor, FC judge fc_swat D1).
+	var parts: Array[Array] = []
+	var count := 0
+	var middle := Vector3.ZERO
 	for surface: Dictionary in GSSkinSurfaces.of(mesh.mesh):
 		var verts: PackedVector3Array = surface["verts"]
 		var normals: PackedVector3Array = surface["normals"]
 		var uvs: PackedVector2Array = surface["uvs"]
+		var colors: PackedColorArray = surface.get("colors", PackedColorArray())
 		var vb: PackedInt32Array = surface["bones"]
 		var vw: PackedFloat32Array = surface["weights"]
 		var index: PackedInt32Array = surface["index"]
 		var strongest: PackedInt32Array = surface["strongest"]
 		var by_bind: Array[PackedInt32Array] = surface["by_bind"]
 		var per: int = surface["per"]
+		var out_v := PackedVector3Array()
+		var out_n := PackedVector3Array()
+		var out_uv := PackedVector2Array()
+		var out_c := PackedColorArray()
+		var coloured := colors.size() == verts.size() and not colors.is_empty()
 		var poses := {}
 		# Each vertex skinned once, though about six triangles share it.
 		var seen := PackedByteArray()
@@ -215,27 +223,36 @@ static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: Packed
 					out_v.append(at[v])
 					out_n.append(facing[v])
 					out_uv.append(uvs[v] if v < uvs.size() else Vector2.ZERO)
-	if out_v.is_empty():
+					if coloured:
+						out_c.append(colors[v])
+					middle += at[v]
+		if out_v.is_empty():
+			continue
+		count += out_v.size()
+		parts.append([int(surface.get("surface", 0)), out_v, out_n, out_uv, out_c])
+	if count == 0:
 		return null
-	var arrays_out := []
-	arrays_out.resize(Mesh.ARRAY_MAX)
-	arrays_out[Mesh.ARRAY_VERTEX] = out_v
-	arrays_out[Mesh.ARRAY_NORMAL] = out_n
-	arrays_out[Mesh.ARRAY_TEX_UV] = out_uv
 	# Centred on its own middle, placed there: a piece spins about where it is, not the origin.
-	var middle := Vector3.ZERO
-	for p in out_v:
-		middle += p
-	middle /= float(out_v.size())
-	for i in out_v.size():
-		out_v[i] -= middle
-	arrays_out[Mesh.ARRAY_VERTEX] = out_v
+	middle /= float(count)
 	var baked := ArrayMesh.new()
-	baked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_out)
 	var piece := MeshInstance3D.new()
 	piece.mesh = baked
 	piece.position = middle
-	piece.material_override = mesh.material_override if mesh.material_override != null else mesh.get_active_material(0)
+	piece.material_override = mesh.material_override
+	for part in parts:
+		var out_v: PackedVector3Array = part[1]
+		for i in out_v.size():
+			out_v[i] -= middle
+		var arrays_out := []
+		var _r2 := arrays_out.resize(Mesh.ARRAY_MAX)
+		arrays_out[Mesh.ARRAY_VERTEX] = out_v
+		arrays_out[Mesh.ARRAY_NORMAL] = part[2]
+		arrays_out[Mesh.ARRAY_TEX_UV] = part[3]
+		if not (part[4] as PackedColorArray).is_empty():
+			arrays_out[Mesh.ARRAY_COLOR] = part[4]
+		baked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_out)
+		if mesh.material_override == null:
+			baked.surface_set_material(baked.get_surface_count() - 1, mesh.get_active_material(int(part[0])))
 	# Not in the tree: [method _add_piece] takes its transform as the world one.
 	return piece
 

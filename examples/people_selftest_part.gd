@@ -40,8 +40,52 @@ func _test_break() -> void:
 	rules.mode = GSPlayerBreakRules.Mode.EXPLODE
 	var all := GSPlayerBodyBreak.break_apart(f, world, rules, f.global_position, Vector3.FORWARD, 7, true, true)
 	_check(all != null and all.piece_count() == 5, "explode: both arms, both legs and the head (%d)" % (all.piece_count() if all != null else -1))
+	_check_bake_keeps_surfaces(world)
 	world.queue_free()
 	await get_tree().process_frame
+
+
+## A baked limb keeps every source surface's vertex colours and material. A team body's shader dyes by vertex colour;
+## the piece had none and took surface 0's material, so a limb lay on the floor dyed the side's navy (FC judge, fc_swat D1).
+func _check_bake_keeps_surfaces(world: Node3D) -> void:
+	var skel := Skeleton3D.new()
+	var _root := skel.add_bone("Root")
+	var arm := skel.add_bone("Arm")
+	skel.set_bone_parent(arm, 0)
+	world.add_child(skel)
+	var mesh := ArrayMesh.new()
+	var mats: Array[StandardMaterial3D] = [StandardMaterial3D.new(), StandardMaterial3D.new()]
+	var tints: Array[Color] = [Color(0.0, 1.0, 0.0), Color(0.25, 0.0, 0.0)]
+	for s in 2:
+		var arrays := []
+		var _r := arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, s, 0), Vector3(1, s, 0), Vector3(0, s, 1)])
+		arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0.1, 0.2), Vector2(0.3, 0.2), Vector2(0.1, 0.4)])
+		arrays[Mesh.ARRAY_COLOR] = PackedColorArray([tints[s], tints[s], tints[s]])
+		arrays[Mesh.ARRAY_BONES] = PackedInt32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+		arrays[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(s, mats[s])
+	var skin := Skin.new()
+	skin.add_named_bind("Root", Transform3D.IDENTITY)
+	skin.add_named_bind("Arm", Transform3D.IDENTITY)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.skin = skin
+	skel.add_child(mi)
+	mi.skeleton = NodePath("..")
+	var piece := GSPlayerBodyBreak.bake_bones(mi, skel, PackedInt32Array([arm]))
+	var baked := piece.mesh as ArrayMesh if piece != null else null
+	var ok := baked != null and baked.get_surface_count() == 2
+	for s in (2 if ok else 0):
+		var colors: Variant = baked.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
+		ok = ok and colors is PackedColorArray and (colors as PackedColorArray).size() == 3 and (colors as PackedColorArray)[0] == (mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR] as PackedColorArray)[0]
+		ok = ok and baked.surface_get_material(s) == mats[s]
+	_check(ok, "a baked limb keeps each surface's vertex colours and material (%s surfaces)" % (str(baked.get_surface_count()) if baked != null else "null"))
+	if piece != null:
+		piece.free()
+	GSSkinSurfaces.forget(mesh)
 
 
 static func _small_bones(skel: Skeleton3D) -> int:
