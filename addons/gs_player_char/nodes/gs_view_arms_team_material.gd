@@ -22,11 +22,13 @@ varying float rest_w;
 instance uniform float palm_from = 0.0;
 instance uniform vec2 cut_region = vec2(0.30, 0.78);
 // GSPlayerViewArms.long_sleeves: the arm's painted skin (not the hands) drawn as a sleeve of this colour; alpha 0 keeps the skin.
-uniform vec4 sleeve_colour = vec4(0.0);
+// Colours, so the sleeve draws the colour named as the body's sRGB atlas draws its own: read raw, 5e5238 drew a pale
+// desert tan beside a body whose cloth is that colour (FC judge 2026-12-17, the sleeve tan next to a green body in 16 of 16).
+uniform vec4 sleeve_colour : source_color = vec4(0.0);
 // The sleeve's camouflage tones (light patch, brown patch, near black), woodland unless set_sleeve_camo names others for the sleeve colour.
-uniform vec3 camo_light = vec3(0.46, 0.40, 0.26);
-uniform vec3 camo_brown = vec3(0.17, 0.12, 0.07);
-uniform vec3 camo_dark = vec3(0.04, 0.05, 0.03);
+uniform vec3 camo_light : source_color = vec3(0.46, 0.40, 0.26);
+uniform vec3 camo_brown : source_color = vec3(0.17, 0.12, 0.07);
+uniform vec3 camo_dark : source_color = vec3(0.04, 0.05, 0.03);
 
 float gs_hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -77,14 +79,14 @@ const DETAIL := """
 		// cloth and not one flat tone (FC judge, marksman/sniper first person).
 		// High-contrast patches a few centimetres across, several on every forearm: a hand or more across, one patch covered
 		// a whole drawn forearm and it read as a flat olive tube again (FC judge 2026-12-07, marksman/sniper support arm).
-		// Fixed woodland tones (khaki, brown, near black) scaled by the sleeve's brightness: tones multiplied off the sleeve's
-		// own colour washed out to one olive under a warm sun (FC 2026-12-07, the support forearm still flat).
+		// Fixed tones (woodland's khaki, brown and near black, or a body's own from set_sleeve_camo), drawn as named: tones
+		// multiplied off the sleeve's own colour washed out to one olive under a warm sun (FC 2026-12-07, the support forearm
+		// still flat), and scaled by the sleeve's brightness they no longer matched the body's patches.
 		float camo_a = gs_noise(rest * 44.0 + 3.0);
 		float camo_b = gs_noise(rest * 34.0 + 11.0);
 		float camo_c = gs_noise(rest * 68.0 + 23.0);
-		float lum = max(dot(sleeve_colour.rgb, vec3(0.3, 0.59, 0.11)) * 2.4, 0.5);
-		cloth = mix(cloth, camo_light * lum, smoothstep(0.48, 0.52, camo_b));
-		cloth = mix(cloth, camo_brown * lum, smoothstep(0.50, 0.54, camo_a));
+		cloth = mix(cloth, camo_light, smoothstep(0.48, 0.52, camo_b));
+		cloth = mix(cloth, camo_brown, smoothstep(0.50, 0.54, camo_a));
 		cloth = mix(cloth, camo_dark, smoothstep(0.60, 0.64, camo_c));
 		// The cuff: a fitted forearm's vertex colour (g = 0, a = the way from elbow to wrist, GSPlayerViewArmsMesh): a hem
 		// line, then a darker ribbed band, so the sleeve ends in a cuff at the glove (the white of a bare mesh means none).

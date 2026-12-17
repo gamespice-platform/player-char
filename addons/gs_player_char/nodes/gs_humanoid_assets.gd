@@ -98,8 +98,13 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, vec3(0.16, 0.155, 0.115) * clamp(0.65 + 4.0 * luma, 0.65, 1.2), marked * (1.0 - side));
 	ALBEDO = mix(ALBEDO, tint.rgb * clamp(0.75 + 2.5 * luma, 0.75, 1.1), marked * side);
 	ROUGHNESS = 0.8;
-	// A little self-fill so full sun and shadow do not crush a helmet, face or boot to black.
-	EMISSION = ALBEDO * 0.12 + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
+	// A little self-fill so full sun and shadow do not crush a helmet, face or boot to black. Skin gets more: a face sits in its
+	// helmet's shadow, and at 0.12 it drew near black under the rim in 9 of 16 FC configs (FC judge 2026-12-17). Skin is a
+	// redder test than `warm` (red over green by 0.06 to 0.12; FC's faces 0.10 to 0.17) on a texel not near black: tan
+	// multicam passes `warm` (red over green by 0.02 to 0.075) and the baked green cannot tell them, since a body may clear it
+	// on its skin as well as its cloth (FC's military).
+	float skin_fill = smoothstep(0.06, 0.12, c.r - c.g) * smoothstep(0.0, 0.03, c.g - c.b) * smoothstep(0.12, 0.25, luma) * (1.0 - marked);
+	EMISSION = ALBEDO * (0.12 + 0.22 * skin_fill) + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
 }
 """
 
