@@ -118,10 +118,14 @@ const MIN_RUN_HEAD := 0.85
 const MIN_RUN_STANCE_KNEE := 125.0
 ## A drawn ankle within this of its rest height (metres, on the 1.372 m test body) is on the floor; higher, it is a swing foot reaching down in the flight phase.
 const STANCE_ANKLE := 0.03
+## The least a registered body's gun run may carry its hips (pelvis over the lowest foot, of the body's drawn height) against a walk's: the kit's run dipped
+## them onto every stride (FC real match, swat: 0.40 against the idle's 0.57, a lunge).
+const MIN_RUN_HIPS := 0.85
 
 
 func _check_sprint(look: GSHumanoidLook) -> void:
 	var low := {}
+	var hips := {}
 	var off := 0.0
 	var flex := 0.0
 	var stride := 0.0
@@ -147,6 +151,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 		if run_pass == 2:
 			motion["sprinting"] = false
 		var least := INF
+		var pelvis := INF
 		for i in 120:
 			g.set_motion(motion.duplicate())
 			g.animate(speed, 1.0 / 60.0)
@@ -159,6 +164,9 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 			var foot_y := minf((to * sk.get_bone_global_pose(sk.find_bone("Foot.L")).origin).y,
 				(to * sk.get_bone_global_pose(sk.find_bone("Foot.R")).origin).y)
 			least = minf(least, head_y - foot_y)
+			var thighs: float = ((to * sk.get_bone_global_pose(sk.find_bone("UpperLeg.L")).origin).y
+				+ (to * sk.get_bone_global_pose(sk.find_bone("UpperLeg.R")).origin).y) * 0.5
+			pelvis = minf(pelvis, (thighs - foot_y) / maxf(head_y - foot_y, 0.001))
 			if run_pass == 2:
 				stance = minf(stance, _stance_knee(sk, to))
 			var gun: Transform3D = to * sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE)) * g.carry._hand_frame
@@ -179,6 +187,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 					var b := sk.find_bone(side)
 					ankle = maxf(ankle, rad_to_deg(sk.get_bone_rest(b).basis.get_rotation_quaternion().angle_to(sk.get_bone_pose_rotation(b))))
 		low[run_pass] = least
+		hips[run_pass] = pelvis
 		g.queue_free()
 	var ratio: float = float(low[1]) / maxf(float(low[0]), 0.001)
 	suite._check(ratio >= MIN_SPRINT_HEAD, "a sprint with a rifle keeps the head up, not a squat (%.2f of a walk's head height, least %.2f)" % [ratio, MIN_SPRINT_HEAD])
@@ -186,6 +195,8 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 	suite._check(run >= MIN_RUN_HEAD and stance >= MIN_RUN_STANCE_KNEE,
 		"a registered body's gun run at 5.7 m/s keeps the head up and the stance leg long, not a squat (%.2f of a walk's head height, least %.2f; stance knee %.0f deg, least %.0f; clips %s)" \
 		% [run, MIN_RUN_HEAD, stance, MIN_RUN_STANCE_KNEE, clips.keys()])
+	var dip: float = float(hips[2]) / maxf(float(hips[0]), 0.001)
+	suite._check(dip >= MIN_RUN_HIPS, "a registered body's gun run at 5.7 m/s carries its hips, not a lunge onto each stride (least %.2f of a walk's hip height, least %.2f)" % [dip, MIN_RUN_HIPS])
 	suite._check(flex <= MAX_SPRINT_FLEX, "a registered body's sprint thigh swings no further forward than a run's (%.1f degrees, cap %.0f; feet spread %.2f, planted foot %.2f of a leg off the pelvis)" % [flex, MAX_SPRINT_FLEX, stride, under])
 	suite._check(under <= MAX_SPRINT_UNDER, "a registered body's sprint plants its stance foot under the pelvis (%.2f of a leg off, cap %.2f)" % [under, MAX_SPRINT_UNDER])
 	suite._check(splay <= MAX_SPRINT_SPLAY, "a registered body's sprinting legs never splay sideways (feet %.2f of a leg apart, cap %.2f)" % [splay, MAX_SPRINT_SPLAY])
@@ -234,7 +245,12 @@ func _gait(sk: Skeleton3D, to: Transform3D) -> Array:
 	var planted: Vector3 = feet[0] if feet[0].y < feet[1].y else feet[1]
 	# Only a foot on the floor counts as planted: a foot a hand's breadth up is a swing foot at touchdown or lift-off.
 	var on_floor: bool = planted.y < SPRINT_FLOOR
-	return [flex, absf(feet[0].z - feet[1].z) / leg, absf(planted.z - hips.z) / leg if on_floor else 0.0, absf(feet[0].x - feet[1].x) / leg, knees]
+	# The splay is over the rest leg: the posed sum shrinks as the swing knee folds and its IK control sits behind the shin's end (a raised gun run read
+	# its feet, at the hips' own width, as 0.62 of a 0.39 m "leg" on a 0.50 m one).
+	var rest := 0.0
+	for pair in [["UpperLeg.R", "LowerLeg.R"], ["LowerLeg.R", "Foot.R"]]:
+		rest += sk.get_bone_global_rest(sk.find_bone(pair[0])).origin.distance_to(sk.get_bone_global_rest(sk.find_bone(pair[1])).origin)
+	return [flex, absf(feet[0].z - feet[1].z) / leg, absf(planted.z - hips.z) / leg if on_floor else 0.0, absf(feet[0].x - feet[1].x) / maxf(rest, leg), knees]
 
 
 # The idle's first key: left knee angle in degrees, body height, and both drawn ankles.

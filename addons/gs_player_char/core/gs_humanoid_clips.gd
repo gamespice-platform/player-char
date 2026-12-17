@@ -66,8 +66,9 @@ const CROUCH_WALK_BOB := 0.03
 
 ## How far a crouch walk's hips ride over the idle crouch's, in the clip body's units, so its bent knees
 ## open toward the crouch's near-square ones rather than squatting under them. A game's crouch hit zones
-## must reach the head this draws: FC's grew to 54 of 72 units for it (at 36 a rise of 0.05 missed head shots).
-const CROUCH_WALK_RISE := 0.09
+## must reach the head this draws: FC's grew to 54 of 72 units for it (at 36 a rise of 0.05 missed head shots). At 0.09 the knees were
+## square and the thighs level, read as seated with the backside hanging (FC real match judge, 2026-12-16).
+const CROUCH_WALK_RISE := 0.15
 
 ## How much of the walk's step (each ankle's reach ahead of and behind the hips) a crouch walk
 ## keeps: short steps on bent legs.
@@ -82,7 +83,7 @@ const CROUCH_WALK_TUCK := 0.4
 
 ## How much further (radians) a crouch walk's upper body pitches forward than the bent walk's, the head
 ## turned back to look ahead: with [constant CROUCH_WALK_RISE] it keeps the head as low as the crouch's.
-const CROUCH_WALK_LEAN := 0.15
+const CROUCH_WALK_LEAN := 0.3
 
 ## The bones a crouch bends: the body's height and the legs. The arms and head keep what the
 ## walk does with them.
@@ -193,6 +194,9 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 	if stand_up > 0.0:
 		for clip in GSHumanoidStand.STRIDE_LIMITED:
 			GSHumanoidStand.limit_sprint_reach(out, to, clip)
+		# ...and the runs dip the hips onto every stride, read as a lunge (the sprint's own lean and stride limits hold it).
+		for clip in GSHumanoidStand.STRIDE_LIMITED.slice(1):
+			GSHumanoidStand.raise_run_hips(out, to, clip)
 	GSHumanoidStand.limit_sprint_ankles(out, to)
 	# The runs' ankles only on a registered body, as their stride: the kit's own people keep their clips.
 	if stand_up > 0.0:

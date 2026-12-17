@@ -22,6 +22,8 @@ const SPRINT_STANCE := 0.08
 const SPRINT_MAX_ANKLE := 35.0
 ## How much of a leg's length a stood-up leg may reach across, so the knee keeps a little bend and never snaps straight.
 const STAND_REACH := 0.97
+## How much of a running key's hip drop below the rest [method raise_run_hips] takes back.
+const RUN_RISE := 0.8
 ## The clips a registered body's stride and ankles are limited in ([method limit_sprint_reach], [method limit_sprint_ankles]): every clip a bot runs in, not
 ## only the sprint (FC's bots run aiming, the gun run, at sprint pace).
 const STRIDE_LIMITED: Array[StringName] = [GSHumanoidClips.SPRINT, GSHumanoidClips.RUN_GUN, GSHumanoidClips.RUN]
@@ -158,6 +160,98 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, 
 			_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, by))
 			if leg[4] >= 0:
 				_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
+		poses.append(_back_to_locals(g, skeleton))
+	for w: Array in written:
+		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])])
+		var t := animation.find_track(path, w[1])
+		if t < 0:
+			t = animation.add_track(w[1])
+			animation.track_set_path(t, path)
+		for k in range(animation.track_get_key_count(t) - 1, -1, -1):
+			animation.track_remove_key(t, k)
+		for i in times.size():
+			var local: Transform3D = poses[i][w[0]]
+			var value: Variant = local.origin if w[1] == Animation.TYPE_POSITION_3D else local.basis.get_rotation_quaternion().normalized()
+			var _k := animation.track_insert_key(t, times[i], value)
+
+
+## [param library]'s [param clip] (in place) with its hips carried [constant RUN_RISE] of the way back up from each key's drop below the rest (over the lower foot), so the run
+## no longer lunges down onto every stride (FC real match, swat gun run at 5.8 m/s: the pelvis 0.40 to 0.52 of the body's height up against the idle's
+## 0.57, read as a lunge on each step). Each key the lower foot holds and limits the rise (it must still reach its ankle at [constant STAND_REACH]): the
+## floor is put under the lowest foot, so lifting both feet with the hips only lifts the whole body. The other foot is carried up with the hips, its IK
+## control and pole target too, so the trailing straight leg never pins the hips down. Each leg is bent again with its
+## knee squared over its foot. Registered bodies only, after [method limit_sprint_reach]; once per body, on the clip build.
+static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
+	if library == null or skeleton == null or not library.has_animation(clip):
+		return
+	var body := skeleton.find_bone("Body")
+	if body < 0:
+		return
+	var legs: Array = []
+	for side in [".L", ".R"]:
+		var thigh := skeleton.find_bone("UpperLeg" + side)
+		var knee := skeleton.find_bone("LowerLeg" + side)
+		var foot := skeleton.find_bone("Foot" + side)
+		if thigh < 0 or knee < 0 or foot < 0:
+			return
+		legs.append([thigh, knee, skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(foot).origin, foot,
+			skeleton.find_bone("PoleTarget" + side)])
+	var leg_len := skeleton.get_bone_global_rest(legs[0][0]).origin.distance_to(skeleton.get_bone_global_rest(legs[0][3]).origin)
+	var animation := library.get_animation(clip)
+	var prefix := _skeleton_prefix(animation)
+	var written: Array = [[body, Animation.TYPE_POSITION_3D]]
+	for leg: Array in legs:
+		written.append([leg[0], Animation.TYPE_ROTATION_3D])
+		written.append([leg[1], Animation.TYPE_ROTATION_3D])
+		written.append([leg[3], Animation.TYPE_POSITION_3D])
+		if leg[4] >= 0:
+			written.append([leg[4], Animation.TYPE_POSITION_3D])
+	var at := {}
+	for w: Array in written:
+		var t := animation.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])]), w[1])
+		for k in (animation.track_get_key_count(t) if t >= 0 else 0):
+			at[animation.track_get_key_time(t, k)] = true
+	if at.is_empty() or leg_len <= 0.0:
+		return
+	var times: Array = at.keys()
+	times.sort()
+	var frames: Array = []
+	for time: float in times:
+		frames.append(_globals(_locals(animation, time, skeleton), skeleton))
+	var rest_gap := INF
+	for leg: Array in legs:
+		rest_gap = minf(rest_gap, skeleton.get_bone_global_rest(body).origin.y - (skeleton.get_bone_global_rest(leg[1]) * (leg[2] as Vector3)).y)
+	var poses: Array = []
+	for g: Array in frames:
+		var ankles: Array[Vector3] = []
+		for leg: Array in legs:
+			ankles.append((g[leg[1]] as Transform3D) * (leg[2] as Vector3))
+		# The lower foot holds: the floor is put under it, so lifting both feet with the hips would only lift the whole body. The drop is
+		# read over that foot too: in the clip's flight both feet are up to 0.3 m off its floor, the hips low over them.
+		var low := 0 if ankles[0].y <= ankles[1].y else 1
+		var rise := maxf(0.0, (rest_gap - ((g[body] as Transform3D).origin.y - ankles[low].y)) * RUN_RISE)
+		var planted: Array[bool] = [low == 0, low == 1]
+		for i in legs.size():
+			var leg: Array = legs[i]
+			var knee: Transform3D = g[leg[1]]
+			var hip: Vector3 = (g[leg[0]] as Transform3D).origin
+			var ankle := ankles[i]
+			if planted[i]:
+				var to := ankle - hip
+				var reach := ((knee.origin - hip).length() + (ankle - knee.origin).length()) * STAND_REACH
+				var room := to.y * to.y - to.length_squared() + reach * reach
+				rise = minf(rise, maxf(0.0, to.y + sqrt(room)) if room >= 0.0 else 0.0)
+		if rise > 0.0:
+			_move_subtree(g, skeleton, body, Transform3D(Basis.IDENTITY, Vector3.UP * rise))
+			for i in legs.size():
+				var leg: Array = legs[i]
+				var lift := Vector3.ZERO if planted[i] else Vector3.UP * rise
+				var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
+				_bend_leg(g, skeleton, leg, ankles[i] + lift, true)
+				if lift != Vector3.ZERO:
+					_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, lift))
+				if leg[4] >= 0:
+					_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
 		poses.append(_back_to_locals(g, skeleton))
 	for w: Array in written:
 		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])])
