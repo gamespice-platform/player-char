@@ -245,6 +245,56 @@ static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip
 	_write_poses(animation, prefix, skeleton, written, times, poses)
 
 
+## The crouched clips [method square_knees] squares on a registered body: their kit knees swing out past the hips (FC judge 2026-12-17, swat and military:
+## a splayed squat run; headless_figure_fit's crouch walk read 8 hip widths out of line against the run's 0.03).
+const SQUARED: Array[StringName] = [GSHumanoidClips.CROUCH, GSHumanoidClips.CROUCH_WALK, &"ual_crouch_walk"]
+
+
+## [param library]'s [param clips] (in place, every one it has) with each key's legs bent again to the same ankles, the knee squared over the foot
+## ([method _bend_leg] square), the pole targets carried with the knees. Feet, hips and upper body stay. Registered bodies only; once per body, on the clip build.
+static func square_knees(library: AnimationLibrary, skeleton: Skeleton3D, clips: Array[StringName] = SQUARED) -> void:
+	if library == null or skeleton == null:
+		return
+	var legs: Array = []
+	for side in [".L", ".R"]:
+		var thigh := skeleton.find_bone("UpperLeg" + side)
+		var knee := skeleton.find_bone("LowerLeg" + side)
+		var foot := skeleton.find_bone("Foot" + side)
+		if thigh < 0 or knee < 0 or foot < 0:
+			return
+		legs.append([thigh, knee, skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(foot).origin, foot,
+			skeleton.find_bone("PoleTarget" + side)])
+	for clip in clips:
+		if not library.has_animation(clip):
+			continue
+		var animation := library.get_animation(clip)
+		var prefix := _skeleton_prefix(animation)
+		var written: Array = []
+		for leg: Array in legs:
+			written.append([leg[0], Animation.TYPE_ROTATION_3D])
+			written.append([leg[1], Animation.TYPE_ROTATION_3D])
+			if leg[4] >= 0:
+				written.append([leg[4], Animation.TYPE_POSITION_3D])
+		var at := {}
+		for track in animation.get_track_count():
+			for k in animation.track_get_key_count(track):
+				at[animation.track_get_key_time(track, k)] = true
+		if at.is_empty():
+			continue
+		var times: Array = at.keys()
+		times.sort()
+		var poses: Array = []
+		for time: float in times:
+			var g := _globals(_locals(animation, time, skeleton), skeleton)
+			for leg: Array in legs:
+				var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
+				_bend_leg(g, skeleton, leg, (g[leg[1]] as Transform3D) * (leg[2] as Vector3), true)
+				if leg[4] >= 0:
+					_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
+			poses.append(_back_to_locals(g, skeleton))
+		_write_poses(animation, prefix, skeleton, written, times, poses)
+
+
 ## Replaces the [param written] tracks' keys with [param poses] (one local pose per time of [param times]).
 static func _write_poses(animation: Animation, prefix: String, skeleton: Skeleton3D, written: Array, times: Array, poses: Array) -> void:
 	for w: Array in written:
