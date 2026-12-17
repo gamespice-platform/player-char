@@ -533,3 +533,30 @@ var _st_supported := false
 var _upper_values := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _st_plan := 0
 var _floor_ankles: PackedFloat32Array = PackedFloat32Array()
+
+
+## Swimming lays the whole body forward, about the hips, and eases back out of it. The swim clip
+## is drawn upright ([method GSHumanoidClips._swimming]); this is what makes it horizontal.
+func _apply_swim(delta: float) -> void:
+	if _model == null:
+		return
+	var wanted := SWIM_LEAN if state == GSPlayerAnimState.SWIM and not downed else 0.0
+	var before := _swim_pitch + _prop_pitch + _slide_lift + _own_back
+	var sliding := state != GSPlayerAnimState.SWIM and clip == GSHumanoidClips.SLIDE
+	_slide_lift = move_toward(_slide_lift, SLIDE_LIFT * height / 1.8 if sliding else 0.0, delta * 0.6)
+	_swim_pitch = move_toward(_swim_pitch, wanted, delta * 3.0)
+	_prop_pitch = move_toward(_prop_pitch, -PROP_LEAN if downed and propped else 0.0, delta * 3.0)
+	_own_back = _own.back_for(_view_pitch) * height / 1.8
+	var total := _swim_pitch + _prop_pitch
+	if is_equal_approx(before, total + _slide_lift + _own_back) and total == 0.0 and _slide_lift == 0.0 and _own_back == 0.0:
+		return
+	_model.transform = _model_transform()
+	_frame_tf_ok = false
+
+
+## The model under the figure: laid forward or back about the hips, raised by a slide and onto the floor, set back for its own view.
+func _model_transform() -> Transform3D:
+	var hips := Vector3(0.0, height * 0.55, 0.0)
+	var tilt := Transform3D(Basis(Vector3.RIGHT, -(_swim_pitch + _prop_pitch)), Vector3.ZERO)
+	var about := Transform3D(Basis.IDENTITY, hips) * tilt * Transform3D(Basis.IDENTITY, -hips)
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, _slide_lift + floor_lift - _flight_drop, _own_back)) * about * Transform3D(_model_basis, _model_origin)

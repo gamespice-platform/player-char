@@ -422,25 +422,10 @@ func _wrap_support() -> void:
 		return
 	var up := _skeleton.global_basis.inverse() * Vector3.UP
 	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
-	# The middle of the palm on the fore-end, not the wrist: the arm solved again with the wrist back by the palm's
-	# offset, then rolled and closed again (the curl is already there; the roll moves a little with the new elbow).
-	# Back from the grip, not from where the first solve left the wrist: at full stretch (a run's swung chest) that wrist
-	# was short of the grip already, and the palm's offset pulled it a further 0.08 m off (FC headless_figure_fit).
 	var bones := _support_bones_for(clip)
-	var seat := _wrap.seat(_skeleton, PALM_SEAT) if bones.size() >= 3 else Vector3.ZERO
-	var grip := _support_target()
-	if seat.length_squared() < 1e-8 or not grip.is_finite():
-		return
-	# Out of reach even stretched (a run's swung chest), the first solve's straight arm at the grip already puts the palm
-	# nearest it; pulled back by the seat, the palm fell 0.083 m short of the fore-end (FC headless_figure_carry).
-	var shoulder := GSHumanoidIk.global_pose(_skeleton, bones[0]).origin
-	var elbow := GSHumanoidIk.global_pose(_skeleton, bones[1]).origin
-	var wrist := GSHumanoidIk.global_pose(_skeleton, bones[2]).origin
-	if (grip - seat).distance_to(shoulder) >= shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.002:
-		return
-	GSHumanoidIk.two_bone_under(_skeleton, bones, GSHumanoidIk.chain_pose(_skeleton, _support_chain(bones)), grip - seat,
-		_to_figure().basis.inverse() * SUPPORT_POLE, _wrap_w)
-	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
+	if bones.size() >= 3 and _wrap.reseat(_skeleton, bones, _support_chain(bones), _support_target(), PALM_SEAT,
+			_to_figure().basis.inverse() * SUPPORT_POLE, _wrap_w):
+		_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
 
 
 ## Where the support hand goes in skeleton space: the held weapon's foregrip as handed over, else the carry's.
@@ -618,33 +603,6 @@ func _support_packed_for(clip_id: StringName) -> PackedInt32Array:
 		packed = PackedInt32Array(_support_bones_for(clip_id))
 		_support_packed[clip_id] = packed
 	return packed
-
-
-## Swimming lays the whole body forward, about the hips, and eases back out of it. The swim clip
-## is drawn upright ([method GSHumanoidClips._swimming]); this is what makes it horizontal.
-func _apply_swim(delta: float) -> void:
-	if _model == null:
-		return
-	var wanted := SWIM_LEAN if state == GSPlayerAnimState.SWIM and not downed else 0.0
-	var before := _swim_pitch + _prop_pitch + _slide_lift + _own_back
-	var sliding := state != GSPlayerAnimState.SWIM and clip == GSHumanoidClips.SLIDE
-	_slide_lift = move_toward(_slide_lift, SLIDE_LIFT * height / 1.8 if sliding else 0.0, delta * 0.6)
-	_swim_pitch = move_toward(_swim_pitch, wanted, delta * 3.0)
-	_prop_pitch = move_toward(_prop_pitch, -PROP_LEAN if downed and propped else 0.0, delta * 3.0)
-	_own_back = _own.back_for(_view_pitch) * height / 1.8
-	var total := _swim_pitch + _prop_pitch
-	if is_equal_approx(before, total + _slide_lift + _own_back) and total == 0.0 and _slide_lift == 0.0 and _own_back == 0.0:
-		return
-	_model.transform = _model_transform()
-	_frame_tf_ok = false
-
-
-## The model under the figure: laid forward or back about the hips, raised by a slide and onto the floor, set back for its own view.
-func _model_transform() -> Transform3D:
-	var hips := Vector3(0.0, height * 0.55, 0.0)
-	var tilt := Transform3D(Basis(Vector3.RIGHT, -(_swim_pitch + _prop_pitch)), Vector3.ZERO)
-	var about := Transform3D(Basis.IDENTITY, hips) * tilt * Transform3D(Basis.IDENTITY, -hips)
-	return Transform3D(Basis.IDENTITY, Vector3(0.0, _slide_lift + floor_lift - _flight_drop, _own_back)) * about * Transform3D(_model_basis, _model_origin)
 
 
 ## Ends the playing action, easing out.

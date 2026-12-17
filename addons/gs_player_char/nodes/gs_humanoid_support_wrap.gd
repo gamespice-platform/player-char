@@ -101,6 +101,27 @@ func seat(skeleton: Skeleton3D, share: float) -> Vector3:
 	return root.basis * skeleton.get_bone_pose_position(kids[0]) * share
 
 
+## The middle of the palm on the fore-end, not the wrist: the arm [param bones] solved again with the wrist back by the
+## palm's offset ([method seat] of [param share]), true when it was, so the caller rolls and closes the hand again (the
+## curl is already there; the roll moves a little with the new elbow).
+## Back from the grip, not from where the first solve left the wrist: at full stretch (a run's swung chest) that wrist
+## was short of the grip already, and the palm's offset pulled it a further 0.08 m off (FC headless_figure_fit).
+func reseat(skeleton: Skeleton3D, bones: Array[int], chain: PackedInt32Array, grip: Vector3, share: float,
+		pole: Vector3, weight: float) -> bool:
+	var offset := seat(skeleton, share)
+	if offset.length_squared() < 1e-8 or not grip.is_finite():
+		return false
+	# Out of reach even stretched (a run's swung chest), the first solve's straight arm at the grip already puts the palm
+	# nearest it; pulled back by the seat, the palm fell 0.083 m short of the fore-end (FC headless_figure_carry).
+	var shoulder := GSHumanoidIk.global_pose(skeleton, bones[0]).origin
+	var elbow := GSHumanoidIk.global_pose(skeleton, bones[1]).origin
+	var wrist := GSHumanoidIk.global_pose(skeleton, bones[2]).origin
+	if (grip - offset).distance_to(shoulder) >= shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.002:
+		return false
+	GSHumanoidIk.two_bone_under(skeleton, bones, GSHumanoidIk.chain_pose(skeleton, chain), grip - offset, pole, weight)
+	return true
+
+
 ## The direction from finger [param root]'s joint to its last segment's joint, in the space [param lower] is in.
 static func _tip(skeleton: Skeleton3D, lower: Transform3D, root: int) -> Vector3:
 	var t := lower * skeleton.get_bone_pose(root)

@@ -232,8 +232,12 @@ static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: Packed
 		parts.append([int(surface.get("surface", 0)), out_v, out_n, out_uv, out_c])
 	if count == 0:
 		return null
-	# Centred on its own middle, placed there: a piece spins about where it is, not the origin.
-	middle /= float(count)
+	return _make_piece(mesh, parts, middle / float(count))
+
+
+## The baked surfaces as one piece, centred on its own middle and placed there: a piece spins about where it is, not
+## the origin. [param parts] is [source surface, verts, normals, uvs, colours] per surface.
+static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vector3) -> MeshInstance3D:
 	var baked := ArrayMesh.new()
 	var piece := MeshInstance3D.new()
 	piece.mesh = baked
