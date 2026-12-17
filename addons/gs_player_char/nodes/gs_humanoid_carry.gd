@@ -49,6 +49,11 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 ## forward and a long gun follows it down to the floor (FC third-person sniper).
 @export_range(0.0, 60.0) var crouch_lift := 0.0
 
+## The most degrees up the gun follows the view's pitch (0 = all the way, as before). Seen from behind, a long gun
+## turned 20-28 degrees up about the shoulder stood as a stick over the helmet, the support arm dragged up across the
+## face (FC judge, fc_military D3): over this the chest still bends with the look and the gun stays at this.
+@export_range(0.0, 90.0) var pitch_up := 0.0
+
 ## A shot's kick: metres back along the barrel and degrees of muzzle climb, gone in a tenth of a second.
 @export var kick := 0.03
 @export var kick_climb := 4.0
