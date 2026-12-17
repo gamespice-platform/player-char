@@ -82,9 +82,11 @@ const DETAIL := """
 		// Fixed tones (woodland's khaki, brown and near black, or a body's own from set_sleeve_camo), drawn as named: tones
 		// multiplied off the sleeve's own colour washed out to one olive under a warm sun (FC 2026-12-07, the support forearm
 		// still flat), and scaled by the sleeve's brightness they no longer matched the body's patches.
-		float camo_a = gs_noise(rest * 44.0 + 3.0);
-		float camo_b = gs_noise(rest * 34.0 + 11.0);
-		float camo_c = gs_noise(rest * 68.0 + 23.0);
+		// About 1.6 times finer than the first cut (44/34/68): at the eye a forearm patch read as one large blob (FC judge
+		// 2026-12-17, first-person sleeve camo too large); still a few patches per forearm, never a fine noise.
+		float camo_a = gs_noise(rest * 70.0 + 3.0);
+		float camo_b = gs_noise(rest * 54.0 + 11.0);
+		float camo_c = gs_noise(rest * 108.0 + 23.0);
 		cloth = mix(cloth, camo_light, smoothstep(0.48, 0.52, camo_b));
 		cloth = mix(cloth, camo_brown, smoothstep(0.50, 0.54, camo_a));
 		cloth = mix(cloth, camo_dark, smoothstep(0.60, 0.64, camo_c));

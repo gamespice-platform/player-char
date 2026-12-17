@@ -204,6 +204,9 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 		for clip in GSHumanoidStand.STRIDE_LIMITED.slice(1):
 			GSHumanoidStand.limit_sprint_ankles(out, to, clip)
 	GSHumanoidStand.stand(out, to, stand_up)
+	# ...and the crouched clips' knees swing out past the hips there (a splayed squat run): squared over the feet.
+	if stand_up > 0.0:
+		GSHumanoidStand.square_knees(out, to)
 	return out
 
 
