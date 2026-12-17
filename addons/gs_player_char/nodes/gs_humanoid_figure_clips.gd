@@ -428,15 +428,27 @@ func _wrap_support() -> void:
 		_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
 
 
-## Where the support hand goes in skeleton space: the held weapon's foregrip as handed over, else the carry's.
+## Where the support hand goes in skeleton space: the gun's drawn fore-end node, else its foregrip as handed over, else the
+## carry's. The node wins over a stale foregrip: FC parks a thinned bot's gun, and the hand went to the carry's guess.
 func _support_target() -> Vector3:
+	var on_node := _support_on_node()
+	if on_node.is_finite():
+		return on_node
 	if not _handed():
 		return carry.support_grip
-	if support_node != null and carry.reload <= 0.0:
-		var on_node := _support_node_local()
-		if on_node.is_finite():
-			return on_node
 	return _support_local if _support_local.is_finite() else _skeleton.global_transform.affine_inverse() * support_point
+
+
+## [member support_node]'s point when set, drawn, carried two-handed and no reload moves the hand; else INF.
+func _support_on_node() -> Vector3:
+	if support_node == null or carry.reload > 0.0 or carry.style == null or not carry.style.two_handed:
+		return Vector3.INF
+	return _support_node_local()
+
+
+## Whether the game's own grip is held (a fore-end node drawn, or a fresh foregrip), not the carry's guess.
+func _game_grip() -> bool:
+	return _handed() or _support_on_node().is_finite()
 
 
 ## Whether a foregrip handed over is the one to hold. The first frame after [method resume] it was read off the gun as frozen
@@ -480,13 +492,13 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 	if seen and far <= SUPPORT_RANGE and not downed:
 		# The carry's frame ends in whether the other hand holds the gun; when it lets go, the hand hangs free.
 		var held_frame: PackedFloat64Array = held[2] if not held.is_empty() else _no_floats
-		var free := not held_frame.is_empty() and not _handed() and held_frame[held_frame.size() - 1] == 0.0
+		var free := not held_frame.is_empty() and not _game_grip() and held_frame[held_frame.size() - 1] == 0.0
 		if free:
 			weight = carry.free_weight()
 			target = carry.free_hand(_skeleton, to, height / 1.8) if weight > 0.0 else Vector3.INF
 		elif weight > 0.0:
 			target = _support_target()
-			from_carry = 1.0 if not held.is_empty() and not _handed() else 0.0
+			from_carry = 1.0 if not held.is_empty() and not _game_grip() else 0.0
 		if weight > 0.0 and (from_carry > 0.0 or target.is_finite()):
 			bones = _support_packed_for(clip)
 	_wrap_w = _wrap_weight() if not bones.is_empty() and not held.is_empty() else 0.0

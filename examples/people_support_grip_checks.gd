@@ -3,7 +3,7 @@ extends RefCounted
 ## The people suite's moving-foregrip section: a game hands the figure its gun's foregrip in world space each frame
 ## ([method GSHumanoidFigure.set_support_grip]), then the body moves before the next arm IK. The hand must land on the
 ## gun as drawn after that move, not where the gun was a frame earlier (FC's Rail Rifle: the hand 0.1 m behind the
-## fore-end at a run). Run on a script-posed and a native-posed figure; always four checks.
+## fore-end at a run). Run on a script-posed and a native-posed figure; always five checks.
 
 const DT := 1.0 / 60.0
 ## FC's run speed, where the owner saw the hand come off the rifle.
@@ -15,6 +15,8 @@ const MAX_EXTRA := 0.02
 const MAX_SHIFT := 0.001
 ## How far short of the gun a game's reach clamp may hand the foregrip over (metres): FC fc_swat's measured gap.
 const SHORT := 0.25
+## How far the stale-grip check moves the fore-end node off the carry's own foregrip (metres).
+const OFF_CARRY := 0.1
 
 var suite: Node
 
@@ -100,6 +102,38 @@ func _node_checks(world: Node3D, still: Dictionary) -> void:
 		"the support hand targets the fore-end node when shown (%.3f m from the handed point) and the handed point when it is hidden (%.4f m)"
 		% [on_node.distance_to(wanted), hidden.distance_to(wanted)])
 	g.queue_free()
+	_stale_node_check(world, base)
+
+
+## A held gun that stops ticking (FC thins a far or unseen bot's gun) stops handing the foregrip over; the last point
+## goes stale and is let go after [constant GSHumanoidFigure.GRIP_FRESH_STEPS]. With the gun's fore-end node set, the
+## hand stays on it: on the stale grip alone it went to the carry's guess at the hip, the stale point 25 m off (FC real
+## match, dm_atrium).
+func _stale_node_check(world: Node3D, base: float) -> void:
+	var was := GSHumanoidNativeLegs.native
+	var worst := 0.0
+	var velocity := Vector3(0.0, 0.0, -SPEED)
+	for native in [false, true]:
+		GSHumanoidNativeLegs.native = native
+		var f := _figure(world)
+		var fore := _socket(f)
+		# Off the carry's own foregrip, so the hand on the carry's guess shows.
+		fore.position += Vector3(0.0, -OFF_CARRY, 0.0)
+		f.set_support_node(fore)
+		f.set_support_grip(fore.global_position + Vector3(25.0, 0.0, 0.0))
+		for i in FRAMES:
+			fore.get_parent().transform = f.carry._hand_frame
+			f.position += velocity * DT
+			f.set_motion({"velocity": velocity})
+			f.animate(SPEED, DT)
+			if i > GSHumanoidFigure.GRIP_FRESH_STEPS + 2:
+				# The node as the figure reads it, from this frame's gun-hand bone (its own global transform is a frame behind).
+				worst = maxf(worst, _palm(f).distance_to(f.skeleton().global_transform * f._support_node_local()))
+		f.queue_free()
+	GSHumanoidNativeLegs.native = was
+	suite._check(worst < base + MAX_EXTRA,
+		"a stale foregrip with the fore-end node set keeps the hand on the node: %.3f m off over a %d-frame run (in place, on the point: %.3f)"
+		% [worst, FRAMES, base])
 
 
 ## A fore-end node hung off the gun hand as a game's held weapon is: a [BoneAttachment3D] on the hand bone, the gun's
