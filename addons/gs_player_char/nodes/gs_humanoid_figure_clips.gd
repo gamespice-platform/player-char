@@ -540,14 +540,11 @@ func _carry_args() -> Array:
 ## The view's pitch the carry takes: [member aim_pitch] with the muzzle lifted by the class's [member GSHumanoidCarry.crouch_lift]
 ## scaled by how far the clip folds the chest ([member _fold]: crouched, part of it in the sprint clip, lowered in a slide), aiming or
 ## not, so a long gun does not follow the folded chest to the floor, nor rise overhead with a slide's lean back.
-## On a ladder the view's pitch fades out under [member climb_carry]: a climber looks up the ladder, and the gun must not follow.
-## Up, it stops at the class's [member GSHumanoidCarry.pitch_up] (when set).
+## On a ladder the view's pitch fades out under [member climb_carry]: a climber looks up the ladder, and the gun must not follow. Up, it stops at [member GSHumanoidCarry.pitch_up].
 func _carry_pitch() -> float:
 	var lift: float = carry.style.crouch_lift if carry.style != null else 0.0
-	var up: float = carry.style.pitch_up if carry.style != null else 0.0
-	var look := aim_pitch if up <= 0.0 else minf(aim_pitch, deg_to_rad(up))
-	var pitch := look if lift <= 0.0 else look + deg_to_rad(lift) * clampf(_fold, -1.0, 1.0)
-	return pitch * (1.0 - _climb)
+	var look: float = carry.style.limit_pitch(aim_pitch) if carry.style != null else aim_pitch
+	return (look if lift <= 0.0 else look + deg_to_rad(lift) * clampf(_fold, -1.0, 1.0)) * (1.0 - _climb)
 
 
 ## The sprint stance's share the carry takes: the sprint blend, or on a ladder the climb carry ([member climb_carry]), the

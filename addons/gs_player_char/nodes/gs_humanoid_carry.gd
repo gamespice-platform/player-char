@@ -54,6 +54,11 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 ## face (FC judge, fc_military D3): over this the chest still bends with the look and the gun stays at this.
 @export_range(0.0, 90.0) var pitch_up := 0.0
 
+
+## [param pitch] (radians, up positive) held at [member pitch_up] going up.
+func limit_pitch(pitch: float) -> float:
+	return pitch if pitch_up <= 0.0 else minf(pitch, deg_to_rad(pitch_up))
+
 ## A shot's kick: metres back along the barrel and degrees of muzzle climb, gone in a tenth of a second.
 @export var kick := 0.03
 @export var kick_climb := 4.0

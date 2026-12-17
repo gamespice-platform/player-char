@@ -123,6 +123,22 @@ const STANCE_ANKLE := 0.03
 const MIN_RUN_HIPS := 0.85
 
 
+## The most degrees either boot is turned off its rest pose.
+func _ankle_off(sk: Skeleton3D) -> float:
+	var worst := 0.0
+	for side in ["Foot.L", "Foot.R"]:
+		var b := sk.find_bone(side)
+		worst = maxf(worst, rad_to_deg(sk.get_bone_rest(b).basis.get_rotation_quaternion().angle_to(sk.get_bone_pose_rotation(b))))
+	return worst
+
+
+## How far the support hand sits off the gun's fore-end.
+func _support_off(g: GSHumanoidFigure, sk: Skeleton3D, to: Transform3D) -> float:
+	var gun: Transform3D = to * sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE)) * g.carry._hand_frame
+	var fore: Vector3 = gun * (g.carry.style.support * (g.height / 1.8))
+	return (to * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin).distance_to(fore)
+
+
 func _check_sprint(look: GSHumanoidLook) -> void:
 	var low := {}
 	var hips := {}
@@ -169,9 +185,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 			pelvis = minf(pelvis, (thighs - foot_y) / maxf(head_y - foot_y, 0.001))
 			if run_pass == 2:
 				stance = minf(stance, _stance_knee(sk, to))
-			var gun: Transform3D = to * sk.get_bone_global_pose(sk.find_bone(GSHumanoidFigure.HAND_BONE)) * g.carry._hand_frame
-			var fore: Vector3 = gun * (g.carry.style.support * (g.height / 1.8))
-			off = maxf(off, (to * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin).distance_to(fore))
+			off = maxf(off, _support_off(g, sk, to))
 			if speed > 4.0:
 				var gait := _gait(sk, to)
 				stride = maxf(stride, gait[1])
@@ -183,9 +197,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 				# The thigh swing, the planted foot and the boot are the sprint's limits; the gun run has its own stance knee check.
 				flex = maxf(flex, gait[0])
 				under = maxf(under, gait[2])
-				for side in ["Foot.L", "Foot.R"]:
-					var b := sk.find_bone(side)
-					ankle = maxf(ankle, rad_to_deg(sk.get_bone_rest(b).basis.get_rotation_quaternion().angle_to(sk.get_bone_pose_rotation(b))))
+				ankle = maxf(ankle, _ankle_off(sk))
 		low[run_pass] = least
 		hips[run_pass] = pelvis
 		g.queue_free()

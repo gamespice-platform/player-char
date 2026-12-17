@@ -161,18 +161,7 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, 
 			if leg[4] >= 0:
 				_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
 		poses.append(_back_to_locals(g, skeleton))
-	for w: Array in written:
-		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])])
-		var t := animation.find_track(path, w[1])
-		if t < 0:
-			t = animation.add_track(w[1])
-			animation.track_set_path(t, path)
-		for k in range(animation.track_get_key_count(t) - 1, -1, -1):
-			animation.track_remove_key(t, k)
-		for i in times.size():
-			var local: Transform3D = poses[i][w[0]]
-			var value: Variant = local.origin if w[1] == Animation.TYPE_POSITION_3D else local.basis.get_rotation_quaternion().normalized()
-			var _k := animation.track_insert_key(t, times[i], value)
+	_write_poses(animation, prefix, skeleton, written, times, poses)
 
 
 ## [param library]'s [param clip] (in place) with its hips carried [constant RUN_RISE] of the way back up from each key's drop below the rest (over the lower foot), so the run
@@ -253,6 +242,11 @@ static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip
 				if leg[4] >= 0:
 					_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
 		poses.append(_back_to_locals(g, skeleton))
+	_write_poses(animation, prefix, skeleton, written, times, poses)
+
+
+## Replaces the [param written] tracks' keys with [param poses] (one local pose per time of [param times]).
+static func _write_poses(animation: Animation, prefix: String, skeleton: Skeleton3D, written: Array, times: Array, poses: Array) -> void:
 	for w: Array in written:
 		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])])
 		var t := animation.find_track(path, w[1])
@@ -305,18 +299,7 @@ static func _stand_clip(animation: Animation, skeleton: Skeleton3D, body: int, l
 	var poses: Array = []
 	for time: float in times:
 		poses.append(_stood(_globals(_locals(animation, time, skeleton), skeleton), skeleton, body, legs, rest_y, amount))
-	for w: Array in written:
-		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])])
-		var t := animation.find_track(path, w[1])
-		if t < 0:
-			t = animation.add_track(w[1])
-			animation.track_set_path(t, path)
-		for k in range(animation.track_get_key_count(t) - 1, -1, -1):
-			animation.track_remove_key(t, k)
-		for i in times.size():
-			var local: Transform3D = poses[i][w[0]]
-			var value: Variant = local.origin if w[1] == Animation.TYPE_POSITION_3D else local.basis.get_rotation_quaternion().normalized()
-			var _k := animation.track_insert_key(t, times[i], value)
+	_write_poses(animation, prefix, skeleton, written, times, poses)
 
 
 ## The local pose of [param g] (skeleton space, changed) stood up as [method stand] does: the hips raised, but no higher than lets each leg reach
