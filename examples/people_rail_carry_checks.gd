@@ -149,7 +149,7 @@ func _sprint_shown_again(world: Node3D, before: Dictionary) -> Dictionary:
 		_sprint_frame(f, dir, false)
 	f.resume()
 	_sprint_frame(f, dir, true)
-	var hand := _hand(f)
+	var hand: Vector3 = preload("people_support_grip_checks.gd")._palm(f)
 	var back := {"hips": _hips(f), "low": low, "gap": hand.distance_to(preload("people_support_grip_checks.gd")._fore_end(f))}
 	f.queue_free()
 	return back
@@ -171,8 +171,3 @@ static func _hips(f: GSHumanoidFigure) -> float:
 	var sk := f.skeleton()
 	var to := f._to_figure()
 	return (to * sk.get_bone_global_pose(sk.find_bone("UpperLeg.L")).origin + to * sk.get_bone_global_pose(sk.find_bone("UpperLeg.R")).origin).y * 0.5
-
-
-static func _hand(f: GSHumanoidFigure) -> Vector3:
-	var sk := f.skeleton()
-	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin

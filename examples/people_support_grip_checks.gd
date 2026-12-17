@@ -78,9 +78,8 @@ func _node_checks(world: Node3D, still: Dictionary) -> void:
 			f.position += velocity * DT
 			f.set_motion({"velocity": velocity})
 			f.animate(SPEED, DT)
-			var sk := f.skeleton()
-			var hand := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
-			worst = maxf(worst, hand.distance_to(sk.global_transform * f._support_node_local()))
+			var hand := _palm(f)
+			worst = maxf(worst, hand.distance_to(f.skeleton().global_transform * f._support_node_local()))
 		f.queue_free()
 	GSHumanoidNativeLegs.native = was
 	var base := 0.0
@@ -142,11 +141,20 @@ func _worst_off(f: GSHumanoidFigure, moves: bool) -> float:
 			f.position += velocity * DT
 		f.set_motion({"velocity": velocity})
 		f.animate(SPEED, DT)
-		var sk := f.skeleton()
-		var hand := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
+		var hand := _palm(f)
 		worst = maxf(worst, hand.distance_to(_fore_end(f)))
 	f.queue_free()
 	return worst
+
+
+## Where the support hand meets the fore-end, in world space as drawn now: [constant GSHumanoidFigure.PALM_SEAT] of the way
+## from the wrist (the arm's end) to the middle knuckle, the point the figure seats on the grip (gs-player-char 108).
+static func _palm(f: GSHumanoidFigure) -> Vector3:
+	var sk := f.skeleton()
+	var wrist := sk.find_bone("Middle1.L")
+	var knuckle := sk.get_bone_children(wrist)[0]
+	return (sk.global_transform * sk.get_bone_global_pose(wrist)).origin.lerp(
+		(sk.global_transform * sk.get_bone_global_pose(knuckle)).origin, GSHumanoidFigure.PALM_SEAT)
 
 
 ## The carried gun's fore-end in world space, as drawn now.

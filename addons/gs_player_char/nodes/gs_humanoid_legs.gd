@@ -207,7 +207,7 @@ func on_wall_then_step(skeleton: Skeleton3D, wall: Plane, up: Vector3, weight: f
 	_n.call(&"on_wall_with", skeleton, to_skel * wall, (to_skel.basis * up).normalized(), wall_weight if on else 0.0, stride._n, rate, dt)
 
 
-## Lifts each drawn ankle (the end of its leg: the foot bones are IK controls the mesh does not follow) that the pose puts under [param floor_y] (per leg, its rest height in the figure's frame) back up to it, by two-bone IK on
+## Lifts each drawn ankle (the end of its leg; the foot controls follow it in [method feet_on_legs]) that the pose puts under [param floor_y] (per leg, its rest height in the figure's frame) back up to it, by two-bone IK on
 ## the leg; the knee bends further, the foot control is left alone. [param to_figure] is skeleton space to the figure's frame (y up, the floor at its origin, or [param raised] above it). Drawing only: nothing a game
 ## simulates reads these bones. [method restore] puts the leg back before the next clip frame, so lifts never add up.
 func on_floor(skeleton: Skeleton3D, to_figure: Transform3D, floor_y: PackedFloat32Array, raised: float = 0.0) -> void:
@@ -450,8 +450,48 @@ static func _floor_bones(skeleton: Skeleton3D) -> Array:
 		if upper < 0 or lower < 0 or foot < 0:
 			break
 		var end_local := skeleton.get_bone_global_rest(lower).affine_inverse() * skeleton.get_bone_global_rest(foot).origin
-		out.append([upper, lower, end_local, GSHumanoidIk.chain_to(skeleton, upper), GSHumanoidIk.chain_to(skeleton, lower)])
+		out.append([upper, lower, end_local, GSHumanoidIk.chain_to(skeleton, upper), GSHumanoidIk.chain_to(skeleton, lower), foot,
+				GSHumanoidIk.chain_to(skeleton, skeleton.get_bone_parent(foot))])
 	return out
+
+
+## The farthest a foot control is drawn off the end of its leg, metres (skeleton space): [method feet_on_legs] pulls a
+## shoe back to this. A planted foot sits 0.02 to 0.03 m off its leg end through a stride (the native foot hold pins the
+## ankle, the clip keys the control), and pulling that in slid the shoe 4 cm as it came down walking backward; the
+## flipper was 0.16 to 0.23 m.
+const FOOT_STRETCH := 0.04
+
+## Pulls each foot control back to within [constant FOOT_STRETCH] of the end of its leg as drawn now: the bones the shoe
+## is skinned to hang off the root, so a leg turned after the clip (the floor lift, the foot hold, its step off, the turn
+## and stride limits) left the shoe where the clip keyed it and stretched it from the shin's end into a flat flipper
+## (game-fatal-contact's SWAT trailing boot in a wall-stack stride, round 27). The clip keys the controls every frame, so
+## nothing is restored; done again it changes nothing. Drawing only.
+func feet_on_legs(skeleton: Skeleton3D) -> void:
+	if skeleton == null:
+		return
+	_legs_for(skeleton)
+	for k in _floor_legs.size():
+		var ankle := GSHumanoidIk.chain_pose(skeleton, _floor_legs[k][4]) * (_floor_legs[k][2] as Vector3)
+		var chain: PackedInt32Array = _floor_legs[k][6]
+		var parent := GSHumanoidIk.chain_pose(skeleton, chain) if not chain.is_empty() else Transform3D.IDENTITY
+		var foot := parent * skeleton.get_bone_pose_position(_floor_legs[k][5])
+		var off := foot - ankle
+		if off.length() <= FOOT_STRETCH:
+			continue
+		skeleton.set_bone_pose_position(_floor_legs[k][5], parent.affine_inverse() * (ankle + off.limit_length(FOOT_STRETCH)))
+
+
+## The largest gap between a foot control and the end of its leg as drawn now (skeleton space, metres), for a check.
+func feet_gap(skeleton: Skeleton3D) -> float:
+	if skeleton == null:
+		return 0.0
+	_legs_for(skeleton)
+	var gap := 0.0
+	for k in _floor_legs.size():
+		var ankle := GSHumanoidIk.chain_pose(skeleton, _floor_legs[k][4]) * (_floor_legs[k][2] as Vector3)
+		var foot := GSHumanoidIk.chain_pose(skeleton, _floor_legs[k][6]) * skeleton.get_bone_pose(_floor_legs[k][5])
+		gap = maxf(gap, ankle.distance_to(foot.origin))
+	return gap
 
 
 ## How far the floor under [param figure]'s origin is above it, 0 to [param reach] metres: one ray straight down onto [param mask] from [param reach] above the origin. Only a floor face counts ([constant FLOOR_NORMAL]); a ray

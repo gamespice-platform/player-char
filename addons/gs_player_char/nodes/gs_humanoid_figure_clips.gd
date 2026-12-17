@@ -420,7 +420,27 @@ func _wrap_weight() -> float:
 func _wrap_support() -> void:
 	if _wrap_w <= 0.0:
 		return
-	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, _skeleton.global_basis.inverse() * Vector3.UP, _wrap_w)
+	var up := _skeleton.global_basis.inverse() * Vector3.UP
+	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
+	# The middle of the palm on the fore-end, not the wrist: the arm solved again with the wrist back by the palm's
+	# offset, then rolled and closed again (the curl is already there; the roll moves a little with the new elbow).
+	# Back from the grip, not from where the first solve left the wrist: at full stretch (a run's swung chest) that wrist
+	# was short of the grip already, and the palm's offset pulled it a further 0.08 m off (FC headless_figure_fit).
+	var bones := _support_bones_for(clip)
+	var seat := _wrap.seat(_skeleton, PALM_SEAT) if bones.size() >= 3 else Vector3.ZERO
+	var grip := _support_target()
+	if seat.length_squared() < 1e-8 or not grip.is_finite():
+		return
+	# Out of reach even stretched (a run's swung chest), the first solve's straight arm at the grip already puts the palm
+	# nearest it; pulled back by the seat, the palm fell 0.083 m short of the fore-end (FC headless_figure_carry).
+	var shoulder := GSHumanoidIk.global_pose(_skeleton, bones[0]).origin
+	var elbow := GSHumanoidIk.global_pose(_skeleton, bones[1]).origin
+	var wrist := GSHumanoidIk.global_pose(_skeleton, bones[2]).origin
+	if (grip - seat).distance_to(shoulder) >= shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.002:
+		return
+	GSHumanoidIk.two_bone_under(_skeleton, bones, GSHumanoidIk.chain_pose(_skeleton, _support_chain(bones)), grip - seat,
+		_to_figure().basis.inverse() * SUPPORT_POLE, _wrap_w)
+	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
 
 
 ## Where the support hand goes in skeleton space: the held weapon's foregrip as handed over, else the carry's.
@@ -773,6 +793,15 @@ func _lower_done(holding: bool) -> void:
 	if _st_plan & 3 == 2:
 		_landing = _landing and holding
 	_regrip()
+	_feet_follow()
+
+
+## The shoes on the legs as the step left them drawn, on both lower paths ([method GSHumanoidLegs.feet_on_legs]). Not
+## under a wall run: its feet are on the wall by design, and pulling them in popped a shin 12.3 degrees as the run eased
+## off (people_selftest "wall run (right wall)", limit 12).
+func _feet_follow() -> void:
+	if _st_seen and wall_run.weight <= 0.0:
+		legs.feet_on_legs(_skeleton)
 
 
 ## The arm limit held the support arm back from the gun it grips: the gun is carried smoothly, but a cut between clips

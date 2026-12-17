@@ -73,6 +73,9 @@ const WALL_PROBE_SIDE_YAWS: Array[float] = [0.45, -0.45]
 ## The support arm's bones, and where its elbow points (figure space: left, down, a little back).
 const SUPPORT_BONES: Array[String] = ["UpperArm.L", "LowerArm.L", "Middle1.L"]
 const SUPPORT_POLE := Vector3(-0.5, -1.0, 0.4)
+## Where on the support hand the fore-end sits, as a share of the way from the wrist to the middle knuckle
+## ([method GSHumanoidFigureClips._wrap_support]).
+const PALM_SEAT := 0.7
 ## The most the support arm lengthens to reach a foregrip (see [method GSHumanoidFigureClips._reach_support]).
 const REACH_STRETCH := 1.25
 

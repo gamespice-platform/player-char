@@ -87,6 +87,20 @@ func _close_fan(skeleton: Skeleton3D, upper: Transform3D, w: float) -> void:
 		skeleton.set_bone_pose_rotation(root, (lower_rot.inverse() * turn * global).normalized())
 
 
+## From the wrist (the palm finger's root, where the arm's IK puts the fore-end) to the middle of the palm, [param share]
+## of the way to the palm finger's knuckle, in skeleton space as drawn now; zero before [method apply] measured.
+## The kit has no hand bone: the finger roots start at the wrist, so with the wrist on the fore-end the palm and the
+## closed fingers reached past it, open ahead of the handguard (FC third-person judge D2).
+func seat(skeleton: Skeleton3D, share: float) -> Vector3:
+	if _arm < 0 or skeleton == null or skeleton.get_instance_id() != _for:
+		return Vector3.ZERO
+	var kids := skeleton.get_bone_children(_palm_root)
+	if kids.is_empty():
+		return Vector3.ZERO
+	var root := GSHumanoidIk.chain_pose(skeleton, _chain) * skeleton.get_bone_pose(_arm) * skeleton.get_bone_pose(_palm_root)
+	return root.basis * skeleton.get_bone_pose_position(kids[0]) * share
+
+
 ## The direction from finger [param root]'s joint to its last segment's joint, in the space [param lower] is in.
 static func _tip(skeleton: Skeleton3D, lower: Transform3D, root: int) -> Vector3:
 	var t := lower * skeleton.get_bone_pose(root)

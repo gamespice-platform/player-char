@@ -249,6 +249,7 @@ func _step_lower(batch: Variant) -> void:
 		# The next step turns from the lifted legs, the pose drawn, not from the step's.
 		_turn_limit.drawn_as(_skeleton)
 	_regrip()
+	_feet_follow()
 
 
 ## Clips drawn without the limb turn limit.
