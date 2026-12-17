@@ -46,7 +46,9 @@ for mix, kit in SIDES:
 		"Pinky2." + kit: mix + "HandPinky1", "Pinky3." + kit: mix + "HandPinky2",
 		"Thumb1." + kit: mix + "HandThumb1", "Thumb2." + kit: mix + "HandThumb2"})
 	MIX_TO_KIT.update({mix + "Shoulder": "Shoulder." + kit, mix + "Arm": "UpperArm." + kit,
-		mix + "ForeArm": "LowerArm." + kit, mix + "Hand": "Middle1." + kit, mix + "UpLeg": "UpperLeg." + kit,
+		# the palm rides the forearm, as on the kit's own bodies (no Hand bone): on Middle1 the support-hand wrap's finger
+		# curl folded the whole palm down at the wrist (FC judge, fc_swat D1)
+		mix + "ForeArm": "LowerArm." + kit, mix + "Hand": "LowerArm." + kit, mix + "UpLeg": "UpperLeg." + kit,
 		mix + "Leg": "LowerLeg." + kit, mix + "Foot": "Foot." + kit, mix + "ToeBase": "Foot." + kit,
 		mix + "Toe_End": "Foot." + kit})
 	for finger, first, rest in (("Middle", "Middle2", "Middle3"), ("Index", "Index2", "Index3"),
