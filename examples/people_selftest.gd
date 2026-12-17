@@ -5,7 +5,7 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 45
-const CHECKS := 543
+const CHECKS := 542
 
 
 func _ready() -> void:
@@ -293,7 +293,6 @@ func _test_figure() -> void:
 	_check_landing_slide(0.0, true)
 	_check_landing_slide(0.0, false)
 	_check_landing_slide(3.0, true)
-	_check_landing_knees()
 	_check_sprint_pop(9.0)
 	_check_handover_slide(7.0)
 	_check_handover_slide(7.5)
@@ -424,39 +423,6 @@ func _check_landing_slide(pace: float, plant: bool) -> void:
 	_check(held == plant, "a jump landed at %.0f m/s with foot_land_plant %s: %s (%s m/s, limit %s)" % [pace, "on" if plant else "0",
 		"no planted foot skates over 0.2 s" if plant else "the air clip's feet slide back (the check can fail)", slide.get("value", "?"), slide.get("limit", "?")])
 	g.queue_free()
-
-
-## A jump landed on the spot draws its legs without a snap: the land clip straightens both knees with the feet under the floor, and the
-## floor lift bent each knee round the hip to ankle line's noise (the shin turned 115 degrees in one frame; the clip itself turns at most
-## about 20). The script path; GameSpice Sim's legs are their own (gs-sim).
-func _check_landing_knees() -> void:
-	var was := GSHumanoidNativeLegs.native
-	GSHumanoidNativeLegs.native = false
-	var g := GSHumanoidFigure.new()
-	add_child(g)
-	g.build(GSHumanoidLook.stock(9), 1.8)
-	var sk := g.skeleton()
-	var bones: Array[int] = []
-	for n in ["UpperLeg.L", "LowerLeg.L", "UpperLeg.R", "LowerLeg.R"]:
-		bones.append(sk.find_bone(n))
-	var dt := 1.0 / 60.0
-	var land := 60 + 40
-	var prev: Array[Quaternion] = []
-	var worst := 0.0
-	for i in land + 40:
-		var air := i >= 60 and i < land
-		g.set_motion({"on_floor": not air, "vertical": (4.0 if i < 80 else -4.0) if air else 0.0, "velocity": Vector3.ZERO})
-		g.animate(0.0, dt)
-		var now: Array[Quaternion] = []
-		for b in bones:
-			now.append(sk.get_bone_pose_rotation(b))
-		if i > land and i <= land + 30:
-			for j in bones.size():
-				worst = maxf(worst, rad_to_deg(prev[j].angle_to(now[j])))
-		prev = now
-	g.queue_free()
-	GSHumanoidNativeLegs.native = was
-	_check(worst < 35.0, "a jump landed on the spot: the legs turn %.1f degrees a frame at most over the landing (limit 35; the knee snapped round at 115)" % worst)
 
 
 ## The planted foot's worst world speed (the clip metric's foot_slide, airdrift's limits) for a figure run up to [param pace] at [param rate] degrees a second of

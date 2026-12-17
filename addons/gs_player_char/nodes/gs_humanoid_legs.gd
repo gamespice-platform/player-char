@@ -21,8 +21,6 @@ const WALL_LIFT := 0.6
 const LEGS := [["UpperLeg.L", "LowerLeg.L", "Foot.L"], ["UpperLeg.R", "LowerLeg.R", "Foot.R"]]
 ## Steepest face [method floor_lift] stands a body on (the normal's y): a wall or a riser is not a floor.
 const FLOOR_NORMAL := 0.7
-## How far along a leg's last clear bend its IK pole leans, as a share of the hip to ankle length ([method _bend_pole]); twice it is a clear bend.
-const STRAIGHT_POLE := 0.05
 
 ## The lower body's turn from the facing now, radians (positive to the figure's left).
 var twist: float = 0.0
@@ -63,8 +61,6 @@ var _off: Array[float] = [-1.0, -1.0]
 var _off_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Per leg, whether the step has been taken since the stride ended; [member _armed] while a stride is being followed through.
 var _stepped: Array[bool] = [false, false]
-## The way each leg's knee last bent clearly, in the figure's frame: [method _bend_pole]'s bias for a straight leg.
-var _bends: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD]
 var _armed := false
 ## The bone work in GameSpice Sim ([GSHumanoidNativeLegs]), or null for this script's.
 var _n: RefCounted = GSHumanoidNativeLegs.legs()
@@ -232,7 +228,9 @@ func on_floor(skeleton: Skeleton3D, to_figure: Transform3D, floor_y: PackedFloat
 		for bone in [upper, lower]:
 			if not _saved.has(bone):
 				_saved[bone] = skeleton.get_bone_pose_rotation(bone)
-		var pole := _bend_pole(k, GSHumanoidIk.chain_pose(skeleton, leg[3]).origin, knee.origin, ankle, to_figure)
+		var pole := knee.origin - (GSHumanoidIk.chain_pose(skeleton, leg[3]).origin + ankle) * 0.5
+		if pole.length_squared() < 1e-8:
+			pole = to_skel.basis * Vector3.FORWARD
 		var _reached := GSHumanoidIk.two_bone_to(skeleton, upper, lower, end_local, to_skel * (at + Vector3.UP * lift), pole, 1.0)
 
 
@@ -288,42 +286,23 @@ func hold_feet(skeleton: Skeleton3D, to_world: Transform3D, to_figure: Transform
 		_held[k] = shift
 		if shift.length_squared() < 1e-10:
 			continue
-		_pin(skeleton, k, leg, knee, ankle_s, to_world, to_skel, to_figure, shift)
+		_pin(skeleton, leg, knee, ankle_s, to_world, to_skel, shift)
 
 
 ## Draws leg [param leg]'s ankle [param shift] (world) off where its clip puts it, by two-bone IK.
-func _pin(skeleton: Skeleton3D, k: int, leg: Array, knee: Transform3D, ankle_s: Vector3, to_world: Transform3D, to_skel: Transform3D,
-		to_figure: Transform3D, shift: Vector3) -> void:
+func _pin(skeleton: Skeleton3D, leg: Array, knee: Transform3D, ankle_s: Vector3, to_world: Transform3D, to_skel: Transform3D,
+		shift: Vector3) -> void:
 	for bone: int in [leg[0], leg[1]]:
 		if not _saved.has(bone):
 			_saved[bone] = skeleton.get_bone_pose_rotation(bone)
 	var ankle := to_world * ankle_s
 	var hip_s := GSHumanoidIk.chain_pose(skeleton, leg[3]).origin
-	var pole := _bend_pole(k, hip_s, knee.origin, ankle_s, to_figure)
+	var pole: Vector3 = knee.origin - (hip_s + ankle_s) * 0.5
+	if pole.length_squared() < 1e-8:
+		pole = to_skel.basis * Vector3.FORWARD
 	var target := _within_leg(to_world * hip_s, ankle + shift, (to_world * knee.origin).distance_to(to_world * hip_s)
 		+ (to_world * knee.origin).distance_to(ankle))
 	var _reached := GSHumanoidIk.two_bone_to(skeleton, leg[0], leg[1], leg[2], to_skel * target, pole, 1.0)
-
-
-## Which way leg [param k]'s knee bends for a two-bone solve, in skeleton space: the clip's own (the knee off the hip to ankle line) plus
-## [constant STRAIGHT_POLE] of the leg's length along the last way that leg bent clearly (figure frame, forward at first). A clip's
-## straight leg (a landing, a stand) puts its knee on that line and the bare offset is noise that points any way from frame to frame: a
-## lifted ankle then had its knee swung round, the shin turning 100 degrees and more a frame as a body landed in place. A bent knee's
-## own offset is far longer than the bias and keeps its way.
-func _bend_pole(k: int, hip: Vector3, knee: Vector3, ankle: Vector3, to_figure: Transform3D) -> Vector3:
-	var to_skel := to_figure.affine_inverse().basis
-	var line := ankle - hip
-	var span := line.length()
-	if span < 1e-4:
-		return to_skel * _bends[k]
-	var along := line / span
-	var off := knee - hip
-	var side := off - along * off.dot(along)
-	if side.length() > span * STRAIGHT_POLE * 2.0:
-		var drawn := (to_figure.basis * side).normalized()
-		if drawn.is_finite():
-			_bends[k] = drawn
-	return side + (to_skel * _bends[k]).normalized() * span * STRAIGHT_POLE
 
 
 ## Whether any foot is held by [method hold_feet] or still stepping off its hold ([method step_off]).
@@ -387,7 +366,7 @@ func step_off(skeleton: Skeleton3D, to_world: Transform3D, to_figure: Transform3
 		var from: Vector3 = _off_from[k]
 		var along := smoothstep(0.0, 1.0, p)
 		var shift := Vector3((from.x - ankle.x) * (1.0 - along), lift * sin(PI * p), (from.z - ankle.z) * (1.0 - along))
-		_pin(skeleton, k, leg, knee, ankle_s, to_world, to_skel, to_figure, shift)
+		_pin(skeleton, leg, knee, ankle_s, to_world, to_skel, shift)
 	if not pending:
 		_armed = false
 
