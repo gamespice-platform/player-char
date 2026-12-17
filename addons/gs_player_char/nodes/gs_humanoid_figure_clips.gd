@@ -330,7 +330,7 @@ func _support_node_local() -> Vector3:
 func _apply_support() -> void:
 	if _skeleton == null or downed:
 		return
-	var weight := maxf(_support_weight, carry.free_weight())
+	var weight := maxf(_support_weight, carry.free_weight()) * _regrip_blend
 	var target := _support_target() if weight > 0.0 else Vector3.INF
 	if not target.is_finite() and not _handed():
 		weight = carry.free_weight()
@@ -780,12 +780,16 @@ func _lower_done(holding: bool) -> void:
 ## hand sat 0.16 m off the fore-end. The hand goes back on the grip and the limit turns on from there. The same cut on the
 ## ground (into or out of a sprint, a crouch or a slide, and the first frame after `resume`) left the hand 0.4 to 0.9 m off
 ## the Rail Rifle's fore-end in game-fatal-contact's real match. Never in a wall run: there the snap made the hand jump
-## 0.29 m in a frame, so the wall run keeps the limit's eased arm.
+## 0.29 m in a frame, so in a wall run the hand goes back on the grip only as far as the wall run has eased out
+## (`1 - wall_run.weight`): at the end of the ease it was left 0.3 m off the grip and snapped onto it, 0.37 m in a frame.
 func _regrip() -> void:
-	if (_climb <= 0.0 and wall_run.weight > 0.0) or not _st_seen or _st_far > SUPPORT_RANGE or _reach_weight() <= 0.0 \
+	var blend := 1.0 - clampf(wall_run.weight, 0.0, 1.0) if _climb <= 0.0 else 1.0
+	if blend <= 0.0 or not _st_seen or _st_far > SUPPORT_RANGE or _reach_weight() <= 0.0 \
 			or not _turn_limit.turned():
 		return
+	_regrip_blend = blend
 	_apply_support()
+	_regrip_blend = 1.0
 	_turn_limit.drawn_as(_skeleton)
 
 
