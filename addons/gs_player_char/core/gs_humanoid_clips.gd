@@ -39,6 +39,8 @@ const SPRINT := &"ual_sprint"
 const SLIDE := &"ual_slide"
 ## How far the slide's pose is turned toward the crouch's ([method _raise_slide]): 0 is the library's flat slide, 1 a crouch.
 const SLIDE_HULL_FIT := 0.75
+## How far the fall's legs are turned toward the crouch's ([method _tuck_fall]): 0 is the kit's split, 1 a crouch's tuck.
+const FALL_TUCK := 0.5
 
 ## The library's zombie idle and shuffling walk, only from `people/people_ual.res`; a figure with [member GSHumanoidFigure.zombie_gait] but without them plays the made ones.
 const ZOMBIE_IDLE := &"ual_zombie_idle"
@@ -264,6 +266,7 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 			library.remove_animation(pair[1])
 		var _a := library.add_animation(pair[1], made)
 
+	_tuck_fall(library)
 	var rest_y := _body_height(idle, 0.0)
 	for name: StringName in [JUMP, FALL, LAND]:
 		if library.has_animation(name):
@@ -301,6 +304,29 @@ static func adopt(library: AnimationLibrary, real: AnimationLibrary) -> Animatio
 		var _a := library.add_animation(clip, animation)
 	_raise_slide(library)
 	return library
+
+
+## [constant FALL]'s thighs and shins with every key turned [constant FALL_TUCK] of the way to the crouch's (in place, once, before the air clips are grounded).
+## The kit's fall held the legs about 140 degrees apart, one thigh straight out behind, for as long as a body was off the floor: a bot dropping
+## off a ledge read as a gymnast's split in the outside views (FC fc_military judge round 23, D1).
+static func _tuck_fall(library: AnimationLibrary) -> void:
+	if not library.has_animation(FALL) or not library.has_animation(CROUCH):
+		return
+	var fall := library.get_animation(FALL)
+	var crouch := library.get_animation(CROUCH)
+	for t in fall.get_track_count():
+		if fall.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(fall.track_get_path(t).get_concatenated_subnames())
+		if not (bone.begins_with("UpperLeg") or bone.begins_with("LowerLeg")):
+			continue
+		var c := crouch.find_track(fall.track_get_path(t), Animation.TYPE_ROTATION_3D)
+		if c < 0:
+			continue
+		var to := _sample(crouch, c, 0.0) as Quaternion
+		for k in fall.track_get_key_count(t):
+			var v := fall.track_get_key_value(t, k) as Quaternion
+			fall.track_set_key_value(t, k, v.slerp(to, FALL_TUCK).normalized())
 
 
 ## [constant SLIDE] with every key turned [constant SLIDE_HULL_FIT] of the way to the crouch's pose (in place, once, when the clips are adopted: no per-frame cost). The drawn slide lay almost flat on the floor (head about a third of the crouch's

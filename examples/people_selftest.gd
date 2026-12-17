@@ -188,6 +188,17 @@ func _test_clips() -> void:
 		slider.set_motion({"on_floor": false, "alive": true, "sliding": true, "vertical": -3.0, "velocity": Vector3(0, -3, -6)})
 		slider.animate(6.0, 1.0 / 30.0)
 	_check(slider.clip != GSHumanoidClips.SLIDE, "a slide in the air is a fall, not a slide (%s)" % slider.clip)
+	# The kit's fall held the thighs about 140 degrees apart (a split, FC judge round 23); GSHumanoidClips.FALL_TUCK draws them nearer a stride.
+	var spread := 0.0
+	var sk := slider.skeleton()
+	for i in range(30):
+		slider.set_motion({"on_floor": false, "alive": true, "vertical": -3.0, "velocity": Vector3(0, -3, -6)})
+		slider.animate(6.0, 1.0 / 30.0)
+		var thighs: Array[Vector3] = []
+		for side in ["L", "R"]:
+			thighs.append(sk.get_bone_global_pose(sk.find_bone("LowerLeg." + side)).origin - sk.get_bone_global_pose(sk.find_bone("UpperLeg." + side)).origin)
+		spread = maxf(spread, rad_to_deg(thighs[0].angle_to(thighs[1])))
+	_check(slider.clip == GSHumanoidClips.FALL and spread < 100.0, "a fall holds the thighs under 100 degrees apart, not a split (%s, %.0f)" % [slider.clip, spread])
 	slider.free()
 
 
