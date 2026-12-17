@@ -434,6 +434,8 @@ var _grip_stale := false
 ## in skeleton space) is let go after [constant GRIP_FRESH_STEPS], and the carry's own grip from this frame's gun hand is held.
 var _grip_age := 0
 const GRIP_FRESH_STEPS := 3
+## How far [method _regrip] puts the support arm back on the grip this call: 1 but in a wall run, which eases it in.
+var _regrip_blend := 1.0
 var _support_cache: Dictionary = {}
 ## The bones from the root to the support arm's parent, per upper-arm bone, for [method GSHumanoidIk.chain_pose].
 var _support_chains: Dictionary = {}

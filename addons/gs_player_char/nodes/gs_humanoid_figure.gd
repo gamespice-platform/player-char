@@ -212,7 +212,9 @@ func _step_lower(batch: Variant) -> void:
 		wall_run.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), hold == Hold.NONE, hold != Hold.GUN)
 	# The air clips are drawn as posed: their foot controls are keyed on the end of each leg ([method GSHumanoidPoseMath._feet_on_legs]),
 	# and a knee held back from the take-off's tuck (about 1100 degrees a second) left the shoe half a shin off it (FC GPU probe).
-	var rate := deg_to_rad(limb_turn_rate) if seen and not clip in AIR_CLIPS else 0.0
+	# Not while the wall run is still eased in: its run clip gives way to the fall clip the frame the run ends, and the limit let
+	# go with it drew the arms as posed, the support hand 0.37 m across in one frame (game-fatal-contact, headless_figure_fit).
+	var rate := deg_to_rad(limb_turn_rate) if seen and (on_wall > 0.0 or not clip in AIR_CLIPS) else 0.0
 	# Off the floor the legs are drawn as posed even while the stride's clip still plays (a take-off's first frames): see
 	# [member air_legs_free]: neither the stride limit nor the turn limit holds them. On a library whose fused lower cannot free
 	# both ([method GSHumanoidNativeLegs.frees_air_stride]) the whole limit is off, fused or not, so both native paths pose alike.
