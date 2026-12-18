@@ -148,6 +148,22 @@ void fragment() {
 		float strap = (1.0 - mark.g) * (1.0 - thumb) * smoothstep(-0.031 - line, -0.031, rest.y) * (1.0 - smoothstep(-0.013, -0.013 + line, rest.y));
 		float strap_edge = (1.0 - smoothstep(0.0, line, abs(rest.y + 0.029))) + (1.0 - smoothstep(0.0, line, abs(rest.y + 0.015)));
 		back = mix(back, vec3(0.13, 0.13, 0.12) * (1.0 - 0.45 * strap_edge), strap);
+		// The back of the hand between the strap and the knuckles is the glove's biggest flat face: with only the knit on it, it
+		// drew as a pale untextured slab beside the padded fingers in every frame (FC knife judge 2026-12-18). Centimetre shapes
+		// that reach the screen: a moulded rubber knuckle guard in four lobes, three flex ribs down to the strap, darker suede
+		// side panels and a falloff toward the wrist, so the face has form and the same dark rubber as the finger pads.
+		float on_back = (1.0 - smoothstep(0.1, 0.4, mark.g)) * (1.0 - thumb) * (1.0 - mark.b);
+		float lobe_d = abs(fract(rest.x / 0.026 + 0.5) - 0.5) * 0.026;
+		float guard = on_back * smoothstep(0.05, 0.05 + line, rest.y) * (1.0 - smoothstep(0.083 - line, 0.083, rest.y));
+		float guard_gap = 1.0 - smoothstep(0.5 * line, line, lobe_d);
+		float rib_d = abs(fract(rest.x / 0.018 + 0.5) - 0.5) * 0.018;
+		float rib = on_back * step(abs(rest.x), 0.027) * smoothstep(-0.008, -0.008 + line, rest.y) * (1.0 - smoothstep(0.044, 0.044 + line, rest.y))
+			* (1.0 - smoothstep(0.0028, 0.0028 + line, rib_d));
+		float side = on_back * smoothstep(0.03, 0.03 + line, abs(rest.x));
+		back = mix(back, suede * 1.1, side * 0.7);
+		back *= mix(1.0, 0.72 + 0.28 * smoothstep(-0.03, 0.06, rest.y), on_back);
+		back = mix(back, glove_colour.rgb * 0.3 * (1.0 - 0.5 * guard_gap), guard);
+		back = mix(back, glove_colour.rgb * 0.36, rib * 0.85);
 		vec3 palm = suede * (0.85 + 0.45 * dots);
 		c = mix(back, palm, mark.g);
 		// The elastic cuff is the sleeve's colour only over a long sleeve; on a bare arm it is the glove's own band, darker.
@@ -162,7 +178,8 @@ void fragment() {
 		// round 1: revolver, rifle, shotgun "mitten gloves"): the falloff starts earlier and goes darker.
 		float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 		c *= 1.0 - mix(0.72, 0.8, thumb) * pow(edge, 1.15);
-		h = mix(knit * 0.0004 + ripstop * 0.0003, dots * 0.0006, mark.g) + max(mark.a, pad) * 0.0007 + strap * 0.0004;
+		h = mix(knit * 0.0004 + ripstop * 0.0003, dots * 0.0006, mark.g) + max(mark.a, pad) * 0.0007 + strap * 0.0004
+			+ guard * (1.0 - guard_gap) * 0.0009 + rib * 0.0006;
 		ROUGHNESS = mix(0.85, 0.65, mark.g);
 		SPECULAR = 0.2 + 0.2 * mark.a;
 	} else if (hit >= 0 && hit < skin_swaps && bare_arms < 0.5) {
