@@ -165,6 +165,21 @@ void fragment() {
 		back = mix(back, glove_colour.rgb * 0.3 * (1.0 - 0.5 * guard_gap), guard);
 		back = mix(back, glove_colour.rgb * 0.36, rib * 0.85);
 		vec3 palm = suede * (0.85 + 0.45 * dots);
+		// The palm is what a fist round a blade shows the eye (the fingers' backs fold over it): with only the suede's
+		// millimetre dots it drew as a flat pale slab beside the fingers in every knife frame (FC knife judge 2026-12-18 run 6,
+		// a debug tint showed the slab is the palm side). Centimetre shapes that reach the screen: a darker leather
+		// reinforcement patch with a stitched border over the heel and middle of the palm, two creases across it where the
+		// hand folds, and a falloff toward the wrist and the sides.
+		float on_palm = smoothstep(0.6, 0.9, mark.g) * (1.0 - thumb) * (1.0 - mark.b);
+		vec2 pd = abs(rest.xy - vec2(0.0, 0.02)) - vec2(0.03, 0.04);
+		float pp_d = length(max(pd, 0.0)) + min(max(pd.x, pd.y), 0.0) - 0.006;
+		float pp_patch = on_palm * (1.0 - smoothstep(-line * 0.5, line * 0.5, pp_d));
+		float pp_seam = on_palm * (1.0 - smoothstep(0.0, line, abs(pp_d + 0.003)));
+		float crease = on_palm * max(1.0 - smoothstep(0.0, line * 1.3, abs(rest.y - 0.052 - 0.22 * rest.x)),
+			1.0 - smoothstep(0.0, line * 1.3, abs(length(rest.xy - vec2(0.05, -0.03)) - 0.05)));
+		palm = mix(palm, glove_colour.rgb * 0.26 * (0.9 + 0.2 * worn), pp_patch * 0.85);
+		palm *= 1.0 - 0.55 * max(pp_seam, crease);
+		palm *= mix(1.0, 0.7 + 0.3 * smoothstep(-0.05, 0.02, rest.y) * (1.0 - smoothstep(0.03, 0.05, abs(rest.x))), on_palm);
 		c = mix(back, palm, mark.g);
 		// The elastic cuff is the sleeve's colour only over a long sleeve; on a bare arm it is the glove's own band, darker.
 		// The top's colour there drew a white or red stub at the wrist of a short-sleeved look (FC, judged 2026-12-02).
@@ -177,7 +192,7 @@ void fragment() {
 		float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 		c *= 1.0 - mix(0.55, 0.75, thumb) * pow(edge, 1.5);
 		h = mix(knit * 0.0004 + ripstop * 0.0003, dots * 0.0006, mark.g) + max(mark.a, pad) * 0.0007 + strap * 0.0004
-			+ guard * (1.0 - guard_gap) * 0.0009 + rib * 0.0006;
+			+ guard * (1.0 - guard_gap) * 0.0009 + rib * 0.0006 + pp_patch * 0.0006 - crease * 0.0006;
 		ROUGHNESS = mix(0.85, 0.65, mark.g);
 		SPECULAR = 0.2 + 0.2 * mark.a;
 	} else if (hit >= 0 && hit < skin_swaps && bare_arms < 0.5) {
