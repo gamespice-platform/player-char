@@ -28,3 +28,7 @@ Every model and animation here is from the **Zombie Apocalypse Kit** by **Quater
 | `kenney/retro_{humanFemaleA,humanMaleA,zombieFemaleA,zombieMaleA}.png` | Retro `Skins/` | unchanged |
 
 Display names are "GS - <name>" (`GSKenneyCharacters`). The mapping is in `docs/kenney-characters.md`.
+
+## The first-person glove
+
+`view_glove.glb` is ours (CC0 1.0): modelled in Blender by `tools/build_view_glove.py` (at the repository root) from `GSViewHand`'s rest skeleton, which `tools/view_glove_rest.gd` dumps. No third-party asset is in it.

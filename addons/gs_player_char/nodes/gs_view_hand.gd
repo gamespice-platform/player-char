@@ -52,8 +52,20 @@ const SEGMENT_SWELL := 1.07
 const AROUND := 12
 const CAP_RINGS := 3
 
+## The modelled glove (tools/build_view_glove.py, Blender, CC0): one surface with the fingers and thumb apart, a pad under
+## each segment, a knuckle over each joint, the knuckle guard and the strapped cuff, skinned here on this hand's skeleton with
+## each joint blended so a closed finger bends round. The capsule hand below drew blocky segments and, closed on a revolver or
+## a shotgun, read as a mitten (FC judge, B5a round 5). Missing, the hand falls back to the capsules.
+const GLOVE_PATH := "res://addons/gs_player_char/people/view_glove.glb"
+## How far a vertex may stand off a finger's capsule and still be that finger's (metres): pads and knuckles stand proud of it.
+const GLOVE_REACH := 0.0045
+## Half width of the weight blend at the knuckle (thumb, fingers) and at the finger's other two joints (metres).
+const GLOVE_BLEND := Vector3(0.01, 0.006, 0.0035)
+
 ## Right hand (false mirrors it to a left one); set before the node enters the tree, or call [method build].
 var right: bool = true
+## Draw the modelled glove ([constant GLOVE_PATH]); false draws the capsule hand. Set before [method build].
+var modelled: bool = true
 ## Uniform size against life size: [GSPlayerViewArms] sets it to its held arms' scale.
 var size: float = 1.0:
 	set(value):
@@ -136,11 +148,13 @@ static var _mesh_cache: Dictionary = {}
 
 
 func _shared_mesh() -> ArrayMesh:
-	var key := [right, skin_uv]
+	var key := [right, skin_uv, modelled]
 	var hit: Variant = _mesh_cache.get(key)
 	if hit is ArrayMesh:
 		return hit
-	var built := _build_mesh()
+	var built: ArrayMesh = _glove_mesh() if modelled else null
+	if built == null:
+		built = _build_mesh()
 	_mesh_cache[key] = built
 	return built
 
@@ -217,6 +231,192 @@ func _build_mesh() -> ArrayMesh:
 		var p := _v[k]
 		# w = GSViewArmsMaterial.HAND_REGION: the shader's glove, not the arms' kit cloth or skin; plus the thumb and pad marks.
 		rest.append_array([p.x, p.y, p.z, GSViewArmsMaterial.HAND_REGION + _r[k]])
+	arrays[Mesh.ARRAY_CUSTOM0] = rest
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
+	return mesh
+
+
+## The modelled glove's surface as loaded (a right hand): [vertices, normals, indices], or empty when it is missing.
+static var _glove_source: Array = []
+
+
+static func _glove_surface() -> Array:
+	if not _glove_source.is_empty():
+		return _glove_source if _glove_source.size() == 3 else []
+	_glove_source = [false]
+	if not ResourceLoader.exists(GLOVE_PATH):
+		return []
+	var scene := load(GLOVE_PATH) as PackedScene
+	if scene == null:
+		return []
+	var root := scene.instantiate()
+	var found: MeshInstance3D = null
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		found = node as MeshInstance3D
+		break
+	if found != null and found.mesh != null and found.mesh.get_surface_count() > 0:
+		var arrays := found.mesh.surface_get_arrays(0)
+		var at := found.transform
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for k in verts.size():
+			verts[k] = at * verts[k]
+			normals[k] = (at.basis * normals[k]).normalized()
+		_glove_source = [verts, normals, arrays[Mesh.ARRAY_INDEX] as PackedInt32Array]
+	root.free()
+	return _glove_source if _glove_source.size() == 3 else []
+
+
+## The modelled glove skinned on this hand's skeleton, with the glove shader's marks, or null when it is missing. Worked on
+## the right hand (the bones' rests unmirrored), then mirrored for a left one: x flipped and each triangle wound back.
+func _glove_mesh() -> ArrayMesh:
+	var source := _glove_surface()
+	if source.is_empty():
+		return null
+	var src_v: PackedVector3Array = source[0]
+	var src_n: PackedVector3Array = source[1]
+	var src_i: PackedInt32Array = source[2]
+	# Each finger joint's rest (right hand), length and radii, and where along its finger it starts.
+	var frames: Array[Transform3D] = []
+	var lengths := PackedFloat32Array()
+	var r0s := PackedFloat32Array()
+	var r1s := PackedFloat32Array()
+	var starts := PackedFloat32Array()
+	var flip := Basis.from_scale(Vector3(-1, 1, 1))
+	for f in FINGERS.size():
+		var seg: Vector3 = SEGMENTS[f]
+		var radii: Vector2 = RADII[f]
+		var total := seg.x + seg.y + seg.z
+		var along := 0.0
+		for j in 3:
+			var g := _skeleton.get_bone_global_rest(_joints[f][j])
+			frames.append(g if right else Transform3D(flip * g.basis * flip, flip * g.origin))
+			lengths.append(seg[j])
+			r0s.append(lerpf(radii.x, radii.y, along / total))
+			starts.append(along)
+			along += seg[j]
+			r1s.append(lerpf(radii.x, radii.y, along / total))
+	var count := src_v.size()
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	var colours := PackedColorArray()
+	var rest := PackedFloat32Array()
+	verts.resize(count)
+	normals.resize(count)
+	bones.resize(count * 4)
+	weights.resize(count * 4)
+	colours.resize(count)
+	rest.resize(count * 4)
+	for k in count:
+		var p := src_v[k]
+		var n := src_n[k]
+		# The nearest finger capsule, and the second nearest finger (a vertex between two fingers is in a crevice).
+		var best := INF
+		var best_seg := -1
+		var best_u := 0.0
+		var finger_d: Array[float] = [INF, INF, INF, INF, INF]
+		for s in frames.size():
+			var fr := frames[s]
+			var u := (p - fr.origin).dot(fr.basis.y)
+			var cu := clampf(u, 0.0, lengths[s])
+			var d := p.distance_to(fr.origin + fr.basis.y * cu) - lerpf(r0s[s], r1s[s], cu / lengths[s])
+			finger_d[floori(s / 3.0)] = minf(finger_d[floori(s / 3.0)], d)
+			if d < best:
+				best = d
+				best_seg = s
+				best_u = u
+		var f := floori(best_seg / 3.0)
+		var second := INF
+		for g in 5:
+			if g != f:
+				second = minf(second, finger_d[g])
+		var w := [1.0, 0.0, 0.0, 0.0]
+		var b := [0, 0, 0, 0]
+		var local_n := n
+		var t := 0.0
+		var j := 0
+		var finger := best < GLOVE_REACH
+		var chain_s := -1.0
+		if finger:
+			j = best_seg % 3
+			# Along the finger from its knuckle; a joint's two bones share the vertices within the blend round it.
+			chain_s = starts[best_seg] + best_u
+			var steps: Array[float] = []
+			for joint in 3:
+				var at := starts[f * 3 + joint]
+				var h := GLOVE_BLEND.x if joint == 0 and f == 0 else (GLOVE_BLEND.y if joint == 0 else GLOVE_BLEND.z)
+				steps.append(smoothstep(at - h, at + h, chain_s))
+			var share := [1.0 - steps[0], steps[0] - steps[1], steps[1] - steps[2], steps[2]]
+			var ids := [0, _joints[f][0], _joints[f][1], _joints[f][2]]
+			var order := [0, 1, 2, 3]
+			order.sort_custom(func(x: int, y: int) -> bool: return share[x] > share[y])
+			for slot in 4:
+				w[slot] = share[order[slot]]
+				b[slot] = ids[order[slot]]
+			local_n = frames[best_seg].basis.transposed() * n
+			t = clampf(best_u / lengths[best_seg], 0.0, 1.0)
+		# The glove shader's marks (see _vertex): r open to creased, g palm side, b cuff, a knuckle; CUSTOM0.w the thumb and pads.
+		var open := 1.0
+		var knuckle := 0.0
+		var region := 0.0
+		var cuff := 0.0
+		var back := clampf(-local_n.z * 2.5 - 1.2, 0.0, 1.0)
+		if finger and chain_s >= 0.0:
+			for joint in [1, 2]:
+				var crease := absf(chain_s - starts[f * 3 + joint])
+				open *= 1.0 - 0.55 * smoothstep(0.004, 0.0, crease) * lerpf(0.6, 1.0, clampf(local_n.z * 0.5 + 0.5, 0.0, 1.0))
+			if f > 0 and absf(local_n.x) > 0.5:
+				open *= lerpf(1.0, 0.5, smoothstep(0.55, 0.95, absf(local_n.x)))
+			if j == 0 and f > 0:
+				knuckle = back * (1.0 - smoothstep(0.1, 0.6, t))
+			if j > 0 or f == 0:
+				region += GSViewArmsMaterial.PAD_MARK * back * smoothstep(0.12, 0.3, t) * smoothstep(0.88, 0.7, t)
+		elif not finger:
+			cuff = 1.0 - smoothstep(CUFF_Y - 0.001, CUFF_Y + 0.001, p.y)
+			open = 1.0 - 0.3 * smoothstep(0.065, 0.097, p.y) * smoothstep(-0.2, 0.4, n.z)
+			for g in range(1, FINGERS.size()):
+				var head: Vector3 = (KNUCKLES[g] as Vector3) + KNUCKLE_OFFSET
+				var reach := (p - head) / (KNUCKLE_SIZE * 1.4)
+				knuckle = maxf(knuckle, (1.0 - smoothstep(0.7, 1.3, reach.length())) * clampf(-n.z * 2.0, 0.0, 1.0))
+		# A crevice between two fingers (or a finger and the palm's edge) is shaded, so each finger keeps its outline closed.
+		open *= lerpf(0.45, 1.0, smoothstep(0.0, 0.005, second))
+		if f == 0 and finger and w[0] >= 0.5 and b[0] != 0:
+			region += GSViewArmsMaterial.THUMB_MARK
+		var palm_side := smoothstep(-0.2, 0.3, local_n.z)
+		if not right:
+			p.x = -p.x
+			n.x = -n.x
+		verts[k] = p
+		normals[k] = n
+		for slot in 4:
+			bones[k * 4 + slot] = b[slot]
+			weights[k * 4 + slot] = w[slot]
+		colours[k] = Color(open, palm_side, cuff, knuckle)
+		rest[k * 4] = p.x
+		rest[k * 4 + 1] = p.y
+		rest[k * 4 + 2] = p.z
+		rest[k * 4 + 3] = GSViewArmsMaterial.HAND_REGION + region
+	var indices := src_i.duplicate()
+	if not right:
+		for k in range(0, indices.size(), 3):
+			var swap := indices[k + 1]
+			indices[k + 1] = indices[k + 2]
+			indices[k + 2] = swap
+	var uv := PackedVector2Array()
+	uv.resize(count)
+	uv.fill(skin_uv)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_CUSTOM0] = rest
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
