@@ -76,6 +76,10 @@ const SUPPORT_POLE := Vector3(-0.5, -1.0, 0.4)
 ## Where on the support hand the fore-end sits, as a share of the way from the wrist to the middle knuckle
 ## ([method GSHumanoidFigureClips._wrap_support]).
 const PALM_SEAT := 0.7
+## A carry style whose own support point is this near the gun hand (metres) holds a cup grip under it (a sidearm's two
+## hands), not a guess at a long gun's fore-end: the hand closes round it with no foregrip handed over. Left open, the
+## support hand floated splayed in front of the chest beside the revolver (FC judge, B5a round 2, revolver D3).
+const CUP_REACH := 0.15
 ## The most the support arm lengthens to reach a foregrip (see [method GSHumanoidFigureClips._reach_support]).
 const REACH_STRETCH := 1.25
 

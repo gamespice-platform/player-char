@@ -17,6 +17,15 @@ const ROLL_MAX := 1.6
 ## fanned out (the pinky's tip 80 degrees from the index's, wider than the hand hangs open): the glove look. Turned
 ## together they lie side by side across the fore-end.
 const CLOSE_FAN := 0.8
+## How far the whole hand is turned at the wrist, about the palm's normal, away from the thumb (radians): the fingers cross
+## under the fore-end and close up its far flank, the thumb on the near one. The kit has no hand bone, so the fingers ran
+## along the forearm's line, along the bore, and curled up behind the gun: from outside only the flat back of the hand
+## showed under the fore-end (FC judge, B5a round 1: shotgun D1, launcher D2, revolver D3, "open flat palm").
+const HAND_ACROSS := 0.75
+## How much reach the arm must have left, metres, for the whole [constant HAND_ACROSS] turn; less turns it less, none at
+## all past the reach. Turned at full stretch the palm swung 0.018 m further off a fore-end the arm already could not
+## reach (FC headless_figure_support_seat, the launcher stood).
+const ACROSS_SLACK := 0.05
 ## The forearm, and the root of the finger whose bend says which way the palm faces.
 const ARM := "LowerArm.L"
 const PALM_FINGER := "Middle1.L"
@@ -36,6 +45,10 @@ var _bones := PackedInt32Array()
 var _curled: Array[Quaternion] = []
 ## The finger roots but the thumb and the palm finger: the ones turned toward its tip.
 var _fingers := PackedInt32Array()
+## The thumb's root, -1 without one.
+var _thumb := -1
+## The share of [constant HAND_ACROSS] turned, from the reach [method reseat] last found.
+var _across := 1.0
 
 
 ## Rolls and curls the support hand of [param skeleton] by [param weight] (0 to 1), facing the palm toward
@@ -71,6 +84,40 @@ func apply(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_clip: 
 		var bone := _bones[i]
 		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(_curled[i], w))
 	_close_fan(skeleton, upper, w)
+	_turn_across(skeleton, upper, w)
+
+
+## Turns every finger root (the thumb too: the hand turns as one) about the palm's normal by [constant HAND_ACROSS], the
+## palm finger's way away from the thumb.
+func _turn_across(skeleton: Skeleton3D, upper: Transform3D, w: float) -> void:
+	if _thumb < 0 or HAND_ACROSS <= 0.0:
+		return
+	var lower := upper * skeleton.get_bone_pose(_arm)
+	var lower_rot := lower.basis.get_rotation_quaternion()
+	var root := lower * skeleton.get_bone_pose(_palm_root)
+	var normal := root.basis.get_rotation_quaternion() * _palm
+	if normal.length_squared() < 1e-8:
+		return
+	normal = normal.normalized()
+	# Set against the forearm's line, not added: [method apply] runs twice a tick (before and after the reseat).
+	var forearm := root.origin - lower.origin
+	forearm -= normal * forearm.dot(normal)
+	var along := _tip(skeleton, lower, _palm_root)
+	along -= normal * along.dot(normal)
+	var thumb := _tip(skeleton, lower, _thumb)
+	thumb -= normal * thumb.dot(normal)
+	thumb -= forearm.normalized() * thumb.dot(forearm.normalized()) if forearm.length_squared() > 1e-10 else Vector3.ZERO
+	if forearm.length_squared() < 1e-10 or along.length_squared() < 1e-8 or thumb.length_squared() < 1e-8:
+		return
+	forearm = forearm.normalized()
+	var want := HAND_ACROSS * w * _across
+	if (Quaternion(normal, want) * forearm).dot(thumb) > 0.0:
+		want = -want
+	var have := forearm.signed_angle_to(along.normalized(), normal)
+	var turn := Quaternion(normal, want - have)
+	for finger in skeleton.get_bone_children(_arm):
+		var global := lower_rot * skeleton.get_bone_pose_rotation(finger)
+		skeleton.set_bone_pose_rotation(finger, (lower_rot.inverse() * turn * global).normalized())
 
 
 ## Turns each finger root so its tip points [constant CLOSE_FAN] of the way to the palm finger's tip.
@@ -119,7 +166,9 @@ func reseat(skeleton: Skeleton3D, bones: Array[int], chain: PackedInt32Array, gr
 	var shoulder := GSHumanoidIk.global_pose(skeleton, bones[0]).origin
 	var elbow := GSHumanoidIk.global_pose(skeleton, bones[1]).origin
 	var wrist := GSHumanoidIk.global_pose(skeleton, bones[2]).origin
-	var past := (grip - offset).distance_to(shoulder) >= shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.002
+	var slack := shoulder.distance_to(elbow) + elbow.distance_to(wrist) - (grip - offset).distance_to(shoulder)
+	var past := slack <= 0.002
+	_across = clampf(slack / ACROSS_SLACK, 0.0, 1.0)
 	var was_gap := (wrist + offset).distance_to(grip)
 	var was_upper := skeleton.get_bone_pose_rotation(bones[0])
 	var was_lower := skeleton.get_bone_pose_rotation(bones[1])
@@ -157,6 +206,7 @@ func _measure(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_cli
 	_bones.clear()
 	_fingers.clear()
 	_curled.clear()
+	_thumb = -1
 	var arm := skeleton.find_bone(ARM)
 	var palm_root := skeleton.find_bone(PALM_FINGER)
 	var library := anim.get_animation_library(&"") if anim != null else null
@@ -188,6 +238,8 @@ func _measure(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_cli
 	for finger in skeleton.get_bone_children(arm):
 		if finger != palm_root and not skeleton.get_bone_name(finger).begins_with("Thumb"):
 			_fingers.append(finger)
+		if skeleton.get_bone_name(finger).begins_with("Thumb"):
+			_thumb = finger
 		var todo: Array[int] = []
 		todo.append_array(Array(skeleton.get_bone_children(finger)))
 		while not todo.is_empty():

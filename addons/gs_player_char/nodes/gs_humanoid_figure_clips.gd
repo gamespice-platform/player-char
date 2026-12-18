@@ -413,7 +413,7 @@ func _reach_weight() -> float:
 ## How far the support hand is closed round a held gun this tick: on a gun's own foregrip only (not the carry's
 ## guess, the free hand or the reload path), with the support and carry weights.
 func _wrap_weight() -> float:
-	if not support_point.is_finite() or downed or carry.style == null or not carry.style.two_handed:
+	if downed or carry.style == null or not carry.style.two_handed or not (support_point.is_finite() or _cup()):
 		return 0.0
 	return clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.reload, 0.0, 1.0)) \
 		* (1.0 - clampf(carry.swap, 0.0, 1.0))
@@ -424,7 +424,7 @@ func _wrap_support() -> void:
 	# The palm goes to the point at the IK's own weight, not the wrap's: the wrap eases off through a reload, and the
 	# wrist then sat on the reload's path with the palm 0.1 m past it (FC headless_figure_support_seat).
 	var seat_w := 0.0
-	if support_point.is_finite() and not downed and carry.style != null and carry.style.two_handed:
+	if (support_point.is_finite() or _cup()) and not downed and carry.style != null and carry.style.two_handed:
 		seat_w = clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.swap, 0.0, 1.0))
 	if _wrap_w <= 0.0 and seat_w <= 0.0:
 		return
@@ -438,6 +438,13 @@ func _wrap_support() -> void:
 		# The roll again turned the palm round the forearm (0.05 m off the reload's path as the wrap eased back in): the
 		# palm is seated once more, the roll kept.
 		_wrap.reseat(_skeleton, bones, _support_chain(bones), target, PALM_SEAT, pole, seat_w)
+
+
+## Whether the support hand holds the carry's own cup grip under the gun hand ([constant CUP_REACH]): no foregrip handed
+## over, and the style's support point beside the grip, not out on a fore-end.
+func _cup() -> bool:
+	return not support_point.is_finite() and carry.support_grip.is_finite() and carry.style != null \
+		and carry.style.support.length() < CUP_REACH
 
 
 ## Where the support hand goes in skeleton space: the gun's drawn fore-end node, else its foregrip as handed over, else the
