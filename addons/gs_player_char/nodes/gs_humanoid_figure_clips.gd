@@ -403,7 +403,10 @@ func _reach_weight() -> float:
 		return 0.0
 	if not support_point.is_finite() and not carry.support_grip.is_finite():
 		return 0.0
-	return clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.reload, 0.0, 1.0)) \
+	# A reload's path handed over by the game (to the well, the belt) is reached as the fore-end is: unstretched, a heavy
+	# gun's belt stop was 0.16 m past the arm and the palm hung 0.07 m off it (FC headless_figure_support_seat, lmg, launcher).
+	var reload := 0.0 if _handed() else clampf(carry.reload, 0.0, 1.0)
+	return clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - reload) \
 		* (1.0 - clampf(carry.swap, 0.0, 1.0))
 
 
@@ -418,14 +421,23 @@ func _wrap_weight() -> float:
 
 ## The support hand rolled palm up under the fore-end and its fingers closed round it ([member _wrap]), after the IK.
 func _wrap_support() -> void:
-	if _wrap_w <= 0.0:
+	# The palm goes to the point at the IK's own weight, not the wrap's: the wrap eases off through a reload, and the
+	# wrist then sat on the reload's path with the palm 0.1 m past it (FC headless_figure_support_seat).
+	var seat_w := 0.0
+	if support_point.is_finite() and not downed and carry.style != null and carry.style.two_handed:
+		seat_w = clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.swap, 0.0, 1.0))
+	if _wrap_w <= 0.0 and seat_w <= 0.0:
 		return
 	var up := _skeleton.global_basis.inverse() * Vector3.UP
 	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
 	var bones := _support_bones_for(clip)
-	if bones.size() >= 3 and _wrap.reseat(_skeleton, bones, _support_chain(bones), _support_target(), PALM_SEAT,
-			_to_figure().basis.inverse() * SUPPORT_POLE, _wrap_w):
+	var target := _support_target()
+	var pole := _to_figure().basis.inverse() * SUPPORT_POLE
+	if bones.size() >= 3 and _wrap.reseat(_skeleton, bones, _support_chain(bones), target, PALM_SEAT, pole, seat_w):
 		_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
+		# The roll again turned the palm round the forearm (0.05 m off the reload's path as the wrap eased back in): the
+		# palm is seated once more, the roll kept.
+		_wrap.reseat(_skeleton, bones, _support_chain(bones), target, PALM_SEAT, pole, seat_w)
 
 
 ## Where the support hand goes in skeleton space: the gun's drawn fore-end node, else its foregrip as handed over, else the

@@ -20,6 +20,8 @@ const CLOSE_FAN := 0.8
 ## The forearm, and the root of the finger whose bend says which way the palm faces.
 const ARM := "LowerArm.L"
 const PALM_FINGER := "Middle1.L"
+## How many times [method reseat] solves the arm, each against the palm offset the last solve left.
+const RESEAT_PASSES := 3
 
 var _for := 0
 var _arm := -1
@@ -111,14 +113,27 @@ func reseat(skeleton: Skeleton3D, bones: Array[int], chain: PackedInt32Array, gr
 	var offset := seat(skeleton, share)
 	if offset.length_squared() < 1e-8 or not grip.is_finite():
 		return false
-	# Out of reach even stretched (a run's swung chest), the first solve's straight arm at the grip already puts the palm
-	# nearest it; pulled back by the seat, the palm fell 0.083 m short of the fore-end (FC headless_figure_carry).
+	# Out of reach even stretched (a run's swung chest), the first solve's straight arm at the grip may already put the
+	# palm nearest it; pulled back by the seat, the palm once fell 0.083 m short of the fore-end (FC headless_figure_carry).
+	# So past the reach the solve is kept only when it brings the palm nearer.
 	var shoulder := GSHumanoidIk.global_pose(skeleton, bones[0]).origin
 	var elbow := GSHumanoidIk.global_pose(skeleton, bones[1]).origin
 	var wrist := GSHumanoidIk.global_pose(skeleton, bones[2]).origin
-	if (grip - offset).distance_to(shoulder) >= shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.002:
+	var past := (grip - offset).distance_to(shoulder) >= shoulder.distance_to(elbow) + elbow.distance_to(wrist) - 0.002
+	var was_gap := (wrist + offset).distance_to(grip)
+	var was_upper := skeleton.get_bone_pose_rotation(bones[0])
+	var was_lower := skeleton.get_bone_pose_rotation(bones[1])
+	# The palm rides the forearm: solved once, the elbow's new angle turned the offset with it and the palm stayed
+	# 0.07 m off the fore-end on every two-handed gun (FC headless_figure_support_seat). A few solves, each with the
+	# offset as the last one left it, settle it.
+	var parent := GSHumanoidIk.chain_pose(skeleton, chain)
+	for i in RESEAT_PASSES:
+		GSHumanoidIk.two_bone_under(skeleton, bones, parent, grip - offset, pole, weight)
+		offset = seat(skeleton, share)
+	if past and (GSHumanoidIk.global_pose(skeleton, bones[2]).origin + offset).distance_to(grip) >= was_gap:
+		skeleton.set_bone_pose_rotation(bones[0], was_upper)
+		skeleton.set_bone_pose_rotation(bones[1], was_lower)
 		return false
-	GSHumanoidIk.two_bone_under(skeleton, bones, GSHumanoidIk.chain_pose(skeleton, chain), grip - offset, pole, weight)
 	return true
 
 
