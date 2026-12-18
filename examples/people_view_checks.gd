@@ -104,6 +104,7 @@ func _sleeves() -> void:
 	dressed.queue_free()
 	_sleeve_defaults()
 	_sleeve_camo()
+	_sleeve_value()
 
 
 ## API 57: a rig left at its defaults draws dark sleeves and tan gloves, and the player's own look is not changed by it.
@@ -161,6 +162,46 @@ func _sleeve_camo() -> void:
 		and code.contains("fw * %.3f" % team.CAMO_SCALE), "both sleeve materials draw the one soft-edged gs_camo, at its scale")
 	suite._check(code.contains("NORMAL = normalize(abs(det) * NORMAL") and code.contains("crease") and code.contains("ROUGHNESS = mix(cloth_rough"),
 		"the team sleeve takes a weave, fold and crease bump for its normal and a roughness that varies")
+
+
+## The least linear mean a woodland sleeve of a mid olive drab is drawn at (its tones by the patches' share, times `sleeve_value`).
+const SLEEVE_VALUE_MIN := 0.09
+
+
+## The team sleeve's camouflage is drawn bright enough to read: its own colour and the shader's default tones, each weighted by
+## the share of a forearm [method camo_at] gives it and lifted by the default `sleeve_value`, average at least
+## [constant SLEEVE_VALUE_MIN] in linear light. Drawn as named the woodland sleeve averaged 0.05, six tenths of it brown and
+## near-black patches, and read as near-black smears with the camo barely there (FC judge vb5b 2026-12-18, launcher and revolver).
+func _sleeve_value() -> void:
+	var team := preload("res://addons/gs_player_char/nodes/gs_view_arms_team_material.gd")
+	# The headless renderer reports no shader defaults, so they are read off the code.
+	var code: String = team.shader_code()
+	var tones: Array[Color] = [Color("5c6445")]
+	var re := RegEx.new()
+	for uniform: String in ["camo_light", "camo_brown", "camo_dark"]:
+		re.compile("uniform vec3 " + uniform + "[^=]*= vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\)")
+		var m := re.search(code)
+		if m:
+			tones.append(Color(float(m.get_string(1)), float(m.get_string(2)), float(m.get_string(3))))
+	re.compile("uniform float sleeve_value = ([0-9.]+);")
+	var found := re.search(code)
+	var lift: Variant = float(found.get_string(1)) if found else null
+	var share: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var samples := 0
+	for side: float in [-1.0, 1.0]:
+		for y: float in [1.35, 1.4, 1.45]:
+			for z: float in [-0.03, 0.0, 0.03]:
+				for i in 131:
+					share[team.camo_at(Vector3(side * (0.3 + i * 0.002), y, z))] += 1.0
+					samples += 1
+	var mean := 0.0
+	if tones.size() == 4 and (lift is float or lift is int):
+		for k in 4:
+			var c := tones[k].srgb_to_linear()
+			mean += share[k] / float(samples) * (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b)
+		mean *= float(lift)
+	suite._check(mean >= SLEEVE_VALUE_MIN and team.shader_code().contains("cloth *= sleeve_value"),
+		"the team sleeve's woodland camo draws at a linear mean of %.3f (at least %.2f; lift %s, %d tones)" % [mean, SLEEVE_VALUE_MIN, lift, tones.size()])
 
 
 ## viewmodel_fov on the arms: the lens maths, what is worn follows it, and the material always writes its position.
