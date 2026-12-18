@@ -199,6 +199,7 @@ func _step_lower(batch: Variant) -> void:
 	var delta := _st_delta
 	if seen and _st_far <= ANIM_FAR and hold != Hold.GUN:
 		arms.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure())
+		arms.close_hands(_skeleton, _model, _anim)
 	_apply_swim(delta)
 	# After the body's tilt: a plant is a world point, so the model must already be where it is drawn.
 	_apply_crawl_feet(_st_speed, delta)
@@ -313,8 +314,11 @@ func _step_state(delta: float, speed: float) -> void:
 		# Held at full until the grip is known, so the weight does not decay in the frames before it arrives.
 		_support_seeded = support_to > 0.0
 		_support_weight = 1.0
-	var pumping := carry_sprint and _motion.has("sprinting") and hold != Hold.GUN and standing and overlay == &"" \
+	# A blade carried at a run pumps tucked arms too, not the empty-handed clip's wide swing (the FC knife judge's D7).
+	var blade_run := hold == Hold.MELEE and state == GSPlayerAnimState.RUN
+	var pumping := ((carry_sprint and _motion.has("sprinting")) or blade_run) and hold != Hold.GUN and standing and overlay == &"" \
 		and (state == GSPlayerAnimState.RUN or state == GSPlayerAnimState.WALK or wall_run.weight > 0.0)
+	arms.fist_to = 1.0 if hold == Hold.MELEE and standing else 0.0
 	if downed or not standing:
 		arms.charge = -1.0
 	arms.step(delta, pumping, _speed, _stride_fraction() if _anim != null else -1.0)

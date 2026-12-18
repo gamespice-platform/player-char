@@ -80,10 +80,16 @@ func run() -> void:
 			hi = maxf(hi, z)
 		swing = hi - lo
 	suite._check(swing > 0.15 * length, "and they pump with the stride (%.2f m)" % swing)
+	_check_fist(f)
+	# A plain run (not a sprint) with a blade pumps the tucked arms too, never the empty-handed clip's wide swing (FC knife judge D7).
+	f.set_motion({"sprinting": false, "on_floor": true, "velocity": Vector3(0, 0, -5)})
+	_frames(f, 5.0, 40)
+	suite._check(f.state == GSPlayerAnimState.RUN and f.arms.run > 0.99, "running (not sprinting) with a blade the arms pump too (%s, %s)" % [f.state, f.arms.describe()])
 
 	f.set_hold(GSHumanoidFigure.Hold.GUN)
 	_frames(f, 7.0, 30)
 	suite._check(f.arms.run < 0.01, "a gun keeps its own sprint carry (%.2f)" % f.arms.run)
+	suite._check(f.arms.fist < 0.01, "and lets the blade's fist go to the carry's own hands (%.2f)" % f.arms.fist)
 	f.queue_free()
 	_strike_rate()
 	await _view_run()
@@ -149,6 +155,17 @@ func _strike_rate() -> void:
 	f.strike_turn_rate = -1.0
 	suite._check(f.strike_turn_rate == 1500.0, "a negative strike_turn_rate is refused (kept %.0f)" % f.strike_turn_rate)
 	f.queue_free()
+
+
+## A blade in hand closes both hands: every finger segment of the grip clip drawn at its closed pose (FC knife judge D6).
+func _check_fist(f: GSHumanoidFigure) -> void:
+	var sk := f.skeleton()
+	var bones: PackedInt32Array = f.arms._fist_bones
+	var worst := 0.0
+	for i in bones.size():
+		worst = maxf(worst, rad_to_deg(sk.get_bone_pose_rotation(bones[i]).angle_to(f.arms._fist_pose[i])))
+	suite._check(f.arms.fist > 0.99 and bones.size() >= 10 and worst < 1.0,
+		"a blade in hand closes both hands (%d finger bones, worst %.2f deg off the grip)" % [bones.size(), worst])
 
 
 func _bone_world(sk: Skeleton3D, bone: String) -> Vector3:
