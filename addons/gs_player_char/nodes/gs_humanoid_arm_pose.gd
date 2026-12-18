@@ -51,8 +51,18 @@ var release_from := 0.0
 var run := 0.0
 var run_phase := 0.0
 
+## A blade in hand closes both hands (the stock clips hang them open, which read as an empty splayed hand from behind,
+## the FC knife judge's D6): the share closed, eased toward [member fist_to] over [constant FIST_SECONDS].
+const FIST_SECONDS := 0.15
+var fist := 0.0
+var fist_to := 0.0
+
 var _hold_left := 0.0
 var _keyed: Dictionary = {}
+## The finger segments of both hands and their closed pose, read once per skeleton from the carry's grip clip.
+var _fist_bones := PackedInt32Array()
+var _fist_pose: Array[Quaternion] = []
+var _fist_skeleton := 0
 
 
 ## Starts the release from wherever the windup is drawn.
@@ -67,6 +77,7 @@ func release() -> void:
 func step(delta: float, running: bool, speed: float, stride: float) -> void:
 	if not is_finite(delta) or delta <= 0.0:
 		return
+	fist = move_toward(fist, clampf(fist_to, 0.0, 1.0), delta / FIST_SECONDS)
 	var winding := is_finite(charge) and charge >= 0.0
 	if winding:
 		wind = move_toward(wind, 1.0, delta / WIND_IN)
@@ -139,7 +150,45 @@ func describe() -> Dictionary:
 		"cocked": snappedf(cocked, 0.01),
 		"release": snappedf(release_at, 0.01),
 		"run": snappedf(run, 0.01),
+		"fist": snappedf(fist, 0.01),
 	}
+
+
+## Closes both hands by [member fist] over the clip's fingers, in the carry's grip pose ([constant
+## GSHumanoidCarryPose.GRIP_CLIP]); nothing when the library has no such clip.
+func close_hands(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer) -> void:
+	if fist <= 0.0 or skeleton == null or model == null or anim == null:
+		return
+	if skeleton.get_instance_id() != _fist_skeleton:
+		_fist_skeleton = skeleton.get_instance_id()
+		_measure_fist(skeleton, model, anim)
+	for i in _fist_bones.size():
+		var bone := _fist_bones[i]
+		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(_fist_pose[i], fist))
+
+
+func _measure_fist(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer) -> void:
+	_fist_bones.clear()
+	_fist_pose.clear()
+	var library := anim.get_animation_library(&"")
+	if library == null or not library.has_animation(GSHumanoidCarryPose.GRIP_CLIP):
+		return
+	var clip := library.get_animation(GSHumanoidCarryPose.GRIP_CLIP)
+	var prefix := String(model.get_path_to(skeleton))
+	for arm_name in GSHumanoidCarryPose.GRIP_ARMS:
+		var arm := skeleton.find_bone(arm_name)
+		if arm < 0:
+			continue
+		var todo: Array[int] = []
+		for root in skeleton.get_bone_children(arm):
+			todo.append_array(Array(skeleton.get_bone_children(root)))
+		while not todo.is_empty():
+			var bone: int = todo.pop_back()
+			todo.append_array(Array(skeleton.get_bone_children(bone)))
+			var track := clip.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(bone)]), Animation.TYPE_ROTATION_3D)
+			if track >= 0:
+				_fist_bones.append(bone)
+				_fist_pose.append(clip.rotation_track_interpolate(track, 0.0))
 
 
 func _cock_share() -> float:
