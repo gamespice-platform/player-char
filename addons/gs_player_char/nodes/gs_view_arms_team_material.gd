@@ -61,6 +61,7 @@ void vertex() {
 ## sheen and light through it, as [GSViewArmsMaterial]'s kit skin does; cloth and gear get soft folds; both darken where the arm
 ## turns away from the eye, so it reads as a round limb instead of a flat cut-out.
 const DETAIL := """
+	float sleeve_lift = 0.0;
 	float blotch = gs_noise(rest * 28.0);
 	float pores = gs_noise(rest * 160.0) * (1.0 - smoothstep(0.25, 0.5, length(fwidth(rest)) * 160.0 / 6.2832));
 	vec3 skin = ALBEDO * mix(vec3(1.0), vec3(1.07, 0.92, 0.88), blotch * 0.55) * (1.0 - 0.09 * pores);
@@ -82,12 +83,18 @@ const DETAIL := """
 		// Fixed tones (woodland's khaki, brown and near black, or a body's own from set_sleeve_camo), drawn as named: tones
 		// multiplied off the sleeve's own colour washed out to one olive under a warm sun (FC 2026-12-07, the support forearm
 		// still flat), and scaled by the sleeve's brightness they no longer matched the body's patches.
-		float camo_a = gs_noise(rest * 44.0 + 3.0);
-		float camo_b = gs_noise(rest * 34.0 + 11.0);
-		float camo_c = gs_noise(rest * 68.0 + 23.0);
+		// Twice the old frequencies (44, 34, 68): at those a blotch was wider than the gloved fist at the eye, three or four
+		// soft blobs on a whole forearm, a low-resolution print beside the crisp knife and glove (FC knife judge 2026-12-18
+		// run 7, eight of eight configs). The near black is held at a share of the sleeve's own tone: pure, a shaded sleeve
+		// crushed to a flat black slab while the glove beside it kept its detail (same run).
+		float camo_a = gs_noise(rest * 88.0 + 3.0);
+		float camo_b = gs_noise(rest * 70.0 + 11.0);
+		float camo_c = gs_noise(rest * 130.0 + 23.0);
+		vec3 sleeve_base = cloth;
 		cloth = mix(cloth, camo_light, smoothstep(0.48, 0.52, camo_b));
 		cloth = mix(cloth, camo_brown, smoothstep(0.50, 0.54, camo_a));
-		cloth = mix(cloth, camo_dark, smoothstep(0.60, 0.64, camo_c));
+		cloth = mix(cloth, max(camo_dark, sleeve_base * 0.5), smoothstep(0.60, 0.64, camo_c));
+		sleeve_lift = 1.0;
 		// The cuff: a fitted forearm's vertex colour (g = 0, a = the way from elbow to wrist, GSPlayerViewArmsMesh): a hem
 		// line, then a darker ribbed band, so the sleeve ends in a cuff at the glove (the white of a bare mesh means none).
 		if (COLOR.g < 0.5) {
@@ -107,7 +114,8 @@ const DETAIL := """
 		rim = 0.0;
 	}
 	ALBEDO = mix(cloth, skin, warm) * (1.0 - 0.4 * rim);
-	EMISSION = ALBEDO * 0.08 + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
+	// A sleeve lifts twice the rest by its own colour: its dark cloth in shade read as a featureless black tube (judge run 7).
+	EMISSION = ALBEDO * mix(0.08, 0.16, sleeve_lift) + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
 	ROUGHNESS = mix(0.9, 0.5, warm);
 	SPECULAR = mix(0.15, 0.35, warm);
 	BACKLIGHT = ALBEDO * 0.3 * warm;
