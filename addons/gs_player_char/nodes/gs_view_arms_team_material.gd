@@ -27,8 +27,11 @@ instance uniform vec2 cut_region = vec2(0.30, 0.78);
 uniform vec4 sleeve_colour : source_color = vec4(0.0);
 // The sleeve's camouflage tones (light patch, brown patch, near black), woodland unless set_sleeve_camo names others for the sleeve colour.
 uniform vec3 camo_light : source_color = vec3(0.46, 0.40, 0.26);
-uniform vec3 camo_brown : source_color = vec3(0.17, 0.12, 0.07);
-uniform vec3 camo_dark : source_color = vec3(0.04, 0.05, 0.03);
+uniform vec3 camo_brown : source_color = vec3(0.20, 0.15, 0.09);
+uniform vec3 camo_dark : source_color = vec3(0.06, 0.07, 0.045);
+// The sleeve cloth's value in the view, times its named tones (linear light): drawn as named, a woodland sleeve (six tenths of it
+// brown and near-black patches) averaged 0.05 and read as near-black smears under a real map's light (FC judge vb5b 2026-12-18).
+uniform float sleeve_value = SLEEVE_VALUE_DEFAULT;
 
 float gs_hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -104,6 +107,7 @@ const DETAIL := """
 			cloth *= 1.0 - 0.6 * hem;
 			h += cuff * ribs * 0.0012;
 		}
+		cloth *= sleeve_value;
 		warm = 0.0;
 	}
 	// Bump from the screen-space slope of h, as GSViewArmsMaterial's kit sleeve has it (no tangents needed): the weave, folds
@@ -131,6 +135,8 @@ const DETAIL := """
 ## Patches of the sleeve's camouflage per metre of rest position (the noise lattice's): about 3 cm patches, six or more along a
 ## forearm ([method camo_at]). Three plain noise fields cut hard drew crude, large blobs (FC judge rm14).
 const CAMO_SCALE := 55.0
+## The sleeve cloth's default `sleeve_value`: its tones drawn this many times brighter (linear) in the view.
+const SLEEVE_VALUE := 1.8
 ## How far the patches' outline is pushed about (in lattice cells), so the edges are organic, not round noise blobs.
 const CAMO_WARP := 0.9
 ## The edge's soft band in noise units, widened by a pixel's footprint: soft but defined, never a stair-stepped hard edge.
@@ -267,4 +273,4 @@ static func shader_code() -> String:
 	var at := code.find("void fragment()")
 	var open := code.find("{", at) + 1
 	var end := code.rfind("}")
-	return code.substr(0, at) + VIEW.replace("// GS_CAMO_CODE", camo_code()) + code.substr(at, open - at) + CUTS + code.substr(open, end - open) + DETAIL + code.substr(end)
+	return code.substr(0, at) + VIEW.replace("// GS_CAMO_CODE", camo_code()).replace("SLEEVE_VALUE_DEFAULT", "%.3f" % SLEEVE_VALUE) + code.substr(at, open - at) + CUTS + code.substr(open, end - open) + DETAIL + code.substr(end)
