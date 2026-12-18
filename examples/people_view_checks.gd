@@ -103,6 +103,7 @@ func _sleeves() -> void:
 	suite._check(not GSPlayerViewArms.not_arm(&"LowerArm.L", Vector3.ZERO) and not GSPlayerViewArms.not_arm(&"Index2.R", Vector3.ZERO) and GSPlayerViewArms.not_arm(&"Spine", Vector3.ZERO), "not_arm keeps the arms and fingers and hides the rest")
 	dressed.queue_free()
 	_sleeve_defaults()
+	_sleeve_camo()
 
 
 ## API 57: a rig left at its defaults draws dark sleeves and tan gloves, and the player's own look is not changed by it.
@@ -119,6 +120,47 @@ func _sleeve_defaults() -> void:
 	suite._check(cuff is Color and (cuff as Color).is_equal_approx(rig.sleeve_colour) and glove is Color and (glove as Color).is_equal_approx(Color(0.62, 0.52, 0.36)), "a default rig's long sleeves are the dark sleeve colour and its gloves tan (%s, %s)" % [cuff, glove])
 	suite._check(look.top == top and rig.look == look and rig.drawn_look.top == rig.sleeve_colour, "the sleeve colour dresses a copy: the player's own look keeps its top")
 	rig.queue_free()
+
+
+## The least camouflage patches along one forearm (26 cm of rest along the arm), on average over the lines measured.
+const CAMO_PATCHES_MIN := 6.0
+## The most of a forearm one patch may cover: a patch over half of it is the crude blob back.
+const CAMO_RUN_MAX := 0.13
+
+
+## The sleeve's camouflage is fine-scale (FC judge rm14: crude, large, hard-edged blobs on a flat near-black sleeve): several
+## patches along every forearm, all four tones drawn, none over half a forearm; both sleeve materials draw it from the one
+## gs_camo with soft edges; the team sleeve takes a weave and fold bump (its normal) and a roughness that varies.
+func _sleeve_camo() -> void:
+	var team := preload("res://addons/gs_player_char/nodes/gs_view_arms_team_material.gd")
+	var patches := 0
+	var lines := 0
+	var longest := 0.0
+	var tones := {}
+	for side: float in [-1.0, 1.0]:
+		for y: float in [1.35, 1.4, 1.45]:
+			for z: float in [-0.03, 0.0, 0.03]:
+				lines += 1
+				var last := -1
+				var run := 0.0
+				for i in 131:
+					var tone: int = team.camo_at(Vector3(side * (0.3 + i * 0.002), y, z))
+					tones[tone] = true
+					if tone != last:
+						patches += 1
+						last = tone
+						run = 0.0
+					run += 0.002
+					longest = maxf(longest, run)
+	var mean := float(patches) / float(lines)
+	suite._check(mean >= CAMO_PATCHES_MIN and longest <= CAMO_RUN_MAX and tones.size() == 4,
+		"the sleeve camo is fine-scale: %.1f patches along a forearm (at least %.0f), the longest %.2f m (at most %.2f), %d of 4 tones" % [mean, CAMO_PATCHES_MIN, longest, CAMO_RUN_MAX, tones.size()])
+	var code: String = team.shader_code()
+	var kit := GSViewArmsMaterial.shader_code()
+	suite._check(code.contains("vec3 gs_camo(") and code.contains("gs_camo(rest, fw)") and kit.contains("gs_camo(rest, fw)") and not kit.contains("smoothstep(0.60, 0.64, camo_c)")
+		and code.contains("fw * %.3f" % team.CAMO_SCALE), "both sleeve materials draw the one soft-edged gs_camo, at its scale")
+	suite._check(code.contains("NORMAL = normalize(abs(det) * NORMAL") and code.contains("crease") and code.contains("ROUGHNESS = mix(cloth_rough"),
+		"the team sleeve takes a weave, fold and crease bump for its normal and a roughness that varies")
 
 
 ## viewmodel_fov on the arms: the lens maths, what is worn follows it, and the material always writes its position.

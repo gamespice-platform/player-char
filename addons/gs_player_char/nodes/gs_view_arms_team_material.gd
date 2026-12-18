@@ -44,6 +44,7 @@ float gs_noise(vec3 x) {
 		mix(mix(gs_hash(i + vec3(0, 0, 1)), gs_hash(i + vec3(1, 0, 1)), f.x), mix(gs_hash(i + vec3(0, 1, 1)), gs_hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+// GS_CAMO_CODE
 void vertex() {
 	rest = CUSTOM0.xyz;
 	rest_w = CUSTOM0.w;
@@ -66,39 +67,53 @@ const DETAIL := """
 	vec3 skin = ALBEDO * mix(vec3(1.0), vec3(1.07, 0.92, 0.88), blotch * 0.55) * (1.0 - 0.09 * pores);
 	float fold = gs_noise(vec3(rest.x * 14.0, rest.y * 5.0, rest.z * 14.0));
 	vec3 cloth = ALBEDO * (0.82 + 0.3 * fold);
+	// The cloth's height for the bump below: 0 off the sleeve.
+	float h = 0.0;
+	float cloth_rough = 0.9;
 	// Long sleeves over a bare-armed body: its skin to the wrist is cloth in the sleeve colour, a seam and weave on it, so
 	// the view is not a flat wide orange forearm (FC FFA judge 2026-12-02). Hand vertices (w >= 1.5) keep their skin.
 	// All of it, not only the skin: a body whose arm is painted cloth (dyed in the side's colour) kept a flat orange support
-	// forearm beside a sleeved firing one (FC shotgun judge). The fold is soft and the weave faint: stronger, the streaks
-	// along the arm read as wood grain.
+	// forearm beside a sleeved firing one (FC shotgun judge).
 	if (sleeve_colour.a > 0.0 && rest_w < 1.5) {
-		float weave = 0.5 + 0.5 * sin(rest.x * 900.0 + rest.z * 900.0) * sin(rest.y * 1200.0 - rest.z * 900.0);
+		float fw = length(fwidth(rest));
+		// A twill weave about 7 mm across and a finer fibre noise, faded before they alias: the sleeve's detail at the gloves'
+		// density (FC judge rm14: a flat sleeve drawn coarser than the gloves beside it).
+		float weave = mix(0.5, 0.5 + 0.5 * sin(rest.x * 900.0 + rest.z * 900.0) * sin(rest.y * 1200.0 - rest.z * 900.0),
+			1.0 - smoothstep(0.25, 0.5, fw * 1200.0 / 6.2832));
+		float fibre = mix(0.5, gs_noise(rest * 700.0), 1.0 - smoothstep(0.25, 0.5, fw * 700.0));
 		float seam = smoothstep(0.42, 0.5, abs(fract(rest.x * 38.0) - 0.5));
-		cloth = sleeve_colour.rgb * (0.92 + 0.12 * fold) * (0.97 + 0.05 * weave) * (1.0 - 0.15 * seam);
-		// Camouflage fatigue: blotches of a darker and a lighter tone, a few centimetres across, so the sleeve reads as patterned
-		// cloth and not one flat tone (FC judge, marksman/sniper first person).
-		// High-contrast patches a few centimetres across, several on every forearm: a hand or more across, one patch covered
-		// a whole drawn forearm and it read as a flat olive tube again (FC judge 2026-12-07, marksman/sniper support arm).
-		// Fixed tones (woodland's khaki, brown and near black, or a body's own from set_sleeve_camo), drawn as named: tones
-		// multiplied off the sleeve's own colour washed out to one olive under a warm sun (FC 2026-12-07, the support forearm
-		// still flat), and scaled by the sleeve's brightness they no longer matched the body's patches.
-		float camo_a = gs_noise(rest * 44.0 + 3.0);
-		float camo_b = gs_noise(rest * 34.0 + 11.0);
-		float camo_c = gs_noise(rest * 68.0 + 23.0);
-		cloth = mix(cloth, camo_light, smoothstep(0.48, 0.52, camo_b));
-		cloth = mix(cloth, camo_brown, smoothstep(0.50, 0.54, camo_a));
-		cloth = mix(cloth, camo_dark, smoothstep(0.60, 0.64, camo_c));
+		// Folds: soft swells a few centimetres across and crease lines across the arm, their valleys shaded and their ridges
+		// caught by the light (the bump), so the sleeve is cloth on a bent arm, not a painted tube (rm14: no fold detail).
+		float crease = pow(1.0 - abs(gs_noise(vec3(rest.x * 26.0, rest.y * 7.0 + 5.0, rest.z * 7.0)) * 2.0 - 1.0), 4.0);
+		// Woodland camouflage, several patches across every forearm with soft but defined edges (gs_camo): hard 3-blob
+		// patches read as crude blobs on a near-black tube (FC judge rm14).
+		vec3 camo = gs_camo(rest, fw);
+		cloth = mix(sleeve_colour.rgb, camo_light, camo.x);
+		cloth = mix(cloth, camo_brown, camo.y);
+		cloth = mix(cloth, camo_dark, camo.z);
+		cloth *= (0.8 + 0.3 * fold) * (1.0 - 0.3 * crease) * (0.93 + 0.12 * weave) * (0.96 + 0.08 * fibre) * (1.0 - 0.15 * seam);
+		h = fold * 0.0025 - crease * 0.0012 + weave * 0.00018 + fibre * 0.00006 - seam * 0.0003;
+		cloth_rough = 0.8 + 0.12 * weave + 0.06 * crease;
 		// The cuff: a fitted forearm's vertex colour (g = 0, a = the way from elbow to wrist, GSPlayerViewArmsMesh): a hem
 		// line, then a darker ribbed band, so the sleeve ends in a cuff at the glove (the white of a bare mesh means none).
 		if (COLOR.g < 0.5) {
 			float cuff = smoothstep(0.505, 0.515, COLOR.a);
-			float ribs = 0.5 + 0.5 * sin(COLOR.a * 420.0);
+			float ribs = mix(0.5, 0.5 + 0.5 * sin(COLOR.a * 420.0), 1.0 - smoothstep(0.7, 2.0, fwidth(COLOR.a * 420.0)));
 			float hem = 1.0 - smoothstep(0.0, 0.004, abs(COLOR.a - 0.508));
 			cloth = mix(cloth, cloth * (0.45 + 0.35 * ribs) * vec3(0.9, 0.92, 0.95), cuff);
 			cloth *= 1.0 - 0.6 * hem;
+			h += cuff * ribs * 0.0012;
 		}
 		warm = 0.0;
 	}
+	// Bump from the screen-space slope of h, as GSViewArmsMaterial's kit sleeve has it (no tangents needed): the weave, folds
+	// and creases shade with the light.
+	vec3 dpdx = dFdx(VERTEX);
+	vec3 dpdy = dFdy(VERTEX);
+	vec3 r1 = cross(dpdy, NORMAL);
+	vec3 r2 = cross(NORMAL, dpdx);
+	float det = dot(dpdx, r1);
+	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
 	// The inside of a cut sleeve (the near plane, the shoulder cut) is lit flat toward the eye and unrimmed: a solid
 	// cross-section, not a hollow lit tube (FC sniper judge: hollow cut end looking down).
@@ -108,10 +123,71 @@ const DETAIL := """
 	}
 	ALBEDO = mix(cloth, skin, warm) * (1.0 - 0.4 * rim);
 	EMISSION = ALBEDO * 0.08 + vec3(flash * 0.35, flash * 0.05, flash * 0.03);
-	ROUGHNESS = mix(0.9, 0.5, warm);
+	ROUGHNESS = mix(cloth_rough, 0.5, warm);
 	SPECULAR = mix(0.15, 0.35, warm);
 	BACKLIGHT = ALBEDO * 0.3 * warm;
 """
+
+## Patches of the sleeve's camouflage per metre of rest position (the noise lattice's): about 3 cm patches, six or more along a
+## forearm ([method camo_at]). Three plain noise fields cut hard drew crude, large blobs (FC judge rm14).
+const CAMO_SCALE := 55.0
+## How far the patches' outline is pushed about (in lattice cells), so the edges are organic, not round noise blobs.
+const CAMO_WARP := 0.9
+## The edge's soft band in noise units, widened by a pixel's footprint: soft but defined, never a stair-stepped hard edge.
+const CAMO_EDGE := 0.012
+## The three tones' thresholds (light, brown, dark) on their noise fields: [method camo_at] and the shader use the same.
+const CAMO_CUTS: Array[float] = [0.5, 0.53, 0.58]
+
+## The camouflage weights (light, brown, dark) at a rest position: two-octave, domain-warped noise per tone.
+const CAMO := """
+vec3 gs_camo(vec3 p, float fw) {
+	vec3 q = p * {scale};
+	q += (vec3(gs_noise(q * 0.6 + 5.0), gs_noise(q * 0.6 + 17.0), gs_noise(q * 0.6 + 29.0)) - 0.5) * {warp};
+	float light = 0.7 * gs_noise(q + 11.0) + 0.3 * gs_noise(q * 2.7 + 53.0);
+	float brown = 0.7 * gs_noise(q * 1.2 + 3.0) + 0.3 * gs_noise(q * 3.1 + 41.0);
+	float dark = 0.7 * gs_noise(q * 1.6 + 23.0) + 0.3 * gs_noise(q * 3.7 + 67.0);
+	float soft = {edge} + fw * {scale} * 0.6;
+	return vec3(smoothstep({light} - soft, {light} + soft, light), smoothstep({brown} - soft, {brown} + soft, brown),
+		smoothstep({dark} - soft, {dark} + soft, dark));
+}
+"""
+
+
+## [constant CAMO] with its numbers; needs gs_noise above it.
+static func camo_code() -> String:
+	return CAMO.format({scale = "%.3f" % CAMO_SCALE, warp = "%.3f" % CAMO_WARP, edge = "%.4f" % CAMO_EDGE,
+		light = "%.3f" % CAMO_CUTS[0], brown = "%.3f" % CAMO_CUTS[1], dark = "%.3f" % CAMO_CUTS[2]})
+
+
+## Which tone the sleeve draws at rest position [param p] (0 the sleeve's own, 1 light, 2 brown, 3 dark, the last laid wins),
+## as gs_camo does at a sharp pixel: the shader's hash and noise in GDScript, for a check that counts the patches.
+static func camo_at(p: Vector3) -> int:
+	var q := p * CAMO_SCALE
+	q += (Vector3(_noise(q * 0.6 + Vector3.ONE * 5.0), _noise(q * 0.6 + Vector3.ONE * 17.0), _noise(q * 0.6 + Vector3.ONE * 29.0)) - Vector3.ONE * 0.5) * CAMO_WARP
+	var fields: Array[float] = [0.7 * _noise(q + Vector3.ONE * 11.0) + 0.3 * _noise(q * 2.7 + Vector3.ONE * 53.0),
+		0.7 * _noise(q * 1.2 + Vector3.ONE * 3.0) + 0.3 * _noise(q * 3.1 + Vector3.ONE * 41.0),
+		0.7 * _noise(q * 1.6 + Vector3.ONE * 23.0) + 0.3 * _noise(q * 3.7 + Vector3.ONE * 67.0)]
+	var tone := 0
+	for i in 3:
+		if fields[i] > CAMO_CUTS[i]:
+			tone = i + 1
+	return tone
+
+
+static func _hash(p: Vector3) -> float:
+	var f := (p * 0.3183099 + Vector3.ONE * 0.1)
+	f = Vector3(fposmod(f.x, 1.0), fposmod(f.y, 1.0), fposmod(f.z, 1.0)) * 17.0
+	return fposmod(f.x * f.y * f.z * (f.x + f.y + f.z), 1.0)
+
+
+static func _noise(x: Vector3) -> float:
+	var i := x.floor()
+	var f := x - i
+	f = f * f * (Vector3.ONE * 3.0 - f * 2.0)
+	var a := lerpf(lerpf(_hash(i), _hash(i + Vector3(1, 0, 0)), f.x), lerpf(_hash(i + Vector3(0, 1, 0)), _hash(i + Vector3(1, 1, 0)), f.x), f.y)
+	var b := lerpf(lerpf(_hash(i + Vector3(0, 0, 1)), _hash(i + Vector3(1, 0, 1)), f.x), lerpf(_hash(i + Vector3(0, 1, 1)), _hash(i + Vector3(1, 1, 1)), f.x), f.y)
+	return lerpf(a, b, f.z)
+
 
 const _COPIED: Array[StringName] = [&"albedo_tex", &"tint", &"amount"]
 
@@ -191,4 +267,4 @@ static func shader_code() -> String:
 	var at := code.find("void fragment()")
 	var open := code.find("{", at) + 1
 	var end := code.rfind("}")
-	return code.substr(0, at) + VIEW + code.substr(at, open - at) + CUTS + code.substr(open, end - open) + DETAIL + code.substr(end)
+	return code.substr(0, at) + VIEW.replace("// GS_CAMO_CODE", camo_code()) + code.substr(at, open - at) + CUTS + code.substr(open, end - open) + DETAIL + code.substr(end)
