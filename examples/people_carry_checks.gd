@@ -78,8 +78,9 @@ func run() -> void:
 	f.carry.set_class(&"pistol")
 	_frames(f, 0.0, 20)
 	suite._check(f.carry.weight > 0.99 and f.carry.style.id == &"pistol", "a pistol by name")
-	suite._check(GSHumanoidCarry.for_class(&"knife") == null and GSHumanoidCarry.for_class(&"carbine").id == &"rifle",
-		"a class held without a stance has none; a carbine reads as a rifle")
+	suite._check(GSHumanoidCarry.for_class(&"knife") == null and GSHumanoidCarry.for_class(&"carbine").id == &"rifle"
+			and GSHumanoidCarry.for_class(&"launcher").id == &"launcher" and GSHumanoidCarry.for_class(&"minigun").id == &"heavy",
+		"a class held without a stance has none; a carbine reads as a rifle; a launcher is its own class, a minigun heavy")
 	_heavy(f)
 	_fore_end_reach(f)
 	_sniper_hold(f)

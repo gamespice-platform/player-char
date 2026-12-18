@@ -6,7 +6,7 @@ extends Resource
 ## (pitch up positive, yaw to the left positive, roll clockwise as the holder sees it negative).
 
 ## The classes [method for_class] knows.
-const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"heavy", &"pistol"]
+const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"heavy", &"pistol", &"launcher"]
 
 ## The class this describes, for [method describe].
 @export var id: StringName = &"rifle"
@@ -104,7 +104,9 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.bolt = 0.9
 			c.crouch_lift = 30.0
 		"heavy", "minigun", "launcher":
-			c.id = &"heavy"
+			# A launcher is its own class with the heavy numbers (API 112), so a game can shoulder it in
+			# class_styles while a minigun stays at the hip; before 112 it read as "heavy".
+			c.id = &"launcher" if String(kind).to_lower() == "launcher" else &"heavy"
 			c.ready_grip = Vector3(0.10, 1.06, -0.04)
 			c.ready_turn = Vector3(-4.0, 4.0, 0.0)
 			c.aim_grip = Vector3(0.09, 1.10, -0.04)
