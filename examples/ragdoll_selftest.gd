@@ -5,7 +5,7 @@ extends Node
 ## Run: godot --headless --path . res://examples/ragdoll_selftest.tscn
 
 const SECTIONS := 16
-const CHECKS := 141
+const CHECKS := 142
 
 var _passed := 0
 var _failed := 0
@@ -478,6 +478,14 @@ func _test_skinned() -> void:
 	_check(body.settled, "it settles and freezes (%s)" % str(body.describe()))
 	_check(body.lowest_point() > -0.15 and body.centre().y < 0.6,
 		"lying on the floor, not through it (lowest %.2f, torso %.2f)" % [body.lowest_point(), body.centre().y])
+	var feet := INF
+	for b in skel.get_bone_count():
+		var bone_name := skel.get_bone_name(b).to_lower()
+		if bone_name.contains("foot") or bone_name.contains("toe"):
+			feet = minf(feet, (skel.global_transform * skel.get_bone_global_pose(b)).origin.y)
+	print("  settled feet: lowest foot or toe bone %.3f m" % feet)
+	# The leg's box once left the boot out (the middle nine tenths of its points): the toes lay through the floor.
+	_check(feet > -0.02, "the boots lie on the floor, not through it (lowest foot or toe bone %.3f m)" % feet)
 	_check(head_before > 0.8 and head_after < 0.5, "and the bones went with it: the head bone from %.2f m to %.2f m" % [head_before, head_after])
 
 	var plant := yard.spawn(_person(Vector3(4, 0, 40)), _death(&"face_plant"))

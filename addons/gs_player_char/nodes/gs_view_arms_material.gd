@@ -279,6 +279,11 @@ static func set_sleeve_camo(sleeve: Color, light: Color, brown: Color, dark: Col
 	_TEAM.set_sleeve_camo(sleeve, light, brown, dark)
 
 
+## The patch of a registered body's own atlas its sleeve of [param sleeve] colour is cut from (gs_view_arms_team_material.gd's set_sleeve_patch; API 112).
+static func set_sleeve_patch(sleeve: Color, rect: Rect2, metres: Vector2) -> void:
+	_TEAM.set_sleeve_patch(sleeve, rect, metres)
+
+
 ## The arms' material for [param look]: [GSHumanoidAssets]' swap for it, with the detail on top. One per look and dress.
 ## [param sleeves] draws the forearms in the look's top (a long-sleeved shirt to the glove) instead of bare skin;
 ## [param glove] is the gloves' colour (alpha 0: [method glove_colour] of the look). A registered body has no top swatch to

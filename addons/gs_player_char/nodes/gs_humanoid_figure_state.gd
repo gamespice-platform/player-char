@@ -76,6 +76,9 @@ const SUPPORT_POLE := Vector3(-0.5, -1.0, 0.4)
 ## Where on the support hand the fore-end sits, as a share of the way from the wrist to the middle knuckle
 ## ([method GSHumanoidFigureClips._wrap_support]).
 const PALM_SEAT := 0.7
+## The most times the support arm is solved again from the rolled palm, and the palm's turn (metres) that ends it early.
+const SEAT_PASSES := 4
+const SEAT_SETTLED := 0.005
 ## The most the support arm lengthens to reach a foregrip (see [method GSHumanoidFigureClips._reach_support]).
 const REACH_STRETCH := 1.25
 

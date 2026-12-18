@@ -570,8 +570,12 @@ func _carry_bones(part: Part, bones: Array, found: Dictionary, reshape: bool, co
 			zs.append(local.z)
 	var bounds := AABB()
 	if not xs.is_empty():
-		var lo := Vector3(GSPlayerRagdollMath.quantile(xs, 0.05), GSPlayerRagdollMath.quantile(ys, 0.03), GSPlayerRagdollMath.quantile(zs, 0.05))
-		var hi := Vector3(GSPlayerRagdollMath.quantile(xs, 0.95), GSPlayerRagdollMath.quantile(ys, 0.97), GSPlayerRagdollMath.quantile(zs, 0.95))
+		# A leg's box takes all of its points: the boot is the tail of the leg's points, and boxed round the middle nine
+		# tenths the toe and heel lay through the floor under a settled body (FC judge 2026-12-17, "boots through corpses").
+		var cut := 0.0 if part.role == Role.LEG_L or part.role == Role.LEG_R else 0.05
+		var cut_y := 0.0 if cut == 0.0 else 0.03
+		var lo := Vector3(GSPlayerRagdollMath.quantile(xs, cut), GSPlayerRagdollMath.quantile(ys, cut_y), GSPlayerRagdollMath.quantile(zs, cut))
+		var hi := Vector3(GSPlayerRagdollMath.quantile(xs, 1.0 - cut), GSPlayerRagdollMath.quantile(ys, 1.0 - cut_y), GSPlayerRagdollMath.quantile(zs, 1.0 - cut))
 		bounds = AABB(lo, hi - lo)
 	for copy in part.copies:
 		# With posed skin points the box is the body's alone; rest-pose bounds include arms, gun and hat.

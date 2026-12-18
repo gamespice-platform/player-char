@@ -246,8 +246,10 @@ static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip
 
 
 ## The crouched clips [method square_knees] squares on a registered body: their kit knees swing out past the hips (FC judge 2026-12-17, swat and military:
-## a splayed squat run; headless_figure_fit's crouch walk read 8 hip widths out of line against the run's 0.03).
-const SQUARED: Array[StringName] = [GSHumanoidClips.CROUCH, GSHumanoidClips.CROUCH_WALK, &"ual_crouch_walk"]
+## a splayed squat run; headless_figure_fit's crouch walk read 8 hip widths out of line against the run's 0.03). The runs too: the low tier's run
+## frames still read the knees bowed out past the hips (FC judge 2026-12-17, low tier swat and military).
+const SQUARED: Array[StringName] = [GSHumanoidClips.CROUCH, GSHumanoidClips.CROUCH_WALK, &"ual_crouch_walk",
+	GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SPRINT, &"ual_jog"]
 
 
 ## [param library]'s [param clips] (in place, every one it has) with each key's legs bent again to the same ankles, the knee squared over the foot

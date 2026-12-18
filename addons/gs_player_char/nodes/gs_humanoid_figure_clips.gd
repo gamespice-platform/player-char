@@ -408,9 +408,10 @@ func _reach_weight() -> float:
 
 
 ## How far the support hand is closed round a held gun this tick: on a gun's own foregrip only (not the carry's
-## guess, the free hand or the reload path), with the support and carry weights.
+## guess, the free hand or the reload path), with the support and carry weights. A drawn fore-end node counts as the
+## gun's own grip: FC hands over only the node, the hand was never seated and its palm hung 0.08 m past the fore-end.
 func _wrap_weight() -> float:
-	if not support_point.is_finite() or downed or carry.style == null or not carry.style.two_handed:
+	if not (support_point.is_finite() or _support_on_node().is_finite()) or downed or carry.style == null or not carry.style.two_handed:
 		return 0.0
 	return clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.reload, 0.0, 1.0)) \
 		* (1.0 - clampf(carry.swap, 0.0, 1.0))
@@ -423,9 +424,18 @@ func _wrap_support() -> void:
 	var up := _skeleton.global_basis.inverse() * Vector3.UP
 	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
 	var bones := _support_bones_for(clip)
-	if bones.size() >= 3 and _wrap.reseat(_skeleton, bones, _support_chain(bones), _support_target(), PALM_SEAT,
-			_to_figure().basis.inverse() * SUPPORT_POLE, _wrap_w):
+	if bones.size() < 3:
+		return
+	# The roll after a reseat turns the palm's offset with the new elbow: solved once, the palm hung 0.08 m over the
+	# fore-end (FC headless_figure_fit). Solved again from the rolled offset until it stops turning.
+	for _pass in SEAT_PASSES:
+		var before := _wrap.seat(_skeleton, PALM_SEAT)
+		if not _wrap.reseat(_skeleton, bones, _support_chain(bones), _support_target(), PALM_SEAT,
+				_to_figure().basis.inverse() * SUPPORT_POLE, _wrap_w):
+			return
 		_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
+		if _wrap.seat(_skeleton, PALM_SEAT).distance_squared_to(before) < SEAT_SETTLED * SEAT_SETTLED:
+			return
 
 
 ## Where the support hand goes in skeleton space: the gun's drawn fore-end node, else its foregrip as handed over, else the
