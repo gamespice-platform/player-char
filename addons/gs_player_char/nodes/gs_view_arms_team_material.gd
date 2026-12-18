@@ -14,6 +14,9 @@ const VIEW := """
 instance uniform float draw_depth = 1.0;
 instance uniform vec3 draw_eye = vec3(0.0);
 instance uniform float draw_lens = 1.0;
+// GSPlayerViewArms: how many times larger than the body's own the sleeve is drawn (the lens, the held scale and the forearm
+// stretch); the atlas patch is tiled that much finer, so its print reads at the body's size and not three times it.
+instance uniform float draw_print = 1.0;
 // The rest position GSPlayerViewArms writes in CUSTOM0: the detail follows the arm, so it does not swim.
 varying vec3 rest;
 varying float rest_w;
@@ -99,18 +102,23 @@ const DETAIL := """
 			// Mirrored tiles along the arm (x) and round it, projected twice (round = z on the top and bottom faces, y on the
 			// sides) and blended by the face's rest-space normal: one round coordinate of y + z stood still where the sleeve's
 			// surface runs along (1, -1), and the print smeared into long streaks there (FC judge 2026-12-18, "stretched camo
-			// UVs" on the military sleeve). Dyed as the crowd dyes the body's cloth (mask 1), so the sleeve takes the same
-			// share of the side's colour as the torso beside it.
+			// UVs" on the military sleeve). Dyed as the crowd dyes the body's cloth by the body's own mask, so the sleeve takes the
+			// same share of the side's colour as the body's arm.
 			vec3 face = abs(normalize(cross(dFdx(rest), dFdy(rest)) + vec3(0.0, 1e-6, 0.0)));
 			float top = face.y * face.y / max(face.y * face.y + face.z * face.z, 1e-4);
-			vec2 at_top = abs(fract(vec2(rest.x, rest.z) / sleeve_patch_size * 0.5) * 2.0 - 1.0);
-			vec2 at_side = abs(fract(vec2(rest.x, rest.y) / sleeve_patch_size * 0.5 + 0.37) * 2.0 - 1.0);
+			// Tiled finer by draw_print: drawn at the view's magnification, a tile cut to the body's own size read three
+			// times as large as the body's print (FC judge 2026-12-18, all 16 configs).
+			vec2 tile = sleeve_patch_size / max(draw_print, 0.05);
+			vec2 at_top = abs(fract(vec2(rest.x, rest.z) / tile * 0.5) * 2.0 - 1.0);
+			vec2 at_side = abs(fract(vec2(rest.x, rest.y) / tile * 0.5 + 0.37) * 2.0 - 1.0);
 			vec3 cloth_print = mix(texture(albedo_tex, sleeve_patch.xy + at_side * sleeve_patch.zw, mip_bias).rgb,
 					texture(albedo_tex, sleeve_patch.xy + at_top * sleeve_patch.zw, mip_bias).rgb, smoothstep(0.3, 0.7, top));
 			vec3 lw = vec3(0.299, 0.587, 0.114);
 			vec3 print_dyed = tint.rgb * dot(cloth_print, lw) / max(dot(tint.rgb, lw), 0.05);
 			print_dyed = mix(print_dyed, print_dyed * 0.55 + cloth_print * 0.45, 0.6);
-			cloth = mix(cloth_print, print_dyed, amount) * (0.94 + 0.1 * fold) * (1.0 - 0.12 * seam);
+			// Dyed by the body's own cloth mask (COLOR.r, kept by GSPlayerViewArmsMesh): at the full amount the military
+			// sleeve took the whole side colour, maroon over a green body in team modes (FC judge 2026-12-18).
+			cloth = mix(cloth_print, print_dyed, amount * clamp(COLOR.r, 0.0, 1.0)) * (0.94 + 0.1 * fold) * (1.0 - 0.12 * seam);
 		}
 		// The cuff: a fitted forearm's vertex colour (g = 0, a = the way from elbow to wrist, GSPlayerViewArmsMesh): a hem
 		// line, then a darker ribbed band, so the sleeve ends in a cuff at the glove (the white of a bare mesh means none).

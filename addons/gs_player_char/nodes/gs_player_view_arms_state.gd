@@ -305,6 +305,7 @@ var _arm_lower_r := -1
 ## Last values written to the draw-depth instance uniforms, so an unchanged set is not re-sent.
 var _depth_sent := Vector4(NAN, 0.0, 0.0, 0.0)
 var _lens_sent := 1.0
+var _print_sent := 1.0
 var _depth_meshes: Array[GeometryInstance3D] = []
 var _turn_right := 0.0
 var _turn_left := 0.0

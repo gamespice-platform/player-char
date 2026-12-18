@@ -264,10 +264,15 @@ func _apply_draw_depth() -> void:
 	var eye := camera.global_position if camera != null else Vector3.ZERO
 	var sent := Vector4(depth, eye.x, eye.y, eye.z)
 	var k := lens()
-	if sent == _depth_sent and k == _lens_sent:
+	# The sleeve's print magnification (GSViewArmsMaterial's team shader, draw_print): the lens, the arms' held scale and
+	# the forearm stretch, so an atlas patch reads at the body's own print size. Never coarser than the body's own cut
+	# (at least 1): a held scale under 1 made the tiles larger, and every FC judge frame called the print too large.
+	var print_scale := maxf(1.0, k * _fore * (_arms.global_transform.basis.get_scale().y if _arms != null else 1.0))
+	if sent == _depth_sent and k == _lens_sent and absf(print_scale - _print_sent) < 0.01:
 		return
 	_depth_sent = sent
 	_lens_sent = k
+	_print_sent = print_scale
 	_depth_meshes.clear()
 	if _arms is GSHumanoidFigure and (_arms as GSHumanoidFigure).mesh() != null:
 		_depth_meshes.append((_arms as GSHumanoidFigure).mesh())
@@ -278,6 +283,8 @@ func _apply_draw_depth() -> void:
 		m.set_instance_shader_parameter(&"draw_depth", depth)
 		m.set_instance_shader_parameter(&"draw_eye", eye)
 		m.set_instance_shader_parameter(&"draw_lens", k)
+	if _arms is GSHumanoidFigure and (_arms as GSHumanoidFigure).mesh() != null:
+		(_arms as GSHumanoidFigure).mesh().set_instance_shader_parameter(&"draw_print", print_scale)
 
 
 ## The real hands are drawn: built, a weapon held, and the arms up.

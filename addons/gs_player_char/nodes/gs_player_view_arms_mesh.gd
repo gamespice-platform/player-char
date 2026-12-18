@@ -566,12 +566,17 @@ func _fit_sleeves(arrays: Array, skeleton: Skeleton3D, skin: Skin) -> void:  # p
 		verts[v] = on + (verts[v] - on) * f
 	# The sleeve's cuff: a forearm vertex carries (1, 0, 0, t), t its place from the elbow to the knuckle root, so the
 	# cloth shader can draw a hemmed ribbed cuff at the wrist. Any other vertex stays white, which the shader reads as
-	# "no cuff" (an arm mesh without this array is white throughout).
+	# "no cuff" (an arm mesh without this array is white throughout). The red is the body's own: a registered body's
+	# team shader dyes by it (its cloth mask), and a forced 1 dyed the first-person sleeve in the full side colour
+	# while the body's own cloth took a sixth of it (fc_military's arm cloth is 0.17, fc_swat's 0): a maroon sleeve
+	# over a green body in team modes (FC judge 2026-12-18). Other vertices keep the body's colour too.
+	var had: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 	var colors := PackedColorArray()  # perf-lint: allow alloc once per cached mesh build
 	colors.resize(n)
 	for v in n:
 		var forearm: bool = best_of[v] >= 0 and role[best_of[v]][1]
-		colors[v] = Color(1.0, 0.0, 0.0, clampf(t_of[v], 0.0, 1.0)) if forearm else Color.WHITE
+		var own := had[v] if had.size() == n else Color.WHITE
+		colors[v] = Color(own.r, 0.0, 0.0, clampf(t_of[v], 0.0, 1.0)) if forearm else own
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_VERTEX] = verts
 

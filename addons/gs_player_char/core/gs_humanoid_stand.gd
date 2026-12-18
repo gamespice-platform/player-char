@@ -248,8 +248,13 @@ static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip
 ## The crouched clips [method square_knees] squares on a registered body: their kit knees swing out past the hips (FC judge 2026-12-17, swat and military:
 ## a splayed squat run; headless_figure_fit's crouch walk read 8 hip widths out of line against the run's 0.03). The runs too: the low tier's run
 ## frames still read the knees bowed out past the hips (FC judge 2026-12-17, low tier swat and military).
+## The walks too, and the feet drawn in: squared over feet planted wider than the hips, the knees still read 1.4 to 1.5 hip widths
+## apart in the walk and crouch walk, and crossed inward where a foot stepped under the body (FC judge 2026-12-18, six configs).
 const SQUARED: Array[StringName] = [GSHumanoidClips.CROUCH, GSHumanoidClips.CROUCH_WALK, &"ual_crouch_walk",
-	GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SPRINT, &"ual_jog"]
+	GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SPRINT, &"ual_jog", GSHumanoidClips.WALK, GSHumanoidClips.WALK_GUN]
+## How much of an ankle's sideways reach out past its own hip [method square_knees] keeps (0 puts it under the hip). An ankle stepped in
+## past the body's middle line is put back on it, so the legs never cross.
+const FEET_OUT := 0.35
 
 
 ## [param library]'s [param clips] (in place, every one it has) with each key's legs bent again to the same ankles, the knee squared over the foot
@@ -275,6 +280,7 @@ static func square_knees(library: AnimationLibrary, skeleton: Skeleton3D, clips:
 		for leg: Array in legs:
 			written.append([leg[0], Animation.TYPE_ROTATION_3D])
 			written.append([leg[1], Animation.TYPE_ROTATION_3D])
+			written.append([leg[3], Animation.TYPE_POSITION_3D])
 			if leg[4] >= 0:
 				written.append([leg[4], Animation.TYPE_POSITION_3D])
 		var at := {}
@@ -288,9 +294,21 @@ static func square_knees(library: AnimationLibrary, skeleton: Skeleton3D, clips:
 		var poses: Array = []
 		for time: float in times:
 			var g := _globals(_locals(animation, time, skeleton), skeleton)
+			var middle := ((g[(legs[0] as Array)[0]] as Transform3D).origin.x + (g[(legs[1] as Array)[0]] as Transform3D).origin.x) * 0.5
 			for leg: Array in legs:
 				var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
-				_bend_leg(g, skeleton, leg, (g[leg[1]] as Transform3D) * (leg[2] as Vector3), true)
+				var ankle: Vector3 = (g[leg[1]] as Transform3D) * (leg[2] as Vector3)
+				var hip_x: float = (g[leg[0]] as Transform3D).origin.x
+				var side := signf(hip_x - middle)
+				var out := (ankle.x - hip_x) * side
+				var drawn := ankle
+				if out > 0.0:
+					drawn.x = hip_x + side * out * FEET_OUT
+				elif (drawn.x - middle) * side < 0.0:
+					drawn.x = middle
+				_bend_leg(g, skeleton, leg, drawn, true)
+				if not drawn.is_equal_approx(ankle):
+					_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, drawn - ankle))
 				if leg[4] >= 0:
 					_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
 			poses.append(_back_to_locals(g, skeleton))
