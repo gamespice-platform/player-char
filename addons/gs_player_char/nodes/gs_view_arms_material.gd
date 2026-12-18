@@ -158,8 +158,10 @@ void fragment() {
 		// The seam where the palm's suede meets the back, round every finger's side and the thumb's.
 		c *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.14, abs(mark.g - 0.5)));
 		// Each finger darkens toward its own silhouette, so neighbours part even a few pixels wide (a flat tone read as a mitt).
+		// At 0.55 and a 1.5 power the curled fingers still read as one pale paddle in the real match's sun (FC judge, B5a
+		// round 1: revolver, rifle, shotgun "mitten gloves"): the falloff starts earlier and goes darker.
 		float edge = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-		c *= 1.0 - mix(0.55, 0.75, thumb) * pow(edge, 1.5);
+		c *= 1.0 - mix(0.72, 0.8, thumb) * pow(edge, 1.15);
 		h = mix(knit * 0.0004 + ripstop * 0.0003, dots * 0.0006, mark.g) + max(mark.a, pad) * 0.0007 + strap * 0.0004;
 		ROUGHNESS = mix(0.85, 0.65, mark.g);
 		SPECULAR = 0.2 + 0.2 * mark.a;
