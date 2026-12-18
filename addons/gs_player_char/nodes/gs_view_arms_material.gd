@@ -189,17 +189,16 @@ void fragment() {
 		// swatch (a swap past the skin ones) is the sleeve too: printed only on the skin turned sleeve, the upper arm nearest
 		// the eye stayed one flat olive tone (FC judge round 6, sniper).
 		if (long_sleeves > 0.5 && (hit < 0 || hit >= skin_swaps)) {
-			// Three tones in hard-edged blobs a few centimetres across (woodland): soft low-contrast blotches still read as a
-			// flat olive tube at arm's length (FC judge round 7, marksman/sniper).
-			float camo_a = gs_noise(rest * 44.0 + 3.0);
-			float camo_b = gs_noise(rest * 34.0 + 11.0);
-			float camo_c = gs_noise(rest * 68.0 + 23.0);
+			// Three tones in patches a few centimetres across, several on every forearm, soft but defined edges (the team
+			// material's gs_camo): plain noise cut hard drew crude, large blobs (FC judge rm14); soft low-contrast blotches read
+			// as a flat olive tube at arm's length (FC judge round 7, marksman/sniper).
+			vec3 camo = gs_camo(rest, fw);
 			// Fixed woodland tones (khaki, brown, near black) over the sleeve's own: tones taken off the sleeve's colour were
 			// washed out to one olive under a warm sun (FC round 8, the support forearm).
 			float lum = max(dot(c, vec3(0.3, 0.59, 0.11)) * 2.4, 0.5);
-			c = mix(c, vec3(0.46, 0.40, 0.26) * lum, smoothstep(0.48, 0.52, camo_b));
-			c = mix(c, vec3(0.17, 0.12, 0.07) * lum, smoothstep(0.50, 0.54, camo_a));
-			c = mix(c, vec3(0.04, 0.05, 0.03), smoothstep(0.60, 0.64, camo_c));
+			c = mix(c, vec3(0.46, 0.40, 0.26) * lum, camo.x);
+			c = mix(c, vec3(0.17, 0.12, 0.07) * lum, camo.y);
+			c = mix(c, vec3(0.04, 0.05, 0.03), camo.z);
 		}
 		c *= (0.82 + 0.26 * weave * detail) * (1.0 - 0.16 * wear * detail);
 		// A stitched seam down the sleeve's length and a ribbed cuff band, so the cloth reads as sewn fabric at arm's length.
@@ -209,7 +208,7 @@ void fragment() {
 		// ribbed band with a trim stitch at its edge, so the sleeve ends in a cuff at the glove instead of fading into it.
 		if (mark.g < 0.5) {
 			float cuff = smoothstep(0.505, 0.515, mark.a);
-			float ribs = 0.5 + 0.5 * sin(mark.a * 420.0);
+			float ribs = mix(0.5, 0.5 + 0.5 * sin(mark.a * 420.0), 1.0 - smoothstep(0.7, 2.0, fwidth(mark.a * 420.0)));
 			float hem = 1.0 - smoothstep(0.0, 0.004, abs(mark.a - 0.508));
 			c = mix(c, c * (0.5 + 0.35 * ribs) * vec3(0.9, 0.92, 0.95), cuff);
 			c *= 1.0 - 0.6 * hem;
@@ -348,7 +347,7 @@ static func _dye_trim(material: ShaderMaterial, look: GSHumanoidLook) -> void:
 static func shader_code() -> String:
 	var crowd := GSHumanoidAssets.SHADER
 	var head := crowd.substr(0, crowd.find("void fragment()")).replace("specular_disabled", "specular_schlick_ggx").replace("cull_back", "cull_disabled")
-	return head + DETAIL + FRAGMENT
+	return head + DETAIL + _TEAM.camo_code() + FRAGMENT
 
 
 ## The glove: a dark neutral that goes with any outfit, a little toward the look's trousers so it reads as issue gear. Light
