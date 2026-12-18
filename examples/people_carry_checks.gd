@@ -44,6 +44,13 @@ func run() -> void:
 	var b := _gun(f).origin
 	suite._check(a.distance_to(b) > 0.005, "running, the gun sways with the stride (%.3f m)" % a.distance_to(b))
 
+	# FC rifle judge D3/D4: a bot firing on the run flipped between the level hold and the sprint carry, the flash beside the hand.
+	f.carry.fired()
+	_frames(f, 4.0, 18)
+	var on_run := -_gun(f).basis.z.normalized()
+	suite._check(f.carry.aim > 0.99 and absf(on_run.y) < 0.2 and on_run.x > -0.2,
+		"a shot while still running holds the gun level, not across the body (aim %.2f, muzzle %s)" % [f.carry.aim, on_run])
+
 	_finger_switch(f)
 	f.carry.fired()
 	_frames(f, 0.0, 18)
