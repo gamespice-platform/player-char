@@ -237,19 +237,27 @@ func _build_mesh() -> ArrayMesh:
 	return mesh
 
 
-## The modelled glove's surface as loaded (a right hand): [vertices, normals, indices], or empty when it is missing.
-static var _glove_source: Array = []
+## The modelled glove's surface as loaded (a right hand).
+class _Surface:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
 
 
-static func _glove_surface() -> Array:
-	if not _glove_source.is_empty():
-		return _glove_source if _glove_source.size() == 3 else []
-	_glove_source = [false]
+static var _glove_source: _Surface = null
+static var _glove_tried := false
+
+
+## The glove's surface, or null when the model is missing; read once.
+static func _glove_surface() -> _Surface:
+	if _glove_tried:
+		return _glove_source
+	_glove_tried = true
 	if not ResourceLoader.exists(GLOVE_PATH):
-		return []
+		return null
 	var scene := load(GLOVE_PATH) as PackedScene
 	if scene == null:
-		return []
+		return null
 	var root := scene.instantiate()
 	var found: MeshInstance3D = null
 	for node in root.find_children("*", "MeshInstance3D", true, false):
@@ -258,14 +266,16 @@ static func _glove_surface() -> Array:
 	if found != null and found.mesh != null and found.mesh.get_surface_count() > 0:
 		var arrays := found.mesh.surface_get_arrays(0)
 		var at := found.transform
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		for k in verts.size():
-			verts[k] = at * verts[k]
-			normals[k] = (at.basis * normals[k]).normalized()
-		_glove_source = [verts, normals, arrays[Mesh.ARRAY_INDEX] as PackedInt32Array]
+		var surface := _Surface.new()
+		surface.verts = arrays[Mesh.ARRAY_VERTEX]
+		surface.normals = arrays[Mesh.ARRAY_NORMAL]
+		surface.indices = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+		for k in surface.verts.size():
+			surface.verts[k] = at * surface.verts[k]
+			surface.normals[k] = (at.basis * surface.normals[k]).normalized()
+		_glove_source = surface
 	root.free()
-	return _glove_source if _glove_source.size() == 3 else []
+	return _glove_source
 
 
 ## Each finger joint's rest (right hand), length and radii, and where along its finger it starts: the capsules the glove's
@@ -376,10 +386,10 @@ func _glove_marks(c: _Capsules, p: Vector3, n: Vector3, local_n: Vector3, neares
 ## the right hand (the bones' rests unmirrored), then mirrored for a left one: x flipped and each triangle wound back.
 func _glove_mesh() -> ArrayMesh:
 	var source := _glove_surface()
-	if source.is_empty():
+	if source == null:
 		return null
-	var src_v: PackedVector3Array = source[0]
-	var src_n: PackedVector3Array = source[1]
+	var src_v := source.verts
+	var src_n := source.normals
 	var c := _glove_capsules()
 	var count := src_v.size()
 	var verts := PackedVector3Array()
@@ -419,7 +429,7 @@ func _glove_mesh() -> ArrayMesh:
 		rest[k * 4 + 1] = p.y
 		rest[k * 4 + 2] = p.z
 		rest[k * 4 + 3] = GSViewArmsMaterial.HAND_REGION + marks.w
-	return _glove_array_mesh(verts, normals, bones, weights, colours, rest, source[2])
+	return _glove_array_mesh(verts, normals, bones, weights, colours, rest, source.indices)
 
 
 func _glove_array_mesh(verts: PackedVector3Array, normals: PackedVector3Array, bones: PackedInt32Array, weights: PackedFloat32Array, colours: PackedColorArray, rest: PackedFloat32Array, src_i: PackedInt32Array) -> ArrayMesh:
