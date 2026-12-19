@@ -59,3 +59,13 @@ static func finite_float(x: float, fallback: float = 0.0) -> float:
 static func quantile(values: Array[float], q: float) -> float:
 	values.sort()
 	return values[clampi(int(q * float(values.size() - 1)), 0, values.size() - 1)]
+
+
+## The box round skin points, the outer 5 % (3 % in height) trimmed off. A leg keeps all of its points: the boot is
+## the tail of the leg's points, and boxed round the middle nine tenths the toe and heel lay through the floor.
+static func trimmed_bounds(xs: Array[float], ys: Array[float], zs: Array[float], whole: bool) -> AABB:
+	var cut := 0.0 if whole else 0.05
+	var cut_y := 0.0 if whole else 0.03
+	var lo := Vector3(quantile(xs, cut), quantile(ys, cut_y), quantile(zs, cut))
+	var hi := Vector3(quantile(xs, 1.0 - cut), quantile(ys, 1.0 - cut_y), quantile(zs, 1.0 - cut))
+	return AABB(lo, hi - lo)

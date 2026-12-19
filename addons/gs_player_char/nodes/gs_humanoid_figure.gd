@@ -314,9 +314,8 @@ func _step_state(delta: float, speed: float) -> void:
 		# Held at full until the grip is known, so the weight does not decay in the frames before it arrives.
 		_support_seeded = support_to > 0.0
 		_support_weight = 1.0
-	# A blade carried at a run pumps tucked arms too, not the empty-handed clip's wide swing (the FC knife judge's D7).
-	var blade_run := hold == Hold.MELEE and state == GSPlayerAnimState.RUN
-	var pumping := ((carry_sprint and _motion.has("sprinting")) or blade_run) and hold != Hold.GUN and standing and overlay == &"" \
+	# A blade carried at a run pumps tucked arms too, not the empty-handed clip's wide swing (FC knife judge D7).
+	var pumping := ((carry_sprint and _motion.has("sprinting")) or (hold == Hold.MELEE and state == GSPlayerAnimState.RUN)) and hold != Hold.GUN and standing and overlay == &"" \
 		and (state == GSPlayerAnimState.RUN or state == GSPlayerAnimState.WALK or wall_run.weight > 0.0)
 	arms.fist_to = 1.0 if hold == Hold.MELEE and standing else 0.0
 	if downed or not standing:

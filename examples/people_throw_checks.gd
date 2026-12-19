@@ -81,6 +81,13 @@ func run() -> void:
 		swing = hi - lo
 	suite._check(swing > 0.15 * length, "and they pump with the stride (%.2f m)" % swing)
 	_check_fist(f)
+	_plain_run_and_gun(f)
+	f.queue_free()
+	_strike_rate()
+	await _view_run()
+
+
+func _plain_run_and_gun(f: GSHumanoidFigure) -> void:
 	# A plain run (not a sprint) with a blade pumps the tucked arms too, never the empty-handed clip's wide swing (FC knife judge D7).
 	f.set_motion({"sprinting": false, "on_floor": true, "velocity": Vector3(0, 0, -5)})
 	_frames(f, 5.0, 40)
@@ -90,9 +97,6 @@ func run() -> void:
 	_frames(f, 7.0, 30)
 	suite._check(f.arms.run < 0.01, "a gun keeps its own sprint carry (%.2f)" % f.arms.run)
 	suite._check(f.arms.fist < 0.01, "and lets the blade's fist go to the carry's own hands (%.2f)" % f.arms.fist)
-	f.queue_free()
-	_strike_rate()
-	await _view_run()
 
 
 ## Your own view: a one-hand blade while sprinting brings the free arm up as a pumping fist.
