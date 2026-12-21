@@ -48,21 +48,36 @@ func flush() -> int:
 
 ## [method GSHumanoidFigure.animate] for each of [param figures] at its entry of [param speeds] over its entry of
 ## [param deltas] (a figure posed through [method GSHumanoidFigure.pose] takes [method GSHumanoidFigure.frame_delta]).
-## [param count] limits it to the first that many (-1: all of them).
+## [param count] limits it to the first that many (-1: all of them). A figure listed more than once (a game that carried
+## its step over) counts each entry against its step rate but is posed once, over their summed time at the last speed:
+## only the last pose would be drawn.
 static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, count: int = -1) -> void:
 	var n := figures.size() if count < 0 else mini(count, figures.size())
-	var batch := GSHumanoidNativeLegs.batch()
-	if batch == null:
-		for i in n:
-			(figures[i] as GSHumanoidFigure).animate(speeds[i], deltas[i])
-		return
-	var live: Array[GSHumanoidFigure] = []
+	var due: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a call
 	for i in n:
 		var f: GSHumanoidFigure = figures[i]
 		f._frame_tf_on = true
-		if f._step_open(speeds[i], deltas[i]):
+		if f._step_count(speeds[i], deltas[i]):
+			if not f._due:
+				f._due = true
+				due.append(f)
+		elif not f._due:
+			f._step_shut()
+	var batch := GSHumanoidNativeLegs.batch()
+	var live: Array[GSHumanoidFigure] = []
+	for f in due:
+		f._due = false
+		# A later skipped entry may have shut the frame's cached transform.
+		f._frame_tf_on = true
+		if not f._step_due():
+			f._step_shut()
+		elif batch != null:
 			live.append(f)
 		else:
+			f._step_restore(null)
+			f._step_upper(null)
+			f._step_lower(null)
+			f._step_close()
 			f._step_shut()
 	if live.is_empty():
 		return

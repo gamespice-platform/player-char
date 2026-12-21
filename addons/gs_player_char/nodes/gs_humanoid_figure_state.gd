@@ -478,6 +478,8 @@ var _stop_time: float = 0.0
 var _overlay_blend: float = BLEND_IN
 var _action_full: StringName = &""
 var _owed: float = 0.0
+## In the batch's list of figures to pose this call ([method GSHumanoidFigureBatch.animate_all]).
+var _due := false
 var _crawl := GSHumanoidCrawl.new()
 var _frame: int = 0
 ## Whether a frame has been drawn yet: until then the skeleton is at its rest pose (a T), so no frame may be skipped.

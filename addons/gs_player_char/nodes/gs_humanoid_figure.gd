@@ -98,11 +98,9 @@ func frame_delta() -> float:
 	return clampf(step * frames, 0.0, 0.1)
 
 
-## Advances the animation by [param delta] at ground [param speed]. [method pose] calls it; a suite
-## or a contact sheet calls it directly to step time exactly.
+## Advances the animation by [param delta] at ground [param speed]. [method pose] calls it; a suite or a contact sheet calls it to step time exactly.
 func animate(speed: float, delta: float) -> void:
-	# [method _to_figure] is read several times a step and cannot change within one unless the model is moved.
-	_frame_tf_on = true
+	_frame_tf_on = true  # [method _to_figure] cannot change within a step: read once.
 	if _step_open(speed, delta):
 		_step_restore(null)
 		_step_upper(null)
@@ -111,28 +109,36 @@ func animate(speed: float, delta: float) -> void:
 	_step_shut()
 
 
-# [method animate] in stages, so [GSHumanoidFigureBatch] can run each stage for many figures and make each stage's native call
-# once for them all. A stage given a [param batch] list appends its native call's arguments there instead of calling; given
-# null it calls. What a stage leaves for the next is in the `_st_` fields.
+# [method animate] in stages for [GSHumanoidFigureBatch] (one native call a stage for all): given a
+# [param batch] list a stage appends its call's arguments, given null it calls; the `_st_` fields carry over.
 
 ## The step up to its first bone work: the state machine, the clip wanted and the legs' motion; false when nothing is posed.
 func _step_open(speed: float, p_delta: float) -> bool:
+	return _step_count(speed, p_delta) and _step_due()
+
+
+## One step counted against [member anim_step]: false when it is a skipped one, else its time is owed to [method _step_due].
+func _step_count(speed: float, delta: float) -> bool:
 	_speed = speed
 	_st_speed = speed
-	if _anim != null and _skip_frame(p_delta):
+	if _anim != null and _skip_frame(delta):
 		return false
-	var delta := p_delta + _owed
+	_owed += delta
+	return true
+
+
+func _step_due() -> bool:
+	var delta := _owed
 	_owed = 0.0
 	_st_delta = delta
-	# The layers drawn this frame ([constant SUPPORT_RANGE]), from the step just worked out.
-	_st_seen = GSHumanoidFrames.last_seen if _anim != null else true
-	_st_far = GSHumanoidFrames.last_distance if _anim != null else 0.0
-	_step_state(delta, speed)
+	_st_seen = _step_seen if _anim != null else true
+	_st_far = _step_distance if _anim != null else 0.0
+	_step_state(delta, _st_speed)
 	if _anim == null:
 		return false
 	_st_facing = global_basis if is_inside_tree() else basis
-	legs.update(_st_facing, _motion.get("velocity", Vector3.ZERO), delta)
-	_st_wanted = _clip_for(state, speed)
+	legs.update(_st_facing, _motion.get("velocity", Vector3.ZERO), delta)  # perf-lint: allow dynamic_call a Dictionary read
+	_st_wanted = _clip_for(state, _st_speed)
 	if overlay != &"":
 		_overlay_time += delta * _overlay_rate
 		if _overlay_stopping:
@@ -141,8 +147,7 @@ func _step_open(speed: float, p_delta: float) -> bool:
 	return true
 
 
-## The clip and its rate, stepped now or, given a [param group] list, queued for one `GSSimClipBatch` call
-## ([method _clip_done] takes its answer). Then [method _step_upper] finds it done.
+## The clip and its rate, stepped now or, given a [param group] list, queued for one `GSSimClipBatch` call ([method _clip_done]).
 func _step_clip(group: Variant) -> void:
 	_st_clipped = true
 	_play(_st_wanted[0], _st_wanted[1])
@@ -201,14 +206,11 @@ func _step_lower(batch: Variant) -> void:
 		arms.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure())
 		arms.close_hands(_skeleton, _model, _anim)
 	_apply_swim(delta)
-	# After the body's tilt: a plant is a world point, so the model must already be where it is drawn.
-	_apply_crawl_feet(_st_speed, delta)
-	# Then the legs' own pose turns no faster than they are drawn before the foot hold reads it: the hold then pins a foot where
-	# it is drawn, not where a clip raced at the matched rate would put it, and lets go only once the drawn foot lifts.
-	# Held back after the hold instead, a planted leg is dragged by the limit below and its foot skates.
+	_apply_crawl_feet(_st_speed, delta)  # After the body's tilt: a plant is a world point.
+	# Then the legs' own pose turns no faster than they are drawn before the foot hold reads it: the hold then pins a foot where it
+	# is drawn, not where a clip raced at the matched rate would put it. Held back after the hold, a planted foot skates.
 	var wall_up := _st_facing.y.normalized()
-	# Eased on and off the wall, not flipped: a flip pops the legs and the wall-side arm in one frame.
-	var on_wall := wall_run.step(_motion, delta, is_inside_tree())
+	var on_wall := wall_run.step(_motion, delta, is_inside_tree())  # Eased, not flipped: a flip pops legs and arm.
 	if seen and _st_far <= ANIM_FAR and on_wall > 0.0:
 		wall_run.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), hold == Hold.NONE, hold != Hold.GUN)
 	# The air clips are drawn as posed: their foot controls are keyed on the end of each leg ([method GSHumanoidPoseMath._feet_on_legs]),
@@ -223,9 +225,8 @@ func _step_lower(batch: Variant) -> void:
 			and "on_floor" in _motion and not bool(_motion["on_floor"]) \
 			and not ("wall_running" in _motion and bool(_motion["wall_running"])) \
 			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB
-	# The script path too when the library is there: it frees the legs only through the library's [method
-	# GSHumanoidNativeLegs.frees_legs], so on an older library it held them back while the native figure drew them free (the
-	# people parity check 0.2 apart at a jump's take-off).
+	# The script path too with the library there: it frees legs only through [method GSHumanoidNativeLegs.frees_legs], so on an older
+	# library it held back what the native figure drew free (people parity check 0.2 apart at a take-off).
 	if _air_legs and (_turn_limit._n != null or GSHumanoidNativeLegs.available()) and not GSHumanoidNativeLegs.frees_air_stride():
 		rate = 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
@@ -242,8 +243,7 @@ func _step_lower(batch: Variant) -> void:
 	# A foot stepping off its hold is the floor IK's: its leg is not held back from it (the native lower decides the same).
 	_turn_limit.free_legs = _floor_did == 2 or _air_legs
 	_turn_limit.step(_skeleton, rate, delta, arm_rate)
-	# A leg held back can carry its ankle under the floor again; the lift only lifts, so a foot already up is left. A held foot
-	# stays where the leg was drawn down to, not where the hold first caught it.
+	# A leg held back can carry its ankle under the floor again; the lift only lifts. A held foot stays where drawn down to.
 	if planted and _turn_limit.turned():
 		legs.resettle(_skeleton, global_transform * _model.transform * _skel_to_model)
 		legs.on_floor(_skeleton, _model.transform * _skel_to_model, _floor_ankles, floor_lift)
@@ -259,8 +259,8 @@ const AIR_CLIPS: Array[StringName] = [GSHumanoidClips.JUMP, GSHumanoidClips.FALL
 
 ## Counts this frame against [member anim_step] and, when it is not a drawn one, carries its time and returns true.
 func _skip_frame(p_delta: float) -> bool:
-	# The figure is drawn less often far from the camera or out of view. A skipped frame does nothing but carry its time: the state, the carry, the legs' turn and the clip are all worked out on the next drawn
-	# frame over the whole of it, and nothing is written to the skeleton (a write marks it dirty, and the engine then redoes every bone's global pose and the skin).
+	# The figure is drawn less often far from the camera or out of view. A skipped frame only carries its time: state, carry, legs
+	# and clip are worked out on the next drawn one over all of it, and no bone is written (a write redoes global poses and skin).
 	_frame += 1
 	var was_step := anim_step
 	if at_eye:
@@ -273,7 +273,6 @@ func _skip_frame(p_delta: float) -> bool:
 	_step_seen = GSHumanoidFrames.last_seen
 	if not _details.is_empty():
 		_pick_detail(GSHumanoidFrames.last_distance)
-	# A figure coming into view (or nearer) is redrawn at once, not up to seven frames later.
 	if GSHumanoidFrames.skips(_frame, anim_step, was_step, _drawn):
 		_owed = minf(_owed + p_delta, LAZY_OWED_MAX) if anim_step == LAZY_STEP else _owed + p_delta
 		# The drawn origin still moves between drawn frames: the body follows the floor under it.

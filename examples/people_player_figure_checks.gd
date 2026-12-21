@@ -85,5 +85,22 @@ func _check_batched() -> void:
 	suite._check(flushed == 30 and batch.queued() == 0 and worst == 0.0 and clips_match and queued.clip != &"",
 		"a figure posed through a batch and flushed poses like one posed alone (%d flushed, worst bone gap %s, clip %s, native batch %s)"
 		% [flushed, String.num_scientific(worst), queued.clip, GSHumanoidNativeLegs.batches()])
+	await _check_listed_twice(alone.person, queued.person)
 	alone.queue_free()
 	queued.queue_free()
+
+
+## A caller whose budget carries a figure over lists it again: the call poses it once, over the summed time.
+func _check_listed_twice(alone: GSHumanoidFigure, queued: GSHumanoidFigure) -> void:
+	var batch := GSHumanoidFigureBatch.new()
+	var figures: Array[GSHumanoidFigure] = [queued, queued]
+	var speeds := PackedFloat64Array([4.0, 4.0])
+	var deltas := PackedFloat64Array([1.0 / 60.0, 1.0 / 60.0])
+	var worst := 0.0
+	for i in 30:
+		alone.animate(4.0, 2.0 / 60.0)
+		batch.animate_all(figures, speeds, deltas)
+		worst = maxf(worst, Motion.gap(alone.skeleton(), queued.skeleton()))
+		await suite.get_tree().process_frame
+	suite._check(worst == 0.0, "a figure listed twice in one call is posed once over both times (worst bone gap %s)"
+		% String.num_scientific(worst))
