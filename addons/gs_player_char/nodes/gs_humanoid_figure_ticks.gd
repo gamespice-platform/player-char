@@ -32,14 +32,14 @@ func join(figure: Node) -> void:
 	if _native == null:
 		_figures.append(figure)
 		return
-	var slot: int = _native.call(&"join", figure, figure.auto_animate)
+	var slot: int = _native.join(figure, figure.auto_animate)
 	if slot == _figures.size():
 		_figures.append(figure)
 	else:
 		_figures[slot] = figure
 	figure._tick_slot = slot
 	figure._tick_native = _native
-	_native.call(&"settle", slot, figure._lift_at)
+	_native.settle(slot, figure._lift_at)
 
 
 ## How many figures are on the list (one told to stop ticking stays on it). For a suite.
@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 
 
 func _process_native(frame: int, delta: float) -> void:
-	var due: PackedInt32Array = PackedInt32Array(range(_figures.size())) if ask_all else _native.call(&"due")
+	var due: PackedInt32Array = PackedInt32Array(range(_figures.size())) if ask_all else _native.due()
 	for slot in due:
 		var figure: Variant = _figures[slot]
 		if is_instance_valid(figure):
@@ -79,5 +79,5 @@ func _process_native(frame: int, delta: float) -> void:
 		elif typeof(figure) == TYPE_NIL:
 			continue
 		_figures[slot] = null
-		_native.call(&"leave", slot)
+		_native.leave(slot)
 		_count -= 1

@@ -180,8 +180,6 @@ func _forget_body() -> void:
 		_anim = null
 		_clips = null
 	_lift_at = Vector3.INF
-	if _tick_slot >= 0:
-		_tick_native.call(&"settle", _tick_slot, _lift_at)
 
 
 ## The directory the people's files are in.
