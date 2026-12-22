@@ -550,7 +550,7 @@ var _reached := false
 var _reach_links := {}
 var _reach_rest := {}
 ## The reach and wrap in GameSpice Sim ([GSHumanoidNativeSupport]), null for the script, and this tick's row for it.
-var _hold_n: RefCounted = GSHumanoidNativeSupport.hand()
+var _hold_n: RefCounted = GSHumanoidNativeSupport.hand(self)
 var _hold_values := PackedFloat64Array()
 ## Whether the sprint, support and crouch blends have taken their first targets outright (a figure's first stepped frame).
 var _blends_seeded := false

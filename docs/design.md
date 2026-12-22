@@ -71,6 +71,8 @@ With GameSpice Sim loaded a figure is decided, stepped and posed in Rust. A game
 | State, stance, clip choice | Extend `GSHumanoidFigure` and override `_step_state`, `_clip_for`, `_zombie_clip_for`, `_sprint_clip_for`, `_ease_stance`, `_end_action_if_moved` or `_gun_at_wall` | That figure's mind |
 | Gun carry | Set `figure.carry` to a `GSHumanoidCarryPose` subclass | That figure's carry, if it overrides one of `GSHumanoidNativeCarry.HOOKS` |
 | Legs | Set `figure.legs` to a `GSHumanoidLegs` subclass | `update`: that figure's mind; one of `GSHumanoidNativeLegs.HOOKS`: its leg bones |
+| Support hand | `set_support_grip`, `set_support_node`, `set_support_weight`: data | Nothing |
+| Support hand's own maths | Extend `GSHumanoidFigure` and override one of `GSHumanoidNativeRig.HOOKS` (such as `_support_target`) or `GSHumanoidNativeSupport.HOOKS` | The first: that figure's one-call arms; the second: its support hand too |
 | Styles, speeds, clips | `class_styles`, `set_run_speeds`, `sprint_speed`, `play_action`: data | Nothing |
 | Reactions | The figure's signals | Nothing |
 

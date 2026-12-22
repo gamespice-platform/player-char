@@ -195,6 +195,7 @@ static func _upper(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
 		f._step_upper(calls)
 		if calls.size() > at:
 			queued.append(f)
+	GSHumanoidNativeRig.flush(batch)
 	if queued.is_empty():
 		return
 	var grips: PackedVector3Array = batch.call(&"upper", calls)

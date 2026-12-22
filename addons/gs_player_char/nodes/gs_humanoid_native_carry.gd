@@ -27,7 +27,7 @@ const EASES := 4
 
 ## The methods a [GSHumanoidCarryPose] subclass may override that the native carry does not call.
 const HOOKS: PackedStringArray = ["step", "apply", "ease_due", "ease_fingers", "ease_fingers_undrawn", "_apply_script",
-	"_support", "_turn_fingers", "_ease_fingers_from_last", "_record_fingers"]
+	"_support", "_turn_fingers", "_ease_fingers_from_last", "_record_fingers", "free_weight", "ease_done"]
 
 
 ## Whether the loaded library steps a carry, alone and batched, and draws from what it stepped; asked once.

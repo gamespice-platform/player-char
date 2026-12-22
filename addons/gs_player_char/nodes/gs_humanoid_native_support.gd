@@ -22,6 +22,10 @@ const SEAT_ON_GRIP := 4
 ## The carry drew the arm this tick.
 const HELD := 8
 
+## The methods a [GSHumanoidFigure] subclass may override that a native support hand does not call.
+const HOOKS: PackedStringArray = ["_apply_support", "_close_support", "_reach_support", "_wrap_support", "_reach_weight",
+	"_wrap_weight", "_cup"]
+
 
 ## Whether the loaded library has the classes and the batched hold.
 static func available() -> bool:
@@ -29,9 +33,20 @@ static func available() -> bool:
 		and ClassDB.class_has_method(BATCH_CLASS, &"hold")
 
 
-## One figure's native support hand, or null for the script.
-static func hand() -> RefCounted:
-	return ClassDB.instantiate(HAND_CLASS) if native and available() else null
+## One figure's native support hand, or null for the script: also when [param figure]'s script overrides one of [constant HOOKS].
+static func hand(figure: Object) -> RefCounted:
+	if not native or not available() or overridden(figure, HOOKS, "support hand"):
+		return null
+	return ClassDB.instantiate(HAND_CLASS)
+
+
+## Whether [param figure]'s script overrides one of [param hooks] of [GSHumanoidFigure], matched by name: naming the class here
+## would be a cyclic reference.
+static func overridden(figure: Object, hooks: PackedStringArray, system: String) -> bool:
+	var base: Script = figure.get_script()
+	while base != null and base.get_global_name() != &"GSHumanoidFigure":
+		base = base.get_base_script()
+	return base != null and GSNativeHooks.overridden(figure, base, hooks, system)
 
 
 ## One figure's native overlay, or null for the script.

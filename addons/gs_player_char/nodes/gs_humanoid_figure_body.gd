@@ -165,6 +165,7 @@ func _forget_body() -> void:
 	_support_cache.clear()
 	_support_chains.clear()
 	_support_packed.clear()
+	_rig_skeleton = null
 	_overlay_tracks.clear()
 	_overlay_first.clear()
 	_overlay_last.clear()

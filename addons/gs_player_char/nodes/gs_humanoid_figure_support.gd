@@ -10,6 +10,8 @@ static var _no_ints := PackedInt32Array()
 static var _no_bytes := PackedByteArray()
 static var _no_floats := PackedFloat64Array()
 static var _no_table := PackedFloat32Array()
+## The bone [method _support_node_at]'s last point is on, -1 for none.
+var _node_bone := -1
 
 ## Where the support hand goes: the weapon's foregrip, [constant Vector3.INF] when the gun is held with one hand or none. In world space; called every frame by the held weapon, since it moves with the gun.
 ## Kept in skeleton space ([member _support_local]): the body moves before the next arm IK, and a world point leaves the hand where the gun was a frame earlier (0.1 m behind the fore-end at a run).
@@ -30,6 +32,14 @@ func set_support_node(node: Node3D, offset: Vector3 = Vector3.ZERO) -> void:
 
 ## [member support_node]'s point in skeleton space as drawn this frame; INF when there is none or it is hidden.
 func _support_node_local() -> Vector3:
+	var point := _support_node_at()
+	return _skeleton.get_bone_global_pose(_node_bone) * point if _node_bone >= 0 else point
+
+
+## [method _support_node_local] in the space of the bone the node hangs off, left in [member _node_bone]; -1 there for a point in
+## skeleton space.
+func _support_node_at() -> Vector3:
+	_node_bone = -1
 	if _skeleton == null or not is_instance_valid(support_node) or not support_node.is_visible_in_tree():
 		return Vector3.INF
 	var rel := Transform3D.IDENTITY
@@ -38,7 +48,8 @@ func _support_node_local() -> Vector3:
 		if walk is BoneAttachment3D:
 			var bone := (walk as BoneAttachment3D).bone_idx
 			if bone >= 0 and walk.get_parent() == _skeleton:
-				return _skeleton.get_bone_global_pose(bone) * rel * support_node_offset
+				_node_bone = bone
+				return rel * support_node_offset
 			break
 		rel = (walk as Node3D).transform * rel if walk is Node3D else rel
 		walk = walk.get_parent()
