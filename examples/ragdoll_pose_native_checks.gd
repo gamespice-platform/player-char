@@ -65,10 +65,11 @@ func run() -> void:
 					differ += 1
 				if by_script != rest:
 					moved += 1
-	suite._check((native and bodies.size() == 4 and compared >= FRAMES * 4 and differ == 0 and moved == compared)
+	var boxes_differ := _box_differences() if GSPlayerRagdoll.native_step_available() else 0
+	suite._check((native and bodies.size() == 4 and compared >= FRAMES * 4 and differ == 0 and moved == compared and boxes_differ == 0)
 			or (not native and not required),
-		"%d falling skinned bodies, %d poses of %d bones: every bone's position, rotation and scale the same bytes (%d differ%s)"
-			% [bodies.size(), compared, bones, differ, "" if native else "; skipped, no library"])
+		"%d falling skinned bodies, %d poses of %d bones: every bone's position, rotation and scale the same bytes (%d differ%s), and %d part boxes differ"
+			% [bodies.size(), compared, bones, differ, "" if native else "; skipped, no library", boxes_differ])
 
 	if native and not bodies.is_empty() and is_instance_valid(bodies[0]):
 		_bench(bodies[0])
@@ -78,7 +79,12 @@ func run() -> void:
 	var person: GSHumanoidFigure = suite._person(Vector3(-40, 0, 60))
 	var plain := yard.spawn(person, suite._death(&"limp"))
 	await suite.get_tree().physics_frame
+	await suite.get_tree().physics_frame
 	var stayed_script := plain != null and plain.get(&"_poser") == null
+	# The bodies that fell with it on ran their whole step natively, when the library has the step.
+	for body in bodies:
+		if is_instance_valid(body) and (int(body.get(&"_stepping")) == 1) != (was and GSPlayerRagdoll.native_step_available()):
+			stayed_script = false
 	GSPlayerRagdoll.native_pose = was
 	var planned := false
 	if plain != null:
@@ -102,6 +108,31 @@ func _bench(body: GSPlayerRagdoll) -> void:
 	var t2 := Time.get_ticks_usec()
 	suite._line("  per pose: script %.1f us, native %.1f us (%d calls each, %d bones)"
 		% [float(t1 - t0) / BENCH_CALLS, float(t2 - t1) / BENCH_CALLS, BENCH_CALLS, body.skeleton_copy().get_bone_count()])
+
+
+## How many of 40 seeded point clouds the library boxes differently from [method GSPlayerRagdollMath.trimmed_bounds].
+func _box_differences() -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var maker: Object = ClassDB.instantiate(GSPlayerRagdoll.NATIVE_POSE_CLASS)
+	var out := 0
+	for i in 40:
+		var to_local := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf(), rng.randf(), rng.randf()) * 9.0)
+		var cloud := PackedVector3Array()
+		var xs: Array[float] = []
+		var ys: Array[float] = []
+		var zs: Array[float] = []
+		for p in 1 + i * 7:
+			var at := Vector3(rng.randfn(), rng.randfn(), rng.randfn())
+			cloud.append(at)
+			var local := to_local * at
+			xs.append(local.x)
+			ys.append(local.y)
+			zs.append(local.z)
+		var by_script := GSPlayerRagdollMath.trimmed_bounds(xs, ys, zs, i % 2 == 0)
+		if var_to_bytes(by_script) != var_to_bytes(maker.trimmed(cloud, to_local, i % 2 == 0)):
+			out += 1
+	return out
 
 
 ## Every bone's pose as bytes: position, rotation and scale.

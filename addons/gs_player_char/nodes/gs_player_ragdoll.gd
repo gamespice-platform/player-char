@@ -1,20 +1,13 @@
 class_name GSPlayerRagdoll
-extends "gs_player_ragdoll_state.gd"
+extends "gs_player_ragdoll_native.gd"
 
 ## One dead body: the figure's meshes copied onto rigid bodies joined at hips, shoulders and neck,
 ## pushed per the death, settling and fading. Parts are named head, torso, arm, leg (left/right);
 ## other meshes ride the nearest part. Built by [GSPlayerRagdolls]; seeded from the death, never randf().
 
-## GameSpice Sim's class that poses the bones natively (bit-identical to [method _pose_bones_script]),
-## reached by name so this addon loads without the extension.
-const NATIVE_POSE_CLASS := &"GSSimRagdollPose"
-## Pose a skinned body's bones in [constant NATIVE_POSE_CLASS] when it is loaded; false keeps the
-## script (the A/B baseline). The web never has it.
+## Run a falling body's physics step (walls, motion, bones) in [constant NATIVE_POSE_CLASS] when it
+## is loaded; false keeps the script (the A/B baseline). The web never has it.
 static var native_pose := true
-static var _native_known := -1
-# This body's native poser, planned from its parts' bones on the first native pose; dropped when
-# the parts change ([method _carry_bones], [method _become_jointed]).
-var _poser: Object = null
 
 
 ## Builds a body from [param figure] under [param world], or null when the style is HIDE or the
@@ -545,7 +538,7 @@ func _top_of(bones: Array, torso_at: Vector3) -> Vector3:
 ## a box round the middle nine tenths of their points: a hair spike or shoulder pad is not what the
 ## body lands on. [param column] (one-piece body) boxes head, torso and legs only; held-out arms tip too deep.
 func _carry_bones(part: Part, bones: Array, found: Dictionary, reshape: bool, column: bool = false) -> void:
-	_poser = null
+	_drop_poser()
 	var frame := part.body.global_transform
 	var inverse := frame.affine_inverse()
 	for bone: int in bones:
@@ -562,22 +555,29 @@ func _carry_bones(part: Part, bones: Array, found: Dictionary, reshape: bool, co
 	if column:
 		for arm: int in [Role.ARM_L, Role.ARM_R]:
 			var _gone := roles.erase(arm)
-	for role: int in roles:
-		for p: Vector3 in (points.get(role, []) as Array):
-			var local := inverse * p
-			xs.append(local.x)
-			ys.append(local.y)
-			zs.append(local.z)
+	# A leg's box takes all of its points (FC judge 2026-12-17, "boots through corpses"); see trimmed_bounds.
+	var whole := part.role == Role.LEG_L or part.role == Role.LEG_R
 	var bounds := AABB()
-	if not xs.is_empty():
-		# A leg's box takes all of its points (FC judge 2026-12-17, "boots through corpses"); see trimmed_bounds.
-		bounds = GSPlayerRagdollMath.trimmed_bounds(xs, ys, zs, part.role == Role.LEG_L or part.role == Role.LEG_R)
-	for copy in part.copies:
-		# With posed skin points the box is the body's alone; rest-pose bounds include arms, gun and hat.
-		if not xs.is_empty():
-			continue
-		var b := copy.transform * copy.mesh.get_aabb()
-		bounds = b if xs.is_empty() else bounds.merge(b)
+	var boxed := false
+	if native_pose and native_step_available():
+		var cloud := _native_cloud(roles, points)
+		boxed = not cloud.is_empty()
+		if boxed:
+			bounds = _native_box(cloud, inverse, whole)
+	else:
+		for role: int in roles:
+			for p: Vector3 in (points.get(role, []) as Array):
+				var local := inverse * p
+				xs.append(local.x)
+				ys.append(local.y)
+				zs.append(local.z)
+		boxed = not xs.is_empty()
+		if boxed:
+			bounds = GSPlayerRagdollMath.trimmed_bounds(xs, ys, zs, whole)
+	# With posed skin points the box is the body's alone; rest-pose bounds include arms, gun and hat.
+	if not boxed:
+		for copy in part.copies:
+			bounds = copy.transform * copy.mesh.get_aabb()
 
 	if reshape and part.body is RigidBody3D:
 		for child in part.body.get_children():
@@ -600,30 +600,17 @@ func _pose_bones() -> void:
 		_pose_bones_script()
 
 
-## Whether the gs_sim extension provides [constant NATIVE_POSE_CLASS]; asked once.
-static func native_pose_available() -> bool:
-	if _native_known < 0:
-		_native_known = 1 if ClassDB.class_exists(NATIVE_POSE_CLASS) else 0
-	return _native_known == 1
-
-
-## [method _pose_bones_script] in GameSpice Sim: the same writes from the same transforms, to the bit.
-func _pose_bones_native() -> void:
-	if _poser == null:
-		_poser = ClassDB.instantiate(NATIVE_POSE_CLASS)
-		_plan_bodies.clear()
-		_plan_offsets.clear()
-		var part_of := PackedInt32Array()
-		var bones := PackedInt32Array()
-		for p in _parts.size():
-			var part := _parts[p]
-			_plan_bodies.append(part.body)
-			for i in part.bones.size():
-				part_of.append(p)
-				bones.append(part.bones[i])
-				_plan_offsets.append(part.bone_offsets[i])
-		var _writes: int = _poser.plan(_plan_bodies, part_of, bones, _plan_offsets, _bone_order)
-	_poser.pose(_skel, _skel_base.affine_inverse())
+## [method _hold_walls], [method _watch_motion] and [method _pose_bones] in GameSpice Sim, to the bit. The script is
+## asked back only for a landing, a stalled plank or a body at rest, and then poses the bones after it.
+func _step_native(delta: float) -> void:
+	var ask := _ask_native(delta)
+	if ask == 0:
+		return
+	if ask & 1:
+		_land((_parts[0].body as RigidBody3D).global_position, clampf(float(_poser.land_was()) / 4.0, 0.3, 1.0))
+	_still_for = _poser.still_for()
+	_stall_or_settle()
+	_pose_bones()
 
 
 ## The specification and the fallback. Bones are written parents first, because a bone's global
@@ -822,10 +809,15 @@ func advance(delta: float) -> void:
 	if style == GSPlayerRagdollRules.Style.TOPPLE:
 		_advance_topple(delta)
 	elif not settled:
+		if _stepping < 0:
+			_stepping = 1 if native_pose and native_step_available() and rules != null and reaction != null else 0
 		_keep_tipping(delta)
-		_hold_walls()
-		_watch_motion(delta)
-	if not was_settled:
+		if _stepping == 1:
+			_step_native(delta)
+		else:
+			_hold_walls()
+			_watch_motion(delta)
+	if not was_settled and _stepping != 1:
 		_pose_bones()
 
 	if not expiring and rules != null and age >= rules.lifetime:
@@ -915,14 +907,17 @@ func _watch_motion(delta: float) -> void:
 
 	_fastest = fastest
 	_still_for = _still_for + delta if fastest < rules.settle_speed else 0.0
+	_stall_or_settle()
 
+
+func _stall_or_settle() -> void:
 	# A plank stalled before lying down leans on something: let go as on landing, so it slumps off.
 	if _jointed_on_land and not landed and _parts.size() == 1 \
 			and (_still_for >= PLANK_STALL_SECONDS or age >= PLANK_GIVE_UP_AGE) \
 			and absf(_parts[0].body.global_basis.y.dot(Vector3.UP)) > 0.55:
 		_jointed_on_land = false
 		_plank_axis = Vector3.ZERO
-		_still_for = 0.0
+		_restart_rest()
 		for part in _parts:
 			(part.body as RigidBody3D).angular_damp = rules.angular_damp
 		_become_jointed()
@@ -942,7 +937,7 @@ func wake() -> void:
 		if body != null:
 			body.freeze = false
 	settled = false
-	_still_for = 0.0
+	_restart_rest()
 	_sim_from = age
 
 
@@ -979,7 +974,13 @@ func _on_contact(_other: Node, part: Part) -> void:
 	# landed when it is lying down, not when its toes touch.
 	if _parts.size() == 1 and absf(body.global_basis.y.dot(Vector3.UP)) > 0.55:
 		return
-	var speed := float(_last_speed.get(part, body.linear_velocity.length()))
+	var speed := body.linear_velocity.length()
+	if _armed:
+		var before: float = _poser.last_speed(_parts.find(part))
+		if before >= 0.0:
+			speed = before
+	else:
+		speed = float(_last_speed.get(part, speed))
 	if speed < reaction.land_speed:
 		return
 	_land(body.global_position, clampf(speed / 4.0, 0.3, 1.0))
@@ -1013,7 +1014,7 @@ func _become_jointed() -> void:
 	if not groups.has(Role.TORSO) and _skel == null:
 		return
 	_parts.clear()
-	_poser = null
+	_drop_poser()
 	_build_jointed(groups)
 	for part in _parts:
 		var body := part.body as RigidBody3D
@@ -1091,7 +1092,7 @@ func describe() -> Dictionary:
 		"joints": joint_count(),
 		"age": snappedf(age, 0.01),
 		"settled": settled,
-		"moving": snappedf(_fastest, 0.01),
+		"moving": snappedf(float(_poser.fastest()) if _armed else _fastest, 0.01),
 		"landed": landed,
 		"expiring": expiring,
 		"skinned": _skel != null,
