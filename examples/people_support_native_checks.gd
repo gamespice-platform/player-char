@@ -53,7 +53,7 @@ func _pair(batched: bool, there: bool) -> void:
 		grips += int(pair[0].carry.support_grip != pair[1].carry.support_grip or pair[0].carry.eased != pair[1].carry.eased)
 		wrapped += int(pair[1]._wrap_w > 0.0)
 		overlaid += int(pair[1]._overlay_wrote)
-	suite._check(sides and gaps == 0 and grips == 0 and wrapped > 0 and overlaid > 0,
+	suite._check(sides and gaps == 0 and grips == 0 and wrapped > 0 and (overlaid > 0) == there,
 		"%s: %d frames, hand closed on %d, overlay on %d: %d poses and %d grips differ"
 		% ["batched" if batched else "one at a time", Motion.FRAMES * 2, wrapped, overlaid, gaps, grips])
 	world.queue_free()
