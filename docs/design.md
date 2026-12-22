@@ -74,6 +74,8 @@ With GameSpice Sim loaded a figure is decided, stepped and posed in Rust. A game
 | Styles, speeds, clips | `class_styles`, `set_run_speeds`, `sprint_speed`, `play_action`: data | Nothing |
 | Reactions | The figure's signals | Nothing |
 
+A death extends by data too, native or not: `GSPlayerBreakRules` picks what comes off, `GSPlayerDeathReactions` and the ragdoll's rules how it falls, and a piece keeps the source mesh's own materials. `break_apart` and `bake_bones` are static, so a game that wants another break calls its own instead of them. A mesh edited at run time needs `GSSkinSurfaces.forget(mesh)`.
+
 **Override the stages, not `animate`.** `GSHumanoidFigureBatch` runs the stages of many figures side by side and calls no figure's `animate`, native or not.
 
 ## Smaller traps

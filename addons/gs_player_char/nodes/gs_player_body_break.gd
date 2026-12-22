@@ -166,16 +166,16 @@ static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: Packed
 	var skin := mesh.skin
 	if mesh.mesh == null or skin == null:
 		return null
-	var bind_bone := PackedInt32Array()
-	for b in skin.get_bind_count():
-		var bone := skin.get_bind_bone(b)
-		bind_bone.append(bone if bone >= 0 else skeleton.find_bone(skin.get_bind_name(b)))
+	var bind_bone := _bind_bones(skin, skeleton)
 	# A lookup per bind, not a search of the bones per corner; triangles come from the kept arrays.
 	var wanted := PackedByteArray()
 	var _r := wanted.resize(bind_bone.size())
 	for b in bind_bone.size():
 		wanted[b] = 1 if bind_bone[b] >= 0 and bones.has(bind_bone[b]) else 0
 	var to_world := skeleton.global_transform
+	var native := GSSkinSurfaces.native_of(mesh.mesh)
+	if native != null:
+		return _bake_native(native, mesh, skeleton, bind_bone, wanted)
 	# One baked surface per source surface, with its vertex colours and its own material: a team body's shader dyes by
 	# vertex colour, and a piece without it was dyed whole (the navy cloth limb on the floor, FC judge fc_swat D1).
 	var parts: Array[Array] = []
@@ -232,24 +232,52 @@ static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: Packed
 		parts.append([int(surface.get("surface", 0)), out_v, out_n, out_uv, out_c])
 	if count == 0:
 		return null
-	return _make_piece(mesh, parts, middle / float(count))
+	middle /= float(count)
+	_centre_parts(parts, middle)
+	return _make_piece(mesh, parts, middle)
 
 
-## The baked surfaces as one piece, centred on its own middle and placed there: a piece spins about where it is, not
-## the origin. [param parts] is [source surface, verts, normals, uvs, colours] per surface.
+## The skeleton bone of each bind of [param skin], by index or by name; -1 for one the skeleton lacks.
+static func _bind_bones(skin: Skin, skeleton: Skeleton3D) -> PackedInt32Array:
+	var bind_bone := PackedInt32Array()
+	for b in skin.get_bind_count():
+		var bone := skin.get_bind_bone(b)
+		bind_bone.append(bone if bone >= 0 else skeleton.find_bone(skin.get_bind_name(b)))
+	return bind_bone
+
+
+## [method bake_bones] by the native surfaces [param native] holds; null when no triangle is on the bones.
+static func _bake_native(native: RefCounted, mesh: MeshInstance3D, skeleton: Skeleton3D, bind_bone: PackedInt32Array, wanted: PackedByteArray) -> MeshInstance3D:
+	var skin := mesh.skin
+	var found: Array = native.call(&"bake", skeleton, skin, bind_bone, wanted, skeleton.global_transform)  # perf-lint: allow all the native class is optional; its answer is mixed
+	if found.is_empty():
+		return null
+	var middle: Vector3 = found.pop_front()
+	var parts: Array[Array] = []  # perf-lint: allow alloc one list a baked limb, not a frame
+	parts.assign(found)
+	return _make_piece(mesh, parts, middle)
+
+
+static func _centre_parts(parts: Array[Array], middle: Vector3) -> void:
+	for part: Array in parts:
+		var about: PackedVector3Array = part[1]
+		for i in about.size():
+			about[i] -= middle
+		part[1] = about
+
+
+## The baked surfaces as one piece placed at [param middle]: a piece spins about where it is, not the origin.
+## [param parts] is [source surface, verts about the middle, normals, uvs, colours] per surface.
 static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vector3) -> MeshInstance3D:
 	var baked := ArrayMesh.new()
 	var piece := MeshInstance3D.new()
 	piece.mesh = baked
 	piece.position = middle
 	piece.material_override = mesh.material_override
-	for part in parts:
-		var out_v: PackedVector3Array = part[1]
-		for i in out_v.size():
-			out_v[i] -= middle
+	for part: Array in parts:
 		var arrays_out := []
 		var _r2 := arrays_out.resize(Mesh.ARRAY_MAX)
-		arrays_out[Mesh.ARRAY_VERTEX] = out_v
+		arrays_out[Mesh.ARRAY_VERTEX] = part[1]
 		arrays_out[Mesh.ARRAY_NORMAL] = part[2]
 		arrays_out[Mesh.ARRAY_TEX_UV] = part[3]
 		if not (part[4] as PackedColorArray).is_empty():
