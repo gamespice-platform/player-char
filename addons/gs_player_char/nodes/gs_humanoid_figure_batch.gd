@@ -196,8 +196,17 @@ static func _upper(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
 	if queued.is_empty():
 		return
 	var grips: PackedVector3Array = batch.call(&"upper", calls)
+	if not GSHumanoidNativeSupport.available():
+		for i in queued.size():
+			queued[i]._upper_done(grips[i])
+		return
+	var hands: Array = []  # perf-lint: allow all one list a frame, handed to the native call as it is
+	var rows := PackedFloat64Array()
+	for f in queued:
+		rows = f._queue_hold(hands, rows)
+	var held: PackedVector4Array = batch.call(&"hold", hands, rows, grips)  # perf-lint: allow dynamic_call the native batch is reached by name only
 	for i in queued.size():
-		queued[i]._upper_done(grips[i])
+		queued[i]._hold_done(grips[i], held[i])
 
 
 static func _lower(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:

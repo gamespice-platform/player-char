@@ -555,6 +555,9 @@ var _wrap_w := 0.0
 var _reached := false
 var _reach_links := {}
 var _reach_rest := {}
+## The reach and wrap in GameSpice Sim ([GSHumanoidNativeSupport]), null for the script, and this tick's row for it.
+var _hold_n: RefCounted = GSHumanoidNativeSupport.hand()
+var _hold_values := PackedFloat64Array()
 ## Whether the sprint, support and crouch blends have taken their first targets outright (a figure's first stepped frame).
 var _blends_seeded := false
 var _support_seeded := false
@@ -595,6 +598,9 @@ var _overlay_tracks: Dictionary = {}
 var _overlay_first: Dictionary[Animation, Array] = {}
 ## Last frame's one-shot overlay rotations, per overlay bone slot (see [method GSHumanoidFigure._set_overlay_bone]).
 var _overlay_last: Array[Quaternion] = []
+## The overlay's bone loop in GameSpice Sim, null for the script, and whether it wrote since it last rested.
+var _overlay_n: RefCounted = GSHumanoidNativeSupport.overlay()
+var _overlay_wrote := false
 ## The held-gun arms' clip, looked up once per build (cleared with the clips).
 var _idle_gun: Animation = null
 ## Per Animation: [GSHumanoidAim.plan] without and with the arm.

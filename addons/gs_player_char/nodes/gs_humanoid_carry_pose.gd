@@ -313,6 +313,11 @@ func ease_fingers_undrawn(skeleton: Skeleton3D) -> void:
 
 func _ease_native(skeleton: Skeleton3D, drawn: bool, animation: int) -> void:
 	var out: Vector4 = _ease.call(&"ease", skeleton, drawn, animation, support_grip)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	ease_done(out)
+
+
+## What `GSSimFingerEase` answered: the grip after the ease, and above 0 in w when that turned the arm ([member eased]).
+func ease_done(out: Vector4) -> void:
 	eased = out.w > 0.0
 	if eased and support_grip.is_finite():
 		support_grip = Vector3(out.x, out.y, out.z)

@@ -200,6 +200,20 @@ static func _tip(skeleton: Skeleton3D, lower: Transform3D, root: int) -> Vector3
 	return (t.origin - start).normalized()
 
 
+## Hands the hand measured on [param skeleton] to `GSSimSupportHand` [param to], once per skeleton.
+func tell(to: RefCounted, skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_clip: StringName) -> void:
+	if skeleton.get_instance_id() == _for:
+		return
+	_measure(skeleton, model, anim, grip_clip)
+	var curled := PackedFloat32Array()
+	for q in _curled:
+		curled.append(q.x)
+		curled.append(q.y)
+		curled.append(q.z)
+		curled.append(q.w)
+	to.call(&"measured", skeleton, _arm, _palm_root, _palm, _chain, _bones, curled, _fingers, _thumb)
+
+
 func _measure(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer, grip_clip: StringName) -> void:
 	_for = skeleton.get_instance_id()
 	_arm = -1

@@ -169,6 +169,11 @@ func _forget_body() -> void:
 	_overlay_tracks.clear()
 	_overlay_first.clear()
 	_overlay_last.clear()
+	_overlay_wrote = false
+	if _overlay_n != null:
+		_overlay_n.call(&"forget")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	_reach_links.clear()
+	_reach_rest.clear()
 	_idle_gun = null
 	_aim_plans.clear()
 	_strides.clear()
