@@ -19,6 +19,11 @@ static var fused := true
 ## With [member fused], [GSHumanoidFigureBatch] makes each of those calls once a frame for all its figures
 ## (`GSSimFigureBatch`: the same pose); off steps the figures one by one, the fallback.
 static var batched := true
+## The methods a [GSHumanoidLegs] subclass may override that a native mind does not call.
+const TURN_HOOKS: PackedStringArray = ["update"]
+## Those the native bone work does not call: overriding one poses that figure's legs in script.
+const HOOKS: PackedStringArray = ["restore", "holds", "fused_twist", "apply", "on_wall", "on_wall_then_step", "on_floor",
+	"hold_feet", "step_off", "resettle", "arm", "let_go", "feet_on_legs", "lowest_ankle", "_pin"]
 static var _known := -1
 static var _carries := -1
 static var _restores := -1

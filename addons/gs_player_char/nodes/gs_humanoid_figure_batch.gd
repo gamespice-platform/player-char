@@ -118,6 +118,7 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 		f._lift_body()
 	var calls: Array = []  # perf-lint: allow all one flat call list a frame
 	var values := PackedFloat64Array()
+	var carried := batch != null and GSHumanoidNativeCarry.available()
 	for i in range(3, lifts, 5):
 		var f: GSHumanoidFigure = figures[int(told[i])]
 		f._speed = told[i + 2]
@@ -133,18 +134,22 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 		calls.append(f._mind)
 		calls.append(f._motion)
 		calls.append(f.global_transform if f.is_inside_tree() else f.transform)
+		if carried:
+			calls.append(f.carry._state)
 		values.append(f._st_delta)
 		values.append(f._st_speed)
 		values.append(f._mind_told())
 	if calls.is_empty():
 		return
-	var minds: PackedFloat64Array = batch.call(&"mind", calls, values)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	var stride := 4 if carried else 3
+	var width := GSHumanoidNativeMind.Out.COUNT + (GSHumanoidNativeCarry.EASES if carried else 0)
+	var minds: PackedFloat64Array = batch.call(&"mind_carry" if carried else &"mind", calls, values)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var row := 0
 	for i in range(3, lifts, 5):
 		var f: GSHumanoidFigure = figures[int(told[i])]
 		if f._mind != null:
-			var at: Transform3D = calls[row * 3 + 2]
-			_start(f, f._mind_done(minds, row * GSHumanoidNativeMind.Out.COUNT, at.basis), batch, live)
+			var at: Transform3D = calls[row * stride + 2]
+			_start(f, f._mind_done(minds, row * width, at.basis), batch, live)
 			row += 1
 
 

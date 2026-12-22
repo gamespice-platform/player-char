@@ -31,6 +31,10 @@ const OUT_SPRINT_CLIP := 32
 const CLIP_ACTION := -1
 const CLIP_PROPPED := -2
 
+## The methods a [GSHumanoidFigure] subclass may override that a native mind does not call.
+const HOOKS: PackedStringArray = ["_step_state", "_clip_for", "_zombie_clip_for", "_sprint_clip_for", "_ease_stance",
+	"_end_action_if_moved", "_gun_at_wall"]
+
 ## The states and clips by the library's numbers.
 const STATES: Array[StringName] = [GSPlayerAnimState.IDLE, GSPlayerAnimState.WALK, GSPlayerAnimState.RUN,
 	GSPlayerAnimState.CROUCH_IDLE, GSPlayerAnimState.CROUCH_WALK, GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL,
@@ -47,8 +51,14 @@ static func available() -> bool:
 	return ClassDB.class_exists(MIND_CLASS) and ClassDB.class_has_method(BATCH_CLASS, &"mind")
 
 
-## One figure's native mind, or null for the script.
-static func make() -> RefCounted:
+## [param figure]'s native mind, or null for the script: also when its script overrides one of [constant HOOKS]. The base is
+## matched by name: naming [GSHumanoidFigure]'s class here would be a cyclic reference.
+static func make(figure: Object) -> RefCounted:
 	if not native or not available():
+		return null
+	var base: Script = figure.get_script()
+	while base != null and base.get_global_name() != &"GSHumanoidFigure":
+		base = base.get_base_script()
+	if base != null and GSNativeHooks.overridden(figure, base, HOOKS, "figure mind"):
 		return null
 	return ClassDB.instantiate(MIND_CLASS)

@@ -170,7 +170,10 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	_sprint_clip = bits & GSHumanoidNativeMind.OUT_SPRINT_CLIP != 0
 	if bits & GSHumanoidNativeMind.OUT_STOP != 0:
 		stop_action()
-	carry.step(delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
+	if bits & GSHumanoidNativeCarry.OUT_STEPPED != 0:
+		carry.stepped(delta, out, i + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
+	else:
+		carry.step(delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
 	_tell_sprint()
 	var standing := bits & GSHumanoidNativeMind.OUT_STANDING != 0
 	arms.fist_to = 1.0 if hold == Hold.MELEE and standing else 0.0

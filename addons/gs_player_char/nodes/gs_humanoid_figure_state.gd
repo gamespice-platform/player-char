@@ -607,7 +607,7 @@ var _crown: Node3D = null
 var _machine := GSPlayerAnimState.new()
 ## [method GSHumanoidFigure._step_state] and the clip choice in GameSpice Sim ([GSHumanoidNativeMind]), null for the script,
 ## and whether a setting it reads (numbers, switches) changed since it was told.
-var _mind: RefCounted = GSHumanoidNativeMind.make()
+var _mind: RefCounted = GSHumanoidNativeMind.make(self)
 var _mind_tune := true
 var _mind_flags := true
 var _motion: Dictionary = {}
@@ -681,7 +681,12 @@ var _prop_pitch: float = 0.0
 var _view_pitch: float = 0.0
 var _own_back: float = 0.0
 var _own := GSHumanoidOwnView.new()
-var legs := GSHumanoidLegs.new()
+## The legs' turn and foot hold; a game's subclass goes here. One that overrides `update` also ends the native mind.
+var legs := GSHumanoidLegs.new():
+	set(value):
+		legs = value
+		if value != null and GSNativeHooks.overridden(value, GSHumanoidLegs, GSHumanoidNativeLegs.TURN_HOOKS, "figure mind"):
+			_mind = null
 var _auto_last: Vector3 = Vector3.INF
 var _auto_since: float = 0.0
 var _auto_seen: Vector3 = Vector3.INF

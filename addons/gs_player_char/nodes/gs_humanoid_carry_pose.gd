@@ -69,22 +69,54 @@ const BREATH_TURN := 0.35
 ## The style drawn, or null for none; until [method set_class] is called a gun is carried as a rifle.
 var style: GSHumanoidCarry = null
 ## Whether a game chose the style: only then does the other hand take the foregrip on its own.
-var explicit := false
+var explicit := false:
+	set(value):
+		if value != explicit:
+			explicit = value
+			_tell_flags()
 ## A game's own stance for a class, by [member GSHumanoidCarry.id] (&"rifle", &"smg", ...): [method set_class] with that
 ## class (or a name read as it, "assault" as a rifle) draws this one instead of [method GSHumanoidCarry.for_class]'s.
 ## Whoever names the class (the game, a weapon pack's world model) then gets the game's stance; shared, never written.
 var class_styles: Dictionary[StringName, GSHumanoidCarry] = {}
 
 ## How far the carry is drawn (0 to 1), and how far each stance is blended in.
-var weight := 0.0
-var aim := 0.0
-var reload := 0.0
-var swap := 0.0
+var weight := 0.0:
+	set(value):
+		if value != weight:
+			weight = value
+			_tell_eases()
+var aim := 0.0:
+	set(value):
+		if value != aim:
+			aim = value
+			_tell_eases()
+var reload := 0.0:
+	set(value):
+		if value != reload:
+			reload = value
+			_tell_eases()
+var swap := 0.0:
+	set(value):
+		if value != swap:
+			swap = value
+			_tell_eases()
 
 ## Held raised (aiming down sights), reloading and changing weapon, as the game says.
-var raised := false
-var reloading := false
-var switching := false
+var raised := false:
+	set(value):
+		if value != raised:
+			raised = value
+			_tell_flags()
+var reloading := false:
+	set(value):
+		if value != reloading:
+			reloading = value
+			_tell_flags()
+var switching := false:
+	set(value):
+		if value != switching:
+			switching = value
+			_tell_flags()
 
 ## How far a wall in front pulls the gun back along its barrel this frame, in metres of the figure's frame (0 for no
 ## wall): the gun hand draws in so the muzzle stops at the wall instead of passing into it. The game measures the wall
@@ -121,6 +153,8 @@ var _bones_packed: Dictionary[Variant, PackedInt32Array] = {}
 ## [method native_args]' answer and its frame, reused each tick: the frame is written in place.
 var _native_out: Array[Variant] = [PackedInt32Array(), PackedByteArray(), PackedFloat64Array()]
 var _native_frame := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+## [member _native_frame] when [member _state] draws: weight, sprint, phase, pitch, size, speed and the two-handed hold.
+var _native_short := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _chest := -1
 ## The bones from the root to [member _chest], for [method GSHumanoidIk.chain_pose] every frame.
 var _chest_chain := PackedInt32Array()
@@ -158,9 +192,38 @@ var _ease_arm := PackedInt32Array()
 var _ease_arm_for := 0
 ## The same ease in GameSpice Sim ([GSHumanoidNativeEase]), which then owns the last pose and the time left; null in script.
 var _ease: RefCounted = null
+## Whether a subclass overrides part of the carry ([constant GSHumanoidNativeCarry.HOOKS]): then all of it runs in script.
+var scripted := GSNativeHooks.overridden(self, GSHumanoidCarryPose, GSHumanoidNativeCarry.HOOKS, "gun carry")
+## [method step] in GameSpice Sim ([GSHumanoidNativeCarry]), which then owns the eases and clocks; null in script.
+var _state: RefCounted = GSHumanoidNativeCarry.make() if not scripted else null
 ## Whether this frame's [method ease_due] (or [method ease_fingers]) turned the spine and gun arm off the pose the support hand was
 ## solved on: [member support_grip] has moved with the gun hand, and the support arm wants solving again (the figure does it).
 var eased := false
+
+
+## The clocks [member _state] owns, for the script's pose.
+func _read_clocks() -> void:
+	if _state == null:
+		return
+	var clocks: PackedFloat64Array = _state.call(&"clocks")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	_kick = clocks[0]
+	_bolt = clocks[1]
+	_clock = clocks[2]
+	_reload_time = clocks[3]
+
+
+func _tell_flags() -> void:
+	if _state == null:
+		return
+	var bits := (GSHumanoidNativeCarry.RAISED if raised else 0) | (GSHumanoidNativeCarry.RELOADING if reloading else 0) \
+			| (GSHumanoidNativeCarry.SWITCHING if switching else 0) | (GSHumanoidNativeCarry.STYLED if style != null else 0) \
+			| (GSHumanoidNativeCarry.EXPLICIT if explicit else 0)
+	_state.call(&"flags", bits)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+
+
+func _tell_eases() -> void:
+	if _state != null:
+		_state.call(&"put", weight, aim, reload, swap)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## How the gun is carried: a class ([constant GSHumanoidCarry.CLASSES]: &"rifle", &"pistol", &"sniper", ...), a
@@ -183,6 +246,7 @@ func _set_style(p_style: GSHumanoidCarry) -> void:
 		elif not _finger_last.is_empty():
 			_finger_left = FINGER_EASE
 	style = p_style
+	_tell_flags()
 	_turns.clear()
 	_native_stale = true
 	if style == null:
@@ -197,12 +261,16 @@ func fired() -> void:
 	_fire_hold = AIM_HOLD
 	_kick_rising = true
 	_bolt = style.bolt if style != null else 0.0
+	if _state != null:
+		_state.call(&"fired", _bolt)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## The eases snapped to where they are heading, the next [method step] seeded like a first one: for a figure drawn again
 ## after frames it was not animated ([method GSHumanoidFigure.resume]).
 func resume() -> void:
 	_stepped = false
+	if _state != null:
+		_state.call(&"resume")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	aim = 1.0 if raised else 0.0
 	reload = 1.0 if reloading else 0.0
 	swap = 1.0 if switching else 0.0
@@ -216,6 +284,10 @@ func resume() -> void:
 func step(delta: float, active: bool) -> void:
 	if active and style == null and not explicit:
 		_set_style(class_styles.get(&"rifle", GSHumanoidCarry.for_class(&"rifle")))
+	if _state != null:
+		var told: PackedFloat64Array = _state.call(&"step", delta, active)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		stepped(delta, told, 0 if not told.is_empty() else -1)
+		return
 	if not _stepped:
 		# A figure that appears already holding a gun is not seen raising it: the first frame is the held pose, not the bind
 		# pose the carry then eases out of (the judge's frame-0 snap).
@@ -243,6 +315,26 @@ func step(delta: float, active: bool) -> void:
 	if _ease != null:
 		_ease.call(&"step", delta, weight <= 0.001)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 		return
+	_count_fingers(delta)
+
+
+## [member _state] stepped (here, or for the whole crowd in one call): the eases it changed are at [param at] in
+## [param out], weight, aim, reload and swap, or -1 when none did. It has stepped the native finger ease too.
+func stepped(delta: float, out: PackedFloat64Array, at: int) -> void:
+	if at >= 0:
+		# Not told back to the state they came from.
+		var state := _state
+		_state = null
+		weight = out[at]
+		aim = out[at + 1]
+		reload = out[at + 2]
+		swap = out[at + 3]
+		_state = state
+	if _ease == null:
+		_count_fingers(delta)
+
+
+func _count_fingers(delta: float) -> void:
 	_finger_left = maxf(_finger_left - delta, 0.0)
 	if weight <= 0.001:
 		_finger_last.clear()
@@ -253,7 +345,7 @@ func step(delta: float, active: bool) -> void:
 func apply(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure: Transform3D, animation: Animation,
 		phase: float, pitch: float, size: float, sprint: float, speed: float, under: float, native: RefCounted = null) -> void:
 	var drawn := false
-	if native != null and wall_pull <= 0.0:
+	if native != null and wall_pull <= 0.0 and not scripted:
 		var args := native_args(native, skeleton, model, anim, to_figure, animation, phase, pitch, size, sprint, speed, under)
 		if not args.is_empty():
 			support_grip = native.call(&"carry", skeleton, args[0], args[1], to_figure, args[2])
@@ -400,6 +492,7 @@ func _arm_bones(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_f
 ## arm bent to put the hand there. The specification `GSSimFigurePose.carry` matches.
 func _apply_script(skeleton: Skeleton3D, model: Node3D, bones: Array[int], animation: Animation, to_figure: Transform3D,
 		w: float, phase: float, pitch: float, size: float, sprint: float, speed: float) -> void:
+	_read_clocks()
 	var s := style
 	# The stance, blended: sprint over ready, the aim over both, reload and swap over all.
 	var grip := s.ready_grip.lerp(s.sprint_grip, sprint)
@@ -487,6 +580,8 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 	if native != _native or _native_stale:
 		_native = native
 		_native_stale = false
+		if _state != null:
+			native.call(&"set_carry_state", _state)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 		var finger_rest := PackedFloat32Array()
 		for q in _finger_rest:
 			finger_rest.append_array([q.x, q.y, q.z, q.w])
@@ -511,7 +606,19 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 		packed = PackedInt32Array(bones)
 		_bones_packed[animation] = packed
 	# Let go of last tick's frame first, so writing it does not copy it (a caller still holding it keeps its own).
+	_native_out[0] = packed
+	_native_out[1] = keyed
 	_native_out[2] = _no_floats
+	if _state != null:
+		_native_short[0] = w
+		_native_short[1] = sprint
+		_native_short[2] = phase
+		_native_short[3] = pitch
+		_native_short[4] = size
+		_native_short[5] = speed
+		_native_short[6] = two
+		_native_out[2] = _native_short
+		return _native_out
 	_native_frame[0] = w
 	_native_frame[1] = aim
 	_native_frame[2] = reload
@@ -526,8 +633,6 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 	_native_frame[11] = _clock
 	_native_frame[12] = _reload_time
 	_native_frame[13] = two
-	_native_out[0] = packed
-	_native_out[1] = keyed
 	_native_out[2] = _native_frame
 	return _native_out
 
@@ -636,10 +741,12 @@ func _measure(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_fig
 	_chest_ref = GSHumanoidFrames.held_pose(skeleton, anim, model, _chest)
 	_chest_chain = GSHumanoidIk.chain_to(skeleton, _chest)
 	# A carry already easing in script stays there: the last pose lives on one side.
-	if _ease == null and _finger_last.is_empty():
+	if _ease == null and _finger_last.is_empty() and not scripted:
 		_ease = GSHumanoidNativeEase.make(EASE_SPINE + ARM_BONES, EASE_SPINE.size())
 	if _ease != null:
 		_ease.call(&"measured", _hand_bone, _fingers, _grip_bones)
+		if _state != null:
+			_state.call(&"set_ease", _ease)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## The finger segments (each finger root's descendants, both hands) and their closed pose in [constant GRIP_CLIP].

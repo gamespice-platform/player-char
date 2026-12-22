@@ -63,7 +63,8 @@ var _off_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _stepped: Array[bool] = [false, false]
 var _armed := false
 ## The bone work in GameSpice Sim ([GSHumanoidNativeLegs]), or null for this script's.
-var _n: RefCounted = GSHumanoidNativeLegs.legs()
+var _n: RefCounted = GSHumanoidNativeLegs.legs() \
+		if not GSNativeHooks.overridden(self, GSHumanoidLegs, GSHumanoidNativeLegs.HOOKS, "figure legs") else null
 
 
 ## Reads the ground [param velocity] (world) against [param facing] (the figure's world basis) and eases the twist.

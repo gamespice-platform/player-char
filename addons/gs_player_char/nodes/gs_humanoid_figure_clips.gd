@@ -284,7 +284,7 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 ## Given a [param batch] list, the call is appended there and [method _upper_done] is left to its caller.
 func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) -> bool:
 	if _skeleton == null or _pose_n == null or _carry_n == null or legs._n == null or _ease.left > 0.0 \
-			or carry.wall_pull > 0.0 or not GSHumanoidNativeLegs.chains():
+			or carry.wall_pull > 0.0 or carry.scripted or not GSHumanoidNativeLegs.chains():
 		return false
 	var plan: Variant = _aim_plan() if seen else null
 	var turn := legs.fused_twist(up)

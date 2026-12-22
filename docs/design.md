@@ -62,6 +62,20 @@ With no anchor at all (a character screen with no spatial parent) the drawn node
 
 **Your own body in first person** is the same kind of helper (`GSPlayerFirstPersonBody`): the head's meshes go `SHADOWS_ONLY` rather than invisible (the camera is inside the head, and a shadow with no head on it is a stranger) and the body is pulled `back_offset` behind the eye so looking down shows the torso rather than its inside. `restore()` undoes both. A game's setting, local player only.
 
+## Extending a figure
+
+With GameSpice Sim loaded a figure is decided, stepped and posed in Rust. A game's own script still takes effect: what the native side would not call is found when the object is made (`GSNativeHooks`, GameSpice Core), that part of that figure runs in script, and the log says so once per script. Other figures stay native.
+
+| Extend | How | What leaves native |
+| --- | --- | --- |
+| State, stance, clip choice | Extend `GSHumanoidFigure` and override `_step_state`, `_clip_for`, `_zombie_clip_for`, `_sprint_clip_for`, `_ease_stance`, `_end_action_if_moved` or `_gun_at_wall` | That figure's mind |
+| Gun carry | Set `figure.carry` to a `GSHumanoidCarryPose` subclass | That figure's carry, if it overrides one of `GSHumanoidNativeCarry.HOOKS` |
+| Legs | Set `figure.legs` to a `GSHumanoidLegs` subclass | `update`: that figure's mind; one of `GSHumanoidNativeLegs.HOOKS`: its leg bones |
+| Styles, speeds, clips | `class_styles`, `set_run_speeds`, `sprint_speed`, `play_action`: data | Nothing |
+| Reactions | The figure's signals | Nothing |
+
+**Override the stages, not `animate`.** `GSHumanoidFigureBatch` runs the stages of many figures side by side and calls no figure's `animate`, native or not.
+
 ## Smaller traps
 
 - **Shape aliasing.** A `Shape3D` handed to two bodies is shared by them, so `capsule_3d()` returns a fresh one; otherwise resizing one character resizes every player using the resource, which presents as everybody crouching at once. GameSpice Physics' `to_physics_material` and the model builder's tints avoid the same family of bug.
