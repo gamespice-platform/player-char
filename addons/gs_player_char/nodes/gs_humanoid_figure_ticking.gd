@@ -10,7 +10,12 @@ extends "gs_humanoid_figure_clips.gd"
 ## it). A game that stops a figure's frame calls [method set_ticking], which works either way; `set_process(false)`
 ## before the figure's first frame keeps it off the ticker too. Turned off at run time, every figure gets its own
 ## `_process` back on its next frame.
-static var central_tick := false
+static var central_tick := false:
+	set(value):
+		central_tick = value
+		var ticks := figure_ticks()
+		if ticks != null:
+			ticks.ask_all = not value
 
 const FigureTicks := preload("gs_humanoid_figure_ticks.gd")
 const TICKS_META := &"gs_player_char_figure_ticks"

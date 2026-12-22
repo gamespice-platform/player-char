@@ -130,6 +130,8 @@ var driving: bool = false
 var auto_animate: bool = false:
 	set(value):
 		auto_animate = value
+		if _tick_slot >= 0:
+			_tick_native.call(&"set_always", _tick_slot, value)
 		_auto_last = Vector3.INF
 		_auto_seen = Vector3.INF
 		_auto_pending = 0.0
@@ -399,6 +401,9 @@ var _flight_drop: float = 0.0
 ## The lower ankle's height over the floor as the clip drew it this step, before the drop; INF when not lowering.
 var _flight_gap: float = INF
 var _lift_at := Vector3.INF
+## This figure's slot in the ticker's native list (`GSSimFigureTicks`), which holds a copy of [member _lift_at]; -1 off it.
+var _tick_slot := -1
+var _tick_native: RefCounted = null
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true
 var _landing := false

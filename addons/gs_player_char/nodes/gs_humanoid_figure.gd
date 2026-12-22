@@ -375,6 +375,8 @@ func _lifts_between_steps() -> bool:
 ## Raised at once, never eased: an eased rise is a body sunk into the step it just climbed. Not seated, swimming, climbing or dead.
 func _lift_body() -> void:
 	var at := global_position if is_inside_tree() else Vector3.INF
+	if _tick_slot >= 0 and at != _lift_at:
+		_tick_native.call(&"settle", _tick_slot, at)
 	if _model == null:
 		_lift_at = at
 		return

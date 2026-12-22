@@ -11,8 +11,79 @@ func _init(host: Node) -> void:
 	suite = host
 
 
+const FigureTicks := preload("res://addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd")
+
+
 func run() -> void:
-	suite._section("one ticker node runs every figure's frame (central_tick)")
+	var was := FigureTicks.native
+	var have := ClassDB.class_exists(FigureTicks.NATIVE_CLASS)
+	if not have:
+		suite._line("  no GSSimFigureTicks in the loaded GameSpice Sim: the native half runs the script list again")
+	for native: bool in [false, have]:
+		FigureTicks.native = native
+		_drop_ticker()
+		await _run_ticker(native)
+		await _run_lift(native)
+	FigureTicks.native = was
+	_drop_ticker()
+
+
+## The next figure to join makes a new ticker, native or not as [code]FigureTicks.native[/code] says now.
+func _drop_ticker() -> void:
+	var ticks := GSHumanoidFigure.figure_ticks()
+	if ticks != null:
+		ticks.free()
+
+
+## A central figure that stands still is not called with the native list, and one that is moved over a step is raised
+## onto it, moved off it lowered, and, rebuilt where it stands, raised again: with the list and without.
+func _run_lift(native: bool) -> void:
+	suite._section("a central figure follows the floor between steps (native %s)" % native)
+	var was := GSHumanoidFigure.central_tick
+	GSHumanoidFigure.central_tick = true
+	var step := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 0.4, 2.0)
+	shape.shape = box
+	step.add_child(shape)
+	suite.add_child(step)
+	step.global_position = Vector3(500.0, 0.0, 0.0)
+	var f := _figure(6)
+	f.global_position = Vector3(510.0, 0.0, 0.0)
+	await suite.get_tree().physics_frame
+	await suite.get_tree().physics_frame
+	for i in 3:
+		await suite.get_tree().process_frame
+	var called := f._ticked_frame
+	for i in 3:
+		await suite.get_tree().process_frame
+	suite._check(f.is_central() and (f._ticked_frame == called) == native,
+		"standing still, the figure is %s" % ("not called" if native else "called each frame"))
+	f.global_position = Vector3(500.0, 0.0, 0.0)
+	await suite.get_tree().process_frame
+	await suite.get_tree().process_frame
+	suite._check(absf(f.floor_lift - 0.2) < 0.001, "moved onto a 0.2 m step it is raised (%.3f)" % f.floor_lift)
+	f.floor_lift = 0.0
+	f.build(GSHumanoidLook.stock(7), 1.8)
+	await suite.get_tree().process_frame
+	await suite.get_tree().process_frame
+	suite._check(absf(f.floor_lift - 0.2) < 0.001, "rebuilt where it stands it is raised again (%.3f)" % f.floor_lift)
+	f.global_position = Vector3(510.0, 0.0, 0.0)
+	await suite.get_tree().process_frame
+	await suite.get_tree().process_frame
+	suite._check(f.floor_lift == 0.0, "moved off the step it stands down (%.3f)" % f.floor_lift)
+	var ticks: Node = GSHumanoidFigure.figure_ticks()
+	f.free()
+	await suite.get_tree().process_frame
+	await suite.get_tree().process_frame
+	suite._check(ticks.count() == 0, "a freed figure leaves the list (%d left)" % ticks.count())
+	step.free()
+	GSHumanoidFigure.central_tick = was
+
+
+func _run_ticker(native: bool) -> void:
+	suite._section("one ticker node runs every figure's frame (central_tick, native %s)" % native)
 	var was := GSHumanoidFigure.central_tick
 	GSHumanoidFigure.central_tick = true
 	var walker := _figure(4)
@@ -27,7 +98,7 @@ func run() -> void:
 		carried += dt
 		await suite.get_tree().process_frame
 	var ticks: Node = GSHumanoidFigure.figure_ticks()
-	suite._check(walker.is_central() and not walker.is_processing() and ticks != null and ticks.count() == 1,
+	suite._check(walker.is_central() and not walker.is_processing() and ticks != null and ticks.count() == 1 and ticks.is_native() == native,
 		"a figure hands its frame to the ticker and stops its own _process (%d on the list)" % (ticks.count() if ticks != null else -1))
 	suite._check(walker.clip in [GSHumanoidClips.WALK, GSHumanoidClips.RUN, GSHumanoidClips.SPRINT],
 		"from the ticker, a carried figure still animates from how far it moved (%s)" % walker.clip)
