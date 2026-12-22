@@ -9,6 +9,7 @@ const NATIVE_CLASS := &"GSSimPoseBlend"
 ## Draw the blend in GameSpice Sim when it is loaded (bit-identical to the script); off keeps the script.
 static var native := true
 static var _native_known := -1
+static var _records := false
 static var _poser: RefCounted
 
 
@@ -18,6 +19,8 @@ static func record(skeleton: Skeleton3D, model: Node3D) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	if skeleton == null or model == null:
 		return out
+	if native and native_available() and _records:
+		return _poser.record(skeleton, model, _root_bones(skeleton))
 	var n := skeleton.get_bone_count()
 	var roots := _root_bones(skeleton)
 	# One allocation and indexed writes: this runs for every drawn body, several times a frame.
@@ -59,6 +62,7 @@ static func native_available() -> bool:
 		_native_known = 1 if ClassDB.class_exists(NATIVE_CLASS) else 0
 		if _native_known == 1:
 			_poser = ClassDB.instantiate(NATIVE_CLASS)
+			_records = _poser.has_method(&"record")  # perf-lint: allow dynamic_call asked once a process
 	return _native_known == 1
 
 
