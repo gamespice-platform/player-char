@@ -4,8 +4,8 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 50
-const CHECKS := 573
+const SECTIONS := 51
+const CHECKS := 574
 
 
 func _ready() -> void:
