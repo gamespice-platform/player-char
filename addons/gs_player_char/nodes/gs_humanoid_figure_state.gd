@@ -362,6 +362,19 @@ var sprint_blend: float:
 	get:
 		return _sprint * (1.0 - carry.weight)
 var _sprint: float = 0.0
+## [member sprint_blend] left zero or came back to it: a held weapon at rest wakes on it instead of reading the blend
+## every frame.
+signal sprint_shown_changed(shown: bool)
+var _sprint_shown := false
+
+
+func _tell_sprint() -> void:
+	var shown := sprint_blend > 0.0
+	if shown != _sprint_shown:
+		_sprint_shown = shown
+		sprint_shown_changed.emit(shown)
+
+
 ## The sprint blend as it is, 0 to 1, whether the figure draws the carry or not (unlike [member sprint_blend], which falls to 0 under the carry): for a held model that folds a part while its carrier sprints.
 var sprint_raw: float:
 	get:
