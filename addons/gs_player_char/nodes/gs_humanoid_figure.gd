@@ -743,6 +743,8 @@ func pose_apply(a: PackedFloat32Array, b: PackedFloat32Array, alpha: float) -> b
 		return false
 	# Two recorded rows apart the blend can carry a foot under the floor; every leg bone was just written, so the lift does not add up.
 	_apply_floor()
+	if _worn != null:
+		_worn_step()
 	return true
 
 

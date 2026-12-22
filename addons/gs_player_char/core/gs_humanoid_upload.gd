@@ -25,6 +25,9 @@ const MAX_SHIFT := 1.0
 var _names := PackedStringArray()
 var _parents := PackedInt32Array()
 var _rests: Array[Transform3D] = []
+## Per entry: the node it is, and its bone there (-1 for the node itself).
+var _entry_nodes: Array[Node3D] = []
+var _entry_bones := PackedInt32Array()
 ## Per entry: the clip's rotation, position and scale track, -1 for none.
 var _tracks := PackedInt32Array()
 ## Profile bone -> entry.
@@ -65,10 +68,24 @@ func _read(scene: Node, player: AnimationPlayer, source: Animation) -> void:
 		var entry: int = paths.get(String(source.track_get_path(t)), -1)
 		if kind >= 0 and entry >= 0:
 			_tracks[entry * 3 + kind] = t
+	_name_bones()
+	mark_used()
+
+
+## The rig of [param scene] alone, without a clip; [method mark_used] is the caller's, after it has settled the bones.
+func read_rig(scene: Node) -> void:
+	_add_node(scene, -1, scene, {})
+	_name_bones()
+
+
+func _name_bones() -> void:
 	for i in _names.size():
 		var bone := Actions.profile_bone_of(_names[i])
 		if bone != "" and not _bones.has(bone):
 			_bones[bone] = i
+
+
+func mark_used() -> void:
 	var used := {}
 	for bone: String in _bones:
 		var i: int = _bones[bone]
@@ -83,7 +100,7 @@ func _read(scene: Node, player: AnimationPlayer, source: Animation) -> void:
 func _add_node(node: Node, parent: int, root: Node, paths: Dictionary) -> void:
 	var here := parent
 	if node is Node3D:
-		here = _add(String(node.name), parent, (node as Node3D).transform)
+		here = _add(String(node.name), parent, (node as Node3D).transform, node as Node3D)
 		var path := String(root.get_path_to(node)) if root == node or root.is_ancestor_of(node) else String(node.name)
 		paths[path] = here
 		if node is Skeleton3D:
@@ -103,15 +120,17 @@ func _add_bones(skeleton: Skeleton3D, node: int, path: String, paths: Dictionary
 			if not at.has(parent):
 				later.append(i)
 				continue
-			at[i] = _add(skeleton.get_bone_name(i), at[parent], skeleton.get_bone_rest(i))
+			at[i] = _add(skeleton.get_bone_name(i), at[parent], skeleton.get_bone_rest(i), skeleton, i)
 			paths["%s:%s" % [path, skeleton.get_bone_name(i)]] = at[i]
 		if later.size() == left.size():
 			return
 		left = later
 
 
-func _add(named: String, parent: int, rest: Transform3D) -> int:
+func _add(named: String, parent: int, rest: Transform3D, node: Node3D, bone: int = -1) -> int:
 	_names.append(named)
+	_entry_nodes.append(node)
+	_entry_bones.append(bone)
 	_parents.append(parent)
 	_rests.append(rest)
 	return _names.size() - 1

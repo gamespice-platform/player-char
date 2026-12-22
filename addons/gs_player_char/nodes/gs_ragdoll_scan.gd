@@ -33,7 +33,10 @@ static func meshes_of(figure: Node, hidden := false) -> Array[MeshInstance3D]:
 
 
 static func _collect(node: Node, out: Array[MeshInstance3D], is_root: bool, hidden: bool) -> void:
-	if not is_root and node is Node3D and ((not (node as Node3D).visible and not hidden) or (node as Node3D).top_level):
+	# A worn model is copied by [method GSHumanoidWorn.pass_on], over the mesh it covers.
+	if node is GSHumanoidWorn:
+		return
+	if not is_root and node is Node3D and ((not (node as Node3D).visible and not hidden and not node.has_meta(GSHumanoidWorn.COVERED)) or (node as Node3D).top_level):
 		return
 	if node is MeshInstance3D:
 		var mesh := node as MeshInstance3D

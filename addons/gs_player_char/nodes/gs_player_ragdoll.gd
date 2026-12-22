@@ -394,7 +394,7 @@ func _copy_skeleton(skinned: Array[MeshInstance3D]) -> void:
 		copy.skeleton = NodePath("..")
 		_skinned.append(copy)
 		_skinned_rest.append(copy.transform)
-
+	GSHumanoidWorn.pass_on(source, _skel, _skinned)
 	_bone_roles.resize(_skel.get_bone_count())
 	var depth := {}
 	for i in _skel.get_bone_count():

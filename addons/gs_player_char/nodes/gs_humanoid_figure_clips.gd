@@ -581,6 +581,19 @@ func _step_restore(batch: Variant) -> void:
 func _step_close() -> void:
 	_own.cap_colour = GSHumanoidAssets.waist_colour(look)
 	_own.apply(_skeleton, _mesh)
+	if _worn != null:
+		_worn_step()
+
+
+## The worn model in this step's pose. Its own player sees the kit's body in first person: that one can lose its head.
+func _worn_step() -> void:
+	var whole := first_person == GSHumanoidOwnView.THIRD and not hide_head
+	if _worn.visible != whole:
+		_worn.visible = whole
+	if _mesh != null and _mesh.visible == whole:
+		_mesh.visible = not whole
+	if whole:
+		_worn.follow(_skeleton)
 
 
 func _step_shut() -> void:

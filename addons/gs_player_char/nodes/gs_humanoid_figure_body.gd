@@ -41,6 +41,61 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 
 	_play(GSHumanoidClips.IDLE, 1.0)
 	_advance_clip(0.0)
+	_wear_again()
+
+
+## The model a rebuild took off, for [method _wear_again].
+var _worn_scene: Node3D = null
+
+
+## Wears [param scene], an uploaded humanoid model (a loaded GLB's root), over this body until [method clear_model]: scaled to
+## [member height] and posed as the body is, whatever its rig. The scene is kept and freed here, also on a failure. The body's
+## mesh, hidden, stays for first person, the held weapon and what a death takes apart.
+func wear_model(scene: Node3D) -> GSResult:
+	clear_model()
+	if _skeleton == null or _mesh == null or _mesh.mesh == null:
+		if scene != null:
+			scene.free()
+		return GSResult.fail(GSError.CODE_STATE, "the figure has no body to wear it on")
+	var tall := (GSHumanoidFrames.to_model(_skeleton, _model).affine_inverse() * GSHumanoidFrames.to_model(_mesh, _model) * _mesh.mesh.get_aabb()).size.y
+	var made := GSHumanoidWorn.make(scene, _skeleton, tall)
+	if not made.ok:
+		if scene != null:
+			scene.free()
+		return made
+	_worn = made.value
+	_skeleton.add_child(_worn)
+	_mesh.set_meta(GSHumanoidWorn.COVERED, true)
+	_worn_step()
+	return made
+
+
+## Takes the worn model off: the body is drawn again.
+func clear_model() -> void:
+	if _worn == null:
+		return
+	if _worn.get_parent() != null:
+		_worn.get_parent().remove_child(_worn)
+	_worn.queue_free()
+	_worn = null
+	if _mesh != null:
+		_mesh.remove_meta(GSHumanoidWorn.COVERED)
+		_mesh.visible = true
+
+
+## Whether an uploaded model is worn.
+func wears_model() -> bool:
+	return _worn != null
+
+
+func _wear_again() -> void:
+	if _worn_scene == null:
+		return
+	var scene := _worn_scene
+	_worn_scene = null
+	var worn := wear_model(scene)
+	if not worn.ok:
+		GSLog.warn(CHANNEL, worn.error.message)
 
 
 ## Finds the skeleton and meshes of the new body and folds the detail meshes into one instance. The engine's skeleton looks for modifiers in its own process every frame by default;
@@ -151,6 +206,9 @@ func _index_bones() -> void:
 
 ## Drops the body built before and everything cached from it, for [method build] to start over.
 func _forget_body() -> void:
+	if _worn != null:
+		_worn_scene = _worn.take_scene()
+		clear_model()
 	clip = &""
 	overlay = &""
 	_ease.clear()

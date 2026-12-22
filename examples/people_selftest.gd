@@ -4,8 +4,8 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 59
-const CHECKS := 609
+const SECTIONS := 60
+const CHECKS := 625
 
 
 func _ready() -> void:
@@ -65,6 +65,7 @@ func _run() -> void:
 	await held.run_full_body_action()
 	await held.run_pose_record()
 	await preload("people_upload_checks.gd").new(self).run()
+	await preload("people_worn_checks.gd").new(self).run()
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])

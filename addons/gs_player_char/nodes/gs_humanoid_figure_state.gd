@@ -681,6 +681,7 @@ var _prop_pitch: float = 0.0
 var _view_pitch: float = 0.0
 var _own_back: float = 0.0
 var _own := GSHumanoidOwnView.new()
+var _worn: GSHumanoidWorn = null
 ## The legs' turn and foot hold; a game's subclass goes here. One that overrides `update` also ends the native mind.
 var legs := GSHumanoidLegs.new():
 	set(value):

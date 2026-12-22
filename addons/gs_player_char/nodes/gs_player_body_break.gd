@@ -358,7 +358,8 @@ static func _collect(node: Node, out: Array[MeshInstance3D]) -> void:
 
 	for child in node.get_children():
 		# A top_level child (shot effects in world space) does not move with the body.
-		if child is Node3D and (not (child as Node3D).visible or (child as Node3D).top_level):
+		# Nor a worn model's own nodes: they are not limbs of this body.
+		if child is GSHumanoidWorn or child is Node3D and (not (child as Node3D).visible or (child as Node3D).top_level):
 			continue
 		_collect(child, out)
 
