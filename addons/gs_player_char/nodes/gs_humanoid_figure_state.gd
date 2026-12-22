@@ -636,6 +636,9 @@ var _action_full: StringName = &"":
 		if value != _action_full:
 			_action_full = value
 			_mind_flags = true
+## Where a full-body upload starts, in seconds, until it has been put there (-1), and how much of one that plays once is left.
+var _action_from := -1.0
+var _action_left := INF
 var _owed: float = 0.0:
 	get:
 		return _owed if _step_slot < 0 else _step_native.read(_step_slot, GSHumanoidNativeSteps.Field.OWED)

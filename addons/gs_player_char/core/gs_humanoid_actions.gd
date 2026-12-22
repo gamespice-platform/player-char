@@ -19,6 +19,9 @@ const LENGTHS := {
 	&"bow": 2.0, &"salute": 1.0, &"arms_crossed": 1.0, &"hands_on_hips": 1.0,
 }
 
+## Set on an uploaded clip ([method from_upload]): whether it moves the legs or the hips, so it plays as the whole body.
+const META_FULL_BODY := &"full_body"
+
 const FPS := 20.0
 
 ## Which kit bone a humanoid profile bone is, for [method rename_humanoid]. The kit has no hand
@@ -95,39 +98,41 @@ static func rename_humanoid(animation: Animation, bone_map: BoneMap, source_rest
 const MAX_UPLOAD_LENGTH := 30.0
 ## Fewer named bones than this is not a humanoid clip, or a skeleton nobody could map.
 const MIN_UPLOAD_BONES := 4
+## Loaded by path when an upload arrives: it reads this script's own constants.
+const UPLOAD_SCRIPT := "res://addons/gs_player_char/core/gs_humanoid_upload.gd"
 
-const _CORE_BONES := {"hips": "Hips", "pelvis": "Hips", "spine": "Spine", "spine1": "Chest", "chest": "Chest",
-	"neck": "Neck", "head": "Head"}
+const _CORE_BONES := {"hips": "Hips", "hip": "Hips", "pelvis": "Hips", "spine": "Spine", "spine1": "Chest", "chest": "Chest",
+	"spine2": "UpperChest", "upperchest": "UpperChest", "neck": "Neck", "head": "Head"}
 const _SIDE_BONES := {"shoulder": "Shoulder", "clavicle": "Shoulder", "arm": "UpperArm", "upperarm": "UpperArm",
-	"forearm": "LowerArm", "lowerarm": "LowerArm", "upleg": "UpperLeg", "upperleg": "UpperLeg", "thigh": "UpperLeg",
-	"leg": "LowerLeg", "lowerleg": "LowerLeg", "shin": "LowerLeg", "calf": "LowerLeg"}
+	"forearm": "LowerArm", "lowerarm": "LowerArm", "hand": "Hand", "upleg": "UpperLeg", "upperleg": "UpperLeg",
+	"thigh": "UpperLeg", "leg": "LowerLeg", "lowerleg": "LowerLeg", "shin": "LowerLeg", "calf": "LowerLeg", "foot": "Foot"}
+
+static var _rig_prefix := RegEx.create_from_string("(?i)^(mixamorig[0-9]*|bip01|bip)[_. -]?")
+## How a bone's name marks its side, tried in order.
+static var _side_marks: Array[RegEx] = [
+	RegEx.create_from_string("(?i)^(left|right)"), RegEx.create_from_string("(?i)(left|right)$"),
+	RegEx.create_from_string("(?i)[_. -]([lr])$"), RegEx.create_from_string("(?<=[a-z0-9])([LR])$"),
+	RegEx.create_from_string("(?i)^([lr])[_. -]")]
 
 
-## The humanoid profile bone [param bone] names, or "": Mixamo (`mixamorig:LeftForeArm`), the
-## profile's own names, and `.L`/`_R`-marked names (`upper_arm.L`, `thigh_R`). Only the bones
-## [constant KIT_BONES] maps are named; nothing else of an upload is trusted.
+## The humanoid profile bone [param bone] names, or "": the profile's own names, Mixamo (`mixamorig:LeftForeArm`),
+## 3ds Max (`Bip01 L Thigh`), and a side marked at either end (`upper_arm.L`, `thigh_R`, `l_shin`, `arm-left`, `ThighL`):
+## the names the site accepts in an action file. A name outside these (fingers, toes, twists) is not trusted.
 static func profile_bone_of(bone: String) -> String:
-	var n := bone.get_slice(":", bone.get_slice_count(":") - 1)
-	var lower := n.to_lower()
-	var re := RegEx.create_from_string("^mixamorig[0-9]*_")
-	lower = re.sub(lower, "")
+	var n: String = bone.replace("|", ":").replace("/", ":").split(":")[-1]
+	n = _rig_prefix.sub(n, "")
 	var side := ""
-	for pre in ["left", "right"]:
-		if lower.begins_with(pre):
-			side = pre.capitalize()
-			lower = lower.substr(pre.length())
-	if side == "" and lower.length() > 2:
-		var mark := lower.substr(lower.length() - 2)
-		if mark in [".l", "_l", "-l"]:
-			side = "Left"
-		elif mark in [".r", "_r", "-r"]:
-			side = "Right"
-		if side != "":
-			lower = lower.substr(0, lower.length() - 2)
-	lower = lower.replace("_", "").replace(".", "").replace(" ", "").replace("-", "")
+	for mark in _side_marks:
+		var found := mark.search(n)
+		if found == null:
+			continue
+		side = "Left" if found.get_string(1).to_lower().begins_with("l") else "Right"
+		n = n.erase(found.get_start(), found.get_end() - found.get_start())
+		break
+	var plain := n.to_lower().replace("_", "").replace(".", "").replace(" ", "").replace("-", "")
 	if side == "":
-		return _CORE_BONES.get(lower, "")
-	return side + String(_SIDE_BONES[lower]) if _SIDE_BONES.has(lower) else ""
+		return _CORE_BONES.get(plain, "")
+	return side + String(_SIDE_BONES[plain]) if _SIDE_BONES.has(plain) else ""
 
 
 ## A [BoneMap] over [SkeletonProfileHumanoid] for [param skeleton]'s bones, by [method profile_bone_of].
@@ -143,35 +148,24 @@ static func humanoid_bone_map(skeleton: Skeleton3D) -> BoneMap:
 
 
 ## The clip [param clip] of an uploaded action's scene moved onto [param skeleton], tracks under
-## [param prefix]. Fails with no skeleton, no such clip, a clip over [constant MAX_UPLOAD_LENGTH],
-## or fewer than [constant MIN_UPLOAD_BONES] of [constant KIT_BONES]' bones.
-static func from_upload(scene: Node, clip: String, skeleton: Skeleton3D, prefix: String, loop: bool) -> GSResult:
+## [param prefix], posed from [param idle]'s first frame (`gs_humanoid_upload.gd`). Fails with no such clip, a clip over
+## [constant MAX_UPLOAD_LENGTH], or a rig with fewer than [constant MIN_UPLOAD_BONES] of [constant KIT_BONES]' bones.
+static func from_upload(scene: Node, clip: String, skeleton: Skeleton3D, prefix: String, loop: bool, idle: Animation = null) -> GSResult:
 	if scene == null or skeleton == null:
 		return GSResult.fail(GSError.CODE_STATE, "no scene or no skeleton")
 	var players := scene.find_children("*", "AnimationPlayer", true, false)
-	var bones := scene.find_children("*", "Skeleton3D", true, false)
-	if players.is_empty() or bones.is_empty():
-		return GSResult.fail(GSError.CODE_INVALID, "the upload has no skeleton or no animation")
+	if players.is_empty():
+		return GSResult.fail(GSError.CODE_INVALID, "the upload has no animation")
 	var player := players.front() as AnimationPlayer
 	if not player.has_animation(clip):
 		return GSResult.fail(GSError.CODE_INVALID, "the upload has no clip of that name", clip)
 	var source := player.get_animation(clip)
 	if source.length <= 0.0 or source.length > MAX_UPLOAD_LENGTH:
 		return GSResult.fail(GSError.CODE_INVALID, "the clip's length is out of range", str(source.length))
-	var from := bones.front() as Skeleton3D
-	var renamed := rename_humanoid(source, humanoid_bone_map(from), GSHumanoidClips.rests_of(from))
-	var anim: Animation = renamed["animation"]
-	var named := {}
-	for t in anim.get_track_count():
-		var bone := String(anim.track_get_path(t).get_concatenated_subnames())
-		named[bone] = true
-		anim.track_set_path(t, NodePath("%s:%s" % [prefix, bone]))
-	if named.size() < MIN_UPLOAD_BONES:
-		return GSResult.fail(GSError.CODE_INVALID, "the clip moves too few humanoid bones", str(named.size()))
-	anim.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
-	var library := AnimationLibrary.new()
-	var _a := library.add_animation(&"clip", anim)
-	return GSResult.success(GSHumanoidClips.retarget(library, renamed["rests"], skeleton).get_animation(&"clip"))
+	var made: GSResult = (load(UPLOAD_SCRIPT) as GDScript).call(&"retarget", scene, player, source, skeleton, prefix, idle)
+	if made.ok:
+		(made.value as Animation).loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	return made
 
 
 static func _build(id: StringName, idle: Animation, skeleton: Skeleton3D) -> Animation:

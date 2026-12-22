@@ -138,6 +138,7 @@ func _step_go(delta: float, seen: bool, far: float) -> bool:
 	_st_delta = delta
 	_st_seen = seen or _anim == null
 	_st_far = far if _anim != null else 0.0
+	_count_action(delta)
 	if _mind != null:
 		var at := global_transform if is_inside_tree() else transform
 		return _mind_done(_mind.call(&"step", _motion, at, delta, _st_speed, _mind_told()), 0, at.basis)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
@@ -203,6 +204,9 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 func _step_clip(group: Variant) -> void:
 	_st_clipped = true
 	_play(_st_wanted[0], _st_wanted[1])
+	if _action_from >= 0.0 and clip == _action_full:
+		_seek_clip(_action_from)
+		_action_from = -1.0
 	var speed := legs.along_speed if _motion.has("velocity") else _st_speed
 	if _clips != null and GSHumanoidNativeClips.steps():
 		_set_clip_detail(_st_far > ANIM_FAR)
@@ -622,7 +626,8 @@ func emote(which: StringName) -> void:
 
 
 ## Plays the avatar action [param id] that began [param elapsed] seconds ago, so a late joiner lands
-## in step. Upper body over the legs, except [constant GSHumanoidActions.FULL_BODY] ids. A looping
+## in step. Upper body over the legs, except [constant GSHumanoidActions.FULL_BODY] ids and an uploaded clip that moves
+## the legs or hips; that one too is the upper body only when the player is not standing still. A looping
 ## action holds until [method stop_action] or the player moves. False when the body has no clip.
 func play_action(id: StringName, loop: bool = false, elapsed: float = 0.0) -> bool:
 	var wanted := GSHumanoidActions.clip_name(id)
@@ -633,8 +638,15 @@ func play_action(id: StringName, loop: bool = false, elapsed: float = 0.0) -> bo
 		action = id
 		_action_full = wanted
 		return true
-	var length := _anim.get_animation(wanted).length
+	var source := _anim.get_animation(wanted)
+	var length := source.length
 	if not loop and elapsed >= length:
+		return true
+	if bool(source.get_meta(GSHumanoidActions.META_FULL_BODY, false)) and _stands_free():
+		action = id
+		_action_full = wanted
+		_action_from = fposmod(maxf(elapsed, 0.0), length)
+		_action_left = INF if loop else length - _action_from
 		return true
 	_start_overlay(wanted, 1.0)
 	action = id
@@ -642,6 +654,11 @@ func play_action(id: StringName, loop: bool = false, elapsed: float = 0.0) -> bo
 	_overlay_blend = ACTION_BLEND_IN
 	_overlay_time = maxf(elapsed, 0.0)
 	return true
+
+
+## Whether the legs are free for a full-body upload: on the spot, not carried, not down.
+func _stands_free() -> bool:
+	return not (seated or driving or downed) and (state == GSPlayerAnimState.IDLE or state == GSPlayerAnimState.CROUCH_IDLE)
 
 
 ## Adds the uploaded action [param id] from [param scene] (a built GLB) so [method play_action] can
@@ -653,7 +670,7 @@ func add_action_scene(id: StringName, scene: Node, clip: String, loop: bool = fa
 	if _anim.has_animation(wanted):
 		return GSResult.success(false)
 	var prefix := GSHumanoidClips._skeleton_prefix(_anim.get_animation(GSHumanoidClips.IDLE))
-	var made := GSHumanoidActions.from_upload(scene, clip, _skeleton, prefix, loop)
+	var made := GSHumanoidActions.from_upload(scene, clip, _skeleton, prefix, loop, _anim.get_animation(GSHumanoidClips.IDLE))
 	if not made.ok:
 		return made
 	var err := _anim.get_animation_library(&"").add_animation(wanted, made.value)

@@ -424,9 +424,20 @@ func _apply_carry() -> void:
 		height / 1.8, _carry_sprint(), _speed, _overlay_weight, _carry_n)
 
 
+## Ends a full-body upload that plays once when its clip is over: the clip itself would hold its last frame.
+func _count_action(delta: float) -> void:
+	if _action_left == INF:
+		return
+	_action_left -= delta
+	if _action_left <= 0.0:
+		stop_action()
+
+
 ## Ends the playing action, easing out.
 func stop_action() -> void:
 	_action_full = &""
+	_action_from = -1.0
+	_action_left = INF
 	if overlay != &"" and _overlay_loop and not _overlay_stopping:
 		_overlay_stopping = true
 		_stop_time = 0.0

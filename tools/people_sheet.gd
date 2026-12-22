@@ -1,9 +1,10 @@
 extends SceneTree
 
 ## Renders contact sheets of the people: every clip at six moments, per body, and one of looks.
-## xvfb-run -a godot --path . --script tools/people_sheet.gd -- [--out=DIR] [--bodies=matt,lis] [--clips=walk,run] [--looks] [--ragdoll] [--break] [--hand] [--aim] [--swim] [--actions] [--carry[=CLASS]] [--crowd=N] [--compare[=FILE.res]]
+## xvfb-run -a godot --path . --script tools/people_sheet.gd -- [--out=DIR] [--bodies=matt,lis] [--clips=walk,run] [--looks] [--ragdoll] [--break] [--hand] [--aim] [--swim] [--actions] [--upload=FILE.glb:Clip,Clip] [--carry[=CLASS]] [--crowd=N] [--compare[=FILE.res]]
 ## [--register=id:path,...] draws a game's own bodies too ([method GSHumanoidAssets.register_body]); name them in --bodies.
 ## [--top=RRGGBB] sets the clip sheets' top colour, the one a registered body is dyed towards (a team colour).
+## [--upload] draws an uploaded clip on its own rig (top row) and what our figure plays of it (bottom row).
 ## Needs xvfb-run, not --headless (blank frame); add `--rendering-method gl_compatibility` for a browser's view.
 
 const CELL := Vector2i(256, 320)
@@ -19,6 +20,7 @@ var _hand := false
 var _aim := false
 var _swim := false
 var _actions := false
+var _upload := ""
 var _crowd := 0
 var _carry := ""
 var _compare := ""
@@ -53,6 +55,8 @@ func _initialize() -> void:
 			_swim = true
 		elif arg == "--actions":
 			_actions = true
+		elif arg.begins_with("--upload="):
+			_upload = arg.trim_prefix("--upload=")
 		elif arg == "--aim":
 			_aim = true
 		elif arg == "--compare":
@@ -140,6 +144,8 @@ func _run() -> void:
 		await _sheet_swim()
 	elif _actions:
 		await _sheet_actions()
+	elif _upload != "":
+		await _sheet_upload(_upload.get_slice(".glb:", 0) + ".glb", _upload.get_slice(".glb:", 1).split(","))
 	elif _carry != "":
 		await _sheet_carry(StringName(_carry))
 	elif _compare != "":
@@ -651,3 +657,60 @@ func _sheet_actions() -> void:
 	var path := "%s/actions.png" % _out
 	sheet.save_png(ProjectSettings.globalize_path(path))
 	print("SHEET ", path)
+
+
+## Two rows per clip of [param file], MOMENTS columns across its length: the file's own rig, then our figure playing it.
+func _sheet_upload(file: String, clips: PackedStringArray) -> void:
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(file, state) != OK:
+		print("UNREADABLE ", file)
+		return
+	var own := doc.generate_scene(state) as Node3D
+	_root.add_child(own)
+	var player := own.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var f := _figure(GSHumanoidLook.stock(5))
+	var sheet := Image.create(CELL.x * MOMENTS, CELL.y * 2 * clips.size(), false, Image.FORMAT_RGBA8)
+	for row in clips.size():
+		var id := StringName("action/%d/1" % row)
+		var added := f.add_action_scene(id, own, clips[row], false)
+		if not added.ok:
+			print("REFUSED ", clips[row], " ", added.error.message)
+			continue
+		var made := f._anim.get_animation(GSHumanoidActions.clip_name(id))
+		print("CLIP ", clips[row], " full body: ", made.get_meta(GSHumanoidActions.META_FULL_BODY, false))
+		for col in MOMENTS:
+			var at := made.length * float(col) / float(MOMENTS)
+			own.visible = true
+			f.visible = false
+			for bones: Skeleton3D in own.find_children("*", "Skeleton3D", true, false):
+				bones.reset_bone_poses()  # a joint this clip leaves alone would keep the last clip's turn
+			_look_from(Vector3(2.0, 1.3, 3.0))  # glTF faces +Z, our figure -Z
+			player.play(clips[row])
+			player.seek(at, true)
+			player.pause()
+			await _blit(sheet, col, row * 2)
+			own.visible = false
+			f.visible = true
+			f.stop_action()
+			for i in 6:
+				f.animate(0.0, 0.1)
+			var _p := f.play_action(id, false, 0.0)
+			for i in int(at / 0.02):
+				f.animate(0.0, 0.02)
+			_look_from(Vector3(-2.0, 1.3, -3.0))
+			await _blit(sheet, col, row * 2 + 1)
+	var path := "%s/upload.png" % _out
+	sheet.save_png(ProjectSettings.globalize_path(path))
+	print("SHEET ", path)
+
+
+func _look_from(place: Vector3) -> void:
+	_camera.position = place
+	_camera.look_at(Vector3(0, 0.85, 0))
+
+
+func _blit(sheet: Image, col: int, row: int) -> void:
+	var img := await _frame()
+	img.convert(Image.FORMAT_RGBA8)
+	sheet.blit_rect(img, Rect2i(Vector2i.ZERO, CELL), Vector2i(col * CELL.x, row * CELL.y))

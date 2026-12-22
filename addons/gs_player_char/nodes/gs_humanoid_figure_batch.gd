@@ -133,6 +133,7 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 		f._st_delta = told[i + 1]
 		f._st_seen = told[i + 3] != 0.0 or f._anim == null
 		f._st_far = told[i + 4] if f._anim != null else 0.0
+		f._count_action(f._st_delta)
 		calls.append(f._mind)
 		calls.append(f._motion)
 		calls.append(f.global_transform if f.is_inside_tree() else f.transform)
