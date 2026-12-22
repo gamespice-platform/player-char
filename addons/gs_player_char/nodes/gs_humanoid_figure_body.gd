@@ -87,6 +87,7 @@ func _find_parts() -> void:
 
 ## Wires the clips and the material of the new body.
 func _prepare_animation() -> void:
+	_mind_flags = true
 	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _anim == null:
 		_anim = AnimationPlayer.new()
@@ -172,6 +173,9 @@ func _forget_body() -> void:
 	_aim_plans.clear()
 	_strides.clear()
 	_machine.forget_state()
+	_mind_flags = true
+	if _mind != null:
+		_mind.call(&"forget")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	if _model != null:
 		remove_child(_model)
 		_model.queue_free()
@@ -242,6 +246,8 @@ func mend() -> void:
 func resume() -> void:
 	_blends_seeded = false
 	_support_seeded = false
+	if _mind != null:
+		_mind.call(&"resume")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	_clip_seeded = false
 	_grip_stale = true
 	_ease.clear()

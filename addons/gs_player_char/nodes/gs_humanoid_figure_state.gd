@@ -40,10 +40,17 @@ const SLIDE_FOLD := -0.2
 const PROP_LEAN := 1.2
 
 ## The clip a downed pose plays; a game with better clips assigns its own names.
-var downed_clips: Dictionary = {&"propped": &"", &"crawl": GSHumanoidClips.CRAWL}
+var downed_clips: Dictionary = {&"propped": &"", &"crawl": GSHumanoidClips.CRAWL}:
+	set(value):
+		downed_clips = value
+		_mind_flags = true
 
 ## Whether the person is sprinting (from [method set_motion]); the carry eases into it over [constant SPRINT_SECONDS].
-var sprinting: bool = false
+var sprinting: bool = false:
+	set(value):
+		if value != sprinting:
+			sprinting = value
+			_mind_flags = true
 
 ## What the hand holds, which decides the arms: nothing, a gun (gun clips and overlay) or a melee weapon.
 enum Hold { NONE, GUN, MELEE }
@@ -85,7 +92,11 @@ const REACH_STRETCH := 1.25
 
 ## The look drawn, the height it was built to, and whether the art loaded (or a capsule stands in).
 var look: GSHumanoidLook = null
-var height: float = 1.8
+var height: float = 1.8:
+	set(value):
+		if value != height:
+			height = value
+			_mind_tune = true
 
 ## How much wider (left to right, and front to back by a third of that, see GSHumanoidFigure.DEPTH_GIRTH) than tall the body is drawn, 1 = the model's own build. Height is fixed by
 ## [member height], so a game whose hull is wide for its height (Fatal Contact: 0.61 m across on a 1.37 m person) widens the
@@ -99,31 +110,63 @@ var from_art: bool = false
 
 ## The locomotion state and the clip playing, for a suite and [method describe].
 var state: StringName = GSPlayerAnimState.IDLE
-var clip: StringName = &""
+var clip: StringName = &"":
+	set(value):
+		if value != clip:
+			clip = value
+			_mind_flags = true
 
 ## What the hand holds; see [enum Hold].
-var hold: int = Hold.NONE
+var hold: int = Hold.NONE:
+	set(value):
+		if value != hold:
+			hold = value
+			_mind_flags = true
 
 ## Down: crawling on the floor, whatever the legs would otherwise do.
-var downed: bool = false
+var downed: bool = false:
+	set(value):
+		if value != downed:
+			downed = value
+			_mind_flags = true
 
 ## While [member downed]: true lies propped on the back, weapon out; false crawls (`propped` key, [GSDownedRules]).
-var propped: bool = false
+var propped: bool = false:
+	set(value):
+		if value != propped:
+			propped = value
+			_mind_flags = true
 
 ## The overlay playing on the upper body, or empty.
-var overlay: StringName = &""
+var overlay: StringName = &"":
+	set(value):
+		if value != overlay:
+			overlay = value
+			_mind_flags = true
 
 ## The avatar action (emote, pose or gesture id) playing, or empty. See [method play_action].
-var action: StringName = &""
+var action: StringName = &"":
+	set(value):
+		if value != action:
+			action = value
+			_mind_flags = true
 
 ## Where the player looks, up (+) or down (-), in radians; the upper body follows ([method aim]).
 var aim_pitch: float = 0.0
 
 ## Sitting ([constant GSHumanoidClips.SIT]): set by `seated` in [method set_motion].
-var seated: bool = false
+var seated: bool = false:
+	set(value):
+		if value != seated:
+			seated = value
+			_mind_flags = true
 
 ## Seated with the hands on a wheel ([constant GSHumanoidClips.DRIVE]): set by `driving` in [method set_motion]. Needs `seated` too; a figure without the clip just sits.
-var driving: bool = false
+var driving: bool = false:
+	set(value):
+		if value != driving:
+			driving = value
+			_mind_flags = true
 
 ## Measures its own movement every frame and animates from that, for a body something else
 ## carries where no code knows its speed. Off for a player ([method pose]).
@@ -137,7 +180,11 @@ var auto_animate: bool = false:
 		_auto_pending = 0.0
 
 ## Idles, walks and runs as a zombie does: the library's shuffling walk ([constant GSHumanoidClips.ZOMBIE_WALK]), its idle, and the real sprint for a run. Every other state is the person's own. A figure without the real clips ignores it.
-var zombie_gait: bool = false
+var zombie_gait: bool = false:
+	set(value):
+		if value != zombie_gait:
+			zombie_gait = value
+			_mind_flags = true
 
 ## Seconds over which [member auto_animate]'s measured speed is averaged. The measure already spans the frames between a stepped body's moves (physics ticks, snapshots); this smooths what is left. 0 keeps the raw measure.
 var auto_smooth_time: float = 0.0
@@ -229,6 +276,7 @@ var land_stride_speed: float = LAND_STRIDE_SPEED:
 	set(value):
 		if _rate_ok("land_stride_speed", value, "0: always land"):
 			land_stride_speed = value
+			_mind_tune = true
 const LAND_STRIDE_SPEED := 1.0
 ## A stride's foot within this of its rest height (metres) and moving slower than [constant FOOT_HOLD_SETTLE] m/s in the world as the clip draws it is planted;
 ## a lifted foot eases back onto the clip's over [constant FOOT_HOLD_RELEASE] seconds.
@@ -261,12 +309,20 @@ const ZOMBIE_WALK_NATURAL := 1.3
 const ZOMBIE_SPRINT_NATURAL := 6.0
 
 ## Ground speed from which a runner plays the sprint clip when the game sends no `sprinting` key (0 picks 1.6 times the run speed), and how far below it the run clip returns.
-var sprint_speed: float = 0.0
+var sprint_speed: float = 0.0:
+	set(value):
+		if value != sprint_speed:
+			sprint_speed = value
+			_mind_tune = true
 const SPRINT_EXIT := 0.8
 
 ## Fastest a 1.8 m runner plays the run clip (scaled by height / 1.8 for other bodies); faster plays the grounded sprint clip, since the run clip's flight hovers.
 ## 0 lifts the cap. A game whose plain run is a little faster raises it, or its every run plays the sprint's deep lean.
-var run_clip_max_speed: float = 5.5
+var run_clip_max_speed: float = 5.5:
+	set(value):
+		if value != run_clip_max_speed:
+			run_clip_max_speed = value
+			_mind_tune = true
 var _sprint_clip: bool = false
 
 ## Ground speed above which the figure runs, and below which a runner walks again ([member GSPlayerAnimState.run_speed], [member GSPlayerAnimState.run_exit_speed]). A game whose walking pace is near the default 4.0 raises them so a walk does not play the hunched run clip.
@@ -283,6 +339,7 @@ func _ease_stance(delta: float) -> void:
 func set_run_speeds(run_speed: float, run_exit_speed: float) -> void:
 	_machine.run_speed = run_speed
 	_machine.run_exit_speed = run_exit_speed
+	_mind_tune = true
 
 
 ## Frames per advance of the clip: 1, 2 or 4 by distance from the camera, twice that out of view.
@@ -408,9 +465,17 @@ var _fold := 0.0
 
 ## Physics layers the drawn body is stood on (0 = off; the default is the shooter layout's `world`). A body whose origin is drawn under the floor beneath it, as one interpolated between ticks is across a step's riser or a
 ## slope's crest, is raised onto it by up to [member floor_reach] metres ([method GSHumanoidLegs.floor_lift]). Drawing only: the origin, the hull and the hit zones are not moved.
-var floor_mask: int = 1
+var floor_mask: int = 1:
+	set(value):
+		if value != floor_mask:
+			floor_mask = value
+			_mind_tune = true
 ## How far ahead of the chest (metres on a 1.8 m figure; 0 = off) a wall puts the gun at the high port, so its barrel and the hands do not go into a wall, pillar or crate the body stands against. Cast on [member floor_mask].
-var wall_reach: float = 1.0
+var wall_reach: float = 1.0:
+	set(value):
+		if value != wall_reach:
+			wall_reach = value
+			_mind_tune = true
 var _wall_wait := 0.0
 var _wall_hit := false
 var _wall_query := PhysicsRayQueryParameters3D.new()
@@ -541,17 +606,30 @@ var _pose_n: RefCounted = GSHumanoidNativeLegs.pose()
 var _carry_n: RefCounted = _pose_n if _pose_n != null and GSHumanoidNativeLegs.carries() else null
 var _crown: Node3D = null
 var _machine := GSPlayerAnimState.new()
+## [method GSHumanoidFigure._step_state] and the clip choice in GameSpice Sim ([GSHumanoidNativeMind]), null for the script,
+## and whether a setting it reads (numbers, switches) changed since it was told.
+var _mind: RefCounted = GSHumanoidNativeMind.make()
+var _mind_tune := true
+var _mind_flags := true
 var _motion: Dictionary = {}
 ## The auto-animate copy of [member _motion]: refilled when [method set_motion] hands in a new one.
 var _auto_motion: Dictionary = {}  # perf-lint: allow untyped_array same mixed-key shape as _motion, reused each frame
 var _speed: float = 0.0
 var _overlay_time: float = 0.0
 var _overlay_rate: float = 1.0
-var _overlay_loop: bool = false
+var _overlay_loop: bool = false:
+	set(value):
+		if value != _overlay_loop:
+			_overlay_loop = value
+			_mind_flags = true
 var _overlay_stopping: bool = false
 var _stop_time: float = 0.0
 var _overlay_blend: float = BLEND_IN
-var _action_full: StringName = &""
+var _action_full: StringName = &"":
+	set(value):
+		if value != _action_full:
+			_action_full = value
+			_mind_flags = true
 var _owed: float = 0.0:
 	get:
 		return _owed if _step_slot < 0 else _step_native.read(_step_slot, GSHumanoidNativeSteps.Field.OWED)

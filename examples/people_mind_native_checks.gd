@@ -1,0 +1,116 @@
+extends RefCounted
+
+## The people suite's native-mind section: the figure whose state, stance and clip are chosen in GameSpice Sim is drawn as the
+## one the script decides for, bone for bone, one at a time and batched. It fails without the native class: a skipped half
+## would hide a missing library.
+
+const Motion := preload("people_native_motion.gd")
+const DELTA := 1.0 / 60.0
+
+var suite: Node
+
+
+func _init(host: Node) -> void:
+	suite = host
+
+
+func run() -> void:
+	suite._section("native figure mind decides what the script decides")
+	var there := GSHumanoidNativeMind.available()
+	suite._check(there, "GSSimFigureMind and GSSimFigureBatch.mind are loaded")
+	if not there:
+		return
+	await _pair(false)
+	await _pair(true)
+
+
+## A script-decided and a native-decided figure through the shared motion and [method _events], [param batched] or not.
+func _pair(batched: bool) -> void:
+	var was := GSHumanoidNativeMind.native
+	var world := Node3D.new()
+	suite.add_child(world)
+	# A wall ahead of the straight run at the end, so the high port's rays have something to hit.
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 4.0, 0.2)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0.0, 1.0, -0.8)
+	world.add_child(wall)
+	var pair: Array[GSHumanoidFigure] = []
+	for native: bool in [false, true]:
+		GSHumanoidNativeMind.native = native
+		pair.append(Motion.figure(world))
+	GSHumanoidNativeMind.native = was
+	var sides := pair[0]._mind == null and pair[1]._mind != null
+	var gaps := 0
+	var fields := 0
+	var states := {}
+	var clips := {}
+	for i in Motion.FRAMES * 2:
+		await suite.get_tree().process_frame
+		var frame := i % Motion.FRAMES
+		wall.position.y = 1.0 if i % 160 < 80 else 50.0
+		for f in pair:
+			var motion := Motion.motion(frame)
+			Motion.on_wall(motion, frame, f.global_position)
+			_events(f, motion, i)
+			f.set_motion(motion)
+			if not batched:
+				f.animate(Motion.speed(frame), DELTA)
+		if batched:
+			GSHumanoidFigureBatch.animate_all(pair, PackedFloat64Array([Motion.speed(frame), Motion.speed(frame)]), PackedFloat64Array([DELTA, DELTA]))
+		gaps += int(Motion.gap(pair[0].skeleton(), pair[1].skeleton()) != 0.0)
+		fields += int(_fields(pair[0]) != _fields(pair[1]))
+		states[pair[0].state] = true
+		clips[pair[0].clip] = true
+	suite._check(sides and gaps == 0 and fields == 0 and states.size() >= 9 and clips.size() >= 12,
+		"%s: %d frames, %d states, %d clips: %d poses and %d decisions differ"
+		% ["batched" if batched else "one at a time", Motion.FRAMES * 2, states.size(), clips.size(), gaps, fields])
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
+## Everything the step decides, compared exactly.
+static func _fields(f: GSHumanoidFigure) -> Array:
+	return [f.state, f.clip, f.crouch_amount, f._fold, f._sprint, f._climb, f._support_weight, f._sprint_clip, f.legs.twist,
+		f.legs.along_speed, f.legs.backward, f.action, f.overlay, f._st_wanted[0], f._st_wanted[1], f.arms.charge]
+
+
+## The settings and actions a game changes, at their frames of the second pass.
+static func _events(f: GSHumanoidFigure, motion: Dictionary, i: int) -> void:
+	match i:
+		60:
+			f.play_action(&"wave", true)
+		250:
+			f.set_hold(GSHumanoidFigure.Hold.MELEE)
+		290:
+			f.set_hold(GSHumanoidFigure.Hold.NONE)
+			f.play_action(&"wave", true)
+		335:
+			f.zombie_gait = true
+		345:
+			f.set_run_speeds(3.0, 2.0)
+			f.sprint_speed = 5.0
+			f.run_clip_max_speed = 0.0
+		425:
+			f.resume()
+		430:
+			f.zombie_gait = false
+			f.set_hold(GSHumanoidFigure.Hold.GUN)
+	if i >= 240 and i < 250:
+		motion["swimming"] = true
+	elif i >= 252 and i < 262:
+		motion["climbing"] = true
+		motion["vertical"] = 1.5
+	elif i >= 315 and i < 330:
+		motion["sliding"] = true
+	elif i >= 432 and i < 440:
+		motion["downed"] = true
+		motion["propped"] = i >= 436
+	elif i >= 440 and i < 450:
+		motion["seated"] = true
+		motion["driving"] = i >= 445
+	elif i >= 474:
+		motion["alive"] = false

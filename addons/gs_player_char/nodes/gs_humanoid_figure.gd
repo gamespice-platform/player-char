@@ -138,12 +138,59 @@ func _step_go(delta: float, seen: bool, far: float) -> bool:
 	_st_delta = delta
 	_st_seen = seen or _anim == null
 	_st_far = far if _anim != null else 0.0
+	if _mind != null:
+		var at := global_transform if is_inside_tree() else transform
+		return _mind_done(_mind.call(&"step", _motion, at, delta, _st_speed, _mind_told()), 0, at.basis)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	_step_state(delta, _st_speed)
 	if _anim == null:
 		return false
 	_st_facing = global_basis if is_inside_tree() else basis
 	legs.update(_st_facing, _motion.get("velocity", Vector3.ZERO), delta)  # perf-lint: allow dynamic_call a Dictionary read
 	_st_wanted = _clip_for(state, _st_speed)
+	if overlay != &"":
+		_overlay_time += delta * _overlay_rate
+		if _overlay_stopping:
+			_stop_time += delta
+	_st_up = _skeleton_up()
+	return true
+
+
+## [method _step_go]'s other half with the native mind: what it decided, from entry [param i] of [param out], read back for
+## the stages that pose the figure ([param facing] is the figure's own), and the carry and arms eased by it.
+func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
+	var delta := _st_delta
+	var bits := int(out[i + GSHumanoidNativeMind.Out.BITS])
+	state = GSHumanoidNativeMind.STATES[int(out[i])]
+	crouch_amount = out[i + GSHumanoidNativeMind.Out.CROUCH]
+	_fold = out[i + GSHumanoidNativeMind.Out.FOLD]
+	_sprint = out[i + GSHumanoidNativeMind.Out.SPRINT]
+	_climb = out[i + GSHumanoidNativeMind.Out.CLIMB]
+	_support_weight = out[i + GSHumanoidNativeMind.Out.SUPPORT]
+	_sprint_clip = bits & GSHumanoidNativeMind.OUT_SPRINT_CLIP != 0
+	if bits & GSHumanoidNativeMind.OUT_STOP != 0:
+		stop_action()
+	carry.step(delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
+	_tell_sprint()
+	var standing := bits & GSHumanoidNativeMind.OUT_STANDING != 0
+	arms.fist_to = 1.0 if hold == Hold.MELEE and standing else 0.0
+	if not standing:
+		arms.charge = -1.0
+	arms.step(delta, bits & GSHumanoidNativeMind.OUT_PUMPING != 0, _speed, _stride_fraction() if _anim != null else -1.0)
+	if _anim == null:
+		return false
+	_st_facing = facing
+	legs.twist = out[i + GSHumanoidNativeMind.Out.TWIST]
+	legs.along_speed = out[i + GSHumanoidNativeMind.Out.ALONG]
+	legs.backward = bits & GSHumanoidNativeMind.OUT_BACKWARD != 0
+	var which := int(out[i + GSHumanoidNativeMind.Out.CLIP])
+	var named: StringName
+	if which >= 0:
+		named = GSHumanoidNativeMind.CLIPS[which]
+	elif which == GSHumanoidNativeMind.CLIP_ACTION:
+		named = _action_full
+	else:
+		named = downed_clips[&"propped" if which == GSHumanoidNativeMind.CLIP_PROPPED else &"crawl"]
+	_st_wanted = _want(named, out[i + GSHumanoidNativeMind.Out.RATE])
 	if overlay != &"":
 		_overlay_time += delta * _overlay_rate
 		if _overlay_stopping:
@@ -331,10 +378,14 @@ func _step_state(delta: float, speed: float) -> void:
 ## The physics space the wall probe casts into, taken once on entering the tree (a cold path) so the 8 Hz probe does no lookup.
 func _enter_tree() -> void:
 	_wall_space = get_world_3d().direct_space_state
+	if _mind != null:
+		_mind.call(&"set_space", _wall_space)
 
 
 func _exit_tree() -> void:
 	_wall_space = null
+	if _mind != null:
+		_mind.call(&"set_space", null)
 
 
 ## Whether a wall, pillar or crate is within a gun's length ahead of the chest, so the carry rides at the high port (the sprint stance) clear of it.

@@ -91,3 +91,36 @@ func _clip_position() -> float:
 
 func _clip_length() -> float:
 	return float(_clips.call(&"current_animation_length")) if _clips != null else _anim.current_animation_length
+
+
+## Tells the native mind the settings that changed since its last step, and returns the step's own bits.
+func _mind_told() -> int:
+	if _mind_tune:
+		_mind_tune = false
+		var m := _machine
+		_mind.call(&"tune", PackedFloat64Array([height, sprint_speed, run_clip_max_speed, wall_reach, floor_mask, m.run_speed, m.run_exit_speed, m.move_speed, m.move_exit_speed, m.air_grace, m.jump_speed, m.land_time, m.land_threshold, land_stride_speed]))  # perf-lint: allow all only when a setting changed
+	if _mind_flags:
+		_mind_flags = false
+		_mind.call(&"flags", hold, _mind_bits(), downed_clips)  # perf-lint: allow dynamic_call only when a switch changed
+	var bits := GSHumanoidNativeMind.IN_TREE if is_inside_tree() else 0
+	if support_point.is_finite() or carry.support_grip.is_finite():
+		bits |= GSHumanoidNativeMind.GRIP
+	if carry.explicit and carry.style != null and carry.style.two_handed:
+		bits |= GSHumanoidNativeMind.TWO_HANDED
+	if wall_run.weight > 0.0:
+		bits |= GSHumanoidNativeMind.ON_WALL
+	return bits
+
+
+## The figure's switches as [enum GSHumanoidNativeMind.Flag] bits.
+func _mind_bits() -> int:
+	var bits := int(downed) | int(propped) << 1 | int(seated) << 2 | int(driving) << 3 | int(sprinting) << 4 \
+			| int(zombie_gait) << 5 | int(overlay != &"") << 6 | int(_overlay_loop) << 7 | int(action != &"") << 8 \
+			| int(_action_full != &"") << 9 | int(clip == GSHumanoidClips.SPRINT) << 10
+	if _anim == null:
+		return bits
+	return bits | 1 << 11 | int(_anim.has_animation(GSHumanoidClips.DRIVE)) << 12 \
+			| int(_anim.has_animation(GSHumanoidClips.SLIDE)) << 13 \
+			| int(_anim.has_animation(GSHumanoidClips.ZOMBIE_IDLE)) << 14 \
+			| int(_anim.has_animation(GSHumanoidClips.ZOMBIE_WALK)) << 15 \
+			| int(_anim.has_animation(GSHumanoidClips.SPRINT)) << 16
