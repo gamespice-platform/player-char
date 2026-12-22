@@ -53,32 +53,13 @@ func flush() -> int:
 ## only the last pose would be drawn.
 static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, count: int = -1) -> void:
 	var n := figures.size() if count < 0 else mini(count, figures.size())
-	var due: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a call
-	for i in n:
-		var f: GSHumanoidFigure = figures[i]
-		f._frame_tf_on = true
-		if f._step_count(speeds[i], deltas[i]):
-			if not f._due:
-				f._due = true
-				due.append(f)
-		elif not f._due:
-			f._step_shut()
 	var batch := GSHumanoidNativeLegs.batch()
 	var live: Array[GSHumanoidFigure] = []
-	for f in due:
-		f._due = false
-		# A later skipped entry may have shut the frame's cached transform.
-		f._frame_tf_on = true
-		if not f._step_due():
-			f._step_shut()
-		elif batch != null:
-			live.append(f)
-		else:
-			f._step_restore(null)
-			f._step_upper(null)
-			f._step_lower(null)
-			f._step_close()
-			f._step_shut()
+	var steps := GSHumanoidNativeSteps.shared()
+	if steps != null:
+		_open_native(steps, figures, speeds, deltas, n, batch, live)
+	else:
+		_open(figures, speeds, deltas, n, batch, live)
 	if live.is_empty():
 		return
 	var calls: Array = []
@@ -90,6 +71,73 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 	_upper(batch, live)
 	_lower(batch, live)
 	for f in live:
+		f._step_close()
+		f._step_shut()
+
+
+## Counts each figure's entries and starts the step of those due, into [param live] when there is a [param batch].
+static func _open(figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
+	var due: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a call
+	for i in n:
+		var f: GSHumanoidFigure = figures[i]
+		f._frame_tf_on = true
+		if f._step_count(speeds[i], deltas[i]):
+			if not f._due:
+				f._due = true
+				due.append(f)
+		elif not f._due:
+			f._step_shut()
+	for f in due:
+		f._due = false
+		# A later skipped entry may have shut the frame's cached transform.
+		f._frame_tf_on = true
+		_start(f, f._step_due(), batch, live)
+
+
+## [method _open] with the counting done in GameSpice Sim ([GSHumanoidNativeSteps]): script runs only for the figures due,
+## those whose floor is looked for (a ray) and those given another body.
+static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
+	if GSHumanoidNativeSteps.stale(GSHumanoidFigure.tuning_revision):
+		steps.tune(GSHumanoidFigure.shadow_range, GSHumanoidFigure.draw_range, GSHumanoidFigure.lift_range,
+				GSHumanoidFigure.anim_near_range, GSHumanoidFigure.anim_far_range, GSHumanoidFigure.offscreen_step,
+				GSHumanoidFigure.unseen_step, GSHumanoidFigure.lazy_unseen, GSHumanoidFigure.lod_bias)
+	var watchers := PackedInt64Array()
+	for camera: Variant in GSHumanoidFrames.watchers:
+		if is_instance_valid(camera):
+			watchers.append((camera as Camera3D).get_instance_id())
+	var told: PackedFloat64Array = steps.run(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, watchers)
+	if told[0] < 0.0:
+		for i in range(1, told.size()):
+			var f: GSHumanoidFigure = figures[int(told[i])]
+			if f._step_slot < 0:
+				f._step_join(steps)
+		told = steps.run(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, watchers)
+	var lifts := 3 + int(told[0]) * 5
+	var details := lifts + int(told[1])
+	for i in range(details, told.size(), 2):
+		var f: GSHumanoidFigure = figures[int(told[i])]
+		f._mesh.mesh = f._details[int(told[i + 1])]
+	for i in range(lifts, details):
+		var f: GSHumanoidFigure = figures[int(told[i])]
+		f._lift_body()
+	for i in range(3, lifts, 5):
+		var f: GSHumanoidFigure = figures[int(told[i])]
+		f._speed = told[i + 2]
+		f._st_speed = told[i + 2]
+		f._frame_tf_on = true
+		_start(f, f._step_go(told[i + 1], told[i + 3] != 0.0, told[i + 4]), batch, live)
+
+
+## Goes on with a figure whose step [param opened]: into [param live], or posed here without a [param batch].
+static func _start(f: GSHumanoidFigure, opened: bool, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
+	if not opened:
+		f._step_shut()
+	elif batch != null:
+		live.append(f)
+	else:
+		f._step_restore(null)
+		f._step_upper(null)
+		f._step_lower(null)
 		f._step_close()
 		f._step_shut()
 

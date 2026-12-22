@@ -34,6 +34,7 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 	_find_parts()
 	_quiet_skeleton()
 	_prepare_animation()
+	_step_tell()
 	_fit_to_height()
 	_index_bones()
 	_start_native_clips()
@@ -179,6 +180,7 @@ func _forget_body() -> void:
 		_mesh = null
 		_anim = null
 		_clips = null
+	_step_tell()
 	_lift_at = Vector3.INF
 
 

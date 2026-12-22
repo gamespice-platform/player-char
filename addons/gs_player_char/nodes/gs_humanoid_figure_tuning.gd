@@ -53,6 +53,9 @@ const SHADOW_RANGE := 28.0
 ## Nothing drawn past this.
 const DRAW_RANGE := 140.0
 
+## Counts the writes to the ranges and steps below, so the native list is told them only after one.
+static var tuning_revision := 0
+
 ## The ranges a client uses, defaulting to the constants above and read live (a game binds its cvars to them). 0 is
 ## no limit. A negative, infinite or NaN value is refused with an error and the last good value kept, never clamped.
 ## Past [member shadow_range] a figure casts no shadow (0: at every distance).
@@ -60,11 +63,13 @@ static var shadow_range: float = SHADOW_RANGE:
 	set(value):
 		if _range_ok("shadow_range", value):
 			shadow_range = value
+			tuning_revision += 1
 ## Past [member draw_range] a figure is not drawn (0: drawn at every distance).
 static var draw_range: float = DRAW_RANGE:
 	set(value):
 		if _range_ok("draw_range", value):
 			draw_range = value
+			tuning_revision += 1
 ## Whether a figure's [Skeleton3D] keeps the engine's default per-frame process, which looks for modifiers on every frame.
 ## Off (the default), a skeleton with no [SkeletonModifier3D] under it is set to manual: the figure writes its pose itself,
 ## so the check bought nothing, once per figure per frame. A modifier added under it later turns the process back on.
@@ -81,6 +86,7 @@ static var lift_range: float = 0.0:
 	set(value):
 		if _range_ok("lift_range", value):
 			lift_range = value
+			tuning_revision += 1
 ## The animation LOD a client uses, defaulting to the constants above and read live (a game binds its cvars to them).
 ## Within [member anim_near_range] of the camera a figure is posed every frame, then every second frame to
 ## [member anim_far_range] and every fourth beyond (0: no limit, that band reaches every distance). Only the frame step:
@@ -89,28 +95,36 @@ static var anim_near_range: float = ANIM_NEAR:
 	set(value):
 		if _range_ok("anim_near_range", value):
 			anim_near_range = value
+			tuning_revision += 1
 static var anim_far_range: float = ANIM_FAR:
 	set(value):
 		if _range_ok("anim_far_range", value):
 			anim_far_range = value
+			tuning_revision += 1
 ## The frame step's factor out of view ([constant OFFSCREEN_STEP]) and the step when nothing is drawn ([constant UNSEEN_STEP]); 1 or more.
 static var offscreen_step: int = OFFSCREEN_STEP:
 	set(value):
 		if _step_ok("offscreen_step", value):
 			offscreen_step = value
+			tuning_revision += 1
 static var unseen_step: int = UNSEEN_STEP:
 	set(value):
 		if _step_ok("unseen_step", value):
 			unseen_step = value
+			tuning_revision += 1
 ## Whether a figure with nothing of it drawn (hidden, or out of view past its shadow's range) is not posed at all until it
 ## is seen again, as Source builds a model's bones only when something asks for them. Off: it is posed every
 ## [member unseen_step] frames, as before.
-static var lazy_unseen: bool = true
+static var lazy_unseen: bool = true:
+	set(value):
+		lazy_unseen = value
+		tuning_revision += 1
 ## The mesh's [member GeometryInstance3D.lod_bias]; under 1 its simpler levels come sooner. Must be above 0.
 static var lod_bias: float = LOD_BIAS:
 	set(value):
 		if is_finite(value) and value > 0.0:
 			lod_bias = value
+			tuning_revision += 1
 		else:
 			push_error("GSHumanoidFigure.lod_bias must be a finite number above 0, got %s" % value)
 

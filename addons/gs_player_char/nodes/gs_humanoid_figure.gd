@@ -130,9 +130,14 @@ func _step_count(speed: float, delta: float) -> bool:
 func _step_due() -> bool:
 	var delta := _owed
 	_owed = 0.0
+	return _step_go(delta, _step_seen, _step_distance)
+
+
+## [method _step_due] over [param delta] seconds, seen or not from [param far] metres.
+func _step_go(delta: float, seen: bool, far: float) -> bool:
 	_st_delta = delta
-	_st_seen = _step_seen if _anim != null else true
-	_st_far = _step_distance if _anim != null else 0.0
+	_st_seen = seen or _anim == null
+	_st_far = far if _anim != null else 0.0
 	_step_state(delta, _st_speed)
 	if _anim == null:
 		return false
@@ -363,12 +368,6 @@ func _gun_at_wall(delta: float) -> bool:
 			_wall_hit = true
 			break
 	return _wall_hit
-
-
-## Whether the body follows the floor on a frame its clip does not step: always near and in view; past [member lift_range]
-## or out of view it waits for the next step (a few dozen pixels a frame or two above a stair's riser is not seen).
-func _lifts_between_steps() -> bool:
-	return lift_range <= 0.0 or (_step_seen and _step_distance <= lift_range)
 
 
 ## Stands the drawn body on the floor its origin is drawn inside ([member floor_mask]). Whatever the clip: a body interpolated across a riser is often drawn mid-hop (its drawn state is in the air) while its sim stands on the tread.

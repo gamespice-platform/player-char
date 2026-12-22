@@ -104,6 +104,7 @@ static func forget_camera() -> void:
 	_eye_frame = -1
 	_eye_camera = null
 	_cone_frame = -1
+	GSHumanoidNativeSteps.forget_camera()
 
 
 ## What the last [method step_for_distance] found: the figure's distance from the camera (0 with no camera) and

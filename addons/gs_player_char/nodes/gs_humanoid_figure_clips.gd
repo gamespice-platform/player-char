@@ -473,6 +473,8 @@ func _game_grip() -> bool:
 ## Whether a foregrip handed over is the one to hold. The first frame after [method resume] it was read off the gun as frozen
 ## when hidden (a crouch, a slide), so the carry's own grip, solved from this frame's gun hand, is held instead.
 func _handed() -> bool:
+	if _step_slot >= 0:
+		return support_point.is_finite() and _step_native.grip_fresh(_step_slot)
 	return support_point.is_finite() and not _grip_stale and _grip_age <= GRIP_FRESH_STEPS
 
 
@@ -680,8 +682,11 @@ func _step_close() -> void:
 
 
 func _step_shut() -> void:
-	_grip_stale = false
-	_grip_age += 1
+	if _step_slot >= 0:
+		_step_native.shut(_step_slot)
+	else:
+		_grip_stale = false
+		_grip_age += 1
 	_frame_tf_on = false
 	_frame_tf_ok = false
 

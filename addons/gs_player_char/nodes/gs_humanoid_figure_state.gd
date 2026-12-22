@@ -286,7 +286,14 @@ func set_run_speeds(run_speed: float, run_exit_speed: float) -> void:
 
 
 ## Frames per advance of the clip: 1, 2 or 4 by distance from the camera, twice that out of view.
-var anim_step: int = 1
+var anim_step: int = 1:
+	get:
+		return anim_step if _step_slot < 0 else int(_step_native.read(_step_slot, GSHumanoidNativeSteps.Field.STEP))
+	set(value):
+		if _step_slot < 0:
+			anim_step = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.STEP, float(value))
 
 ## The head (and neck) shrunk to nothing after the clip, for your own body in first person.
 var hide_head: bool = false:
@@ -329,7 +336,14 @@ var _skeleton: Skeleton3D = null
 var _mesh: MeshInstance3D = null
 # A registered body's meshes by detail, drawn one at a time in _mesh ([member GSHumanoidAssets.lod_distances]).
 var _details: Array[Mesh] = []
-var _detail := 0
+var _detail: int = 0:
+	get:
+		return _detail if _step_slot < 0 else int(_step_native.read(_step_slot, GSHumanoidNativeSteps.Field.DETAIL))
+	set(value):
+		if _step_slot < 0:
+			_detail = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.DETAIL, float(value))
 var _anim: AnimationPlayer = null
 # The clips played in GameSpice Sim ([GSHumanoidNativeClips]); null plays them on [member _anim].
 var _clips: RefCounted = null
@@ -390,7 +404,11 @@ var _wall_query := PhysicsRayQueryParameters3D.new()
 var _wall_space: PhysicsDirectSpaceState3D = null
 ## A figure drawn at the eye ([GSPlayerViewArms]): stepped every frame as near and in view while it is shown, with no camera
 ## distance or view test, and its shadow, draw range and level of detail left as its owner set them.
-var at_eye: bool = false
+var at_eye: bool = false:
+	set(value):
+		at_eye = value
+		if _step_slot >= 0:
+			_step_native.set_at_eye(_step_slot, value)
 var floor_reach: float = 0.45
 ## How far the body is drawn above its origin now to stand on the floor under it, metres.
 var floor_lift: float = 0.0
@@ -405,18 +423,38 @@ var _lift_at := Vector3.INF:
 	set(value):
 		if _tick_slot >= 0 and value != _lift_at:
 			_tick_native.settle(_tick_slot, value)
+		if _step_slot >= 0 and value != _lift_at:
+			_step_native.settle(_step_slot, value)
 		_lift_at = value
 ## This figure's slot in the ticker's native list (`GSSimFigureTicks`), which holds a copy of [member _lift_at]; -1 off it.
 var _tick_slot := -1
 var _tick_native: RefCounted = null
+## This figure's slot in the batch's native list ([GSHumanoidNativeSteps]), which then holds its step counters: the
+## fields with a getter on it read and write them there. -1 until its first batch.
+var _step_slot := -1
+var _step_native: RefCounted = null
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true
 var _landing := false
 ## What the feet's hold did in the last [method GSHumanoidFigure._apply_floor] (1 held, 2 stepped off, 3 let go, 0 nothing).
 var _floor_did: int = 0
 ## The camera distance and whether it may be in view at the last clip step, for [member lift_range].
-var _step_distance := 0.0
-var _step_seen := true
+var _step_distance: float = 0.0:
+	get:
+		return _step_distance if _step_slot < 0 else _step_native.read(_step_slot, GSHumanoidNativeSteps.Field.DISTANCE)
+	set(value):
+		if _step_slot < 0:
+			_step_distance = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.DISTANCE, value)
+var _step_seen: bool = true:
+	get:
+		return _step_seen if _step_slot < 0 else _step_native.read(_step_slot, GSHumanoidNativeSteps.Field.SEEN) != 0.0
+	set(value):
+		if _step_slot < 0:
+			_step_seen = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.SEEN, float(value))
 var _lift_allowed := false
 var _lift_mask := -1
 var _lift_reach := -1.0
@@ -445,11 +483,25 @@ var _support_seeded := false
 ## False after [method resume] until the next clip change, which is then cut to rather than crossfaded from the frozen one.
 var _clip_seeded := true
 ## True from [method resume] to the end of the next drawn frame: the handed foregrip is stale ([method _handed]).
-var _grip_stale := false
+var _grip_stale: bool = false:
+	get:
+		return _grip_stale if _step_slot < 0 else _step_native.read(_step_slot, GSHumanoidNativeSteps.Field.GRIP_STALE) != 0.0
+	set(value):
+		if _step_slot < 0:
+			_grip_stale = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.GRIP_STALE, float(value))
 ## Drawn frames since [method set_support_grip] last handed a foregrip over. A held weapon hands it over every frame; one
 ## that stopped (Fatal Contact's fc_swat sprint, 2026-12-16: the point left 22 m behind, the hand held 0.48 m off the gun
 ## in skeleton space) is let go after [constant GRIP_FRESH_STEPS], and the carry's own grip from this frame's gun hand is held.
-var _grip_age := 0
+var _grip_age: int = 0:
+	get:
+		return _grip_age if _step_slot < 0 else int(_step_native.read(_step_slot, GSHumanoidNativeSteps.Field.GRIP_AGE))
+	set(value):
+		if _step_slot < 0:
+			_grip_age = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.GRIP_AGE, float(value))
 const GRIP_FRESH_STEPS := 3
 ## How far [method _regrip] puts the support arm back on the grip this call: 1 but in a wall run, which eases it in.
 var _regrip_blend := 1.0
@@ -487,13 +539,34 @@ var _overlay_stopping: bool = false
 var _stop_time: float = 0.0
 var _overlay_blend: float = BLEND_IN
 var _action_full: StringName = &""
-var _owed: float = 0.0
+var _owed: float = 0.0:
+	get:
+		return _owed if _step_slot < 0 else _step_native.read(_step_slot, GSHumanoidNativeSteps.Field.OWED)
+	set(value):
+		if _step_slot < 0:
+			_owed = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.OWED, value)
 ## In the batch's list of figures to pose this call ([method GSHumanoidFigureBatch.animate_all]).
 var _due := false
 var _crawl := GSHumanoidCrawl.new()
-var _frame: int = 0
+var _frame: int = 0:
+	get:
+		return _frame if _step_slot < 0 else int(_step_native.read(_step_slot, GSHumanoidNativeSteps.Field.FRAME))
+	set(value):
+		if _step_slot < 0:
+			_frame = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.FRAME, float(value))
 ## Whether a frame has been drawn yet: until then the skeleton is at its rest pose (a T), so no frame may be skipped.
-var _drawn := false
+var _drawn: bool = false:
+	get:
+		return _drawn if _step_slot < 0 else _step_native.read(_step_slot, GSHumanoidNativeSteps.Field.DRAWN) != 0.0
+	set(value):
+		if _step_slot < 0:
+			_drawn = value
+		else:
+			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.DRAWN, float(value))
 var _posed_frame: int = -1
 var _upper: Dictionary = {}
 # Each upper-body bone's rotation-track path from the model, built once per body so the overlay
@@ -576,3 +649,25 @@ func _model_transform() -> Transform3D:
 	var tilt := Transform3D(Basis(Vector3.RIGHT, -(_swim_pitch + _prop_pitch)), Vector3.ZERO)
 	var about := Transform3D(Basis.IDENTITY, hips) * tilt * Transform3D(Basis.IDENTITY, -hips)
 	return Transform3D(Basis.IDENTITY, Vector3(0.0, _slide_lift + floor_lift - _flight_drop, _own_back)) * about * Transform3D(_model_basis, _model_origin)
+
+
+## Puts this figure on the native list [param steps] with its counters as they are.
+func _step_join(steps: RefCounted) -> void:
+	var counters := PackedFloat64Array([_frame, anim_step, _owed, float(_drawn), _step_distance, float(_step_seen),  # perf-lint: allow alloc once per figure
+			_detail, _grip_age, float(_grip_stale)])
+	_step_slot = steps.join(self, counters, _lift_at)
+	_step_native = steps
+	_step_native.set_at_eye(_step_slot, at_eye)
+	_step_tell()
+
+
+## Tells the native list which body this figure draws, after it was built or cleared.
+func _step_tell() -> void:
+	if _step_slot >= 0:
+		_step_native.body(_step_slot, _mesh, _details.size(), _anim != null, height)
+
+
+## Whether the body follows the floor on a frame its clip does not step: always near and in view; past [member lift_range]
+## or out of view it waits for the next step (a few dozen pixels a frame or two above a stair's riser is not seen).
+func _lifts_between_steps() -> bool:
+	return lift_range <= 0.0 or (_step_seen and _step_distance <= lift_range)
