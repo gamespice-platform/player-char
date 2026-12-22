@@ -125,11 +125,9 @@ static func skips(frame: int, step: int, was_step: int, drawn: bool) -> bool:
 	return drawn and frame % step != 0 and step >= was_step
 
 
-## How many frames apart a figure's clip is advanced at its distance from the camera ([member GSHumanoidFigure.anim_near_range],
-## [member GSHumanoidFigure.anim_far_range]), times [member GSHumanoidFigure.offscreen_step] out of view, and
-## [member GSHumanoidFigure.unseen_step] when nothing of it is
-## drawn (hidden, or out of view past its shadow's range); also sets its shadow, draw range and LOD bias.
-## [member watchers] count as cameras too.
+## How many frames apart a figure's clip is advanced at its camera distance ([member GSHumanoidFigure.anim_near_range], [member GSHumanoidFigure.anim_far_range]), times [member GSHumanoidFigure.offscreen_step] out of view,
+## and [member GSHumanoidFigure.unseen_step] when nothing of it is drawn (hidden, or out of view past its shadow's range).
+## Also sets its shadow, draw range and LOD bias. [member watchers] count as cameras too.
 static func step_for_distance(figure: Node3D, mesh: MeshInstance3D) -> int:
 	last_distance = 0.0
 	last_seen = true

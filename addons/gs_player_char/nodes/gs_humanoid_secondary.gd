@@ -1,15 +1,9 @@
 class_name GSHumanoidSecondary
 extends RefCounted
 
-## A person's secondary motion, laid over the clip and the overlays before the aim and the carry (so a held gun rides it):
-## breathing and a slow weight shift at rest, the torso leaning into acceleration and lagging a turn while the head leads it,
-## a fold on landing and on dropping into a crouch, a gun stance's blade twist, the head following the aim pitch and held
-## level against the lean, and a shoulder shrug on a hit. Turns only the waist, chest, neck, head and shoulders (never a leg
-## bone: the legs, their floor IK and turn limit are untouched), and only bones the playing clip keys (an unkeyed bone keeps
-## last frame's pose and the turn would add up). Every term is a spring or a slow sine over filtered input, so a steppy
-## network velocity draws no jitter. [member amount] 0 turns it off. It writes the pose both upper paths read. With GameSpice
-## Sim's [code]GSSimSecondary[/code] the springs, filters, clock and bone turns live there (the tuned members are handed over
-## when one changes, the state members read back); without it, or with [member native] off, the script below does both.
+## A person's secondary motion, laid over clip and overlays before aim and carry (so a held gun rides it): breathing, weight shift, lean into acceleration and turn lag, fold on landing or crouch, gun-stance twist, head follow, hit shrug. Turns only waist, chest, neck, head and shoulders
+## (never a leg bone), and only bones the clip keys (an unkeyed bone keeps last frame's pose and the turn would add up). Every term is a spring or slow sine over filtered input, so steppy network velocity draws no jitter. [member amount] 0 turns it off; both upper paths read the pose it writes.
+## With GameSpice Sim's [code]GSSimSecondary[/code] the springs, filters, clock and bone turns live there (tuned members handed over on change, state members read back); without it, or with [member native] off, the script below does both.
 
 ## The bones turned, in this order (parents before children).
 const BONES: Array[String] = ["Abdomen", "Torso", "Neck", "Head", "Shoulder.L", "Shoulder.R"]
@@ -380,8 +374,8 @@ func apply(skeleton: Skeleton3D, model: Node3D, animation: Animation, to_figure:
 			e.x += _pitch * head_aim_share * w
 		if e.is_zero_approx():
 			continue
-		# Figure space to skeleton space, then through the parent's frame read off the local poses this frame:
-		# local' = P^-1 * turn * P * local (get_bone_global_pose is last frame's).
+		# Figure space to skeleton space, then through the parent's frame read off this frame's local poses (get_bone_global_pose is last frame's):
+		# the local turn is P^-1 * turn * P applied to the local rotation.
 		var turn := out * Quaternion.from_euler(e) * into
 		var p := GSHumanoidIk.chain_rotation(skeleton, skeleton.get_bone_parent(i))
 		skeleton.set_bone_pose_rotation(i, (p.inverse() * turn * p * skeleton.get_bone_pose_rotation(i)).normalized())

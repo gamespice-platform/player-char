@@ -1,9 +1,7 @@
 extends RefCounted
 
-## An uploaded humanoid clip posed onto the people's rig, whatever its own rig is like: bones along any axis, a T-pose
-## or an A-pose at rest, any units, facing any way, with or without a skin. Every frame each source bone's turn since its
-## rest is taken in scene space and given to the kit's bone, so nothing depends on how either rig's bones are rolled.
-## Used by [method GSHumanoidActions.from_upload].
+## An uploaded humanoid clip posed onto the people's rig, whatever its own rig: bones along any axis, T-pose or A-pose at rest, any units or facing, with or without a skin.
+## Every frame each source bone's turn since rest is taken in scene space and given to the kit's bone, so nothing depends on bone roll. Used by [method GSHumanoidActions.from_upload].
 
 const Actions := preload("gs_humanoid_actions.gd")
 

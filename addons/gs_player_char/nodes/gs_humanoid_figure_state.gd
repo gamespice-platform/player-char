@@ -204,13 +204,9 @@ var stride_max_rate: float = STRIDE_MAX_RATE:
 	set(value):
 		if _rate_ok("stride_max_rate", value):
 			stride_max_rate = value
-## Fastest a leg bone (upper and lower legs, feet) turns on screen, degrees a second; 0 draws every pose as posed (the arms too).
-## A clip run well past its own pace, a cut between clips or a foot let go by the floor IK otherwise swings a knee through 100 degrees in a frame or
-## two. 700 (under 12 degrees a 60 fps frame) holds a knee to the 12 degrees a frame a pop is judged by: at 1300 a run's knee still
-## stepped 13 to 20 degrees in a frame where the matched rate or a cut pushed it, while the walk and run lose nothing a viewer sees.
-## The cost is a fast runner's planted foot: the limit drags it (a 1.4 m figure at 4.8 m/s slid 4 m/s at 700 and under 1 at 1300), so a game whose people
-## run fast and have no knee pops sets 1300 on its rig, before [method build] (the default stays 700 for the pop-prone people of Fatal Contact).
-## The arms keep [member arm_turn_rate]. Drawing only ([GSHumanoidTurnLimit]).
+## Fastest a leg bone (upper, lower, feet) turns on screen, degrees a second; 0 draws every pose as posed (arms too). Off-pace clips, clip cuts or a foot let go by the floor IK otherwise swing a knee 100 degrees in a frame or two.
+## 700 (under 12 degrees a 60 fps frame) holds a knee under the pop threshold. Its cost: the limit drags a fast runner's planted foot (much less at 1300), so a game with fast people and no knee pops sets 1300 on its rig
+## before [method build] (the default stays 700 for Fatal Contact's pop-prone people). The arms keep [member arm_turn_rate]. Drawing only ([GSHumanoidTurnLimit]).
 var limb_turn_rate: float = 700.0:
 	set(value):
 		if _rate_ok("limb_turn_rate", value):
@@ -228,11 +224,9 @@ var strike_turn_rate: float = 1900.0:
 	set(value):
 		if _rate_ok("strike_turn_rate", value, "0: as posed"):
 			strike_turn_rate = value
-## Seconds a limb takes to reach its turn rate from rest ([member GSHumanoidTurnLimit.ease]): a bone cut to the rate in one frame is
-## itself a corner, and a run's knee reversing at the cap drew 12.1 to 12.8 degree pops against the 12 a pop is judged by. A thirtieth
-## of a second lets a turn speed up by half the cap a 60 fps frame (5.8 degrees, under the 6 a snap is judged from), so a clip cut or
-## a clip's first frame starts the limb over two frames instead of in one capped step; slowing down is free, so it never swings past.
-## 0 is the hard cap. Drawing only.
+## Seconds a limb takes to reach its turn rate from rest ([member GSHumanoidTurnLimit.ease]): a bone cut to the rate in one frame is itself a corner, read as a pop where a run's knee reverses at the cap.
+## A thirtieth of a second lets a turn speed up by half the cap a 60 fps frame (under the 6 degrees a snap is judged from), so a clip cut starts the limb over two frames;
+## slowing down is free, so it never swings past. 0 is the hard cap. Drawing only.
 var limb_turn_ease: float = LIMB_TURN_EASE:
 	set(value):
 		if _rate_ok("limb_turn_ease", value, "0: a hard cap"):
@@ -572,8 +566,7 @@ var _grip_stale: bool = false:
 			_grip_stale = value
 		else:
 			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.GRIP_STALE, float(value))
-## Drawn frames since [method set_support_grip] last handed a foregrip over. A held weapon hands it over every frame; one
-## that stopped (Fatal Contact's fc_swat sprint, 2026-12-16: the point left 22 m behind, the hand held 0.48 m off the gun
+## Drawn frames since [method set_support_grip] last handed a foregrip over. A held weapon hands it over every frame; a stale one (the point left behind, the hand held off the gun
 ## in skeleton space) is let go after [constant GRIP_FRESH_STEPS], and the carry's own grip from this frame's gun hand is held.
 var _grip_age: int = 0:
 	get:

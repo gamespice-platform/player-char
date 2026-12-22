@@ -1,8 +1,6 @@
 extends RefCounted
-## A wall run as others see it: how far on the wall the figure is, eased in and out so entry and exit
-## are drawn as a change, not a flip; the upper body bent toward the wall and the wall-side hand
-## reaching out to it. Mirrored by which side the wall is on. Drawn only: nothing a game simulates
-## reads these bones. The feet are [method GSHumanoidLegs.on_wall], at [member weight].
+## A wall run as others see it: how far on the wall the figure is, eased so entry and exit are drawn as a change, not a flip; the upper body bent toward the wall and the wall-side hand reaching to it.
+## Mirrored by wall side. Drawn only: nothing a game simulates reads these bones. The feet are [method GSHumanoidLegs.on_wall], at [member weight].
 
 const CHEST_BONE := "Torso"
 const ARM_R: Array[String] = ["UpperArm.R", "LowerArm.R", "Middle1.R"]

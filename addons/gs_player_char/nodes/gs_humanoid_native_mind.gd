@@ -1,11 +1,9 @@
 class_name GSHumanoidNativeMind
 extends RefCounted
 
-## What a figure decides each step before it is posed ([method GSHumanoidFigure._step_state], [method GSHumanoidFigure._clip_for]
-## and [method GSHumanoidLegs.update]) in GameSpice Sim: one `GSSimFigureMind` per figure owns the movement state, the stance
-## and hold blends and the legs' turn, reads the motion and casts the wall rays. The figure pushes its settings when one
-## changes; [GSHumanoidFigureBatch] steps every figure of a frame in one call. The carry's and the arms' own easing stay in
-## script, told what the step decided. Without the class or with [member native] off the figure decides in script.
+## What a figure decides each step before posing ([method GSHumanoidFigure._step_state], [method GSHumanoidFigure._clip_for], [method GSHumanoidLegs.update]) in GameSpice Sim: one `GSSimFigureMind` per figure owns movement state,
+## stance and hold blends and legs' turn, reads motion and casts wall rays. The figure pushes changed settings; [GSHumanoidFigureBatch] steps every figure of a frame in one call.
+## The carry's and arms' own easing stay in script, told what the step decided. Without the class or with [member native] off the figure decides in script.
 
 const MIND_CLASS := &"GSSimFigureMind"
 const BATCH_CLASS := &"GSSimFigureBatch"

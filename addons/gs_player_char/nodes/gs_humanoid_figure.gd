@@ -269,10 +269,9 @@ func _step_lower(batch: Variant) -> void:
 	var on_wall := wall_run.step(_motion, delta, is_inside_tree())  # Eased, not flipped: a flip pops legs and arm.
 	if seen and _st_far <= ANIM_FAR and on_wall > 0.0:
 		wall_run.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), hold == Hold.NONE, hold != Hold.GUN)
-	# The air clips are drawn as posed: their foot controls are keyed on the end of each leg ([method GSHumanoidPoseMath._feet_on_legs]),
-	# and a knee held back from the take-off's tuck (about 1100 degrees a second) left the shoe half a shin off it (FC GPU probe).
-	# Not while the wall run is still eased in: its run clip gives way to the fall clip the frame the run ends, and the limit let
-	# go with it drew the arms as posed, the support hand 0.37 m across in one frame (game-fatal-contact, headless_figure_fit).
+	# Air clips are drawn as posed: their foot controls sit on each leg's end ([method GSHumanoidPoseMath._feet_on_legs]), and a knee held back from the take-off's tuck leaves the shoe half a shin off it.
+	# Not while the wall run is still eased in: its run clip gives way to the fall clip the frame the run ends, and lifting the limit with it
+	# draws the arms as posed, the support hand jumping far across in one frame.
 	var rate := deg_to_rad(limb_turn_rate) if seen and (on_wall > 0.0 or not clip in AIR_CLIPS) else 0.0
 	# Off the floor the legs are drawn as posed even while the stride's clip still plays (a take-off's first frames): see
 	# [member air_legs_free]: neither the stride limit nor the turn limit holds them. On a library whose fused lower cannot free
@@ -450,10 +449,8 @@ func _lift_body() -> void:
 		_frame_tf_ok = false
 
 
-## Keeps a standing body's drawn feet out of the floor its origin stands on ([method GSHumanoidLegs.on_floor]):
-## a clip's stride can carry an ankle under it; first the body is stood on the floor under its origin ([member floor_mask]).
-## Not in the air, on a wall, a ladder, a seat or the ground.
-## Stands the body on the floor and lifts drawn ankles out of it; returns whether the feet were kept out of the floor.
+## Stands a standing body on the floor under its origin ([member floor_mask]) and lifts drawn ankles a clip's stride carries under it ([method GSHumanoidLegs.on_floor]).
+## Not in the air, on a wall, a ladder, a seat or the ground. Returns whether the feet were kept out of the floor.
 ## With [param delta] (a clip step), a stride's planted feet are first held where they came down ([member foot_hold_reach]).
 func _apply_floor(feet: bool = true, delta: float = 0.0) -> bool:
 	var plan := _floor_plan(feet, delta)
@@ -475,11 +472,9 @@ func _apply_floor(feet: bool = true, delta: float = 0.0) -> bool:
 	return plan & 4 != 0
 
 
-## Lowers a running body through its clip's flight phase so its lower foot is never more than [member run_flight_floor_m] (at 1.8 m) above the floor: the
-## kit run clip has both feet up to 0.21 m off the floor for half of each stride, which reads as a figure gliding over the ground. Eased at
-## [constant RUN_FLIGHT_DROP_MPS] (a body dropped in one frame jerks the held gun), only in [constant GSPlayerAnimState.RUN] on the floor; 0 turns it off.
-## At most [constant RUN_FLIGHT_DROP_MAX_M]: the whole 0.13 m drop sank the hips below the stance's every flight phase, a runner bobbing
-## down into a squat where a real one is highest (FC real match, 2026-12-16: hip 0.39 m in flight against 0.52 m at stance).
+## Lowers a running body through its clip's flight phase so its lower foot is at most [member run_flight_floor_m] (at 1.8 m) above the floor: the kit run has both feet well off it for half of each stride, reading as a glide.
+## Eased at [constant RUN_FLIGHT_DROP_MPS] (a one-frame drop jerks the held gun), only in [constant GSPlayerAnimState.RUN] on the floor; 0 turns it off.
+## At most [constant RUN_FLIGHT_DROP_MAX_M]: the whole drop sinks the hips below the stance's every flight, a runner bobbing into a squat where a real one is highest.
 func _drop_flight(grounded: bool, delta: float) -> void:
 	var size := height / 1.8
 	var wanted := clampf(_flight_gap - run_flight_floor_m * size, 0.0, RUN_FLIGHT_DROP_MAX_M * size) \
@@ -625,10 +620,8 @@ func emote(which: StringName) -> void:
 	_start_overlay(which, 1.0)
 
 
-## Plays the avatar action [param id] that began [param elapsed] seconds ago, so a late joiner lands
-## in step. Upper body over the legs, except [constant GSHumanoidActions.FULL_BODY] ids and an uploaded clip that moves
-## the legs or hips; that one too is the upper body only when the player is not standing still. A looping
-## action holds until [method stop_action] or the player moves. False when the body has no clip.
+## Plays the avatar action [param id] that began [param elapsed] seconds ago, so a late joiner lands in step. Upper body over the legs, except [constant GSHumanoidActions.FULL_BODY] ids and an uploaded clip that moves
+## the legs or hips (upper body only too when the player is not standing still). A looping action holds until [method stop_action] or the player moves. False when the body has no clip.
 func play_action(id: StringName, loop: bool = false, elapsed: float = 0.0) -> bool:
 	var wanted := GSHumanoidActions.clip_name(id)
 	if _anim == null or not _anim.has_animation(wanted):

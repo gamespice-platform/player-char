@@ -1,13 +1,8 @@
 extends Node
 
-## The one node that runs every [GSHumanoidFigure]'s frame when [member GSHumanoidFigure.central_tick] is on: a crowd
-## of thirty-three costs one engine dispatch and one loop instead of a `_process` each. The figure makes it, hangs it at
-## the end of the root and keeps it on the main loop's metadata. Each figure answers whether it stays on the list, so
-## turning the switch off hands every figure its own `_process` back.
-##
-## With GameSpice Sim's `GSSimFigureTicks` loaded (reached through [ClassDB] by name only) the ticker asks it which
-## figures have a frame to run: one still drawn where its floor was last found has none, and is not called. The places
-## compared are the native side's own, written by the figure when it finds its floor. Without it every figure is called.
+## The one node that runs every [GSHumanoidFigure]'s frame when [member GSHumanoidFigure.central_tick] is on: a crowd costs one engine dispatch and loop, not a `_process` each. The figure makes it, hangs it at the root's end
+## and keeps it on the main loop's metadata. Each figure answers whether it stays listed, so turning the switch off hands every `_process` back. With GameSpice Sim's `GSSimFigureTicks` (reached by [ClassDB] name only) the ticker asks which
+## figures have a frame to run (one still drawn where its floor was last found has none; places are written natively by the figure as it finds its floor). Without it every figure is called.
 
 const NATIVE_CLASS := &"GSSimFigureTicks"
 

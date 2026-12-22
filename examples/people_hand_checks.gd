@@ -89,10 +89,9 @@ func run() -> void:
 	weapon.queue_free()
 
 
-## Level 84: a hand's own axes (a bolt handle worked) turn that hand only, still closed on its grip point; INF gives the weapon's back.
-## The support hand seen from the eye (FC judge, rifle/LMG/SMG: "no support hand"): its wrist and five fingertips are
-## projected through a 75 degree, 16:9 lens at the arms' origin and traced back to the eye past a 44 x 50 mm handguard
-## round the fore-end. It fails if the wrist is off screen or more than half the points are hidden behind the gun.
+## Level 84: a hand's own axes (a bolt handle worked) turn that hand only, still closed on its grip point; INF gives the weapon's back. The support hand seen from the eye:
+## its wrist and five fingertips are projected through a 75 degree, 16:9 lens at the arms' origin and traced back to the eye past a 44 x 50 mm handguard round the fore-end.
+## It fails if the wrist is off screen or more than half the points are hidden behind the gun.
 func _check_support_seen(weapon: Node3D, fore: Vector3, hand: GSViewHand) -> void:
 	var guard := weapon.global_transform * fore
 	var half := Vector3(0.022, 0.025, 0.25)
@@ -214,8 +213,7 @@ func _check_hand_shape(hand: GSViewHand) -> void:
 			if absf(p.x - at.x) < 0.006 and absf(p.y - at.y) < 0.008:
 				proud[f - 1] = maxf(proud[f - 1], -p.z)
 	suite._check(wrist > 0.0 and wrist < palm * 0.7, "the glove tapers to a wrist (half width %.3f m against the palm's %.3f m)" % [wrist, palm])
-	# The cuff is a shape: its strap stands proud of the glove's waist just above it (a colour band on a smooth tube read as
-	# a painted stripe, Lane B glove judge 2026-12-16).
+	# The cuff is a shape: its strap stands proud of the glove's waist just above it (a colour band on a smooth tube reads as a painted stripe).
 	var strap := 0.0
 	var waist := INF
 	for section: Vector3 in GSViewHand.PALM:

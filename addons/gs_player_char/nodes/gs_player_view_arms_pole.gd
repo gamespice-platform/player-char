@@ -92,10 +92,9 @@ var _pole_speed_left := 0.0
 var _slewed_speed := 0.0
 
 
-## [param pole] turned about [param line] toward [param last] by a swing whose speed (last frame's [param speed]) changes by no more than
-## [constant POLE_ACCEL] a frame and never passes [constant MAX_POLE_STEP], braking so it settles on the pole instead of overshooting.
-## Returns the unit sideways part (across [param line]) so [param last] next frame holds what the elbow used: a raw pole lying nearly along
-## the line has a tiny sideways part that swings a long way for a small move of the line (the elbow jumped 0.24 m the frame the aim-in finished).
+## [param pole] turned about [param line] toward [param last] by a swing whose speed (last frame's [param speed]) changes by at most [constant POLE_ACCEL] a frame, never passes [constant MAX_POLE_STEP], and brakes to settle without overshoot.
+## Returns the unit sideways part (across [param line]) so [param last] next frame holds what the elbow used: a raw pole nearly along the line
+## has a tiny sideways part that swings far for a small move of the line (an elbow jump as aim-in finishes).
 func _slew_pole(last: Vector3, line: Vector3, pole: Vector3, speed: float) -> Vector3:
 	_slewed_speed = 0.0
 	if line.length() < 0.0001 or last == Vector3.ZERO:

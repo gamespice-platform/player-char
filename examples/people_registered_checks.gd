@@ -112,7 +112,7 @@ func _check_stand(skeleton: Skeleton3D) -> void:
 const MIN_SPRINT_HEAD := 0.9
 ## The furthest the support hand's grip bone may sit from the fore-end (metres), as the carry-motion check's 0.05 m on a 1.8 m figure, with the hand's own size.
 const MAX_SUPPORT_OFF := 0.08
-## The feet's spread along the stride at 5.7 m/s, over a leg's length: Fatal Contact's fc_military ran a front split at 2 legs (real match, 2026-12-16).
+## The feet's spread along the stride at 5.7 m/s, over a leg's length: Fatal Contact's fc_military ran a front split at 2 legs.
 const MAX_RUN_STRIDE := 1.1
 ## The knees' sideways distance over the hips' width at 5.7 m/s: a squat with splayed knees was 1.2 and up (1.9 the military) in the real match; the bend now squares them (1.00).
 const MAX_RUN_KNEES := 1.15

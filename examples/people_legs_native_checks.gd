@@ -1,13 +1,8 @@
 extends RefCounted
 
-## The people suite's native legs section: two figures of one look run the same motion script, one
-## posing its legs and capping its limbs' turn in script and one in GameSpice Sim's
-## [code]GSSimLegs[/code] and [code]GSSimTurnLimit[/code] ([GSHumanoidNativeLegs]), and every bone's
-## pose is compared each frame (within [constant TOLERANCE]), then each path's cost per
-## [method GSHumanoidFigure.animate]. With no library it says the native half was skipped and passes;
-## [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. A third figure makes one native call per
-## step ([member GSHumanoidNativeLegs.fused] off) and must pose to the bit like the fused one, and two more are stepped together
-## through [GSHumanoidFigureBatch] (one native call a step for both) and must pose to the bit like it too. Always five checks.
+## The people suite's native legs section: two figures of one look run one motion script, one posing legs and capping limb turn in script, one in GameSpice Sim's [code]GSSimLegs[/code] and [code]GSSimTurnLimit[/code] ([GSHumanoidNativeLegs]); bone poses compared each frame
+## (within [constant TOLERANCE]), then cost per [method GSHumanoidFigure.animate]. With no library it says the native half was skipped and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. A third figure makes one native call per step
+## ([member GSHumanoidNativeLegs.fused] off) and two more are stepped together through [GSHumanoidFigureBatch]; all must pose to the bit like the fused one. Always five checks.
 
 const Motion := preload("people_native_motion.gd")
 ## The native kernels do the script's f32 vector maths in its order; a float step of slack keeps a

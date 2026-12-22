@@ -1,13 +1,8 @@
 extends RefCounted
 
-## The first-person arms' material for a registered body (a game's own, [method GSHumanoidAssets.register_body]), split out of
-## [GSViewArmsMaterial]. By path: no global name for a helper.
-##
-## The arms are the worn body's own mesh and painted texture, so they match the body the player wears. The crowd's team shader alone
-## would not do: it culls back faces (a cut sleeve is an open tube, seen from inside at the screen edge) and has no view uniforms, so the
-## arms would not take [member GSPlayerViewArms.draw_depth] or [method GSPlayerViewArms.lens] while the hands do, and come apart from them.
-## Nor does the crowd's texture hold up a quarter of the screen away: one texel of skin across a forearm drew a flat orange tube (FC's
-## real_match judge, 2026-12-02), so the arms add [GSViewArmsMaterial]'s close-up detail over it ([constant DETAIL]).
+## The first-person arms' material for a registered body ([method GSHumanoidAssets.register_body]), split out of [GSViewArmsMaterial]. By path: no global name for a helper. The arms are the worn body's mesh and texture, matching the body worn.
+## The crowd's team shader alone would not do: it culls back faces (a cut sleeve is seen from inside at the screen edge) and lacks view uniforms for [member GSPlayerViewArms.draw_depth] and [method GSPlayerViewArms.lens], so arms and hands would come apart.
+## Its texture is also too coarse a quarter of the screen away (one texel of skin across a forearm draws a flat orange tube), so the arms add [GSViewArmsMaterial]'s close-up detail ([constant DETAIL]).
 
 ## The view uniforms and vertex function, as [GSViewArmsMaterial]'s detail shader has them.
 const VIEW := """
@@ -218,8 +213,7 @@ static func for_look(look: GSHumanoidLook, sleeve: Color = Color(0, 0, 0, 0)) ->
 		material.set_shader_parameter(&"sleeve_colour", sleeve)
 		if _camo.has(sleeve.to_html(false)):
 			var tones: PackedColorArray = _camo[sleeve.to_html(false)]
-			# As Colors: a source_color uniform converts a Color from sRGB, a Vector3 is taken as linear and drew a 605c41
-			# patch a pale a5a088 (FC judge 2026-12-17, "pale tan/white blob camo" sleeves).
+			# As Colors: a source_color uniform converts a Color from sRGB; a Vector3 is taken as linear and draws a 605c41 patch a pale a5a088 (pale blob camo sleeves).
 			material.set_shader_parameter(&"camo_light", Color(tones[0], 1.0))
 			material.set_shader_parameter(&"camo_brown", Color(tones[1], 1.0))
 			material.set_shader_parameter(&"camo_dark", Color(tones[2], 1.0))

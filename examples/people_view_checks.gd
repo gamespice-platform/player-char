@@ -168,10 +168,8 @@ func _sleeve_camo() -> void:
 const SLEEVE_VALUE_MIN := 0.09
 
 
-## The team sleeve's camouflage is drawn bright enough to read: its own colour and the shader's default tones, each weighted by
-## the share of a forearm [method camo_at] gives it and lifted by the default `sleeve_value`, average at least
-## [constant SLEEVE_VALUE_MIN] in linear light. Drawn as named the woodland sleeve averaged 0.05, six tenths of it brown and
-## near-black patches, and read as near-black smears with the camo barely there (FC judge vb5b 2026-12-18, launcher and revolver).
+## The team sleeve's camouflage is drawn bright enough to read: its own colour and the shader's default tones, each weighted by its share of a forearm ([method camo_at]) and lifted by the default `sleeve_value`,
+## average at least [constant SLEEVE_VALUE_MIN] in linear light. Drawn as named, a woodland sleeve is mostly brown and near-black patches and reads as near-black smears with the camo barely there.
 func _sleeve_value() -> void:
 	var team := preload("res://addons/gs_player_char/nodes/gs_view_arms_team_material.gd")
 	# The headless renderer reports no shader defaults, so they are read off the code.

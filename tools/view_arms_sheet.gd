@@ -1,10 +1,8 @@
 extends SceneTree
 
-## The downed first-person arms as the player sees them: crawl, six moments, looking 15 and 80 degrees down.
-##   xvfb-run -a godot --path . --script tools/view_arms_sheet.gd -- [--out=res://screenshots] [--off=x,y,z (the eye in the figure's frame)]
-##   --look=body,skin,hair,top,bottom (hex colours; solid colours show unclaimed swatches); a game's own body needs --register=id:path before it. --held (with --left to keep the idle left arm): held-weapon mode: rows one-hand / two-hand / side / looking 60 down, columns idle then walking.
-##   --hands: the real hands' grips, a row per weapon kind (--kinds=rifle,pistol,... to pick), columns the player's view, then close-ups
-##   from the right, the left and below; --mitts draws the old mitts instead, for a before/after.
+## Downed first-person arms as the player sees them (crawl, six moments, looking 15 and 80 degrees down). xvfb-run -a godot --path . --script tools/view_arms_sheet.gd -- [--out=res://screenshots] [--off=x,y,z (eye in figure frame)] [--look=body,skin,hair,top,bottom (hex; solid colours show unclaimed swatches)]
+## A game's own body needs --register=id:path before --look. --held (with --left to keep the idle left arm): rows one-hand / two-hand / side / looking 60 down, columns idle then walking.
+## --hands: the real hands' grips, a row per weapon kind (--kinds=rifle,pistol,...), columns player's view then close-ups from right, left, below; --mitts draws the old mitts for a before/after.
 
 const CELL := Vector2i(400, 260)
 const MOMENTS := 6

@@ -1,8 +1,7 @@
 extends RefCounted
 
-## Level 113's squared walk: `GSHumanoidStand.square_knees` draws a walk's feet in under the hips (`FEET_OUT`) and the
-## knees over them, never across the middle line (FC judge 2026-12-18: knees 1.4 to 1.5 hip widths apart in the walk and
-## crouch walk, crossed where a foot stepped under the body). Reports through the suite's `_section` and `_check`.
+## Level 113's squared walk: `GSHumanoidStand.square_knees` draws a walk's feet in under the hips (`FEET_OUT`) and the knees over them, never across the middle line
+## (otherwise knees read well over a hip width apart in the walk and crouch walk, crossed where a foot steps under the body). Reports through the suite's `_section` and `_check`.
 
 var suite: Node
 

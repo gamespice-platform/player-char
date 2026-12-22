@@ -1,10 +1,8 @@
 extends RefCounted
 
-## The people suite's carry-in-motion section: a rifle the game chose, carried through stand, run, sprint, slide, jump,
-## wall run and a ladder climb, stepped frame by frame on a script-posed and a native-posed figure, measuring what the owner's
-## footage showed going wrong: the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside
-## the gun), the support hand off the fore-end, the barrel through the thigh while running, and the gun held straight up on a
-## ladder (FC 4Rrf), and a stance change snapping the gun. Reports through the suite's `_section` and `_check`; always eight checks.
+## The people suite's carry-in-motion section: a chosen rifle carried through stand, run, sprint, slide, jump, wall run and ladder, stepped frame by frame on a script-posed and a native-posed figure, measuring what footage shows going wrong:
+## the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside the gun) or off the fore-end, the barrel through the thigh while running, the gun straight up on a ladder,
+## and a stance change snapping the gun. Reports through the suite's `_section` and `_check`; always eight checks.
 
 const DT := 1.0 / 60.0
 ## The most a carried gun may turn in one 60 Hz frame: a stride sways it a few degrees, a flip is 60 or more.
@@ -27,11 +25,9 @@ const MAX_CLIMB_BARREL_DEG := 45.0
 ## The most a slide may lean the head back past a stand's lean (degrees): the baked slide at 0.55 hull fit sat 16 degrees back,
 ## a splayed seat in the real match; the cap catches a regression, the fit now leans slightly forward.
 const MAX_SLIDE_LEAN_BACK_DEG := 8.0
-## A run or sprint's legs, as a share of the figure's height: the hips stay this far over the lowest ankle (a stand is 0.24 to 0.27,
-## a run dips to 0.21; the footage's "seated" pose sat near 0.1) and the ankles never spread wider than this (a run reaches 0.46;
-## a split is past 0.7).
-## Frames a stretch gets to blend into its pose before its legs are measured: the first frames out of a stand or a slide dip the hips
-## to 0.14 and spread the feet to 0.6 for under five frames (a blend, not a pose; noted on the nightly item).
+## A run or sprint's legs, as a share of figure height: hips at least this far over the lowest ankle (a stand is 0.24 to 0.27, a run dips to 0.21, a "seated" pose is near 0.1),
+## ankles never wider than this (a run reaches 0.46; a split is past 0.7). Frames a stretch gets to blend in before its legs are measured:
+## the first frames out of a stand or slide dip the hips to 0.14 and spread the feet to 0.6 for under five frames (a blend, not a pose).
 const SETTLE_FRAMES := 6
 const MIN_RUN_HIP := 0.15
 const MAX_RUN_SPREAD := 0.6

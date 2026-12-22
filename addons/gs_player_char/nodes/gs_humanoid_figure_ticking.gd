@@ -4,12 +4,9 @@ extends "gs_humanoid_figure_clips.gd"
 ## of the figures [code]gs_humanoid_figure_ticks.gd[/code] runs in one loop. The frame itself is [method _tick], which
 ## [GSHumanoidFigure] defines.
 
-## One ticker node runs every figure's frame (the follow-the-floor lift between steps, an [member auto_animate] body's
-## measure and pose) instead of each figure's own `_process`. Off by default; a game maps its own cvar onto it. Same
-## steps, same order within a figure, later in the frame than the figure's own place in the tree (after whatever posed
-## it). A game that stops a figure's frame calls [method set_ticking], which works either way; `set_process(false)`
-## before the figure's first frame keeps it off the ticker too. Turned off at run time, every figure gets its own
-## `_process` back on its next frame.
+## One ticker node runs every figure's frame (follow-the-floor lift between steps, [member auto_animate] measure and pose) instead of each figure's `_process`. Off by default; a game maps its own cvar onto it.
+## Same steps and order within a figure, later in the frame than its place in the tree (after whatever posed it). A game that stops a figure's frame calls [method set_ticking], which works either way;
+## `set_process(false)` before the first frame keeps it off the ticker too. Turned off at run time, every figure gets its own `_process` back on its next frame.
 static var central_tick := false:
 	set(value):
 		central_tick = value

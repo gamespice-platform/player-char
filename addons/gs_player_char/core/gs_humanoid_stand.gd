@@ -94,12 +94,9 @@ static func upright_sprint(library: AnimationLibrary, skeleton: Skeleton3D) -> v
 		animation.track_set_key_value(track, k, (pb.inverse() * turn * hips_g).get_rotation_quaternion().normalized())
 
 
-## [param library]'s sprint clip (in place) with its stride drawn shorter: every key's feet pulled toward the pelvis along the stride (forward and back
-## only, so the legs never splay sideways) by one factor, so the stance foot plants no further than [constant SPRINT_REACH] of a leg off, and each leg bent
-## again to reach its foot with the knee squared over it (`_bend_leg` square). The foot bones are IK controls off the root (the boot is skinned to them), so the controls move and the shin follows them.
-## Once per body, on the clip build.
-## [param clip] is the clip shortened: the sprint by default, and the gun run and run as well ([constant STRIDE_LIMITED]), whose kit stride split the legs
-## 1.1 of the head's height apart at 5.7 m/s and sat the hips 0.44 of it up (FC real match, military: a run squat).
+## [param library]'s [param clip] (in place; sprint by default, gun run and run too, [constant STRIDE_LIMITED]) with its stride drawn shorter: every key's feet pulled toward the pelvis along the stride
+## (fore and back only, no sideways splay) by one factor, so the stance foot plants within [constant SPRINT_REACH] of a leg, each leg re-bent with the knee squared over it (`_bend_leg` square). The IK foot
+## controls move (the boot is skinned to them) and the shin follows. The kit's long stride otherwise splits the legs and sits the hips down (a run squat). Once per body, on the clip build.
 static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName = GSHumanoidClips.SPRINT) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
 		return
@@ -164,12 +161,9 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, 
 	_write_poses(animation, prefix, skeleton, written, times, poses)
 
 
-## [param library]'s [param clip] (in place) with its hips carried [constant RUN_RISE] of the way back up from each key's drop below the rest (over the lower foot), so the run
-## no longer lunges down onto every stride (FC real match, swat gun run at 5.8 m/s: the pelvis 0.40 to 0.52 of the body's height up against the idle's
-## 0.57, read as a lunge on each step). Each key the lower foot holds and limits the rise (it must still reach its ankle at [constant STAND_REACH]): the
-## floor is put under the lowest foot, so lifting both feet with the hips only lifts the whole body. The other foot is carried up with the hips, its IK
-## control and pole target too, so the trailing straight leg never pins the hips down. Each leg is bent again with its
-## knee squared over its foot. Registered bodies only, after [method limit_sprint_reach]; once per body, on the clip build.
+## [param library]'s [param clip] (in place) with its hips carried [constant RUN_RISE] of the way back up from each key's drop below the rest (over the lower foot), so the run does not lunge down onto every stride.
+## The lower foot holds and limits each key's rise (it must still reach its ankle at [constant STAND_REACH]; lifting both feet with the hips would lift the whole body). The other foot, its IK control and pole target rise too,
+## so a trailing straight leg never pins the hips down; knees are re-squared over feet. Registered bodies only, after [method limit_sprint_reach]; once per body, on the clip build.
 static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
 		return
@@ -245,11 +239,9 @@ static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip
 	_write_poses(animation, prefix, skeleton, written, times, poses)
 
 
-## The crouched clips [method square_knees] squares on a registered body: their kit knees swing out past the hips (FC judge 2026-12-17, swat and military:
-## a splayed squat run; headless_figure_fit's crouch walk read 8 hip widths out of line against the run's 0.03). The runs too: the low tier's run
-## frames still read the knees bowed out past the hips (FC judge 2026-12-17, low tier swat and military).
-## The walks too, and the feet drawn in: squared over feet planted wider than the hips, the knees still read 1.4 to 1.5 hip widths
-## apart in the walk and crouch walk, and crossed inward where a foot stepped under the body (FC judge 2026-12-18, six configs).
+## The crouched clips [method square_knees] squares on a registered body: their kit knees swing out past the hips (a splayed squat run). The runs too: low-tier run frames
+## read the knees bowed out past the hips. The walks too, with the feet drawn in: squared over feet planted wider than the hips, the knees still read over a hip width apart
+## in the walk and crouch walk, and cross inward where a foot steps under the body.
 const SQUARED: Array[StringName] = [GSHumanoidClips.CROUCH, GSHumanoidClips.CROUCH_WALK, &"ual_crouch_walk",
 	GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SPRINT, &"ual_jog", GSHumanoidClips.WALK, GSHumanoidClips.WALK_GUN]
 ## How much of an ankle's sideways reach out past its own hip [method square_knees] keeps (0 puts it under the hip). An ankle stepped in

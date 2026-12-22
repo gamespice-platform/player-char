@@ -278,8 +278,7 @@ void fragment() {
 }
 """
 
-## The leather glove of a registered body's real hands, before the look's tint: a mid olive drab. The old light tan
-## (0.85, 0.72, 0.55) read as white knit mittens under the first-person light (FC FFA, judged 2026-12-02).
+## The leather glove of a registered body's real hands, before the look's tint: a mid olive drab. A light tan reads as white knit mittens under the first-person light.
 const HAND_GLOVE := Color(0.34, 0.36, 0.30)
 
 static var _shader: Shader = null
@@ -291,8 +290,8 @@ static var _materials: Dictionary = {}
 static func for_hands(look: GSHumanoidLook, sleeves: bool = false, glove: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
 	if not GSHumanoidLook.registered.has(look.body):
 		return for_look(look, sleeves, glove)
-	# The cuff of a registered body's real hand is the glove's own band, never the top's colour: the forearm it ends in is the body's
-	# texture (bare skin or its own sleeve), so a top-coloured cuff drew as a red cap on a skin forearm (FC, 2026-12-02).
+	# The cuff of a registered body's real hand is the glove's own band, never the top's colour: the forearm it ends in is the body's texture (bare skin or its own sleeve),
+	# so a top-coloured cuff draws as a red cap on a skin forearm.
 	var key := "hands:" + _key(look, false, glove)  # perf-lint: allow string_build once per look, cached
 	if _materials.has(key):
 		return _materials[key]
@@ -310,10 +309,9 @@ static func set_sleeve_camo(sleeve: Color, light: Color, brown: Color, dark: Col
 	_TEAM.set_sleeve_camo(sleeve, light, brown, dark)
 
 
-## The arms' material for [param look]: [GSHumanoidAssets]' swap for it, with the detail on top. One per look and dress.
-## [param sleeves] draws the forearms in the look's top (a long-sleeved shirt to the glove) instead of bare skin;
-## [param glove] is the gloves' colour (alpha 0: [method glove_colour] of the look). A registered body has no top swatch to
-## swap, so its [param sleeves] are [param sleeve] (alpha 0: none) over the painted skin of its arms.
+## The arms' material for [param look]: [GSHumanoidAssets]' swap for it, with the detail on top. One per look and dress. [param sleeves] draws the forearms in the look's top (long sleeves to the glove) instead of bare skin;
+## [param glove] is the gloves' colour (alpha 0: [method glove_colour] of the look). A registered body has no top swatch to swap,
+## so its [param sleeves] are [param sleeve] (alpha 0: none) over the painted skin of its arms.
 static func for_look(look: GSHumanoidLook, sleeves: bool = false, glove: Color = Color(0, 0, 0, 0), sleeve: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
 	# A registered body brings its own painted texture: there are no swatches for the detail to read. Its arms wear that texture,
 	# both faces drawn and with the view uniforms (gs_view_arms_team_material.gd).

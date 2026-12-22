@@ -1,11 +1,9 @@
 class_name GSHumanoidFigureBatch
 extends RefCounted
 
-## Steps many [GSHumanoidFigure]s in one frame with each native bone step made once for all of them: every figure's script
-## runs up to its restore, then one `GSSimFigureBatch` call restores them all, and the same for the upper body and the legs.
-## Each figure's own steps keep their order, so the pose is the one [method GSHumanoidFigure.animate] makes figure by
-## figure; what it saves is the engine's dispatch of a native call per figure and step. Without
-## [method GSHumanoidNativeLegs.batches] it is that loop. One thread: a figure's nodes stay on the caller's.
+## Steps many [GSHumanoidFigure]s in one frame with each native bone step made once for all: every figure's script runs up to its restore, then one `GSSimFigureBatch` call restores all, likewise for upper body and legs.
+## Each figure's steps keep their order, so the pose matches figure-by-figure [method GSHumanoidFigure.animate]; it saves the native call dispatch per figure and step.
+## Without [method GSHumanoidNativeLegs.batches] it is that loop. One thread: a figure's nodes stay on the caller's.
 
 
 ## A queue for a game that poses a crowd one figure at a time: [method add] each figure (or pass this batch to
@@ -46,11 +44,9 @@ func flush() -> int:
 	return count
 
 
-## [method GSHumanoidFigure.animate] for each of [param figures] at its entry of [param speeds] over its entry of
-## [param deltas] (a figure posed through [method GSHumanoidFigure.pose] takes [method GSHumanoidFigure.frame_delta]).
-## [param count] limits it to the first that many (-1: all of them). A figure listed more than once (a game that carried
-## its step over) counts each entry against its step rate but is posed once, over their summed time at the last speed:
-## only the last pose would be drawn.
+## [method GSHumanoidFigure.animate] for each of [param figures] at its entry of [param speeds] over its entry of [param deltas] (a figure posed through [method GSHumanoidFigure.pose] takes [method GSHumanoidFigure.frame_delta]).
+## [param count] limits it to the first that many (-1: all). A figure listed more than once (a game that carried its step over) counts each entry against its step rate
+## but is posed once, over their summed time at the last speed: only the last pose would be drawn.
 static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, count: int = -1) -> void:
 	var n := figures.size() if count < 0 else mini(count, figures.size())
 	var batch := GSHumanoidNativeLegs.batch()

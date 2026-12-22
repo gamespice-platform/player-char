@@ -1,12 +1,8 @@
 extends Node3D
 
-## 64 avatars of one prepared model (tools/avatar_prep) in a ring, drawn windowed on a real GPU: frame time,
-## draw calls and primitives over 300 frames per scenario as `BENCH` lines, then `BENCH DONE`.
-## Args after `--`: `--model <name>` (files `res://bench_assets/<name>_lod0.glb` ... lod2; `<name>_source.glb`
-## is the untouched download), `--count <n>` (default 64). The assets are private, so bench_assets/ is
-## untracked; copy the prep output there before running (docs/avatar-prep.md).
-## Poses are procedural: a few bones rotate each update, which costs what an AnimationPlayer
-## writing the same bones would. The distance plan updates LOD0 every frame, LOD1 every 3rd, LOD2 every 6th.
+## 64 avatars of one prepared model (tools/avatar_prep) in a ring, windowed on a real GPU: frame time, draw calls and primitives over 300 frames per scenario as `BENCH` lines, then `BENCH DONE`. Args after `--`: `--model <name>` (`res://bench_assets/<name>_lod0.glb`..lod2, `<name>_source.glb` untouched),
+## `--count <n>` (default 64). The assets are private and untracked: copy the prep output to bench_assets/ before running (docs/avatar-prep.md). Poses are procedural (a few bones rotate each update, costing what an AnimationPlayer
+## writing them would); LOD0 updates every frame, LOD1 every 3rd, LOD2 every 6th.
 
 const FRAMES := 300
 const UPDATE_EVERY := {0: 1, 1: 3, 2: 6}

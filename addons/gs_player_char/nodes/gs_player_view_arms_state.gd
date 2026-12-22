@@ -93,21 +93,17 @@ var support_forearm_girth: float = 1.0
 const HELD_SCALE := 0.75
 var held_scale: float = HELD_SCALE
 var held_spread: float = 1.25
-## Draw the support forearm and hand as the firing ones mirrored, so one-sided forearm gear never crosses the view.
-## Off by default: on the stock bodies the mirrored forearm's seam drew as jagged shreds along the sleeve (FC rifle and
-## pistol, 2026-12-02).
+## Draw the support forearm and hand as the firing ones mirrored, so one-sided forearm gear never crosses the view. Off by default: on the stock bodies the mirrored forearm's seam draws as jagged shreds along the sleeve.
 var mirror_support_forearm: bool = false
 ## The forearms' girth at the wrist against the elbow's (built into the mesh, once per body mesh; read by [method build]):
 ## the kit's forearm is a straight tube, and with the sleeve to the glove it read as a flat pipe ending in a mitten (judged
 ## zz_m4). 1 draws it as built.
 var forearm_taper: float = 1.0
-## The arms' girth against the kit's (upper arm and forearm, length kept; built into the mesh, once per body mesh; read by
-## [method build]): a game that draws the held arms small and stretches them to a weapon held at arm's length sees thin
-## poles from the bottom edge at 1 (FC shotgun, 2026-12-02). 1 draws them as built.
+## The arms' girth against the kit's (upper arm and forearm, length kept; built into the mesh once per body mesh; read by [method build]): a game that draws the held arms small and stretches them to a weapon at arm's length
+## sees thin poles from the bottom edge at 1. 1 draws them as built.
 var arm_girth: float = 1.0
-## Fit the sleeves to the real hands (with [member real_hands]; built into the mesh, read by [method build]): the kit's
-## forearm is about three times a life wrist's girth, so a life-size glove read as a dark stub on the end of a pipe (FC
-## rifle, 2026-12-02). [member forearm_taper] and [member arm_girth] then scale the fitted arm.
+## Fit the sleeves to the real hands (with [member real_hands]; built into the mesh, read by [method build]): the kit's forearm is about three times a life wrist's girth,
+## so a life-size glove reads as a dark stub on the end of a pipe. [member forearm_taper] and [member arm_girth] then scale the fitted arm.
 var sleeve_fit: bool = true
 ## How many times the arms' triangles are split and rounded (each level is four times the triangles, built once per
 ## body mesh): the kit's octagonal sleeves read as a staircase that close to the eye (FC judge D4). 0 draws them as built.
@@ -131,10 +127,8 @@ var forearm_scale: float = 1.0
 var palm_offset: Vector3 = Vector3(0.015, -0.01, 0.02)
 ## How far the shoulders may lean toward a firing-hand target out of the arm's reach, metres; past it the hand stays short.
 var max_lean: float = 0.4
-## How far in front of the eye (metres, along the view) a lean may carry the shoulders. Past it the upper arms are seen
-## from the front and the shoulder's open end, where the hidden trunk was, read as a torn sleeve stump (FC rifle: a 0.4 m
-## lean put the shoulders 0.39 m out, judged 2026-12-02). What the lean may not cover the support hand slides and the
-## arm stretches. Below 0: no limit, as before.
+## How far in front of the eye (metres, along the view) a lean may carry the shoulders. Past it the upper arms are seen from the front and the shoulder's open end, where the hidden trunk was,
+## reads as a torn sleeve stump. What the lean may not cover, the support hand slides and the arm stretches. Below 0: no limit.
 var lean_shoulder_ahead: float = 0.0
 ## Draw [GSViewHand]s, five jointed fingers closed on the weapon with a [GSViewHandPoses] grip, in place of the
 ## kit's mitts while a weapon is held (false: the mitts and [member palm_offset], as before). Read by [method build].
@@ -166,10 +160,8 @@ var cycle_grip: float = 0.0
 var bolt_grip: float = 0.0
 ## How fast the fingers close into a new grip, per second; 0 closes them at once.
 var finger_rate: float = 14.0
-## Seconds the arms ease from their last pose after a cut: a new grip (a weapon swap) or the free arm folding away or
-## coming back. The solve for the next weapon is a different arm, and drawn at once the elbow jumped in one frame.
-## 0 (the default) cuts at once, which is what a grip that must be on its weapon the next frame needs; a game whose
-## swap animation draws the arms through the change sets about 0.15.
+## Seconds the arms ease from their last pose after a cut: a new grip (weapon swap) or the free arm folding away or back. The next weapon's solve is a different arm, and drawn at once the elbow jumps in one frame.
+## 0 (the default) cuts at once, as a grip that must be on its weapon the next frame needs; a game whose swap animation draws the arms through the change sets about 0.15.
 var swap_ease: float = 0.0
 ## Move the shoulder joint out toward a hand target the lean left out of the arm's reach (a long forend), so the hand
 ## lands on it instead of short; false leaves the hand short (the old slide toward the firing hand still applies).
@@ -193,20 +185,17 @@ var hand_min_depth: float = 0.0:
 			push_error("GSPlayerViewArms.hand_min_depth must be 0 or more, got %s" % value)
 			return
 		hand_min_depth = value
-## The most times larger than a life-size hand at a bent arm's grip ([constant HAND_LIFE_DEPTH] out) a real hand may
-## look: its size over its distance from the eye. A game's grip that came to the eye filled the screen with one glove (FC, 2026-12-02);
-## over it the hand is drawn smaller and one error is logged. 0 is off; a negative or non-finite value is refused.
+## The most times larger than a life-size hand at a bent arm's grip ([constant HAND_LIFE_DEPTH] out) a real hand may look: its size over its distance from the eye. A grip near the eye fills the screen with one glove;
+## over this the hand is drawn smaller and one error is logged. 0 is off; a negative or non-finite value is refused.
 var hand_max_life: float = 2.0:
 	set(value):
 		if value < 0.0 or not is_finite(value):
 			push_error("GSPlayerViewArms.hand_max_life must be 0 or more, got %s" % value)
 			return
 		hand_max_life = value
-## How many times further off than the arms the held weapon is drawn: a game that draws its gun beyond life size and
-## brings it to life size about the eye for the arms (a hands frame) sets it, and the arms' close-up material
-## ([GSViewArmsMaterial]) writes their depth as if grown by it about the eye. The pixels stay put, but the depth test
-## then sees the arms where the gun is: fingers wrap behind a grip, the gun covers the forearm under it, instead of the
-## whole arm drawing over the gun from a third of its distance. 1 is off; below 1 or non-finite is refused with an error.
+## How many times further off than the arms the held weapon is drawn: a game drawing its gun beyond life size, brought to life size about the eye for the arms (a hands frame), sets it,
+## and the arms' close-up material ([GSViewArmsMaterial]) writes depth as if grown by it about the eye. Pixels stay put, but the depth test sees the arms where the gun is:
+## fingers wrap behind a grip and the gun covers the forearm, not the arm drawing over it. 1 is off; below 1 or non-finite is refused with an error.
 var draw_depth: float = 1.0:
 	set(value):
 		if value < 1.0 or not is_finite(value):

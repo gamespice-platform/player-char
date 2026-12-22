@@ -1,9 +1,7 @@
 extends Node3D
 
-## 30 people running in a ring, then with four fallen as ragdolls: frame time, draw calls and
-## primitives over 300 frames as `BENCH` lines, then `BENCH DONE`. Main scene of a scratch web
-## export (docs/people.md, "What a crowd costs"). Args after `--`: `--batch 0|1` (default 0) steps the crowd through
-## [GSHumanoidFigureBatch] instead of figure by figure; the `BENCH` lines say which. A headless run quits after `BENCH DONE`.
+## 30 people running in a ring, then four fallen as ragdolls: frame time, draw calls and primitives over 300 frames as `BENCH` lines, then `BENCH DONE`. Main scene of a scratch web export (docs/people.md, "What a crowd costs").
+## Args after `--`: `--batch 0|1` (default 0) steps the crowd through [GSHumanoidFigureBatch]; `BENCH` lines say which. A headless run quits after `BENCH DONE`.
 ## `--split 1` times the figure's animate stages per figure step (`BENCH_SPLIT`) and each sub-step alone on one near runner (`BENCH_FINE`).
 
 var _people: Array[GSHumanoidFigure] = []

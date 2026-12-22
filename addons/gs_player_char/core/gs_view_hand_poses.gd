@@ -1,20 +1,9 @@
 class_name GSViewHandPoses
 extends RefCounted
 
-## How each hand holds each kind of weapon in first person: the grips [GSPlayerViewArms] closes its [GSViewHand]s
-## into. A kind ([member GSViewGrip.kind]) has a `firing` hand (the right) and, for a two-hand weapon, a `support`
-## one (the left).
-##
-## A hand is a Dictionary:
-## - `fingers`, `palm`: where the fingers point and the palm faces, in the weapon's frame as Vector3(right, up,
-##   forward); the thumb follows from the two and the hand's side;
-## - `centre`: the point of the hand, in its own frame (metres at life size: +Y to the fingers, +Z out of the palm,
-##   x toward the thumb on a right hand), that sits on the grip point; the wrist is placed from it;
-## - `thumb`, `index`, `middle`, `ring`, `pinky`: each finger's three joint curls toward the palm (degrees);
-## - `spread`: how far the fingers fan out (degrees);
-## - `size`: the hand's size against the arms' (optional, 1): a knife's fist is drawn smaller so its short handle fills it.
-##
-## A game edits [member GSPlayerViewArms.hand_poses] (a fresh [method table]) to adjust one, or adds kinds.
+## How each hand holds each weapon kind ([member GSViewGrip.kind]) in first person: the grips [GSPlayerViewArms] closes its [GSViewHand]s into (`firing` right, `support` left). A hand is a Dictionary: `fingers`, `palm` (directions as
+## Vector3(right, up, forward)); `centre` (hand-frame point, metres at life size, +Y fingers, +Z palm, x thumb, set on the grip point); `thumb`..`pinky` (three joint curls, degrees); `spread` (degrees);
+## `size` (optional, 1; a knife's fist is smaller to fill its short handle). A game edits [member GSPlayerViewArms.hand_poses] (a fresh [method table]) to adjust one or add kinds.
 
 const RIFLE: StringName = &"rifle"
 const PISTOL: StringName = &"pistol"
@@ -29,10 +18,8 @@ const FISTS: StringName = &"fists"
 const KNIFE_THROW: StringName = &"knife_throw"
 ## The firing hand hooked on a turn-bolt's knob: the digits half curled and fanned so each reads from behind (a closed pinch drew as a mitten).
 const BOLT_KNOB: StringName = &"bolt_knob"
-## Melee and missile kinds, each on a weapon whose forward runs along its handle toward the head or blade (or, for
-## a bow, up its handle, and for a crossbow, down its stock to the muzzle) and whose up is the side away from the
-## blade's edge (toward the holder):
-## a one-hand sword, dagger or mace: a fist round the handle, thumb toward the blade.
+## Melee and missile kinds, on a weapon whose forward runs along its handle toward the head or blade (bow: up its handle; crossbow: down its stock to the muzzle)
+## and whose up is the side away from the blade's edge (toward the holder): a one-hand sword, dagger or mace is a fist round the handle, thumb toward the blade.
 const SWORD: StringName = &"sword"
 ## A two-hand haft (axe, spear, longsword, a mace held in both): the right fist on it and the left fist below it.
 const HAFT: StringName = &"haft"
@@ -68,11 +55,9 @@ static func _sniper_wrist(wrist: Dictionary) -> Dictionary:  # perf-lint: allow 
 
 ## The stock grips, a fresh copy each call.
 static func table() -> Dictionary:
-	# The firing hand on a pistol grip raked back about 20 degrees, the index finger along the trigger guard; the other
-	# three wrap a 45 x 30 mm grip skin to skin (closed further, their tips went through it). The thumb closes over the
-	# grip's left side and the pinky round its heel, and the fingers sit a little apart so each reads on its own: with the
-	# thumb at 18 degrees and the pinky at 50 the hand read as an open, flat glove beside the grip (FC judge, SMG and
-	# rifle round 4, #22266: "open/flat gloves, firing fingers").
+	# The firing hand on a pistol grip raked back about 20 degrees, index along the trigger guard; the other three wrap a 45 x 30 mm grip skin to skin (closed further, tips go through it).
+	# The thumb closes over the grip's left side and the pinky round its heel, fingers a little apart so each reads on its own:
+	# a shallower thumb and pinky read as an open, flat glove beside the grip (#22266).
 	var trigger := {&"fingers": Vector3(0.0, -0.34, 0.94), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),
 		&"thumb": Vector3(34.0, 40.0, 22.0), &"index": Vector3(22.0, 48.0, 18.0), &"middle": Vector3(78.0, 84.0, 24.0),
 		&"ring": Vector3(70.0, 84.0, 36.0), &"pinky": Vector3(58.0, 68.0, 50.0), &"spread": 4.0}
@@ -92,8 +77,7 @@ static func table() -> Dictionary:
 			&"ring": Vector3(68.0, 88.0, 54.0), &"pinky": Vector3(76.0, 94.0, 58.0), &"spread": 11.0},
 	}
 	out[SNIPER] = {
-		# The stock-wrist pose: a bolt sniper has no pistol grip, and the trigger pose's fingers, pointing forward to close round
-		# an upright grip, lay straight along the stock's side and read as an open hand beside it (FC judge 2026-12-07, D1).
+		# The stock-wrist pose: a bolt sniper has no pistol grip, and the trigger pose's forward-pointing fingers would lie straight along the stock's side and read as an open hand.
 		&"firing": _sniper_wrist(wrist),
 		# The long handguard held from its left side, palm in and a little under it, the fingers forward and up, closing
 		# over its top; a palm-up hand under it showed its whole palm and sleeve over the gun.
@@ -111,12 +95,9 @@ static func table() -> Dictionary:
 	pistol[&"pinky"] = Vector3(58.0, 70.0, 60.0)
 	out[PISTOL] = {
 		&"firing": pistol,
-		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in. The fingers run steeply down so
-		# the thumb (square to them) lies forward along the frame; at (0.25, -0.75, 0.6) it stood up beside the hammer (FC
-		# judge, revolver, 2026-12-16), and a little curl lays its tip on the frame. The eye sees this hand's back: the first
-		# joints bend less and the fingers fan wider so each finger's back reads as its own roll over the firing hand; closed
-		# 62-72 degrees at the knuckle they folded out of sight behind it and the back read as a fingerless mitt (FC judge,
-		# revolver round 5, #22229).
+		# Thumbs forward: the support hand wraps the firing fingers from the left, palm in, fingers steeply down so the thumb (square to them) lies forward along the frame, a little curl laying its tip on it.
+		# The eye sees this hand's back: the first joints bend less and the fingers fan wider so each finger's back reads as its own roll over the firing hand;
+		# closed hard at the knuckle they fold out of sight behind it and the back reads as a fingerless mitt (#22229).
 		&"support": {&"fingers": Vector3(0.2, -0.88, 0.43), &"palm": Vector3(1.0, -0.1, 0.25), &"centre": Vector3(0.0, 0.06, 0.03),
 			&"thumb": Vector3(10.0, 14.0, 10.0), &"index": Vector3(36.0, 62.0, 40.0), &"middle": Vector3(44.0, 72.0, 46.0),
 			&"ring": Vector3(52.0, 80.0, 50.0), &"pinky": Vector3(48.0, 70.0, 48.0), &"spread": 18.0},
@@ -133,8 +114,7 @@ static func table() -> Dictionary:
 
 ## The shotgun and the launcher: the stock wrist and trigger poses with the thumb and fingers closed further.
 static func _add_shotgun_launcher(out: Dictionary, trigger: Dictionary, wrist: Dictionary) -> void:  # perf-lint: allow untyped_array a hand pose row
-	# The shotgun's wrist hand with the thumb closed over the top and the index hooked onto the trigger: the stock wrist pose
-	# showed the thumb and index standing off the gun, an open glove at the hip (FC judge, shotgun, lane B 2026-12-16).
+	# The shotgun's wrist hand with the thumb closed over the top and the index hooked onto the trigger: in the stock wrist pose both stand off the gun, an open glove at the hip.
 	var shotgun_firing := wrist.duplicate()  # perf-lint: allow alloc once per hand pose built, not per frame
 	shotgun_firing[&"thumb"] = Vector3(40.0, 44.0, 26.0)  # perf-lint: allow alloc a pose table built once
 	shotgun_firing[&"index"] = Vector3(46.0, 66.0, 34.0)  # perf-lint: allow alloc a pose table built once
@@ -145,8 +125,7 @@ static func _add_shotgun_launcher(out: Dictionary, trigger: Dictionary, wrist: D
 			&"thumb": Vector3(8.0, 10.0, 6.0), &"index": Vector3(54.0, 72.0, 44.0), &"middle": Vector3(66.0, 84.0, 52.0),
 			&"ring": Vector3(76.0, 92.0, 58.0), &"pinky": Vector3(84.0, 98.0, 62.0), &"spread": 11.0},  # perf-lint: allow alloc a pose table built once
 	}
-	# The launcher's grip is thicker than a rifle's: the trigger pose's half-closed ring and pinky stood off it as an open
-	# glove, so the three lower fingers close further and the thumb wraps (FC judge, launcher, lane B 2026-12-16).
+	# The launcher's grip is thicker than a rifle's: the trigger pose's half-closed ring and pinky stand off it as an open glove, so the three lower fingers close further and the thumb wraps.
 	var launcher_firing := trigger.duplicate()  # perf-lint: allow alloc once per hand pose built, not per frame
 	launcher_firing[&"thumb"] = Vector3(42.0, 46.0, 26.0)  # perf-lint: allow alloc a pose table built once
 	launcher_firing[&"middle"] = Vector3(84.0, 90.0, 30.0)  # perf-lint: allow alloc a pose table built once
@@ -154,8 +133,7 @@ static func _add_shotgun_launcher(out: Dictionary, trigger: Dictionary, wrist: D
 	launcher_firing[&"pinky"] = Vector3(74.0, 84.0, 56.0)  # perf-lint: allow alloc a pose table built once
 	out[LAUNCHER] = {  # perf-lint: allow alloc a pose table built once
 		&"firing": launcher_firing,
-		# A vertical fore grip, palm in from the left, thumb up. The fingers fan and stagger so each reads on its own: at a
-		# 6 degree spread with even curls they drew as one paddle (FC judge, launcher, lane B 2026-12-16).
+		# A vertical fore grip, palm in from the left, thumb up. The fingers fan and stagger so each reads on its own: a narrow spread with even curls draws as one paddle.
 		&"support": {&"fingers": Vector3(0.0, -0.25, 1.0), &"palm": Vector3(1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.066, 0.026),  # perf-lint: allow alloc a pose table built once
 			&"thumb": Vector3(22.0, 26.0, 16.0), &"index": Vector3(70.0, 80.0, 30.0), &"middle": Vector3(80.0, 88.0, 28.0),
 			&"ring": Vector3(74.0, 88.0, 38.0), &"pinky": Vector3(62.0, 72.0, 54.0), &"spread": 12.0},  # perf-lint: allow alloc a pose table built once

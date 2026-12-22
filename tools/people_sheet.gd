@@ -1,10 +1,7 @@
 extends SceneTree
 
-## Renders contact sheets of the people: every clip at six moments, per body, and one of looks.
-## xvfb-run -a godot --path . --script tools/people_sheet.gd -- [--out=DIR] [--bodies=matt,lis] [--clips=walk,run] [--looks] [--ragdoll] [--break] [--hand] [--aim] [--swim] [--actions] [--upload=FILE.glb:Clip,Clip] [--carry[=CLASS]] [--crowd=N] [--compare[=FILE.res]]
-## [--register=id:path,...] draws a game's own bodies too ([method GSHumanoidAssets.register_body]); name them in --bodies.
-## [--top=RRGGBB] sets the clip sheets' top colour, the one a registered body is dyed towards (a team colour).
-## [--upload] draws an uploaded clip on its own rig (top row) and what our figure plays of it (bottom row).
+## Contact sheets of the people (every clip at six moments per body, and looks). xvfb-run -a godot --path . --script tools/people_sheet.gd -- [--out=DIR] [--bodies=matt,lis] [--clips=walk,run] [--looks] [--ragdoll] [--break] [--hand] [--aim] [--swim] [--actions] [--upload=FILE.glb:Clip,Clip] [--carry[=CLASS]] [--crowd=N] [--compare[=FILE.res]]
+## [--register=id:path,...] draws a game's bodies too ([method GSHumanoidAssets.register_body]; name them in --bodies); [--top=RRGGBB] sets the clip sheets' top colour (a registered body is dyed towards it); [--upload] draws an uploaded clip on its own rig (top row) and our figure's playback (bottom).
 ## Needs xvfb-run, not --headless (blank frame); add `--rendering-method gl_compatibility` for a browser's view.
 
 const CELL := Vector2i(256, 320)

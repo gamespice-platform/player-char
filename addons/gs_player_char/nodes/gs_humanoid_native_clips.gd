@@ -1,12 +1,9 @@
 class_name GSHumanoidNativeClips
 extends RefCounted
 
-## [GSHumanoidFigure]'s clip playback in GameSpice Sim: `GSSimClipPlayer` plays, seeks, advances
-## and cross-fades the clips the way the figure's [AnimationPlayer] does and writes the posed bones
-## straight into the skeleton, so the figure's mixer stays inactive (kept only for its library).
-## Without the extension, with [member native] off, or with a clip the native player does not do
-## (scale tracks, eased or cubic keys), the figure keeps its [AnimationPlayer]: the fallback the web
-## build always runs. Reached through [ClassDB] by name, so nothing needs the extension.
+## [GSHumanoidFigure]'s clip playback in GameSpice Sim: `GSSimClipPlayer` plays, seeks, advances and cross-fades as the figure's [AnimationPlayer] does and writes the posed bones straight into the skeleton,
+## so the mixer stays inactive (kept for its library). Without the extension, with [member native] off, or with a clip the native player does not do (scale tracks, eased or cubic keys),
+## the figure keeps its [AnimationPlayer]: the fallback the web build always runs. Reached through [ClassDB] by name, so nothing needs the extension.
 
 const SET_CLASS := &"GSSimClipSet"
 const PLAYER_CLASS := &"GSSimClipPlayer"

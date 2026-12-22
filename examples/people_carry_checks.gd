@@ -272,10 +272,9 @@ func _heavy(f: GSHumanoidFigure) -> void:
 	f.carry.set_class(&"rifle")
 
 
-## The longest a fore-end can sit ahead of the gun hand (metres on a 1.8 m figure) for each class before the support arm, stretched as far
-## as [constant GSHumanoidFigure.REACH_STRETCH] lets it, cannot take it: the weapon packs' guns put the fore-end 0.3 to 0.45 m ahead of the grip,
-## a minigun or launcher 0.65 m. A carry that holds the gun out of the other shoulder's reach leaves the hand in the air (fc-weapons 2026-12-14: 11 guns,
-## the left hand 0.3 to 0.65 m short of the fore-end).
+## The longest a fore-end can sit ahead of the gun hand (metres on a 1.8 m figure) per class before the support arm, stretched as far as [constant GSHumanoidFigure.REACH_STRETCH] lets it, cannot take it:
+## the weapon packs' guns put the fore-end 0.3 to 0.45 m ahead of the grip, a minigun or launcher 0.65 m.
+## A carry that holds the gun out of the other shoulder's reach leaves the hand in the air.
 const FORE_END := {&"rifle": 0.32, &"smg": 0.25, &"shotgun": 0.35, &"sniper": 0.32, &"heavy": 0.35}
 ## The share of the stretched arm a hand may be asked to reach: the elbow never quite straightens.
 const REACH_MARGIN := 0.93

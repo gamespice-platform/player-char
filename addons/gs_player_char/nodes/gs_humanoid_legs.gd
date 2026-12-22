@@ -234,12 +234,9 @@ func on_floor(skeleton: Skeleton3D, to_figure: Transform3D, floor_y: PackedFloat
 		var _reached := GSHumanoidIk.two_bone_to(skeleton, upper, lower, end_local, to_skel * (at + Vector3.UP * lift), pole, 1.0)
 
 
-## Holds each planted drawn ankle at the world point it came down on, by two-bone IK on the leg: a stride clip has no root motion, and even
-## played at the matched rate its planted foot sweeps back a little faster or slower than the ground goes by (a skate). Planted is within
-## [param height] of its rest height ([param floor_y], figure frame), coming down under [param settle] m/s in the world as the clip draws it (a
-## swinging foot passing low is not); it stays held until it lifts past [param height]. A hold never pulls the ankle more than [param reach] metres off the clip's (it drags along instead:
-## a sharp turn, a teleport); a lifted foot eases back onto the clip's over [param release] seconds. [param to_world] is skeleton space to
-## world, [param to_figure] skeleton space to the figure's frame. Drawing only; [method restore] puts the legs back before the next clip frame.
+## Holds each planted drawn ankle at the world point it came down on, by two-bone IK: a stride clip has no root motion, so even at the matched rate its planted foot skates. Planted is within [param height] of rest ([param floor_y], figure frame),
+## coming down under [param settle] m/s in the world as drawn (a low swinging foot is not); held until it lifts past [param height]. A hold never pulls the ankle over [param reach] metres off the clip's (it drags: a sharp turn, a teleport);
+## a lifted foot eases back over [param release] seconds. [param to_world] is skeleton to world, [param to_figure] skeleton to figure frame. Drawing only; [method restore] puts the legs back before the next clip frame.
 func hold_feet(skeleton: Skeleton3D, to_world: Transform3D, to_figure: Transform3D, floor_y: PackedFloat32Array, height: float, settle: float,
 		reach: float, release: float, dt: float) -> void:
 	if skeleton == null or floor_y.size() < LEGS.size() or dt <= 0.0:
@@ -323,11 +320,9 @@ func arm() -> void:
 	_armed = true
 
 
-## The stop after a stride: each foot comes down where its clip's blend puts it and stays there ([method hold_feet]'s hold, or its
-## landing), then steps (lifts [param lift] metres and sets down) onto where the clip now draws it over [param seconds], instead of the
-## blend dragging a planted foot across the floor to its rest pose (a skate at the stop). A foot is down when its ankle is within
-## [param height] of [param floor_y] (figure space, per leg; [param to_figure] is skeleton space to figure). [param to_world] is skeleton
-## space to world. Drawing only; [method restore] undoes it. Ends ([method holding] false) when each foot has stepped.
+## The stop after a stride: each foot comes down where its clip's blend puts it and stays ([method hold_feet]'s hold, or its landing), then steps (lifts [param lift] metres) onto where the clip now draws it over [param seconds],
+## instead of the blend dragging a planted foot to its rest pose (a skate). A foot is down when its ankle is within [param height] of [param floor_y] (figure space, per leg; [param to_figure] is skeleton to figure).
+## [param to_world] is skeleton to world. Drawing only; [method restore] undoes it. Ends ([method holding] false) when each foot has stepped.
 func step_off(skeleton: Skeleton3D, to_world: Transform3D, to_figure: Transform3D, floor_y: PackedFloat32Array, height: float,
 		seconds: float, lift: float, dt: float) -> void:
 	if skeleton == null or dt <= 0.0 or floor_y.size() < LEGS.size():
@@ -434,17 +429,13 @@ static func _floor_bones(skeleton: Skeleton3D) -> Array:
 	return out
 
 
-## The farthest a foot control is drawn off the end of its leg, metres (skeleton space): [method feet_on_legs] pulls a
-## shoe back to this. A planted foot sits 0.02 to 0.03 m off its leg end through a stride (the native foot hold pins the
-## ankle, the clip keys the control), and pulling that in slid the shoe 4 cm as it came down walking backward; the
-## flipper was 0.16 to 0.23 m.
+## The farthest a foot control is drawn off the end of its leg, metres (skeleton space): [method feet_on_legs] pulls a shoe back to this. A planted foot sits 0.02 to 0.03 m off its leg end through a stride
+## (the native foot hold pins the ankle, the clip keys the control), and pulling that in slides the shoe as it comes down walking backward; a flipper is 0.16 m or more.
 const FOOT_STRETCH := 0.04
 
-## Pulls each foot control back to within [constant FOOT_STRETCH] of the end of its leg as drawn now: the bones the shoe
-## is skinned to hang off the root, so a leg turned after the clip (the floor lift, the foot hold, its step off, the turn
-## and stride limits) left the shoe where the clip keyed it and stretched it from the shin's end into a flat flipper
-## (game-fatal-contact's SWAT trailing boot in a wall-stack stride, round 27). The clip keys the controls every frame, so
-## nothing is restored; done again it changes nothing. Drawing only.
+## Pulls each foot control back to within [constant FOOT_STRETCH] of its leg's end as drawn now: the shoe's bones hang off the root, so a leg turned after the clip (floor lift, foot hold,
+## step off, turn and stride limits) leaves the shoe where the clip keyed it, stretched from the shin's end into a flat flipper. The clip keys the controls every frame,
+## so nothing is restored; done again it changes nothing. Drawing only.
 func feet_on_legs(skeleton: Skeleton3D) -> void:
 	if skeleton == null:
 		return

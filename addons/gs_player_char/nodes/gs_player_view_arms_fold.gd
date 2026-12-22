@@ -178,10 +178,8 @@ var _trunk_place := PackedVector3Array()
 var _trunk_hold := 0.0
 
 
-## Holds the trunk and the shoulders at the playing clip's mean pose while a weapon is held, eased over [member swap_ease]:
-## a gun idle's breath swung the chest 6 degrees and the shoulder 2 cm a second, so the reach and the drawn arm length
-## wandered with the clip's time and a weapon drawn again measured unlike its first draw (FC swap suite, 3 cm at the
-## shoulder joint). The view's own [method sway] breathes instead.
+## Holds the trunk and shoulders at the playing clip's mean pose while a weapon is held, eased over [member swap_ease]: a gun idle's breath swings chest and shoulder,
+## so the reach and drawn arm length would wander with clip time and a weapon drawn again would measure unlike its first draw. The view's own [method sway] breathes instead.
 func _hold_trunk(skeleton: Skeleton3D, delta: float) -> void:
 	_trunk_hold = move_toward(_trunk_hold, 1.0 if _holding() else 0.0, delta / swap_ease if swap_ease > 0.0 else 1.0)
 	if _trunk_hold <= 0.0 or not (_arms is GSHumanoidFigure):

@@ -43,10 +43,9 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 	_advance_clip(0.0)
 
 
-## Finds the skeleton and meshes of the new body and folds the detail meshes into one instance.
-## The engine's skeleton looks for modifiers in its own process every frame by default. A figure writes its own pose, so a
-## skeleton with no [SkeletonModifier3D] under it is set to manual ([member skeleton_self_process] keeps the default); a
-## modifier added under it later turns the per-frame process back on, as the engine would have run it.
+## Finds the skeleton and meshes of the new body and folds the detail meshes into one instance. The engine's skeleton looks for modifiers in its own process every frame by default;
+## a figure writes its own pose, so a skeleton with no [SkeletonModifier3D] under it is set to manual ([member skeleton_self_process] keeps the default).
+## A modifier added under it later turns the per-frame process back on.
 func _quiet_skeleton() -> void:
 	if _skeleton == null or skeleton_self_process:
 		return

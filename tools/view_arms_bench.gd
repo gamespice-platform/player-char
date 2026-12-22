@@ -1,15 +1,8 @@
 extends Node3D
 
-## One first-person view-arms node holding a two-hand grip on a swaying weapon, ticked with a fixed delta. Prints `VIEW_ARMS_BENCH us_per_tick=` (median of rounds)
-## and `VIEW_ARMS_DIGEST` (a hash of every bone pose every tick) to prove a change leaves the pose identical. Args after `--`: --frames N --rounds N --native 0|1 (the reach in GameSpice Sim when loaded, default 1; the digest must not change) --at_eye 0|1
-## --ab 1 alternates rounds between the native and the script reach on the one node and prints both medians (`VIEW_ARMS_AB`);
-## --ab 2 alternates the stride tables read natively and in script ([member GSHumanoidNativeClips.strides]). --strides 0|1 sets it (default 1; the digest must not change).
-## --parts 1|2|3 profiles: 1 times the figure's animate steps, 2 their sub-steps and the arms' own steps, 3 runs the timed rounds through a staged copy of tick
-## (`VIEW_ARMS_STAGES`, `VIEW_ARMS_UPPER`). --await 0 skips the frame wait, which keeps the per-frame caches warm and so reads low; profile with the default 1.
-## --held_each 1 hands the grip over with set_held before every tick, as GSHeldViewArms.present does in a game (timed; the digest must not change).
-## Prints `VIEW_ARMS_NATIVE` (which GameSpice Sim kernels loaded); --need_native 1 exits 1 without reach_arm and the stride kernels, so a
-## number is never read off the script fallback by mistake (a released gs-sim without reach_arm runs the script reach).
-## --ab 3 alternates rounds between that hand-over and re-applying the mode each tick (what set_held cost before it skipped the same grip) and prints both (`VIEW_ARMS_AB_HELD`).
+## One view-arms node holding a two-hand grip on a swaying weapon, fixed delta. Prints `VIEW_ARMS_BENCH us_per_tick=` (median) and `VIEW_ARMS_DIGEST` (hash of every bone pose). Args after `--`: --frames N --rounds N --native 0|1 (GameSpice Sim reach, default 1) --at_eye 0|1 --strides 0|1 (default 1); digest must not change. --ab 1 alternates native/script reach (`VIEW_ARMS_AB`), --ab 2 native/script stride tables ([member GSHumanoidNativeClips.strides]), --ab 3 set_held hand-over vs re-applying the mode each tick (`VIEW_ARMS_AB_HELD`).
+## --parts 1|2|3 profiles: animate steps, sub-steps and arms' steps, or a staged copy of tick (`VIEW_ARMS_STAGES`, `VIEW_ARMS_UPPER`). --await 0 skips the frame wait, keeping per-frame caches warm and reading low; profile with the default 1. --held_each 1 calls set_held before every tick as GSHeldViewArms.present does (timed; digest must not change).
+## Prints `VIEW_ARMS_NATIVE` (loaded kernels); --need_native 1 exits 1 without reach_arm and the stride kernels, so a number is never read off the script fallback by mistake (a released gs-sim without reach_arm runs the script reach).
 
 const DT := 1.0 / 60.0
 

@@ -1,12 +1,9 @@
 class_name GSViewHand
 extends Node3D
 
-## A first-person hand with five jointed fingers: one skinned mesh (palm, thumb and four fingers, three joints each) on
-## its own small skeleton, built from tapered capsules at life size. [GSPlayerViewArms] puts one on each wrist and
-## closes it on the weapon with a [GSViewHandPoses] grip. Made here, so it is free to use (CC0, like the people kit).
-##
-## The hand's frame: origin at the wrist, +Y toward the fingers, +Z out of the palm, +X toward the thumb (a left hand
-## is the right one mirrored, so its thumb is at -X). A finger's curl turns each joint toward the palm.
+## A first-person hand with five jointed fingers: one skinned mesh (palm, thumb and four fingers, three joints each) on its own small skeleton, built from tapered capsules at life size.
+## [GSPlayerViewArms] puts one on each wrist and closes it on the weapon with a [GSViewHandPoses] grip. Made here, so free to use (CC0, like the people kit).
+## Hand frame: origin at the wrist, +Y to the fingers, +Z out of the palm, +X to the thumb (a left hand mirrors the right, thumb at -X). A finger's curl turns each joint toward the palm.
 
 ## The fingers in pose order; a pose gives each three joint curls (degrees).
 const FINGERS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pinky"]
@@ -15,9 +12,8 @@ const KNUCKLES: Array[Vector3] = [Vector3(0.031, 0.022, 0.007), Vector3(0.0425, 
 	Vector3(-0.016, 0.088, 0.0), Vector3(-0.0425, 0.079, 0.0)]
 const SEGMENTS: Array[Vector3] = [Vector3(0.042, 0.032, 0.026), Vector3(0.042, 0.025, 0.021), Vector3(0.046, 0.029, 0.022),
 	Vector3(0.043, 0.027, 0.021), Vector3(0.034, 0.021, 0.019)]
-## Segment radius at the knuckle and at the tip, per finger. A gloved hand, broader than a bare one, but each pair of
-## neighbouring fingers leaves at least [constant FINGER_GAP] between them at the knuckles: at 1.28 times these radii
-## (2026-12-12) the fingers overlapped at their bases and the support hand read as one flat paddle (FC judge, sidearms).
+## Segment radius at the knuckle and at the tip, per finger. A gloved hand, broader than a bare one, but neighbouring fingers leave at least [constant FINGER_GAP] between them at the knuckles:
+## much larger radii overlap the fingers at their bases and the support hand reads as one flat paddle.
 const RADII: Array[Vector2] = [Vector2(0.015, 0.0105), Vector2(0.0119, 0.0095), Vector2(0.0123, 0.0098),
 	Vector2(0.0117, 0.0094), Vector2(0.0105, 0.0084)]
 ## The least clear gap between two neighbouring fingers' knuckle capsules (metres).
@@ -27,11 +23,9 @@ const SPLAY: Array[float] = [0.0, 4.0, 0.0, -4.0, -9.0]
 ## The thumb's rest direction from its base, and the way its joints bend (across the palm).
 const THUMB_DIR := Vector3(0.62, 0.72, 0.3)
 const THUMB_BEND := Vector3(-0.55, 0.15, 0.82)
-## The palm's cross sections from the wrist to the knuckles: y, half width, half thickness (metres). The first two taper
-## into a round wrist below the heel of the hand, so the glove narrows into the sleeve rather than ending in a flat block.
-## About 10.4 cm across at the knuckles, just covering the index and pinky bases (11.2 cm read as a paddle). The first four
-## are the cuff as its own shape: a mouth flared over the sleeve, then a strap standing proud of the wrist above it (the
-## glove's waist), so the cuff reads as a band with an edge, not a colour change on a smooth tube.
+## The palm's cross sections from wrist to knuckles: y, half width, half thickness (metres). The first two taper into a round wrist below the heel, so the glove narrows into the sleeve, not a flat block.
+## About 10.4 cm across at the knuckles, just covering the index and pinky bases (wider reads as a paddle). The first four are the cuff as its own shape: a flared mouth over the sleeve,
+## then a strap standing proud of the wrist above it (the glove's waist), so the cuff reads as a band with an edge, not a colour change on a smooth tube.
 const PALM: Array[Vector3] = [Vector3(-0.064, 0.028, 0.023), Vector3(-0.056, 0.026, 0.021), Vector3(-0.047, 0.03, 0.025), Vector3(-0.0415, 0.029, 0.024),
 	Vector3(-0.037, 0.027, 0.021), Vector3(-0.03, 0.034, 0.025), Vector3(0.0, 0.038, 0.024), Vector3(0.03, 0.048, 0.022),
 	Vector3(0.065, 0.052, 0.019), Vector3(0.088, 0.05, 0.016), Vector3(0.097, 0.044, 0.013)]
@@ -42,9 +36,8 @@ const CUFF_Y := -0.04
 const KNUCKLE_OFFSET := Vector3(0.0, -0.003, -0.013)
 const KNUCKLE_SIZE := Vector3(0.0105, 0.009, 0.007)
 const KNUCKLE_RINGS := 5
-## The middle and end knuckles: a bump on the back of each finger joint past the first, as a share of the finger's radius
-## there (half size across, along and out of the back), on the segment below the joint so it rides the bend. Without them a
-## closed finger was one smooth tube and a gloved hand read as a mitten (FC judge, lane B 2026-12-16).
+## The middle and end knuckles: a bump on the back of each finger joint past the first, as a share of the finger's radius there (half size across, along and out of the back),
+## on the segment below the joint so it rides the bend. Without them a closed finger is one smooth tube and a gloved hand reads as a mitten.
 const JOINT_KNUCKLE := Vector3(0.62, 0.5, 0.34)
 ## How far each segment swells at its middle against its ends, so the segments read apart rather than as one tube.
 const SEGMENT_SWELL := 1.07
@@ -52,10 +45,9 @@ const SEGMENT_SWELL := 1.07
 const AROUND := 12
 const CAP_RINGS := 3
 
-## The modelled glove (tools/build_view_glove.py, Blender, CC0): one surface with the fingers and thumb apart, a pad under
-## each segment, a knuckle over each joint, the knuckle guard and the strapped cuff, skinned here on this hand's skeleton with
-## each joint blended so a closed finger bends round. The capsule hand below drew blocky segments and, closed on a revolver or
-## a shotgun, read as a mitten (FC judge, B5a round 5). Missing, the hand falls back to the capsules.
+## The modelled glove (tools/build_view_glove.py, Blender, CC0): one surface with fingers and thumb apart, a pad under each segment, a knuckle over each joint, knuckle guard and strapped cuff,
+## skinned on this hand's skeleton with each joint blended so a closed finger bends round. The capsule hand below draws blocky segments and, closed on a revolver or shotgun,
+## reads as a mitten; it is only the fallback when the model is missing.
 const GLOVE_PATH := "res://addons/gs_player_char/people/view_glove.glb"
 ## How far a vertex may stand off a finger's capsule and still be that finger's (metres): pads and knuckles stand proud of it.
 const GLOVE_REACH := 0.0045
@@ -229,7 +221,7 @@ func _build_mesh() -> ArrayMesh:
 	var rest := PackedFloat32Array()
 	for k in _v.size():
 		var p := _v[k]
-		# w = GSViewArmsMaterial.HAND_REGION: the shader's glove, not the arms' kit cloth or skin; plus the thumb and pad marks.
+		# The w channel carries GSViewArmsMaterial.HAND_REGION (the shader's glove, not the arms' kit cloth or skin), plus the thumb and pad marks.
 		rest.append_array([p.x, p.y, p.z, GSViewArmsMaterial.HAND_REGION + _r[k]])
 	arrays[Mesh.ARRAY_CUSTOM0] = rest
 	var mesh := ArrayMesh.new()
@@ -517,8 +509,7 @@ func _capsule(frame: Transform3D, length: float, r0: float, r1: float, bone: int
 			# The sides that face a neighbouring finger are shaded, so each finger keeps its own outline (the thumb has none).
 			if sided and absf(dir.x) > 0.5:
 				open *= lerpf(1.0, 0.5, smoothstep(0.55, 0.95, absf(dir.x)))
-			# Only the middle of the back: a mark over its whole back half wrapped the finger's sides and the trigger finger, seen
-			# side on, read as dark rings (FC judge, rifle, lane B 2026-12-16).
+			# Only the middle of the back: a mark over the whole back half wraps the finger's sides, and the trigger finger, seen side on, reads as dark rings.
 			var back := clampf(-dir.z * 2.5 - 1.2, 0.0, 1.0)
 			var knuckle := back * (1.0 - smoothstep(0.1, 0.6, t)) if joint == 0 else 0.0
 			# A moulded pad on the back of each segment past the knuckle (the thumb's too), centimetres across: it reads at the

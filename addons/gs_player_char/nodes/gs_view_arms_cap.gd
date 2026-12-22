@@ -1,11 +1,8 @@
 extends RefCounted
 
-## Closes the first-person sleeve where the shoulder is cut away, split out of the arms mesh build. By path: no global name for a helper.
-##
-## The kit's sleeves are open tubes and the shoulder cap shares its weights with the torso, so it is dropped (it stretched into torn flaps
-## when the arm reaches out to a grip). Dropping it leaves the sleeve's end open, and the support arm of a two-handed gun swings that end
-## into view as a hollow ring. This removes the triangles in the cut region and fans a cap across each rim that is left, skinned and
-## coloured as the rim, so the sleeve ends in a solid face.
+## Closes the first-person sleeve where the shoulder is cut away, split out of the arms mesh build. By path: no global name for a helper. The kit's sleeves are open tubes and the shoulder cap shares weights with the torso,
+## so it is dropped (it stretches into torn flaps as the arm reaches a grip), leaving an open end that a two-handed gun's support arm swings into view as a hollow ring.
+## This removes the triangles in the cut region and fans a cap across each rim left, skinned and coloured as the rim, so the sleeve ends in a solid face.
 
 ## The cut region in rest space, as [constant GSViewArmsMaterial] discards it: |x| below CUT_X and y above CUT_Y.
 const CUT_X := 0.30

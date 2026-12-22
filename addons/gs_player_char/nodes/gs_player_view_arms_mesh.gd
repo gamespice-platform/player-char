@@ -73,10 +73,9 @@ func _build_dress(figure: GSHumanoidFigure) -> void:
 		_detail_on = true
 
 
-## Gear is skinned into the body mesh, so it goes by dropping its triangles from this figure's own copy of the mesh.
-## Hides every drawn thing under [param figure] but its body mesh: a body's second mesh (hair, a hat, a pack) or an
-## overlay on a mount is never stripped, so it drew whole at the eye, a lock of hair floating beside the gun (FC's kill
-## view, 2026-12-02). Only the arms are drawn in first person; the real hands are added after this.
+## Gear is skinned into the body mesh, so it goes by dropping its triangles from this figure's own mesh copy. Hides every drawn thing under [param figure] but its body mesh:
+## a second mesh (hair, a hat, a pack) or a mounted overlay is never stripped, so it would draw whole at the eye (a lock of hair floating beside the gun).
+## Only the arms are drawn in first person; the real hands are added after this.
 static func _hide_strays(figure: GSHumanoidFigure) -> void:
 	var body := figure.mesh()
 	for node in figure.find_children("*", "GeometryInstance3D", true, false):  # perf-lint: allow node_lookup once per arms build
@@ -103,10 +102,9 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		pass
 
 
-## The first of the strip's phases: the cached result when this body was stripped before (then [method _strip_phase]
-## has nothing left), else the empty meshes the phases fill. The strip is the dearest part of a first build, so it runs
-## in pieces ([method GSPlayerViewArms.build_step] does one a call): a surface's triangles dropped and the arms reshaped,
-## its smoothing, its cap and one-arm copy.
+## The first of the strip's phases: the cached result when this body was stripped before ([method _strip_phase] then has nothing left), else the empty meshes the phases fill.
+## The strip is the dearest part of a first build, so it runs in pieces ([method GSPlayerViewArms.build_step] does one a call):
+## a surface's triangles dropped and the arms reshaped, its smoothing, its cap and one-arm copy.
 func _strip_begin(figure: GSHumanoidFigure) -> void:
 	_strip_phase_at = _STRIP_DONE
 	var instance := figure.mesh()
@@ -320,9 +318,8 @@ func _palm_from(skeleton: Skeleton3D, skin: Skin) -> float:
 			index = skin.get_bind_pose(b).affine_inverse().origin
 	if not elbow.is_finite() or not root.is_finite():
 		return 0.0
-	# A rig whose finger roots all sit on one point (the kit) roots them at the wrist, not the knuckles: the forearm runs to
-	# there, and PALM_AT of the way took its far half, so the reach drew an elbow stub and a hand floating on the grip
-	# (prop hunt's real_match judge, 2026-12-02).
+	# A rig whose finger roots all sit on one point (the kit) roots them at the wrist, not the knuckles: the forearm runs to there, and PALM_AT of the way takes its far half,
+	# so the reach would draw an elbow stub and a hand floating on the grip.
 	if index.is_finite() and index.distance_to(root) < 0.01:
 		return absf(root.x)
 	return absf(lerpf(elbow.x, root.x, PALM_AT))
@@ -340,9 +337,8 @@ func _under(skeleton: Skeleton3D, bone: int, roots: Array[String]) -> bool:
 func _make_hands(figure: GSHumanoidFigure) -> void:
 	var instance := figure.mesh()
 	var material: Material = instance.material_override if instance.material_override != null else instance.get_active_material(0)
-	# A registered body's hands draw with the stock body's material (GSViewArmsMaterial.for_hands), so they read the stock
-	# body's atlas, and both read its firing hand's spot: the registered body's UVs landed each hand on a different stock swatch,
-	# a dark-brown firing hand beside a tan support one (FC sniper judge 2026-12-07).
+	# A registered body's hands draw with the stock body's material (GSViewArmsMaterial.for_hands), so they read the stock atlas, and both read its firing hand's spot:
+	# the registered body's UVs would land each hand on a different stock swatch (a dark-brown firing hand beside a tan support one).
 	var registered := material is ShaderMaterial and GSHumanoidLook.registered.has(look.body)
 	var stock_uv := _stock_hand_uv() if registered else Vector2.ZERO
 	for right in [true, false]:
@@ -637,10 +633,8 @@ func _taper_forearms(arrays: Array, skeleton: Skeleton3D, skin: Skin, wrist: flo
 	arrays[Mesh.ARRAY_VERTEX] = verts
 
 
-## Widens both arms about their bones in the bind pose: a vertex carried mostly by an UpperArm or LowerArm bone moves away
-## from that bone's segment (the joint to the next joint) by [param girth], so the length is kept. Both segments meet at the
-## elbow, so the two rings there move alike.
-## The segment of a vertex on no arm bone.
+## Widens both arms about their bones in the bind pose: a vertex carried mostly by an UpperArm or LowerArm bone moves away from that bone's segment (joint to next joint) by [param girth],
+## so the length is kept. Both segments meet at the elbow, so the two rings there move alike. The segment of a vertex on no arm bone.
 const _NO_SEGMENT: Array = []  # perf-lint: allow untyped_array a [start, end] pair
 
 

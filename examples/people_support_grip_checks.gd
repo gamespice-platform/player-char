@@ -1,9 +1,8 @@
 extends RefCounted
 
-## The people suite's moving-foregrip section: a game hands the figure its gun's foregrip in world space each frame
-## ([method GSHumanoidFigure.set_support_grip]), then the body moves before the next arm IK. The hand must land on the
-## gun as drawn after that move, not where the gun was a frame earlier (FC's Rail Rifle: the hand 0.1 m behind the
-## fore-end at a run). Run on a script-posed and a native-posed figure; always five checks.
+## The people suite's moving-foregrip section: a game hands the figure its gun's foregrip in world space each frame ([method GSHumanoidFigure.set_support_grip]), then the body moves before the next arm IK.
+## The hand must land on the gun as drawn after that move, not where the gun was a frame earlier (a hand 0.1 m behind the fore-end at a run).
+## Run on a script-posed and a native-posed figure; always five checks.
 
 const DT := 1.0 / 60.0
 ## FC's run speed, where the owner saw the hand come off the rifle.
@@ -105,10 +104,8 @@ func _node_checks(world: Node3D, still: Dictionary) -> void:
 	_stale_node_check(world, base)
 
 
-## A held gun that stops ticking (FC thins a far or unseen bot's gun) stops handing the foregrip over; the last point
-## goes stale and is let go after [constant GSHumanoidFigure.GRIP_FRESH_STEPS]. With the gun's fore-end node set, the
-## hand stays on it: on the stale grip alone it went to the carry's guess at the hip, the stale point 25 m off (FC real
-## match, dm_atrium).
+## A held gun that stops ticking (FC thins a far or unseen bot's gun) stops handing the foregrip over; the last point goes stale and is let go after [constant GSHumanoidFigure.GRIP_FRESH_STEPS].
+## With the gun's fore-end node set, the hand stays on it: on the stale grip alone it goes to the carry's guess at the hip.
 func _stale_node_check(world: Node3D, base: float) -> void:
 	var was := GSHumanoidNativeLegs.native
 	var worst := 0.0

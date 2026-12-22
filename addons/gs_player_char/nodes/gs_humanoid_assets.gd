@@ -115,10 +115,9 @@ static var lod_distances := PackedFloat32Array([22.0, 45.0])
 ## How far a registered body's standing clips are stood up from the kit's bent knees ([method GSHumanoidClips.stand]): 0 keeps the kit's stance, 1 lifts the hips
 ## back to the rest height as far as the legs reach. Read when a body's clips are built.
 static var registered_stand := 1.0
-## Mip levels added to a registered body's atlas lookups (negative is sharper), on every team material at once through
-## [method set_atlas_mip_bias]. A game whose low texture quality blurs the whole viewport (a positive
-## `Viewport.texture_mipmap_bias`) cancels it here: a body atlas packs parts in small tiles, and two mips coarser the face,
-## eyes and collar sampled their neighbours (a pale face, a white eye band and a pink collar V at FC's low tier, 2026-12-17).
+## Mip levels added to a registered body's atlas lookups (negative is sharper), on every team material at once through [method set_atlas_mip_bias].
+## A game whose low texture quality blurs the whole viewport (positive `Viewport.texture_mipmap_bias`) cancels it here: a body atlas packs parts in small tiles,
+## and two mips coarser the face, eyes and collar sample their neighbours (pale face, white eye band, pink collar V).
 static var atlas_mip_bias := 0.0
 
 static var _scenes: Dictionary = {}
@@ -165,10 +164,8 @@ static func body_path(id: StringName) -> String:
 	return directory().path_join("people_%s.glb" % id)
 
 
-## Adds a body beside the stock four: a glb on the kit's rig (bone names and rest directions, as
-## `tools/avatar_prep/kit_rig.py` writes), meshes named `LOD0`..`LOD2`, its own texture on one material.
-## The path is the game's (often outside the project, never in this addon); an empty one forgets the body.
-## False and an error for a missing file or a stock id; nothing is registered then.
+## Adds a body beside the stock four: a glb on the kit's rig (bone names and rest directions, as `tools/avatar_prep/kit_rig.py` writes), meshes named `LOD0`..`LOD2`, its own texture on one material.
+## The path is the game's (often outside the project, never in this addon); an empty one forgets the body. False and an error for a missing file or a stock id; nothing is registered then.
 static func register_body(id: StringName, path: String) -> bool:
 	if path == "":
 		var _gone := GSHumanoidLook.registered.erase(id)

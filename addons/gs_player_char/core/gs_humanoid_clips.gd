@@ -64,11 +64,9 @@ const CROUCH_WALK_BEND := 1.0
 const CROUCH_IDLE_BEND := 1.2
 const CROUCH_WALK_BOB := 0.03
 
-## How far a crouch walk's hips ride over the idle crouch's, in the clip body's units, so its bent knees
-## open toward the crouch's near-square ones rather than squatting under them. A game's crouch hit zones
-## must reach the head this draws: FC's grew to 54 of 72 units for it (at 36 a rise of 0.05 missed head shots). At 0.09 the knees were
-## square and the thighs level, read as seated with the backside hanging (FC real match judge, 2026-12-16); at 0.15 the
-## judge still saw a deep knees-out frog squat (#22475). FC lifts its crouched zones with it (fc_avatar_crouch_zone_lift_units).
+## How far a crouch walk's hips ride over the idle crouch's (clip body's units), so its bent knees open toward the crouch's near-square ones rather than squatting under them.
+## Too high reads as seated with the backside hanging; too low as a deep knees-out frog squat (#22475). A game's crouch hit zones must reach the head this draws
+## (FC lifts its crouched zones with fc_avatar_crouch_zone_lift_units).
 const CROUCH_WALK_RISE := 0.21
 
 ## How much of the walk's step (each ankle's reach ahead of and behind the hips) a crouch walk
@@ -625,10 +623,8 @@ static func _stoop(g: Array, skeleton: Skeleton3D) -> void:
 	_move_subtree(g, skeleton, neck, _about((g[neck] as Transform3D).origin, Basis(Vector3.RIGHT, -CROUCH_WALK_LEAN)))
 
 
-## Carries one arm of pose [param g] with the bent body: the upper arm turned forward by
-## [constant CROUCH_WALK_ARM_LEAN] of the torso's lean (so it hangs by the body's side, not down to the knees),
-## its swing kept, and the elbow bent [constant CROUCH_WALK_ELBOW] (the forearm turned [constant CROUCH_WALK_TUCK] in
-## toward the middle) so the hand rides ahead of the hips, not out to the side.
+## Carries one arm of pose [param g] with the bent body: the upper arm turned forward by [constant CROUCH_WALK_ARM_LEAN] of the torso's lean (so it hangs by the body's side,
+## not down to the knees), its swing kept, and the elbow bent [constant CROUCH_WALK_ELBOW] (the forearm turned [constant CROUCH_WALK_TUCK] in) so the hand rides ahead of the hips, not out to the side.
 static func _carry_arm(g: Array, skeleton: Skeleton3D, side: String) -> void:
 	var hips := skeleton.find_bone("Hips")
 	var neck := skeleton.find_bone("Neck")
@@ -723,11 +719,9 @@ static func _bob(animation: Animation, depth: float) -> void:
 		animation.track_set_key_value(body, k, p + Vector3(0.0, depth * (0.5 * cos(at * TAU * 2.0) - 0.5), 0.0))
 
 
-## Takes the clip's own rise out of [param animation]: at every key, the body and the bones that
-## hang off the root with it (the feet and their pole targets) come down by however far the body
-## is above [param rest_y] then. Every drop is read off the body before any track is lowered: read
-## as it went, the controls after the body in the clip read the lowered body and stayed up, a foot
-## two shins off the end of its leg in the fall.
+## Takes the clip's own rise out of [param animation]: at every key, the body and the bones hanging off the root with it (feet and pole targets) come down by how far the body is above [param rest_y].
+## Every drop is read off the body before any track is lowered: read as it goes, the controls after the body in the clip would read the lowered body and stay up,
+## a foot two shins off the end of its leg in the fall.
 static func _ground(animation: Animation, rest_y: float) -> void:
 	var body := _body_track(animation)
 	if body < 0 or rest_y == INF:

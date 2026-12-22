@@ -133,11 +133,9 @@ static func _skeleton_prefix(animation: Animation) -> String:
 	return "Skeleton3D"
 
 
-## Puts every key of [param animation]'s foot controls on the end of its own leg as the clip draws it (in place, once,
-## when the clips are made). The foot bones are IK controls hung off the root, and the shoe is skinned to them: where a
-## clip keys a control away from the shin's end (the jump's and the landing's tucked legs), the shoe stretched off the
-## leg like a cane. Posed by arithmetic from the rests ([method _locals]), not on [param skeleton]: it is a bare node
-## out of the tree, built on a worker, and its global poses there were stale.
+## Puts every key of [param animation]'s foot controls on the end of its own leg as the clip draws it (in place, once, when the clips are made). The foot bones are IK controls off the root
+## with the shoe skinned to them: a control keyed away from the shin's end (jump and landing tucks) stretches the shoe off the leg like a cane. Posed by arithmetic from the rests
+## ([method _locals]), not on [param skeleton]: it is a bare node out of the tree, built on a worker, whose global poses are stale there.
 static func _feet_on_legs(animation: Animation, skeleton: Skeleton3D) -> void:
 	var prefix := _skeleton_prefix(animation)
 	var rests := []  # perf-lint: allow alloc once per clip when the clips are made, never per frame

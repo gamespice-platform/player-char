@@ -1,17 +1,9 @@
 class_name GSPlayerFigure
 extends Node3D
 
-## Somebody ELSE, drawn: one of the family's people ([GSHumanoidFigure], the child [member person]) scaled to the
-## player's hull, the side's colour on the top, turned where they look. Client side only; a server never builds one.
-## The default every game's other players are drawn with: a game sets [member team_tint] (and [member held_scale],
-## [member channel]) and extends it only for what it really adds (a weapon in the hand, blood, a hat).
-##
-## [b]Top level, placed by its caller every frame[/b] ([method pose]): the player node moves once a tick on a simulated
-## player, and a body hung off it would step while the camera is blended. A game whose figure is carried by its player
-## node instead turns [member top_level] off and [member auto_animate] on, and the person measures its own speed.
-##
-## The distance and off-screen animation throttle, the shadow, draw and LOD ranges are the person's own
-## ([method GSHumanoidFigure.animate], `GSHumanoidFrames`, `GSHumanoidAssets`); nothing here repeats them. API level 53; the prewarm ([method warm_paths]) 63.
+## Somebody ELSE, drawn: a [GSHumanoidFigure] (child [member person]) scaled to the player's hull, side colour on top, turned where they look. Client only. The default for every game's other players: set [member team_tint] (and [member held_scale], [member channel]); extend only to add (held weapon, blood, a hat).
+## [b]Top level, placed by its caller every frame[/b] ([method pose]): the player node moves once a tick, and a body hung off it would step while the camera is blended. A game whose figure is carried by its player node turns [member top_level] off and [member auto_animate] on; the person measures its own speed.
+## Distance and off-screen animation throttle, shadow, draw and LOD ranges are the person's own ([method GSHumanoidFigure.animate], `GSHumanoidFrames`, `GSHumanoidAssets`), not repeated here. API level 53; prewarm ([method warm_paths]) 63.
 
 const CHANNEL := "gs.figure"
 
@@ -163,10 +155,9 @@ func set_motion(motion: Dictionary) -> void:
 		person.set_motion(motion)
 
 
-## Puts the figure where this frame draws its player, facing [param yaw_radians], moving at [param speed] metres a
-## second over the ground. Game time ([method GSHumanoidFigure.frame_delta]): a wall-clock step skates the feet.
-## With [param batch] the person is queued on it instead of animated here: a game posing a crowd queues every figure
-## and calls [method GSHumanoidFigureBatch.flush] once, which makes each native bone step once for all of them.
+## Puts the figure where this frame draws its player, facing [param yaw_radians], moving at [param speed] m/s over the ground. Game time ([method GSHumanoidFigure.frame_delta]): a wall-clock step skates the feet.
+## With [param batch] the person is queued on it instead of animated here: a game posing a crowd queues every figure and calls [method GSHumanoidFigureBatch.flush] once,
+## which makes each native bone step once for all of them.
 func pose(at: Vector3, yaw_radians: float, speed: float, batch: GSHumanoidFigureBatch = null) -> void:
 	global_position = at
 	rotation = Vector3(0.0, yaw_radians, 0.0)

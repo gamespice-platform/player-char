@@ -1,9 +1,8 @@
 extends RefCounted
 
-## The people suite's native finger-ease section: two figures run one motion script with weapon-class changes, the gun put
-## away and taken out, and a resume, one easing its fingers and gun arm in script and one in GameSpice Sim's
-## [code]GSSimFingerEase[/code] ([GSHumanoidNativeEase]). Every bone pose must be the same each frame. With no library it
-## says so and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
+## The people suite's native finger-ease section: two figures run one motion script with weapon-class changes, the gun put away and taken out, and a resume, one easing fingers and gun arm in script,
+## one in GameSpice Sim's [code]GSSimFingerEase[/code] ([GSHumanoidNativeEase]). Every bone pose must be the same each frame.
+## With no library it says so and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
 
 const Motion := preload("people_native_motion.gd")
 

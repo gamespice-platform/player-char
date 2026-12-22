@@ -70,15 +70,12 @@ static var draw_range: float = DRAW_RANGE:
 		if _range_ok("draw_range", value):
 			draw_range = value
 			tuning_revision += 1
-## Whether a figure's [Skeleton3D] keeps the engine's default per-frame process, which looks for modifiers on every frame.
-## Off (the default), a skeleton with no [SkeletonModifier3D] under it is set to manual: the figure writes its pose itself,
-## so the check bought nothing, once per figure per frame. A modifier added under it later turns the process back on.
-## Read when a figure is built.
+## Whether a figure's [Skeleton3D] keeps the engine's default per-frame process, which looks for modifiers every frame. Off (the default), a skeleton with no [SkeletonModifier3D] under it is set to manual:
+## the figure writes its pose itself, so the check buys nothing. A modifier added under it later turns the process back on. Read when a figure is built.
 static var skeleton_self_process: bool = false
-## Whether a body off the floor (and off a wall) draws its legs as posed, not held to [member limb_turn_rate]. On a take-off
-## the stride's clip still plays for a frame or two after the foot hold let go, and a knee held back from the tuck left the
-## foot control most of a shin off the end of its leg. With a GameSpice Sim build that lacks it
-## ([method GSHumanoidNativeLegs.frees_air_stride]) the whole limit, arms too, is off in the air. A game binds a cvar to it.
+## Whether a body off the floor (and off a wall) draws its legs as posed, not held to [member limb_turn_rate]. On a take-off the stride's clip still plays a frame or two after the foot hold lets go,
+## and a knee held back from the tuck leaves the foot control most of a shin off its leg. With a GameSpice Sim build that lacks it ([method GSHumanoidNativeLegs.frees_air_stride])
+## the whole limit, arms too, is off in the air. A game binds a cvar to it.
 static var air_legs_free: bool = true
 ## Past [member lift_range] from the camera, or out of its view, a figure stands on the floor under it only on the
 ## frames its clip steps, not on every frame between (one floor ray each). 0: every frame at every distance.
@@ -87,10 +84,9 @@ static var lift_range: float = 0.0:
 		if _range_ok("lift_range", value):
 			lift_range = value
 			tuning_revision += 1
-## The animation LOD a client uses, defaulting to the constants above and read live (a game binds its cvars to them).
-## Within [member anim_near_range] of the camera a figure is posed every frame, then every second frame to
-## [member anim_far_range] and every fourth beyond (0: no limit, that band reaches every distance). Only the frame step:
-## the support hand, carry and finger ranges stay at [constant SUPPORT_RANGE] and [constant ANIM_FAR].
+## The animation LOD a client uses, defaulting to the constants above and read live (a game binds its cvars to them). Within [member anim_near_range] of the camera a figure is posed every frame, then every second to
+## [member anim_far_range] and every fourth beyond (0: no limit, that band reaches every distance).
+## Only the frame step: the support hand, carry and finger ranges stay at [constant SUPPORT_RANGE] and [constant ANIM_FAR].
 static var anim_near_range: float = ANIM_NEAR:
 	set(value):
 		if _range_ok("anim_near_range", value):

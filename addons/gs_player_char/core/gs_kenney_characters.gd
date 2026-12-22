@@ -1,9 +1,8 @@
 class_name GSKenneyCharacters
 extends RefCounted
 
-## Kenney's "Animated Characters Protagonists" and "Animated Characters Retro" (CC0, kenney.nl) as people: one body (a 58-bone rig, 3.77 units tall as exported),
-## eight skins in two packs, and the family's clip set baked onto it (`people/kenney/kenney_clips.res`, built by `tools/kenney_retarget.gd`).
-## Kenney ships the same model and the same three clips (idle, run, jump) in both packs, so there is one glb and the packs are groups of skins.
+## Kenney's "Animated Characters Protagonists" and "Retro" (CC0, kenney.nl) as people: one body (58-bone rig, 3.77 units tall), eight skins in two packs, the family's clip set baked onto it
+## (`people/kenney/kenney_clips.res`, built by `tools/kenney_retarget.gd`). Both packs ship the same model and clips, so there is one glb and the packs are skin groups.
 ## Beside the Quaternius people ([GSHumanoidFigure]), not instead of them: this builds a plain node tree to play and look at. docs/kenney-characters.md.
 
 const DIR := "res://addons/gs_player_char/people/kenney/"

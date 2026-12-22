@@ -1,11 +1,9 @@
 class_name GSHumanoidNativeSupport
 extends RefCounted
 
-## A figure's support hand on its gun ([method GSHumanoidFigure._reach_support], [method GSHumanoidFigure._wrap_support]) and
-## its overlay clips' bones ([method GSHumanoidFigure._apply_overlays]) in GameSpice Sim: one `GSSimSupportHand` and one
-## `GSSimFigureOverlay` per figure own the measured hand, the stretched arm, the clips' first frames and the rotations last
-## drawn. The figure says where the hand goes and which clip plays; [GSHumanoidFigureBatch] puts every hand of a frame on its
-## gun, and eases the fingers after it, in one call. Without the classes or with [member native] off it is done in script.
+## A figure's support hand on its gun ([method GSHumanoidFigure._reach_support], [method GSHumanoidFigure._wrap_support]) and overlay clips' bones ([method GSHumanoidFigure._apply_overlays]) in GameSpice Sim: one `GSSimSupportHand` and
+## `GSSimFigureOverlay` per figure own the measured hand, stretched arm, clips' first frames and last drawn rotations. The figure says where the hand goes and which clip plays; [GSHumanoidFigureBatch] puts every hand of a frame
+## on its gun, and eases the fingers after it, in one call. Without the classes or with [member native] off it is done in script.
 
 const HAND_CLASS := &"GSSimSupportHand"
 const OVERLAY_CLASS := &"GSSimFigureOverlay"

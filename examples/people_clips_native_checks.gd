@@ -1,21 +1,13 @@
 extends RefCounted
 
-## The people suite's native clip section: two figures of one look run the same motion script, one
-## on its [AnimationPlayer] and one on GameSpice Sim's [code]GSSimClipPlayer[/code]
-## ([GSHumanoidNativeClips]), and every bone's pose position and rotation is compared each frame
-## (within [constant TOLERANCE]), then each path's cost per [method GSHumanoidFigure.animate].
-## With no library it says the native half was skipped and passes;
-## [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. A third figure on the native player reads
-## its stride tables in script ([member GSHumanoidNativeClips.strides] off) and must agree with the
-## native reading exactly: pose, rate and stride fraction. Always four checks.
+## The people suite's native clip section: two figures of one look run one motion script, one on its [AnimationPlayer], one on GameSpice Sim's [code]GSSimClipPlayer[/code] ([GSHumanoidNativeClips]); every bone's position and rotation is compared each frame
+## (within [constant TOLERANCE]), then each path's cost per [method GSHumanoidFigure.animate]. With no library it says the native half was skipped and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
+## A third figure on the native player reads its stride tables in script ([member GSHumanoidNativeClips.strides] off) and must agree exactly: pose, rate and stride fraction. Always four checks.
 
 const Motion := preload("people_native_motion.gd")
-## The mixer adds each clip's weighted pose to the rest in its own order; the native player sums in
-## the same order, so the poses should agree to the bit. A float step of slack keeps a compiler's
-## fused multiply-add from failing the suite; the rest is the eased limb turn limit
-## ([member GSHumanoidTurnLimit.ease]), which carries a held bone's drawn speed forward, so a float
-## step between the two players' poses grows by about one step a frame while a turn is held (1.9e-5
-## after the ten held frames of the jump's fall) and is gone when it lets go.
+## The mixer adds each clip's weighted pose to the rest in its own order; the native player sums in the same order, so poses should agree to the bit. A float step of slack keeps a compiler's fused multiply-add from failing the suite.
+## The rest is the eased limb turn limit ([member GSHumanoidTurnLimit.ease]), which carries a held bone's drawn speed forward, so a float step between the players' poses
+## grows by about one step a frame while a turn is held (1.9e-5 after the ten held frames of the jump's fall) and is gone when it lets go.
 const TOLERANCE := 4e-5
 
 var suite: Node

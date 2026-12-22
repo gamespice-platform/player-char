@@ -1,13 +1,9 @@
 class_name GSHumanoidTurnLimit
 extends RefCounted
 
-## Caps how fast a figure's limbs turn on screen, after everything that poses them (the clip, a blend, the overlays,
-## the floor IK). A stride clip played well past its own pace, a cut between clips or a foot let go by the floor IK can
-## swing a knee or an arm through 100 degrees in a frame or two; drawn, that is a pop. Each limb bone turns at most
-## [code]rate * dt[/code] from where it was last drawn, and with [member ease] reaches that rate over about [member ease]
-## seconds rather than in one frame (a turn cut to the cap in one frame is itself a corner, read as a pop); it slows down
-## as fast as the pose does, so it never swings past where the pose stopped.
-## Drawing only: nothing a game simulates reads these bones.
+## Caps how fast a figure's limbs turn on screen, after everything that poses them (clip, blend, overlays, floor IK): off-pace strides, clip cuts or a foot let go can swing a limb 100 degrees in a frame or two, a pop.
+## Each limb bone turns at most [code]rate * dt[/code] from where last drawn, reaching that rate over about [member ease] seconds (a turn cut to the cap in one frame is itself a corner);
+## it slows as fast as the pose does, so it never swings past where the pose stopped. Drawing only: nothing a game simulates reads these bones.
 
 const BONES: Array[String] = ["UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R",
 	"UpperArm.L", "LowerArm.L", "UpperArm.R", "LowerArm.R"]
@@ -18,9 +14,8 @@ const LEG_BONES: Array[String] = ["UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLe
 
 ## The bones this limit turns: [constant BONES] unless [method _init] was given others.
 var names: Array[String] = BONES
-## Seconds a bone takes to reach the rate cap from rest: each bone turns no further than [code]cap * dt / ease[/code]
-## from where its last turn carries it, or from any point short of that (slowing down is free). A turn under the cap and that acceleration is drawn as posed. 0 is a hard
-## cap; so is every turn limit while a GameSpice Sim build without [code]set_ease[/code] is loaded
+## Seconds a bone takes to reach the rate cap from rest: each turns no further than [code]cap * dt / ease[/code] from where its last turn carries it, or from any point short of that (slowing down is free).
+## A turn under the cap and that acceleration is drawn as posed. 0 is a hard cap; so is every turn limit while a GameSpice Sim build without [code]set_ease[/code] is loaded
 ## ([method GSHumanoidNativeLegs.eases]), so the script and native paths draw alike.
 var ease: float = 0.0:
 	set(value):
@@ -28,10 +23,8 @@ var ease: float = 0.0:
 		if _n != null and ease > 0.0:
 			_n.call(&"set_ease", ease)  # perf-lint: allow dynamic_call the native turn limit is reached by name only
 
-## The leg bones (those [constant ARM_BONES] does not name) are drawn as posed while true: the floor IK is stepping a
-## foot off its hold, and a leg held back from it drags the planted foot. Their drawn rotations are still recorded.
-## Always false while a GameSpice Sim build without [code]set_free_legs[/code] is loaded
-## ([method GSHumanoidNativeLegs.frees_legs]), so the script and native paths draw alike.
+## The leg bones (those [constant ARM_BONES] does not name) are drawn as posed while true: the floor IK is stepping a foot off its hold, and a leg held back from it drags the planted foot. Their drawn rotations are still recorded.
+## Always false while a GameSpice Sim build without [code]set_free_legs[/code] is loaded ([method GSHumanoidNativeLegs.frees_legs]), so the script and native paths draw alike.
 var free_legs: bool = false:
 	set(value):
 		free_legs = value and GSHumanoidNativeLegs.frees_legs()
@@ -61,9 +54,8 @@ func _init(bones: Array[String] = BONES, ease_seconds: float = 0.0) -> void:
 	ease = ease_seconds
 
 
-## Turns each limb bone of [param skeleton] no further than [param rate] (radians a second) times [param dt] from its
-## last drawn rotation. [param rate] 0 or less draws the pose as it is (and forgets the last one). [param arm_rate] is the arms'
-## own rate in radians a second (a melee strike turns a forearm about 1700 degrees a second, faster than any stride needs):
+## Turns each limb bone of [param skeleton] no further than [param rate] (radians a second) times [param dt] from its last drawn rotation. [param rate] 0 or less draws the pose as it is (and forgets the last one).
+## [param arm_rate] is the arms' own rate in radians a second (a melee strike turns a forearm about 1700 degrees a second, faster than any stride needs):
 ## below 0 the arms take [param rate], 0 draws them as posed.
 func step(skeleton: Skeleton3D, rate: float, dt: float, arm_rate: float = -1.0) -> void:
 	if _n != null:
@@ -109,10 +101,9 @@ func step(skeleton: Skeleton3D, rate: float, dt: float, arm_rate: float = -1.0) 
 					want = last.slerp(now, cap / angle)
 					held = true
 				if eases:
-					# Slowing down is free: the turn is measured from the nearest point between stopping where it is drawn
-					# ([code]last[/code]) and carrying on at its last speed, so only speeding up or bending the turn is held to
-					# the pull. Measured from the carried point alone, a limb could not stop any faster than it starts and
-					# swung past where the clip stopped it.
+					# Slowing down is free: the turn is measured from the nearest point between stopping where drawn ([code]last[/code]) and carrying on at its last speed,
+					# so only speeding up or bending the turn is held to the pull. Measured from the carried point alone, a limb could not stop faster than it starts
+					# and would swing past where the clip stopped it.
 					var carried := _was[n].slerp(last, ahead).normalized() if moving else last
 					# The nearest point is projected along the chord (component differences, same hemisphere): an
 					# angle_to of a few hundredths of a radian is too coarse in single precision to project with.

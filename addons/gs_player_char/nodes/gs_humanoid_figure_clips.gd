@@ -279,9 +279,8 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 	return out
 
 
-## [method _apply_aim], the legs' turn, [method _apply_carry] and [method _apply_support] as one `GSSimFigurePose.upper`
-## call (the same pose), with what each works out handed over; false leaves them to the four steps: without
-## [method GSHumanoidNativeLegs.chains], a native leg or carry, or while a stride ease runs between the aim and the legs.
+## [method _apply_aim], the legs' turn, [method _apply_carry] and [method _apply_support] as one `GSSimFigurePose.upper` call (the same pose); false leaves them to the four steps:
+## without [method GSHumanoidNativeLegs.chains], a native leg or carry, or while a stride ease runs between the aim and the legs.
 ## Given a [param batch] list, the call is appended there and [method _upper_done] is left to its caller.
 func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) -> bool:
 	if _skeleton == null or _pose_n == null or _carry_n == null or legs._n == null or _ease.left > 0.0 \
@@ -379,10 +378,9 @@ func _carry_args() -> Array:
 		_carry_pitch(), height / 1.8, _carry_sprint(), _speed, _overlay_weight)
 
 
-## The view's pitch the carry takes: [member aim_pitch] with the muzzle lifted by the class's [member GSHumanoidCarry.crouch_lift]
-## scaled by how far the clip folds the chest ([member _fold]: crouched, part of it in the sprint clip, lowered in a slide), aiming or
-## not, so a long gun does not follow the folded chest to the floor, nor rise overhead with a slide's lean back.
-## On a ladder the view's pitch fades out under [member climb_carry]: a climber looks up the ladder, and the gun must not follow. Up, it stops at [member GSHumanoidCarry.pitch_up].
+## The view's pitch the carry takes: [member aim_pitch], muzzle lifted by the class's [member GSHumanoidCarry.crouch_lift] scaled by how far the clip folds the chest ([member _fold]: crouch, part in sprint, lowered in slide),
+## so a long gun neither follows the folded chest to the floor nor rises overhead with a slide's lean back. On a ladder it fades out under [member climb_carry]
+## (a climber looks up the ladder; the gun must not follow). Up, it stops at [member GSHumanoidCarry.pitch_up].
 func _carry_pitch() -> float:
 	var lift: float = carry.style.crouch_lift if carry.style != null else 0.0
 	var look: float = carry.style.limit_pitch(aim_pitch) if carry.style != null else aim_pitch
@@ -491,12 +489,9 @@ func _feet_follow() -> void:
 		legs.feet_on_legs(_skeleton)
 
 
-## The arm limit held the support arm back from the gun it grips: the gun is carried smoothly, but a cut between clips
-## turns the solved arm with the clip's own roll (the climb clip's raised arms, 40 degrees in a frame), and held back the
-## hand sat 0.16 m off the fore-end. The hand goes back on the grip and the limit turns on from there. The same cut on the
-## ground (into or out of a sprint, a crouch or a slide, and the first frame after `resume`) left the hand 0.4 to 0.9 m off
-## the Rail Rifle's fore-end in game-fatal-contact's real match. In a wall run the hand returns only as far as the run has
-## eased out (`1 - wall_run.weight`): a snap made it jump 0.29 to 0.37 m in a frame.
+## The arm limit holds the support arm back from the gun: a cut between clips turns the solved arm with the clip's own roll (climb's raised arms, 40 degrees in a frame; sprint, crouch, slide, or the first frame after `resume`),
+## and held back the hand sits well off the fore-end. So the hand goes back on the grip and the limit turns on from there.
+## In a wall run it returns only as far as the run has eased out (`1 - wall_run.weight`): a snap makes it jump in one frame.
 func _regrip() -> void:
 	var blend := 1.0 - clampf(wall_run.weight, 0.0, 1.0) if _climb <= 0.0 else 1.0
 	if blend <= 0.0 or not _st_seen or _st_far > SUPPORT_RANGE or _reach_weight() <= 0.0 or not _turn_limit.turned():

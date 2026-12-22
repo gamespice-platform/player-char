@@ -1,14 +1,8 @@
 extends SceneTree
 
-## Whether the first-person gloves read as gloves at the size they are drawn: a sidearm held in the player's view at 1280x720,
-## the hands measured on the frame, exit 1 when they fail. Needs a renderer (a GPU box, or xvfb):
-##   xvfb-run -a godot --path . --script tools/view_hand_glove_check.gd -- [--out=res://screenshots] [--glove=7a6449]
-## Two numbers, both on the glove pixels only (the frame with the hands minus the frame without them):
-##   detail: the RMS of luminance minus its 7 px box blur, over the mean luminance. Below MIN_DETAIL the glove is a flat
-##     paddle: its knit and dots are finer than a pixel and the shader fades them to the flat colour (weapon-polish-loop r10).
-##   thumb: the pixels that change when the firing hand's thumb is folded away, as a share of that hand, and how far they change.
-##     Below MIN_THUMB_SHARE or MIN_THUMB_STEP the thumb is lost against the grip or the palm behind it.
-## Writes glove_check.png (the frame, and the glove crop four times larger) for a person to look at.
+## Whether the first-person gloves read as gloves at drawn size: a sidearm in the player's view at 1280x720, hands measured on the frame, exit 1 on failure. Needs a renderer: xvfb-run -a godot --path . --script tools/view_hand_glove_check.gd -- [--out=res://screenshots] [--glove=7a6449]
+## Two numbers on glove pixels only (frame with hands minus without): detail, RMS of luminance minus its 7 px box blur over mean (below MIN_DETAIL: a flat paddle, knit and dots sub-pixel and faded); thumb, pixels that change when the firing thumb folds away,
+## as a share of that hand, and by how much (below MIN_THUMB_SHARE or MIN_THUMB_STEP the thumb is lost against grip or palm). Writes glove_check.png (frame and 4x glove crop) for a person to look at.
 
 const SIZE := Vector2i(1280, 720)
 ## The share of mean luminance the glove's local detail must reach.

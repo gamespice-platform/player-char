@@ -72,11 +72,9 @@ func _reach_native(skeleton: Skeleton3D, right: bool, target: Vector3, slide_to:
 	return Vector3(r[8], r[9], r[10])
 
 
-## How far [method _extend] may move the shoulder joint [param bone] toward [param target] (world) now: [method extend_limit],
-## cut to where the joint, and the cut end of the arm around it, would come up over the bottom of the drawn view. A
-## stretched shoulder carried 36 cm out in front of the eye drew the arm's open cut end over a rifle's forend; what the
-## stretch may not cover slides toward the firing hand instead. 0 is no stretch at all; negative is no limit
-## ([member reach_extend_max] 0 with the joint never in view).
+## How far [method _extend] may move the shoulder joint [param bone] toward [param target] (world) now: [method extend_limit], cut to where the joint, and the arm's cut end round it, would rise over the drawn view's bottom.
+## A far-stretched shoulder draws the open cut end over a rifle's forend; what the stretch may not cover slides toward the firing hand instead.
+## 0 is no stretch at all; negative is no limit ([member reach_extend_max] 0 with the joint never in view).
 func _extend_limit_to(skeleton: Skeleton3D, bone: int, target: Vector3) -> float:
 	var limit := extend_limit() if reach_extend_max > 0.0 else -1.0
 	# The eye is read once a reach ([method _arm_frame]): up to four arms' worth of calls a tick saw the same camera.
@@ -133,10 +131,8 @@ func _reset_reach(skeleton: Skeleton3D) -> void:
 	arm_depth_left = 0.0
 
 
-## [param lean] (world) with its forward part cut so neither shoulder ends more than [member lean_shoulder_ahead] in
-## front of the eye (this node's origin, -Z forward), and with no rise: a lifted shoulder brought the elbow up into
-## the view and with it the cut end of the upper arm. A shoulder already past either limit is not pushed back: the
-## lean only stops adding.
+## [param lean] (world) with its forward part cut so neither shoulder ends more than [member lean_shoulder_ahead] in front of the eye (this node's origin, -Z forward), and with no rise:
+## a lifted shoulder brings the elbow and the upper arm's cut end into view. A shoulder already past either limit is not pushed back: the lean only stops adding.
 func _lean_kept_behind(lean: Vector3, shoulder_a: Vector3, shoulder_b: Vector3) -> Vector3:
 	if lean_shoulder_ahead < 0.0:
 		return lean
@@ -149,10 +145,9 @@ func _lean_kept_behind(lean: Vector3, shoulder_a: Vector3, shoulder_b: Vector3) 
 	return global_transform.basis * local
 
 
-## Lengthens the arm of [param bones] (upper arm and forearm) by what the shoulder's stretch toward [param target] (world) may not cover
-## ([method _extend_limit_to]), up to [method extend_limit]: its cut end stays under the view's bottom edge and the hand
-## still reaches the grip. Held to the shoulder alone, a pistol held high left both hands short of it in the air. The
-## metres added (figure space); [method _reach] puts the bones back each frame.
+## Lengthens the arm of [param bones] (upper arm and forearm) by what the shoulder's stretch toward [param target] (world) may not cover ([method _extend_limit_to]), up to [method extend_limit]:
+## its cut end stays under the view's bottom edge and the hand still reaches the grip. Held to the shoulder alone, a pistol held high leaves both hands short of it in the air.
+## Returns the metres added (figure space); [method _reach] puts the bones back each frame.
 func _stretch_upper(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	if not extend_reach or bones.size() < 3 or not target.is_finite():
 		return 0.0
@@ -195,12 +190,9 @@ func _stretch_upper(skeleton: Skeleton3D, bones: Array[int], target: Vector3) ->
 	return short
 
 
-## Stretches the skin bind of each moved bone's parent ([member _extended]: the elbow [method _stretch_upper] carried
-## out, the shoulder joint [method _extend] carried forward) so the parent's own vertices follow the joint: its rest
-## offset maps onto where it now is, and a vertex at the parent's origin stays. Moving only the joint pulled the vertices
-## blended between the two bones apart by the weight times the move: a 4 mm bind edge became 45 mm, a torn elbow (and
-## shoulder). The skin is this mesh's own copy (others drawing the body share the original); [method _reset_reach] puts
-## the binds back.
+## Stretches the skin bind of each moved bone's parent ([member _extended]: elbow via [method _stretch_upper], shoulder via [method _extend]) so the parent's vertices follow the joint: its rest offset maps onto where it now is,
+## a vertex at the parent's origin stays. Moving only the joint pulls vertices blended between the two bones apart by weight times the move, a torn elbow or shoulder.
+## The skin is this mesh's own copy (others drawing the body share the original); [method _reset_reach] puts the binds back.
 func _stretch_binds(skeleton: Skeleton3D) -> void:
 	for i in _extended.size():
 		var bone := _extended[i]

@@ -1,10 +1,8 @@
 extends RefCounted
 
-## The suite's wall run pose: on and off a wall on either side, the figure is eased on (no bone pops
-## past anim_smoothness's 12 degrees off its neighbours' midpoint, or past the same run's on the floor
-## alone, whose foot hold already pops a shin past 12), the chest bends toward the wall and the wall-side hand
-## reaches it, mirrored; the legs are never freed from the turn limit (API 80's free_legs, the floor hold stepping off) while
-## any of the wall run is drawn; the secondary layer (API 82, on by default here) is drawn under the wall lean only off the wall. Reports through the suite's `_section` and `_check`.
+## The suite's wall run pose: on and off a wall on either side, the figure is eased on (no bone pops past anim_smoothness's 12 degrees off its neighbours' midpoint, or past the same run's on the floor alone, whose foot hold already pops a shin past 12),
+## the chest bends toward the wall and the wall-side hand reaches it, mirrored; legs are never freed from the turn limit (API 80's free_legs) while any wall run is drawn; the secondary layer (API 82, on by default here)
+## is drawn under the wall lean only off the wall. Reports through the suite's `_section` and `_check`.
 
 const DT := 1.0 / 60.0
 const POP_DEG := 12.0

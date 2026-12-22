@@ -1,11 +1,8 @@
 extends RefCounted
 
-## Rounds the first-person arms' low-poly sleeves, split out of the arms mesh build. By path: no global name for a helper.
-##
-## The kit's arms are octagonal tubes with blocky shoulder and elbow joins. Seen from the eye an arm is the nearest thing in
-## the frame, and its outline read as a staircase (FC judge D4). Each level splits every triangle in four, the new edge points
-## on the curved PN-triangle edge through the corners' normals, so a tube rounds out and a join softens. Normals are welded by
-## position first: a UV seam or a split normal would otherwise open a crack along it and keep the facets in the shading.
+## Rounds the first-person arms' low-poly sleeves, split out of the arms mesh build. By path: no global name for a helper. The kit's octagonal arm tubes and blocky joins, nearest thing in frame, read as a staircase outline.
+## Each level splits every triangle in four, new edge points on the curved PN-triangle edge through the corners' normals, so tubes round out and joins soften.
+## Normals are welded by position first: a UV seam or split normal would otherwise open a crack and keep the facets in the shading.
 
 
 ## [param arrays] (an indexed surface's) split [param levels] times. Skin weights, UVs, colour, tangent and the rest

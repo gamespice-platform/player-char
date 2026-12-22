@@ -1,13 +1,9 @@
 class_name GSHumanoidNativeLegs
 extends RefCounted
 
-## [GSHumanoidLegs]' and [GSHumanoidTurnLimit]'s bone work in GameSpice Sim: `GSSimLegs` turns the
-## root and hips, lifts the ankles off the floor, holds and steps the feet, sets them on a climbed wall,
-## `GSSimTurnLimit` caps the limbs' turn, and `GSSimFigurePose` bends the aim and puts the support hand
-## on the foregrip, writing the same rotations into the skeleton as the scripts. The scripts keep their
-## fields and decisions and hand the native side what it needs as arguments. Without the extension or
-## with [member native] off, the scripts pose the bones themselves: the fallback the web build always
-## runs. Reached through [ClassDB] by name, so nothing needs the extension.
+## [GSHumanoidLegs]' and [GSHumanoidTurnLimit]'s bone work in GameSpice Sim: `GSSimLegs` turns root and hips, lifts ankles, holds and steps feet, sets them on a climbed wall; `GSSimTurnLimit` caps limb turn; `GSSimFigurePose` bends the aim
+## and puts the support hand on the foregrip, writing the same rotations as the scripts. The scripts keep their fields and decisions and pass what is needed as arguments. Without the extension or with [member native] off,
+## the scripts pose the bones: the fallback the web build always runs. Reached through [ClassDB] by name, so nothing needs the extension.
 
 const LEGS_CLASS := &"GSSimLegs"
 const TURN_CLASS := &"GSSimTurnLimit"

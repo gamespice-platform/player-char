@@ -1,14 +1,9 @@
 class_name GSHeldViewArms
 extends Node3D
 
-## The worn body's first-person arms holding a view model's weapon, in place of the view model's own placeholder arms.
-## A game makes one beside its view model and calls [method present] each frame. The view model is duck-typed: it
-## emits `hands_reached(anchor, grip, fore, pose)` where its hands would go and has a `show_arms` switch (zee's
-## ZeeViewModel has both), so this addon does not depend on a weapon pack.
-##   var held := GSHeldViewArms.new()
-##   add_child(held)
-##   held.attach(camera, view_model, look, BODY_HEIGHT)
-##   held.present(alive and not third_person, speed, delta)
+## The worn body's first-person arms holding a view model's weapon, replacing its placeholder arms. Duck-typed view model: it emits `hands_reached(anchor, grip, fore, pose)` and has a `show_arms`
+## switch (zee's ZeeViewModel has both), so this addon needs no weapon pack. Use: `held := GSHeldViewArms.new()`, `add_child(held)`,
+## `held.attach(camera, view_model, look, BODY_HEIGHT)`, then each frame `held.present(alive and not third_person, speed, delta)`.
 
 ## Poses held in one hand; every other pose takes the support hand to the forend.
 const ONE_HAND: Array[StringName] = [&"melee", &"thrown", &"fists"]
@@ -53,12 +48,9 @@ func attach(p_camera: Camera3D, p_view_model: Node3D, look: GSHumanoidLook, heig
 	_view_arms_off()
 
 
-## Asks [param model] for its grip in a hands frame sized to arms drawn at [param arms_scale] of life size
-## (`hands_scale` and `hands_min_distance`, zee's and fc-weapons'): its weapon is drawn metres away and several
-## times its size, so a life-size arm reaching the drawn grip drew a doll's hand at the end of a sleeve filling the
-## view; told life size while the arms were drawn at [constant GSPlayerViewArms.HELD_SCALE], the hands sat on the gun
-## and the forearms ended short of them at the screen's edge (prop hunt's real_match judge, 2026-12-02). Leaves a
-## size or distance a game already set.
+## Asks [param model] for its grip in a hands frame sized to arms drawn at [param arms_scale] of life size (`hands_scale` and `hands_min_distance`, zee's and fc-weapons'). Its weapon is drawn
+## metres away and several times its size: a life-size arm reaching it draws a doll's hand at the end of a huge sleeve, and life size told while the arms are drawn at
+## [constant GSPlayerViewArms.HELD_SCALE] leaves the forearms short of the hands at the screen's edge. Leaves a size or distance a game already set.
 static func fit_view_model(model: Node, arms_scale: float = GSPlayerViewArms.HELD_SCALE) -> void:
 	if model == null:
 		return

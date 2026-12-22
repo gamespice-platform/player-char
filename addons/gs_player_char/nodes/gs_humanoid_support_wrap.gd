@@ -1,11 +1,8 @@
 extends RefCounted
 
-## The support hand closed round a held gun's fore-end, after the support arm's two-bone IK has put the wrist there.
-## The IK turns the arm the least way to reach, so the hand kept the clip's roll (palm toward the body, the fingers
-## pointing past the barrel) and the grip clip's half-closed fingers: from outside the hand hung beside the fore-end
-## instead of round it (FC third-person carry judge D1). This rolls the forearm about its own line (the wrist does not
-## move) until the palm faces up into the gun, and curls the fingers past the grip clip's pose along the same axes.
-## One per figure; measured once per skeleton. Preloaded by path (no `class_name`).
+## The support hand closed round a held gun's fore-end, after the support arm's two-bone IK has put the wrist there. The IK turns the arm the least way, so the hand keeps the clip's roll (palm toward the body,
+## fingers past the barrel) and half-closed fingers, hanging beside the fore-end. This rolls the forearm about its own line (wrist unmoved) until the palm faces up into the gun,
+## and curls the fingers past the grip clip's pose along the same axes. One per figure; measured once per skeleton. Preloaded by path (no `class_name`).
 
 ## How far past the grip clip's own bend the fingers close (1 is the grip clip's pose).
 const CURL := 1.7
@@ -17,10 +14,8 @@ const ROLL_MAX := 1.6
 ## fanned out (the pinky's tip 80 degrees from the index's, wider than the hand hangs open): the glove look. Turned
 ## together they lie side by side across the fore-end.
 const CLOSE_FAN := 0.8
-## How far the whole hand is turned at the wrist, about the palm's normal, away from the thumb (radians): the fingers cross
-## under the fore-end and close up its far flank, the thumb on the near one. The kit has no hand bone, so the fingers ran
-## along the forearm's line, along the bore, and curled up behind the gun: from outside only the flat back of the hand
-## showed under the fore-end (FC judge, B5a round 1: shotgun D1, launcher D2, revolver D3, "open flat palm").
+## How far the whole hand is turned at the wrist, about the palm's normal, away from the thumb (radians): the fingers cross under the fore-end and close up its far flank, the thumb on the near one.
+## The kit has no hand bone, so otherwise the fingers run along the bore and curl up behind the gun, only the flat back of the hand showing under the fore-end ("open flat palm").
 const HAND_ACROSS := 0.75
 ## How much reach the arm must have left, metres, for the whole [constant HAND_ACROSS] turn; less turns it less, none at
 ## all past the reach. Turned at full stretch the palm swung 0.018 m further off a fore-end the arm already could not
@@ -136,10 +131,8 @@ func _close_fan(skeleton: Skeleton3D, upper: Transform3D, w: float) -> void:
 		skeleton.set_bone_pose_rotation(root, (lower_rot.inverse() * turn * global).normalized())
 
 
-## From the wrist (the palm finger's root, where the arm's IK puts the fore-end) to the middle of the palm, [param share]
-## of the way to the palm finger's knuckle, in skeleton space as drawn now; zero before [method apply] measured.
-## The kit has no hand bone: the finger roots start at the wrist, so with the wrist on the fore-end the palm and the
-## closed fingers reached past it, open ahead of the handguard (FC third-person judge D2).
+## From the wrist (the palm finger's root, where the arm's IK puts the fore-end) to the middle of the palm, [param share] of the way to the palm finger's knuckle, in skeleton space as drawn now;
+## zero before [method apply] measured. The kit has no hand bone: finger roots start at the wrist, so with the wrist on the fore-end the palm and closed fingers reach past it, open ahead of the handguard.
 func seat(skeleton: Skeleton3D, share: float) -> Vector3:
 	if _arm < 0 or skeleton == null or skeleton.get_instance_id() != _for:
 		return Vector3.ZERO
@@ -150,11 +143,9 @@ func seat(skeleton: Skeleton3D, share: float) -> Vector3:
 	return root.basis * skeleton.get_bone_pose_position(kids[0]) * share
 
 
-## The middle of the palm on the fore-end, not the wrist: the arm [param bones] solved again with the wrist back by the
-## palm's offset ([method seat] of [param share]), true when it was, so the caller rolls and closes the hand again (the
-## curl is already there; the roll moves a little with the new elbow).
-## Back from the grip, not from where the first solve left the wrist: at full stretch (a run's swung chest) that wrist
-## was short of the grip already, and the palm's offset pulled it a further 0.08 m off (FC headless_figure_fit).
+## The middle of the palm on the fore-end, not the wrist: the arm [param bones] solved again with the wrist back by the palm's offset ([method seat] of [param share]), true when it was,
+## so the caller rolls and closes the hand again (the curl is already there; the roll moves a little with the new elbow). Back from the grip, not from where the first solve left the wrist:
+## at full stretch (a run's swung chest) that wrist is short of the grip already, and the palm's offset would pull it further off.
 func reseat(skeleton: Skeleton3D, bones: Array[int], chain: PackedInt32Array, grip: Vector3, share: float,
 		pole: Vector3, weight: float) -> bool:
 	var offset := seat(skeleton, share)

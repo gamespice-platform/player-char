@@ -1,10 +1,9 @@
 class_name GSViewReload
 extends RefCounted
 
-## A first-person magazine change drawn from the weapon's own points, with no per-weapon animation: the support hand
-## leaves its grip for the magazine, pulls it out of the well and away, brings a fresh one up into the well, and goes
-## back. The host owns the progress (0 to 1, from its reload timer) and calls [method apply] each frame. Points are in
-## the [GSViewGrip]'s anchor space; a one-hand weapon's free hand comes up for the reload and goes again after it.
+## A first-person magazine change drawn from the weapon's own points, no per-weapon animation: the support hand pulls the magazine out of the well and away, brings a fresh one up, and goes back.
+## The host owns the progress (0 to 1, from its reload timer) and calls [method apply] each frame. Points are in the [GSViewGrip]'s anchor space;
+## a one-hand weapon's free hand comes up for the reload and goes again after it.
 
 ## Where the magazine's top seats in the well (the weapon's mag well marker or measure).
 var well: Vector3 = Vector3.ZERO

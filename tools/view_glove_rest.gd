@@ -1,11 +1,8 @@
 extends SceneTree
 
-## Writes the first-person hand's rest skeleton as JSON, the input of tools/build_view_glove.py (Blender), so the glove is
-## modelled on the bones GSViewHand poses and its numbers live in one place (gs_view_hand.gd):
-##   godot --headless --path . --script tools/view_glove_rest.gd -- <out.json>
-## Per bone (a right hand, the hand frame: wrist origin, +Y to the fingers, +Z out of the palm, +X to the thumb): its name,
-## global rest origin and basis columns, and for a finger joint its segment length and radius at both ends. Also the palm
-## sections, the cuff line and the knuckle heads.
+## Writes the first-person hand's rest skeleton as JSON, the input of tools/build_view_glove.py (Blender), so the glove is modelled on the bones GSViewHand poses (numbers in gs_view_hand.gd only):
+## godot --headless --path . --script tools/view_glove_rest.gd -- <out.json>. Per bone (right hand; wrist origin, +Y fingers, +Z palm, +X thumb): name, global rest origin and basis columns,
+## for a finger joint its segment length and end radii; also the palm sections, the cuff line and the knuckle heads.
 
 
 func _initialize() -> void:

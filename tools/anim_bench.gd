@@ -1,10 +1,8 @@
 extends Node3D
 
-## 32 armed people moving like a match's remote players (gun held, aim pitch, support grip, mixed distances), stepped with a fixed delta. Prints `ANIM_BENCH us_per_call=` (median of rounds), the
-## phases with `--parts 1`, and `ANIM_DIGEST` (a hash of every pose_record every frame) to prove a change leaves the pose bit-identical. Args after `--`: --frames N --rounds N --parts 0|1 --native 0|1 --fused 0|1
-## --grouped 0|1 / --threads N (the clips stepped in one native call, on N threads), --batch 0|1 (`--native 0` poses with the scripts alone, `--fused 0` makes one native call per step, `--batch 1` steps all 32 through
-## [GSHumanoidFigureBatch]: each digest must match the native run's). `--dup N` (with `--batch 1`) lists each figure N times a call, as a
-## game carrying steps over frames does.
+## 32 armed people moving like a match's remote players (gun, aim pitch, support grip, mixed distances), fixed delta. Prints `ANIM_BENCH us_per_call=` (median of rounds), phases with `--parts 1`, and `ANIM_DIGEST` (hash of every pose_record every frame) to prove a change leaves the pose bit-identical.
+## Args after `--`: --frames N --rounds N --parts 0|1 --native 0|1 --fused 0|1 --grouped 0|1 / --threads N (clips stepped in one native call on N threads) --batch 0|1 (`--native 0` poses with scripts alone, `--fused 0` one native call per step,
+## `--batch 1` steps all 32 through [GSHumanoidFigureBatch]; each digest must match the native run's). `--dup N` (with `--batch 1`) lists each figure N times a call, as a game carrying steps over frames does.
 
 const COUNT := 32
 const DT := 1.0 / 60.0

@@ -555,7 +555,7 @@ func _carry_bones(part: Part, bones: Array, found: Dictionary, reshape: bool, co
 	if column:
 		for arm: int in [Role.ARM_L, Role.ARM_R]:
 			var _gone := roles.erase(arm)
-	# A leg's box takes all of its points (FC judge 2026-12-17, "boots through corpses"); see trimmed_bounds.
+	# A leg's box takes all of its points, or boots poke through corpses; see trimmed_bounds.
 	var whole := part.role == Role.LEG_L or part.role == Role.LEG_R
 	var bounds := AABB()
 	var boxed := false

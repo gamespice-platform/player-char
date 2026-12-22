@@ -1,14 +1,8 @@
 extends RefCounted
 
-## Body proportions as ratios to height, so a thin or stick-figure body fails a machine check instead of an
-## owner's eye. Bodies are measured from their rest-pose vertices: chest depth (front to back through the
-## torso), trunk width at the chest (arms excluded by the |x| window) and hip width. Floors are game-soldier
-## anthropometrics: chest depth >= 0.115 h, trunk width >= 0.19 h, hip width >= 0.17 h.
-##
-## Ratios to height pass a body that is thin only beside its hull: Fatal Contact stands a person 1.37 m tall in a 0.61 m
-## wide hull (72 by 32 map units), so a trunk of 0.24 h fills 54% of it and the capsule reads as a thin person in a fat shell.
-## The second gate is that fill: trunk width as drawn (with [member GSHumanoidFigure.girth]) over the hull's width. The old
-## build (girth 1) must fail it and Fatal Contact's girth must pass, so the number is a gate and not a printout.
+## Body proportions as ratios to height from rest-pose vertices, so a thin or stick body fails a machine check: chest depth >= 0.115 h, trunk width (arms excluded by |x|) >= 0.19 h, hip width >= 0.17 h (game-soldier anthropometrics).
+## Ratios pass a body thin only beside its hull: Fatal Contact stands a person 1.37 m tall in a 0.61 m hull (72 by 32 map units), so a 0.24 h trunk fills 54% of it, a thin person in a fat shell.
+## The second gate is that fill: trunk width as drawn (with [member GSHumanoidFigure.girth]) over hull width. Girth 1 must fail it and Fatal Contact's girth must pass, so the number is a gate, not a printout.
 
 const STOCK := ["matt", "lis", "sam", "shaun"]
 const MIN_CHEST_DEPTH := 0.115

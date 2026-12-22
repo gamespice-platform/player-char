@@ -1,10 +1,8 @@
 extends "res://tools/ual_retarget.gd"
 
-## Bakes the family's clips onto Kenney's Animated Characters rig (`people/kenney/kenney_character.glb`) into one [AnimationLibrary] (`people/kenney/kenney_clips.res`, docs/kenney-characters.md). Run:
-## godot --headless --path . --script tools/kenney_retarget.gd [-- --out=res://...kenney_clips.res]
-## Kenney ships three clips (idle, run, jump); the rest of the family's set comes from the kit's own clips, mirrored (right-handed gun) and made as the game makes them, then carried onto
-## this rig bone by bone by its turn from rest in skeleton space (the shared `ual_retarget.gd` method). Both rigs rest in a T-pose, legs and spine straight, so the turns line up.
-## The kit's body travel moves the rig's `HipsCtrl` by the leg-length ratio; bone lengths stay Kenney's.
+## Bakes the family's clips onto Kenney's Animated Characters rig (`people/kenney/kenney_character.glb`) into `people/kenney/kenney_clips.res` (docs/kenney-characters.md). Run: godot --headless --path . --script tools/kenney_retarget.gd [-- --out=res://...kenney_clips.res]
+## Kenney ships idle, run, jump; the rest come from the kit's clips, mirrored (right-handed gun) and made as the game makes them, carried bone by bone by turn from rest in skeleton space (the `ual_retarget.gd` method).
+## Both rigs rest in a T-pose, legs and spine straight, so turns line up. The kit's body travel moves the rig's `HipsCtrl` by the leg-length ratio; bone lengths stay Kenney's.
 
 const KENNEY := "res://addons/gs_player_char/people/kenney/kenney_character.glb"
 const KENNEY_OUT := "res://addons/gs_player_char/people/kenney/kenney_clips.res"
