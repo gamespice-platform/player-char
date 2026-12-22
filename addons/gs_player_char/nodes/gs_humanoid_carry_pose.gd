@@ -156,6 +156,8 @@ var _finger_drawn := false
 ## [constant ARM_BONES] on the skeleton (instance id [member _ease_arm_for]), eased after the fingers in [member _finger_last].
 var _ease_arm := PackedInt32Array()
 var _ease_arm_for := 0
+## The same ease in GameSpice Sim ([GSHumanoidNativeEase]), which then owns the last pose and the time left; null in script.
+var _ease: RefCounted = null
 ## Whether this frame's [method ease_due] (or [method ease_fingers]) turned the spine and gun arm off the pose the support hand was
 ## solved on: [member support_grip] has moved with the gun hand, and the support arm wants solving again (the figure does it).
 var eased := false
@@ -175,8 +177,11 @@ func set_class(kind: Variant) -> void:
 func _set_style(p_style: GSHumanoidCarry) -> void:
 	# A weapon swap to another class closes the hand on another grip: eased like a new clip, or the third-person
 	# fingers snapped at the swap frame (a stock style is made anew each call, so the id says whether it changed).
-	if p_style != style and (p_style == null or style == null or p_style.id != style.id) and not _finger_last.is_empty():
-		_finger_left = FINGER_EASE
+	if p_style != style and (p_style == null or style == null or p_style.id != style.id):
+		if _ease != null:
+			_ease.call(&"restyled")
+		elif not _finger_last.is_empty():
+			_finger_left = FINGER_EASE
 	style = p_style
 	_turns.clear()
 	_native_stale = true
@@ -203,6 +208,8 @@ func resume() -> void:
 	swap = 1.0 if switching else 0.0
 	_finger_left = 0.0
 	_finger_last.clear()
+	if _ease != null:
+		_ease.call(&"reset")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## Eases the blends by [param delta]; [param active] says whether the carry is drawn at all. Every frame, LOD or not.
@@ -233,6 +240,9 @@ func step(delta: float, active: bool) -> void:
 		_kick = move_toward(_kick, 0.0, delta / KICK_SECONDS)
 	_bolt = maxf(_bolt - delta, 0.0)
 	_clock = fmod(_clock + delta, 1000.0)
+	if _ease != null:
+		_ease.call(&"step", delta, weight <= 0.001)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		return
 	_finger_left = maxf(_finger_left - delta, 0.0)
 	if weight <= 0.001:
 		_finger_last.clear()
@@ -273,6 +283,9 @@ func ease_due(skeleton: Skeleton3D, animation: Animation) -> void:
 ## were drawn for, then remembers this frame's. Run after the arm is drawn, by [method apply] or by whoever ran it fused.
 func ease_fingers(skeleton: Skeleton3D, animation: Animation) -> void:
 	eased = false
+	if _ease != null:
+		_ease_native(skeleton, true, animation.get_instance_id() if animation != null else 0)
+		return
 	if animation != _finger_anim or not _finger_drawn:
 		_finger_left = FINGER_EASE if not _finger_last.is_empty() else 0.0
 		_finger_anim = animation
@@ -285,6 +298,9 @@ func ease_fingers(skeleton: Skeleton3D, animation: Animation) -> void:
 ## clip's for [constant FINGER_EASE] instead of landing in one frame. Costs nothing once the carry has eased out.
 func ease_fingers_undrawn(skeleton: Skeleton3D) -> void:
 	eased = false
+	if _ease != null:
+		_ease_native(skeleton, false, 0)
+		return
 	if _finger_last.is_empty() or _finger_last.size() != _fingers.size() + _grip_bones.size() + _ease_arm_bones(skeleton).size():
 		_finger_drawn = false
 		return
@@ -293,6 +309,13 @@ func ease_fingers_undrawn(skeleton: Skeleton3D) -> void:
 		_finger_left = FINGER_EASE
 	_ease_fingers_from_last(skeleton)
 	_record_fingers(skeleton)
+
+
+func _ease_native(skeleton: Skeleton3D, drawn: bool, animation: int) -> void:
+	var out: Vector4 = _ease.call(&"ease", skeleton, drawn, animation, support_grip)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	eased = out.w > 0.0
+	if eased and support_grip.is_finite():
+		support_grip = Vector3(out.x, out.y, out.z)
 
 
 func _ease_fingers_from_last(skeleton: Skeleton3D) -> void:
@@ -607,6 +630,11 @@ func _measure(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_fig
 	_hand_frame_inv = _hand_frame.affine_inverse()
 	_chest_ref = GSHumanoidFrames.held_pose(skeleton, anim, model, _chest)
 	_chest_chain = GSHumanoidIk.chain_to(skeleton, _chest)
+	# A carry already easing in script stays there: the last pose lives on one side.
+	if _ease == null and _finger_last.is_empty():
+		_ease = GSHumanoidNativeEase.make(EASE_SPINE + ARM_BONES, EASE_SPINE.size())
+	if _ease != null:
+		_ease.call(&"measured", _hand_bone, _fingers, _grip_bones)
 
 
 ## The finger segments (each finger root's descendants, both hands) and their closed pose in [constant GRIP_CLIP].

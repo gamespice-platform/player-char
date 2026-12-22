@@ -39,6 +39,7 @@ func _run() -> void:
 	await preload("people_pose_native_checks.gd").new(self).run()
 	await preload("people_clips_native_checks.gd").new(self).run()
 	await preload("people_steps_native_checks.gd").new(self).run()
+	await preload("people_ease_native_checks.gd").new(self).run()
 	await preload("people_legs_native_checks.gd").new(self).run()
 	var held := GSPeopleHeldChecks.new(self)
 	await held.run_arms()
