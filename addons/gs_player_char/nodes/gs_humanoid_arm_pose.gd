@@ -57,6 +57,14 @@ const FIST_SECONDS := 0.15
 var fist := 0.0
 var fist_to := 0.0
 
+## Opt-in: what a closed fist holds (a blade, a grenade) is brought up in front of the body, the free hand with it,
+## where the stock clips leave both arms hanging out at the sides. Hands from their own shoulders, in arm lengths.
+const READY_RIGHT := Vector3(-0.12, -0.45, -0.6)
+const READY_LEFT := Vector3(0.22, -0.55, -0.45)
+var ready_pose := false
+## The blend into that pose, 0 to 1.
+var ready := 0.0
+
 var _hold_left := 0.0
 var _keyed: Dictionary = {}
 ## The finger segments of both hands and their closed pose, read once per skeleton from the carry's grip clip.
@@ -78,6 +86,7 @@ func step(delta: float, running: bool, speed: float, stride: float) -> void:
 	if not is_finite(delta) or delta <= 0.0:
 		return
 	fist = move_toward(fist, clampf(fist_to, 0.0, 1.0), delta / FIST_SECONDS)
+	ready = move_toward(ready, clampf(fist_to, 0.0, 1.0) if ready_pose else 0.0, delta / RUN_SECONDS)
 	var winding := is_finite(charge) and charge >= 0.0
 	if winding:
 		wind = move_toward(wind, 1.0, delta / WIND_IN)
@@ -100,7 +109,7 @@ func step(delta: float, running: bool, speed: float, stride: float) -> void:
 
 ## Whether anything is drawn this frame.
 func active() -> bool:
-	return wind > 0.0 or release_at < 1.0 or run > 0.0
+	return wind > 0.0 or release_at < 1.0 or run > 0.0 or ready > 0.0
 
 
 ## Writes the arms over the clip. [param to_figure] is skeleton space to the figure's frame.
@@ -131,11 +140,15 @@ func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: T
 		_turn_chest(skeleton, chest[0], to_figure, -deg_to_rad(twist))
 	var swing := sin(TAU * run_phase) * deg_to_rad(RUN_SWING_DEG)
 	if not right.is_empty():
+		if ready > 0.0:
+			_reach(skeleton, right, to_figure, READY_RIGHT, Vector3(1.0, -0.5, 0.3), ready * (1.0 - run) * (1.0 - throw_w))
 		if run > 0.0:
 			_run_arm(skeleton, right, to_figure, swing, 1.0, run * (1.0 - throw_w))
 		if throw_w > 0.0:
 			_reach(skeleton, right, to_figure, hand, pole, throw_w)
 	if not left.is_empty():
+		if ready > 0.0:
+			_reach(skeleton, left, to_figure, READY_LEFT, Vector3(-1.0, -0.5, 0.3), ready * (1.0 - run))
 		if run > 0.0:
 			_run_arm(skeleton, left, to_figure, -swing, -1.0, run)
 		if throw_w > 0.0 and run < 1.0:
