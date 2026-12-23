@@ -25,6 +25,45 @@ func run() -> void:
 	var b: float = right["lean"]
 	suite._check(absf(absf(a) - absf(b)) < 3.0,
 		"wall run: the lean is mirrored, %.1f deg to the left wall and %.1f to the right" % [a, b])
+	await _legs_under(1.0)
+	await _legs_under(-1.0)
+
+
+## The body rolled 25 degrees about its feet as a game rolls it, 0.4 m off the wall: over a second of full wall run the legs
+## stride under the hips and toward the wall, not straight out at a wall out of their reach.
+func _legs_under(side: float) -> void:
+	var body := Node3D.new()
+	suite.add_child(body)
+	var g := GSHumanoidFigure.new()
+	body.add_child(g)
+	g.build(GSHumanoidLook.stock(9), 1.8)
+	g.set_hold(GSHumanoidFigure.Hold.GUN)
+	var sk := g.skeleton()
+	var drop := 0.0
+	var out := 0.0
+	var ahead := Vector2(INF, -INF)
+	for i in 120:
+		var on := i >= 20
+		body.position += Vector3(0, 0, -SPEED) * DT
+		body.basis = Basis(Vector3.BACK, deg_to_rad(clampf((i - 20) * 2.0, 0.0, 25.0) * side))
+		var motion := {"on_floor": not on, "velocity": Vector3(0, 0, -SPEED), "sprinting": true}
+		if on:
+			motion.merge({"vertical": 0.0, "wall_running": true, "wall": Plane(Vector3(-side, 0.0, 0.0), -0.4)})
+		g.set_motion(motion)
+		g.animate(SPEED, DT)
+		await suite.get_tree().process_frame
+		if i < 60:
+			continue
+		for s: String in ["L", "R"]:
+			var hip := sk.global_transform * GSHumanoidIk.global_pose(sk, sk.find_bone("UpperLeg." + s)).origin
+			var foot := sk.global_transform * GSHumanoidIk.global_pose(sk, sk.find_bone("Foot." + s)).origin
+			drop += (hip.y - foot.y) / 120.0
+			out += (foot.x - hip.x) * side / 120.0
+			ahead = Vector2(minf(ahead.x, foot.z - hip.z), maxf(ahead.y, foot.z - hip.z))
+	body.queue_free()
+	suite._check(drop > out and out > 0.1 and ahead.y - ahead.x > 0.4,
+		"wall run (%s wall, body rolled): the feet hang %.2f m under the hips and %.2f m out to the wall, a stride of %.2f m" % [
+			"right" if side > 0.0 else "left", drop, out, ahead.y - ahead.x])
 
 
 ## Runs on the floor, onto [param wall] and off it again (only on the floor for [param side] 0) and checks it against

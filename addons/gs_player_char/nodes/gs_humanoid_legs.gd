@@ -18,6 +18,11 @@ const TURN_RATE := 9.0
 const TURN_ACCEL := 220.0
 ## How much of a foot's clip height above the lowest foot is kept off the wall.
 const WALL_LIFT := 0.6
+## How far to the side, in leg lengths, the hips' middle may stand from the plane the feet run on ([method feet_wall]).
+const WALL_REACH := 0.55
+## The wall-side hip's distance off the wall, in leg lengths, from which the feet begin to leave it for that plane, and where they are on it.
+const WALL_NEAR := 0.75
+const WALL_FAR := 0.88
 const LEGS := [["UpperLeg.L", "LowerLeg.L", "Foot.L"], ["UpperLeg.R", "LowerLeg.R", "Foot.R"]]
 ## Steepest face [method floor_lift] stands a body on (the normal's y): a wall or a riser is not a floor.
 const FLOOR_NORMAL := 0.7
@@ -202,6 +207,33 @@ func on_wall(skeleton: Skeleton3D, wall: Plane, up: Vector3, weight: float) -> v
 		var reached := GSHumanoidIk.two_bone_to(skeleton, leg[0], leg[1], end_local, ankles[k].lerp(target, wall_weight), plane.normal + up_s * 0.5, 1.0)
 		var parent := skeleton.get_bone_parent(leg[2])
 		skeleton.set_bone_pose_position(leg[2], reached if parent < 0 else GSHumanoidIk.global_pose(skeleton, parent).affine_inverse() * reached)
+
+
+## The plane the feet of a wall run step on: [param wall] while the wall-side leg reaches it; past that, eased from
+## [constant WALL_NEAR] to [constant WALL_FAR], one parallel to it [constant WALL_REACH] leg lengths off the hips. A body rolled
+## onto a wall about its feet swings its hips off it, and legs aimed at a wall they cannot reach point straight sideways: the
+## runner sat in the air, feet at hip height.
+static func feet_wall(skeleton: Skeleton3D, wall: Plane) -> Plane:
+	if skeleton == null or wall.normal == Vector3.ZERO:
+		return wall
+	var xform := skeleton.global_transform
+	var near := INF
+	var middle := 0.0
+	var length := 0.0
+	for names: Array in LEGS:
+		var hip := skeleton.find_bone(names[0])
+		var knee := skeleton.find_bone(names[1])
+		var foot := skeleton.find_bone(names[2])
+		if hip < 0 or knee < 0 or foot < 0:
+			return wall
+		var off := wall.distance_to(xform * GSHumanoidIk.global_pose(skeleton, hip).origin)
+		near = minf(near, off)
+		middle += off * 0.5
+		var knee_at := skeleton.get_bone_global_rest(knee).origin
+		length += (knee_at.distance_to(skeleton.get_bone_global_rest(hip).origin) + knee_at.distance_to(skeleton.get_bone_global_rest(foot).origin)) * 0.5
+	length *= xform.basis.get_scale().y
+	var over := maxf(middle - length * WALL_REACH, 0.0) * smoothstep(WALL_NEAR * length, WALL_FAR * length, near)
+	return Plane(wall.normal, wall.d + over) if over > 0.0 else wall
 
 
 ## [method on_wall], then [param stride]'s [method GSHumanoidTurnLimit.step] at [param rate] over [param dt]:

@@ -300,7 +300,7 @@ func _step_lower(batch: Variant) -> void:
 	if _lower_native(seen, delta, on_wall, wall_up, rate, arm_rate, batch):
 		return
 	# A stride limit held in the air kept the knee back from the take-off's tuck: the FC shoe 0.68 shins off its leg.
-	legs.on_wall_then_step(_skeleton, wall_run.wall, wall_up, on_wall, _stride_limit, 0.0 if _air_legs else rate, delta)
+	legs.on_wall_then_step(_skeleton, GSHumanoidLegs.feet_wall(_skeleton, wall_run.wall) if on_wall > 0.0 else wall_run.wall, wall_up, on_wall, _stride_limit, 0.0 if _air_legs else rate, delta)
 	var planted := _apply_floor(seen, delta)
 	# A foot stepping off its hold is the floor IK's: its leg is not held back from it (the native lower decides the same).
 	_turn_limit.free_legs = _floor_did == 2 or _air_legs
@@ -528,8 +528,8 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 			or not GSHumanoidNativeLegs.lowers():
 		return false
 	# The wall in skeleton space before the body is lifted, as the separate calls read it.
-	var wall: Plane = wall_run.wall
 	legs.wall_weight = clampf(weight, 0.0, 1.0)
+	var wall: Plane = GSHumanoidLegs.feet_wall(_skeleton, wall_run.wall) if legs.wall_weight > 0.0 else wall_run.wall
 	var on := legs.wall_weight > 0.0 and wall.normal != Vector3.ZERO
 	var to_skel := _skeleton.global_transform.affine_inverse() if on else Transform3D.IDENTITY
 	var plan := _floor_plan(seen, delta)
