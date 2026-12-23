@@ -12,6 +12,90 @@ const _REACH_CLEAR := 4
 const _REACH_UNWIND := 8
 const _REACH_HOLD := 16
 
+## The methods the native arms do not call: a subclass that overrides one keeps its arms in script. [method _lean_far], [method _stretch_upper],
+## [method _hold_trunk] and [method _swap_blend] are called either way, so overriding one of those takes only that stage out of native.
+const HOOKS: PackedStringArray = ["_lean_kept_behind", "_reach_local", "_arm_pose", "_arm_lengths", "_extend", "_slide_to_reach", "_steady_pole",
+	"_slew_pole", "_clear_pole", "_gap", "_reach_left_script", "_swap_wrist_eye"]
+
+
+## The native arms, made once, or null for the script ([member native_reach] off, no such class, or one of [constant HOOKS] overridden).
+func _native_arms() -> Object:
+	if _reacher_tried:
+		return _reacher
+	_reacher_tried = true
+	if not native_reach or not ClassDB.class_exists(&"GSSimViewArms") or not ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm"):
+		return null
+	# By name: naming the class here would be a cyclic reference.
+	var base: Script = get_script()
+	while base != null and base.get_global_name() != &"GSPlayerViewArms":
+		base = base.get_base_script()
+	if base != null and GSNativeHooks.overridden(self, base, HOOKS, "view arms"):
+		return null
+	_reacher = ClassDB.instantiate(&"GSSimViewArms")
+	_poser = _reacher if ClassDB.class_has_method(&"GSSimViewArms", &"stretch") else null
+	return _reacher
+
+
+## One arm's bones packed for the native calls, packed again only when they changed.
+func _packed_arm(right: bool) -> PackedInt32Array:
+	var from: Array[int] = _right if right else _left
+	var bones := _reach_bones_right if right else _reach_bones_left
+	var same := bones.size() == from.size()
+	for i in from.size():
+		same = same and bones[i] == from[i]
+	if same:
+		return bones
+	bones = PackedInt32Array(from)
+	if right:
+		_reach_bones_right = bones
+	else:
+		_reach_bones_left = bones
+	return bones
+
+
+## The lean (world) that brings [param target], and [param support_target] with [param both], within the arms' reach, up to [member max_lean].
+func _lean_far(skeleton: Skeleton3D, target: Vector3, support_target: Vector3, both: bool) -> Vector3:
+	if _poser != null:
+		_lean_limits[0] = max_lean
+		_lean_limits[1] = lean_shoulder_ahead
+		return _poser.lean(skeleton, _packed_arm(true), _packed_arm(false) if both else _no_bones, target, support_target, skeleton.global_transform, global_transform, _lean_limits)
+
+	# At most two goals (the firing hand, then a two-hand grip's support), held in locals: no arrays made per frame.
+	var to_local := skeleton.global_transform.basis.inverse()
+	var shoulder_0 := skeleton.global_transform * _arm_pose(skeleton, _right[0]).origin
+	var reach_0 := _reach_local(skeleton, _right)
+	var shoulder_1 := Vector3.ZERO
+	var reach_1 := 0.0
+	if both:
+		shoulder_1 = skeleton.global_transform * _arm_pose(skeleton, _left[0]).origin
+		reach_1 = _reach_local(skeleton, _left)
+
+	var lean := Vector3.ZERO
+
+	for step in 8:
+		var worst := 0.0
+		var toward := Vector3.ZERO
+
+		for i in (2 if both else 1):
+			var to: Vector3 = (support_target - (shoulder_1 + lean)) if i == 1 else (target - (shoulder_0 + lean))
+			var local := to_local * to
+			var far: float = (local.length() - (reach_1 if i == 1 else reach_0) * LEAN_SLACK) * to.length() / maxf(local.length(), 0.0001)
+
+			if far > worst:
+				worst = far
+				toward = to.normalized()
+
+		if worst <= 0.001:
+			break
+
+		lean += toward * worst * 0.6
+
+		if lean.length() > max_lean:
+			lean = lean.normalized() * max_lean
+			break
+
+	return _lean_kept_behind(lean, shoulder_0, shoulder_1 if both else shoulder_0)
+
 
 ## What both arms' native reach reads this frame, the same values the script's [method _steady_pole] and [method _clear_pole] compute.
 func _reach_native_frame(skeleton: Skeleton3D) -> void:
@@ -33,14 +117,7 @@ func _reach_native(skeleton: Skeleton3D, right: bool, target: Vector3, slide_to:
 		flags &= ~_REACH_EXTEND
 	if hold_clear_turn:
 		flags |= _REACH_HOLD
-	var bones := _reach_bones_right if right else _reach_bones_left
-	var from: Array[int] = _right if right else _left
-	if bones.size() != from.size():
-		bones = PackedInt32Array(from)
-		if right:
-			_reach_bones_right = bones
-		else:
-			_reach_bones_left = bones
+	var bones := _packed_arm(right)
 	var last := _last_pole_right if right else _last_pole_left
 	_reach_vecs[0] = target
 	_reach_vecs[1] = slide_to
@@ -54,7 +131,7 @@ func _reach_native(skeleton: Skeleton3D, right: bool, target: Vector3, slide_to:
 	if r.size() != 11:
 		return target
 	if r[0] > 0.0:
-		_extended.append(from[0])
+		_extended.append(bones[0])
 	if right:
 		reach_extended_right = r[0]
 		_turn_right = r[1]
@@ -151,6 +228,14 @@ func _lean_kept_behind(lean: Vector3, shoulder_a: Vector3, shoulder_b: Vector3) 
 func _stretch_upper(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
 	if not extend_reach or bones.size() < 3 or not target.is_finite():
 		return 0.0
+	if _poser != null and (is_same(bones, _right) or is_same(bones, _left)):
+		_stretch_limits[0] = _extend_limit_to(skeleton, bones[0], target)
+		_stretch_limits[1] = extend_limit() if reach_extend_max > 0.0 else 0.0
+		_stretch_limits[2] = reach_forearm_max
+		var r: PackedFloat64Array = _poser.stretch(skeleton, _packed_arm(is_same(bones, _right)), skeleton.global_transform.affine_inverse(), target, _stretch_limits)
+		for i in range(1, r.size()):
+			_extended.append(int(r[i]))
+		return r[0] if not r.is_empty() else 0.0
 	var upper := _arm_pose(skeleton, bones[0])
 	var short := (skeleton.global_transform.affine_inverse() * target - upper.origin).length() - _reach_local(skeleton, bones)
 	var limit := _extend_limit_to(skeleton, bones[0], target)

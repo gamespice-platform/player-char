@@ -53,7 +53,7 @@ func _ready() -> void:
 		if ab and r == 1:
 			reacher = arms._reacher
 		if ab and r >= 1:
-			arms._reacher = reacher if r % 2 == 1 else null
+			_side(arms, reacher if r % 2 == 1 else null)
 		if ab_strides and r >= 1:
 			GSHumanoidNativeClips.strides = r % 2 == 1
 		var spent := 0
@@ -314,3 +314,9 @@ func _staged_upper(fig: GSHumanoidFigure, us: PackedInt64Array) -> void:
 	assert(native)
 	var t5 := Time.get_ticks_usec()
 	us[11] += t1 - t0; us[12] += t2 - t1; us[13] += t3 - t2; us[14] += t4 - t3; us[15] += t5 - t4
+
+
+## Runs [param arms] on [param reacher], or in script with null.
+func _side(arms: GSPlayerViewArms, reacher: Object) -> void:
+	arms._reacher = reacher
+	arms._poser = reacher if ClassDB.class_has_method(&"GSSimViewArms", &"stretch") else null

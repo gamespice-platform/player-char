@@ -67,8 +67,13 @@ func _swap_blend(skeleton: Skeleton3D, delta: float) -> void:
 			if i >= 0:
 				_swap_bones.append(i)
 		_swap_from.resize(_swap_bones.size())
+		_swap_wrists = Vector2i(-2, -2)
 		_swap_frame = -1
 		_swap_left = 0.0
+	_native_arms()
+	if _poser != null:
+		_swap_native(skeleton, delta)
+		return
 	if _swap_left > 0.0 and _swap_frame >= 0:
 		_swap_left = maxf(_swap_left - delta, 0.0)
 		# Smoothstep of the time gone, from the last drawn pose each tick: it leaves slowly, so the cut frame is no step.
@@ -97,6 +102,24 @@ func _swap_blend(skeleton: Skeleton3D, delta: float) -> void:
 		_swap_from[n] = skeleton.get_bone_pose_rotation(_swap_bones[n])
 	_swap_near[0] = _swap_wrist_eye(skeleton, _right)
 	_swap_near[1] = _swap_wrist_eye(skeleton, _left)
+	_swap_frame = Engine.get_process_frames()
+
+
+## [method _swap_blend]'s ease and the pose kept for the next tick, natively, to the bit.
+func _swap_native(skeleton: Skeleton3D, delta: float) -> void:
+	var wrists := Vector2i(_right[2] if _right.size() >= 3 else -1, _left[2] if _left.size() >= 3 else -1)
+	if wrists != _swap_wrists:
+		_swap_wrists = wrists
+		_poser.swap_set(_swap_bones, wrists.x, wrists.y)
+	if _swap_left > 0.0 and _swap_frame >= 0:
+		_swap_left = maxf(_swap_left - delta, 0.0)
+		var t := smoothstep(0.0, 1.0, 1.0 - _swap_left / swap_ease)
+		_poser.swap_ease(skeleton, skeleton.global_transform, global_position, t, Vector2(_swap_start[0], _swap_start[1]), _fold > 0.0)
+		if _arm_tick == _ticks:
+			_arm_frame(skeleton)
+	var near: Vector2 = _poser.swap_keep(skeleton, skeleton.global_transform, global_position)
+	_swap_near[0] = near.x
+	_swap_near[1] = near.y
 	_swap_frame = Engine.get_process_frames()
 
 
@@ -189,12 +212,26 @@ func _hold_trunk(skeleton: Skeleton3D, delta: float) -> void:
 		_trunk_skeleton = skeleton
 		_trunk_clip = figure.clip
 		_trunk_means(skeleton, _clip_of(figure))
+		_native_arms()
+		if _poser != null:
+			_trunk_send()
+	if _poser != null:
+		_poser.trunk_hold(skeleton, _trunk_hold)
+		return
 	for n in _trunk_bones.size():
 		var i := _trunk_bones[n]
 		if _trunk_mean[n].length_squared() > 0.5:
 			skeleton.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i).slerp(_trunk_mean[n], _trunk_hold))
 		if _trunk_place[n].is_finite():
 			skeleton.set_bone_pose_position(i, skeleton.get_bone_pose_position(i).lerp(_trunk_place[n], _trunk_hold))
+
+
+## Gives the native arms the bones and means [method _trunk_means] took: four floats a mean.
+func _trunk_send() -> void:
+	var means := PackedFloat32Array()
+	for q in _trunk_mean:
+		means.append_array([q.x, q.y, q.z, q.w])
+	_poser.trunk_set(_trunk_bones, means, _trunk_place)
 
 
 ## The clip [param figure] plays, or null.

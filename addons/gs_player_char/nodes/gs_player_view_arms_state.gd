@@ -71,8 +71,8 @@ var arm_depth_left: float = 0.0
 ## Run the elbow clearance scan in GameSpice Sim's native [code]GSSimViewArms[/code] when it is loaded (bit-identical to
 ## [GSViewArmsClear]); false keeps the script (the A/B baseline). Read once, on the first scan.
 var native_clear: bool = true
-## Run each arm's whole reach (shoulder stretch, support-hand slide, elbow pole, two-bone solve) in GameSpice Sim's native
-## [code]GSSimViewArms.reach_arm[/code] when it is loaded (bit-identical to the script); false keeps the script. Read once, on the first reach.
+## Run the lean, the stretch, each arm's reach, the held trunk and the swap ease in GameSpice Sim's native [code]GSSimViewArms[/code] when it is
+## loaded (bit-identical to the script); false keeps the script, and so does a subclass that overrides one of [code]HOOKS[/code]. Read once, on the first held tick.
 var native_reach: bool = true
 var height: float = 1.8
 var shown: bool = false
@@ -301,10 +301,17 @@ var _turn_left := 0.0
 ## (never typed) so this addon loads without the extension. [member _native_tried] keeps it to one probe.
 var _native: Object = null
 var _native_tried := false
-## The GSSimViewArms [method _reach] hands each arm to, made on the first reach when [member native_reach] and the loaded library has
-## [code]reach_arm[/code]; null runs the script. The packed arguments are made once and refilled, so a reach makes no arrays of its own.
+## The GSSimViewArms [method _native_arms] makes on the first held tick; null runs the script. The packed arguments are made once and refilled,
+## so a reach makes no arrays of its own. [member _poser] is the same object when the library also leans, stretches, holds the trunk and eases a swap.
 var _reacher: Object = null
 var _reacher_tried := false
+var _poser: Object = null
+var _no_bones := PackedInt32Array()
+## [member max_lean], [member lean_shoulder_ahead]; and the shoulder's limit (negative: none), the stretch's (0: none), [member reach_forearm_max].
+var _lean_limits := PackedFloat64Array([0.0, 0.0])
+var _stretch_limits := PackedFloat64Array([0.0, 0.0, 0.0])
+## The wrists the native swap ease was given (firing, support); -2 before it was given any.
+var _swap_wrists := Vector2i(-2, -2)
 var _reach_bones_right := PackedInt32Array()
 var _reach_bones_left := PackedInt32Array()
 ## target, slide end, pole, down, up; and turn, last pole, swing speed: refilled each arm.

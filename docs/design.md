@@ -75,6 +75,9 @@ With GameSpice Sim loaded a figure is decided, stepped and posed in Rust. A game
 | Support hand's own maths | Extend `GSHumanoidFigure` and override one of `GSHumanoidNativeRig.HOOKS` (such as `_support_target`) or `GSHumanoidNativeSupport.HOOKS` | The first: that figure's one-call arms; the second: its support hand too |
 | Styles, speeds, clips | `class_styles`, `set_run_speeds`, `sprint_speed`, `play_action`: data | Nothing |
 | Reactions | The figure's signals | Nothing |
+| First-person arms | Grips, `max_lean`, `swap_ease` and the other members: data. Extend `GSPlayerViewArms` and override a stage (`_lean_far`, `_stretch_upper`, `_hold_trunk`, `_swap_blend`) | Data: nothing; a stage: that stage |
+| First-person arms' own maths | Extend `GSPlayerViewArms` and override one of its `HOOKS` (such as `_steady_pole` or `_gap`) | Those arms |
+| First-person fingers | `GSViewHandPoses` rows: data; or extend `GSViewHand` and override `pose` | Data: nothing; `pose`: that hand |
 
 A death extends by data too, native or not: `GSPlayerBreakRules` picks what comes off, `GSPlayerDeathReactions` and the ragdoll's rules how it falls, and a piece keeps the source mesh's own materials. `break_apart` and `bake_bones` are static, so a game that wants another break calls its own instead of them. A mesh edited at run time needs `GSSkinSurfaces.forget(mesh)`.
 

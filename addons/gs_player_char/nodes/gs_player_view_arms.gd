@@ -345,11 +345,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 	# Only the debug draw reads it: no array made per frame otherwise.
 	var drawn: Array = [] if debug_pose else _NO_DRAWN
 
-	if not _reacher_tried:
-		_reacher_tried = true
-		if native_reach and ClassDB.class_exists(&"GSSimViewArms") and ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm"):
-			_reacher = ClassDB.instantiate(&"GSSimViewArms")
-	if _reacher != null:
+	if _native_arms() != null:
 		_reach_native_frame(skeleton)
 
 	if not _right.is_empty():
@@ -430,42 +426,8 @@ func _lean(skeleton: Skeleton3D, figure: GSHumanoidFigure, target: Vector3, supp
 		_leaned = Vector3.ZERO
 		return
 
-	# At most two goals (the firing hand, then a two-hand grip's support), held in locals: no arrays made per frame.
 	var both := not _left.is_empty() and _grip.is_two_hand() and not _left_hidden() and support_target.is_finite()
-	var to_local := skeleton.global_transform.basis.inverse()
-	var shoulder_0 := skeleton.global_transform * _arm_pose(skeleton, _right[0]).origin
-	var reach_0 := _reach_local(skeleton, _right)
-	var shoulder_1 := Vector3.ZERO
-	var reach_1 := 0.0
-	if both:
-		shoulder_1 = skeleton.global_transform * _arm_pose(skeleton, _left[0]).origin
-		reach_1 = _reach_local(skeleton, _left)
-
-	var lean := Vector3.ZERO
-
-	for step in 8:
-		var worst := 0.0
-		var toward := Vector3.ZERO
-
-		for i in (2 if both else 1):
-			var to: Vector3 = (support_target - (shoulder_1 + lean)) if i == 1 else (target - (shoulder_0 + lean))
-			var local := to_local * to
-			var far: float = (local.length() - (reach_1 if i == 1 else reach_0) * LEAN_SLACK) * to.length() / maxf(local.length(), 0.0001)
-
-			if far > worst:
-				worst = far
-				toward = to.normalized()
-
-		if worst <= 0.001:
-			break
-
-		lean += toward * worst * 0.6
-
-		if lean.length() > max_lean:
-			lean = lean.normalized() * max_lean
-			break
-
-	lean = _lean_kept_behind(lean, shoulder_0, shoulder_1 if both else shoulder_0)
+	var lean := _lean_far(skeleton, target, support_target, both)
 
 	# Eased only as the lean shrinks: more lean than needed still reaches. A lean that has to grow is taken at once,
 	# or the support hand slid off a two-hand grip drawn after a one-hand one (grenade_launcher draw 0.26 m for 4 frames).

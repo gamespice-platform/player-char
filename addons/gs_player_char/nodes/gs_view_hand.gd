@@ -72,7 +72,12 @@ var material: Material = null:
 ## Where on the arms' atlas the skin is read, so the swap and the painted bodies colour the hand as they do the arms.
 var skin_uv: Vector2 = Vector2.ZERO
 
+## Ease and pose the finger joints in GameSpice Sim's [code]GSSimViewHand[/code] when it is loaded (bit-identical to the script). Read by [method build].
+static var native := true
+
 var _skeleton: Skeleton3D = null
+## The GSSimViewHand that owns the eased pose, or null for the script.
+var _native: Object = null
 var _mesh: MeshInstance3D = null
 ## Bone index of each finger's three joints, in [constant FINGERS] order.
 var _joints: Array = []
@@ -125,6 +130,7 @@ func build() -> void:
 		_curls.append(Vector3.ZERO)
 	_skeleton.reset_bone_poses()
 	_posed = false
+	_native = _make_native()
 	_mesh = MeshInstance3D.new()
 	_mesh.name = "Mesh"
 	_skeleton.add_child(_mesh)
@@ -570,11 +576,26 @@ func _bump(centre: Vector3, half: Vector3, bone: int, frame: Transform3D = Trans
 	_close(first + (KNUCKLE_RINGS - 2) * AROUND, frame * (centre + Vector3(0.0, half.y, 0.0)), frame.basis * Vector3.UP, bone, true)
 
 
+## A GSSimViewHand holding this skeleton's finger joints, or null.
+func _make_native() -> Object:
+	if not native or not ClassDB.class_exists(&"GSSimViewHand") or not ClassDB.class_has_method(&"GSSimViewHand", &"pose"):
+		return null
+	var joints := PackedInt32Array()
+	for chain: Array in _joints:
+		joints.append_array(chain)
+	var made: Object = ClassDB.instantiate(&"GSSimViewHand")
+	return made if made.bind(_skeleton, joints) else null
+
+
 ## Closes the fingers to [param curls] (a [GSViewHandPoses] hand: finger name to Vector3 joint degrees, `spread` in
 ## degrees), easing at [param rate] (1 = at once) so a new grip folds in rather than snaps.
 func pose(curls: Dictionary, rate: float = 1.0) -> void:
 	if _skeleton == null:
 		build()
+	if _native != null:
+		_native.pose(_skeleton, curls.get(&"thumb", Vector3.ZERO), curls.get(&"index", Vector3.ZERO), curls.get(&"middle", Vector3.ZERO),
+				curls.get(&"ring", Vector3.ZERO), curls.get(&"pinky", Vector3.ZERO), float(curls.get(&"spread", 0.0)), rate, right)
+		return
 	var t := clampf(rate, 0.0, 1.0)
 	var spread := lerpf(_spread, float(curls.get(&"spread", 0.0)), t)
 	var moved := not _posed or spread != _spread
@@ -602,9 +623,10 @@ func pose(curls: Dictionary, rate: float = 1.0) -> void:
 
 ## The current joint curls, finger name to Vector3 degrees (what [method pose] has eased to).
 func curls() -> Dictionary:
-	var out := {&"spread": _spread}
+	var at: PackedVector3Array = _native.curls() if _native != null else PackedVector3Array(_curls)
+	var out := {&"spread": _native.spread() if _native != null else _spread}
 	for f in FINGERS.size():
-		out[FINGERS[f]] = _curls[f]
+		out[FINGERS[f]] = at[f]
 	return out
 
 
