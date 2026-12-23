@@ -53,6 +53,9 @@ func _support_node_at() -> Vector3:
 			break
 		rel = (walk as Node3D).transform * rel if walk is Node3D else rel
 		walk = walk.get_parent()
+	# A body or gun being built or freed is out of the tree, where a global transform is an error and identity.
+	if not _skeleton.is_inside_tree() or not support_node.is_inside_tree():
+		return Vector3.INF
 	return _skeleton.global_transform.affine_inverse() * (support_node.global_transform * support_node_offset)
 
 
@@ -260,7 +263,14 @@ func _support_target() -> Vector3:
 		return on_node
 	if not _handed():
 		return carry.support_grip
-	return _support_local if _support_local.is_finite() else _skeleton.global_transform.affine_inverse() * support_point
+	return _support_local if _support_local.is_finite() else _handed_local()
+
+
+## The handed-over foregrip in skeleton space; the carry's own grip while the skeleton is out of the tree.
+func _handed_local() -> Vector3:
+	if not _skeleton.is_inside_tree():
+		return carry.support_grip
+	return _skeleton.global_transform.affine_inverse() * support_point
 
 
 ## [member support_node]'s point when set, drawn, carried two-handed and no reload moves the hand; else INF.

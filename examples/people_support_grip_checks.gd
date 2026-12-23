@@ -100,8 +100,25 @@ func _node_checks(world: Node3D, still: Dictionary) -> void:
 	suite._check(on_node.is_finite() and hidden.distance_to(wanted) < MAX_SHIFT and on_node.distance_to(wanted) > 0.1,
 		"the support hand targets the fore-end node when shown (%.3f m from the handed point) and the handed point when it is hidden (%.4f m)"
 		% [on_node.distance_to(wanted), hidden.distance_to(wanted)])
+	_out_of_tree_check(world, g, node)
 	g.queue_free()
 	_stale_node_check(world, base)
+
+
+## A figure or its gun out of the tree (built or freed mid-step) gives no node point rather than one read off a missing transform.
+func _out_of_tree_check(world: Node3D, g: GSHumanoidFigure, node: Node3D) -> void:
+	node.visible = true
+	var loose := Node3D.new()
+	g.set_support_node(loose)
+	var no_node := g._support_node_at()
+	world.remove_child(g)
+	g.set_support_node(node)
+	g._support_local = Vector3.INF
+	var target := g._support_target()
+	world.add_child(g)
+	loose.free()
+	suite._check(not no_node.is_finite() and target.is_finite(),
+		"a support node outside the tree gives no point (%s), and a figure outside it still has a target (%s)" % [no_node, target])
 
 
 ## A held gun that stops ticking (FC thins a far or unseen bot's gun) stops handing the foregrip over; the last point goes stale and is let go after [constant GSHumanoidFigure.GRIP_FRESH_STEPS].

@@ -461,7 +461,7 @@ func _rig_grip() -> int:
 			bits |= GSHumanoidNativeRig.ON_BONE
 			_rig_row[20] = _node_bone
 	if not point.is_finite() and handed:
-		point = _support_local if _support_local.is_finite() else _skeleton.global_transform.affine_inverse() * support_point
+		point = _support_local if _support_local.is_finite() else _handed_local()
 	if point.is_finite():
 		bits |= GSHumanoidNativeRig.GAME_GRIP
 	_put_rig(7, point)
