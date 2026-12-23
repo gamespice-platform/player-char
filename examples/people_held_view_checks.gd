@@ -18,6 +18,14 @@ class FakeViewModel:
 	var show_arms := true
 
 
+## The placement switches of a pack's view model, as [method GSHeldViewArms.size_model] finds them.
+class FakePlacedModel:
+	extends Node
+	var hands_scale := 1.0
+	var hands_min_distance := 0.0
+	var hands_depth_comp := 1.0
+
+
 func run() -> void:
 	suite._section("the worn body's arms holding a view model's weapon")
 	var c := GSHumanoidLook.from_letter("c")
@@ -28,6 +36,7 @@ func run() -> void:
 	_grip_checks()
 	_depth_checks()
 	_lean_checks()
+	_family_checks()
 	await _worn_arms_checks()
 
 
@@ -78,6 +87,23 @@ func _lean_checks() -> void:
 	suite._check(at_eye.is_equal_approx(Vector3(0.05, 0.0, 0.0)) and behind.is_equal_approx(Vector3(0.0, -0.05, -0.2)),
 		"a lean never lifts the shoulders nor carries them in front of the eye (%s, %s)" % [at_eye, behind])
 	eye.free()
+
+
+func _family_checks() -> void:
+	var rig := GSPlayerViewArms.new()
+	GSHeldViewArms.tune(rig)
+	var unset := GSHeldViewArms.TUNING.keys().filter(func(key: StringName) -> bool: return not key in rig or rig.get(key) != GSHeldViewArms.TUNING[key])
+	suite._check(unset.is_empty(), "every family tuning value is a property of the arms and is written (%s)" % [unset])
+	var model := FakePlacedModel.new()
+	GSHeldViewArms.size_model(rig, model, 0.0, &"rifle")
+	var hip := model.hands_min_distance
+	GSHeldViewArms.size_model(rig, model, 1.0, &"pistol")
+	var setback: float = GSHeldViewArms.REAL_HAND_SETBACK if rig.real_hands else 0.0
+	suite._check(is_equal_approx(model.hands_scale, rig.held_scale) and model.hands_depth_comp == 0.0 and is_equal_approx(hip, 0.36 + setback)
+		and is_equal_approx(model.hands_min_distance, 0.28 + setback),
+		"a view model is sized to the arms and keeps its authored depth (%s, %s hip, %s aimed pistol)" % [model.hands_scale, hip, model.hands_min_distance])
+	model.free()
+	rig.free()
 
 
 func _worn_arms_checks() -> void:

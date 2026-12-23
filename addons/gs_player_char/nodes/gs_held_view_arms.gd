@@ -14,6 +14,17 @@ const GRIP_MIN_DISTANCE := 0.36
 const PISTOL_DROP := 0.055
 ## And this much further below them the support hand's point: its pose wraps the firing hand from above its point, so level with it covers the slide.
 const PISTOL_SUPPORT_DROP := 0.05
+## Added to the minimum distances with real hands, whose wrist sits this far behind the grip the fingers close on.
+const REAL_HAND_SETBACK := 0.06
+## The nearest an aimed sidearm comes: at 0 its glove fills the screen. A long gun comes to the eye.
+const AIMED_SIDEARM_MIN_DISTANCE := 0.28
+## [member GSPlayerViewArms.hand_min_depth] at the hip and down the sights.
+const HAND_MIN_DEPTH := 0.28
+const AIMED_HAND_MIN_DEPTH := 0.1
+## Fatal Contact's first-person arms, as [method tune] writes them.
+const TUNING: Dictionary[StringName, Variant] = {&"support_elbow_pole": Vector3(0.25, -1.5, -0.1), &"support_forearm_girth": 1.0,
+	&"hand_min_depth": HAND_MIN_DEPTH, &"arm_girth": 0.74, &"forearm_taper": 0.88, &"swap_ease": 0.15, &"reach_extend_max": 0.7,
+	&"hand_max_life": 3.5, &"sleeve_smooth_levels": 2}
 
 var arms: GSPlayerViewArms = null
 var camera: Camera3D = null
@@ -44,6 +55,28 @@ static func grip_for(old: GSViewGrip, anchor: Node3D, grip: Vector3, fore: Vecto
 		if not one:
 			made.support = Vector3(fore.x, minf(fore.y, made.grip.y - PISTOL_SUPPORT_DROP), maxf(fore.z, grip.z))
 	return made
+
+
+## Gives [param rig] the family's first-person arms ([constant TUNING]). Call before [method GSPlayerViewArms.build].
+static func tune(rig: GSPlayerViewArms) -> void:
+	for key in TUNING:
+		rig.set(key, TUNING[key])
+
+
+## Tells [param model] the drawn size of [param rig]'s arms and places its gun as the family does, for the aim fraction [param aim] and the reported
+## [param pose]. Call each frame after [signal hands_reached] has said the pose. The gun stays at its authored depth (`hands_depth_comp` 0: given back
+## in full it sat 1.5 m out, small behind the arms).
+static func size_model(rig: GSPlayerViewArms, model: Node, aim: float = 0.0, pose: StringName = &"") -> void:
+	if model == null or not &"hands_scale" in model:
+		return
+	var setback := REAL_HAND_SETBACK if rig.real_hands else 0.0
+	var t := clampf(aim, 0.0, 1.0)
+	model.set(&"hands_scale", rig.held_scale)
+	model.set(&"hands_min_distance", lerpf(GRIP_MIN_DISTANCE, AIMED_SIDEARM_MIN_DISTANCE if pose == &"pistol" else 0.0, t) + setback)
+	if &"hands_min_depth" in model:
+		model.set(&"hands_min_depth", lerpf(HAND_MIN_DEPTH, AIMED_HAND_MIN_DEPTH, t) + setback)
+	if &"hands_depth_comp" in model:
+		model.set(&"hands_depth_comp", 0.0)
 
 
 ## Builds the arms of [param look] at [param height] and takes the hands from [param p_view_model].
