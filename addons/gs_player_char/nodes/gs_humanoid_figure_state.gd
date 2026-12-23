@@ -20,11 +20,8 @@ const ACTION_BLEND_OUT := 0.3
 ## How far a swimmer is laid forward about the hips, in radians: the swim clip is drawn upright.
 const SWIM_LEAN := 1.4
 
-## Metres the slide clip is raised: its hips sit below the floor otherwise (for a 1.8 m figure).
-const SLIDE_LIFT := 0.1
-
 ## Seconds to fall into and rise out of a slide.
-const SLIDE_BLEND := 0.35
+const SLIDE_BLEND := 0.2
 
 ## Seconds the drawn crouch amount takes to go from standing to crouched or back ([member crouch_amount]), and the blend into or out of a crouched clip.
 const CROUCH_BLEND := 0.25
@@ -451,7 +448,6 @@ var wall_run := preload("gs_humanoid_wall_run.gd").new()
 ## following the aim, hit shrug); [member GSHumanoidSecondary.amount] 0 turns it off. Drawn only.
 var secondary := GSHumanoidSecondary.new()
 var _overlay_weight := 0.0
-var _slide_lift := 0.0
 ## The drawn crouch, 0 standing to 1 crouched or sliding: the game's `crouch` key (or its `crouched` / `sliding` flag) moved toward over [constant CROUCH_BLEND], so a stance that arrives as a flip is drawn as a change. Render side only.
 var crouch_amount := 0.0
 ## How far the clip folds the chest forward, eased like [member crouch_amount]: the crouch, [constant SPRINT_FOLD] in the
@@ -736,29 +732,27 @@ func _apply_swim(delta: float) -> void:
 	if _model == null:
 		return
 	# Upright and staying so, which is nearly everyone on nearly every step.
-	if _swim_pitch == 0.0 and _prop_pitch == 0.0 and _slide_lift == 0.0 and _own_back == 0.0 and not propped \
-			and _own.mode == GSHumanoidOwnView.THIRD and state != GSPlayerAnimState.SWIM and clip != GSHumanoidClips.SLIDE:
+	if _swim_pitch == 0.0 and _prop_pitch == 0.0 and _own_back == 0.0 and not propped \
+			and _own.mode == GSHumanoidOwnView.THIRD and state != GSPlayerAnimState.SWIM:
 		return
 	var wanted := SWIM_LEAN if state == GSPlayerAnimState.SWIM and not downed else 0.0
-	var before := _swim_pitch + _prop_pitch + _slide_lift + _own_back
-	var sliding := state != GSPlayerAnimState.SWIM and clip == GSHumanoidClips.SLIDE
-	_slide_lift = move_toward(_slide_lift, SLIDE_LIFT * height / 1.8 if sliding else 0.0, delta * 0.6)
+	var before := _swim_pitch + _prop_pitch + _own_back
 	_swim_pitch = move_toward(_swim_pitch, wanted, delta * 3.0)
 	_prop_pitch = move_toward(_prop_pitch, -PROP_LEAN if downed and propped else 0.0, delta * 3.0)
 	_own_back = _own.back_for(_view_pitch) * height / 1.8
 	var total := _swim_pitch + _prop_pitch
-	if is_equal_approx(before, total + _slide_lift + _own_back) and total == 0.0 and _slide_lift == 0.0 and _own_back == 0.0:
+	if is_equal_approx(before, total + _own_back) and total == 0.0 and _own_back == 0.0:
 		return
 	_model.transform = _model_transform()
 	_frame_tf_ok = false
 
 
-## The model under the figure: laid forward or back about the hips, raised by a slide and onto the floor, set back for its own view.
+## The model under the figure: laid forward or back about the hips, raised onto the floor, set back for its own view.
 func _model_transform() -> Transform3D:
 	var hips := Vector3(0.0, height * 0.55, 0.0)
 	var tilt := Transform3D(Basis(Vector3.RIGHT, -(_swim_pitch + _prop_pitch)), Vector3.ZERO)
 	var about := Transform3D(Basis.IDENTITY, hips) * tilt * Transform3D(Basis.IDENTITY, -hips)
-	return Transform3D(Basis.IDENTITY, Vector3(0.0, _slide_lift + floor_lift - _flight_drop, _own_back)) * about * Transform3D(_model_basis, _model_origin)
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, floor_lift - _flight_drop, _own_back)) * about * Transform3D(_model_basis, _model_origin)
 
 
 ## Puts this figure on the native list [param steps] with its counters as they are.

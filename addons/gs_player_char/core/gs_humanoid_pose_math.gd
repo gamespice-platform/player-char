@@ -32,6 +32,85 @@ static func _place_leg(g: Array, skeleton: Skeleton3D, side: String, thigh_dir: 
 		_move_subtree(g, skeleton, pole, Transform3D(Basis.IDENTITY, g[knee].origin - knee_was))
 
 
+## Bends one leg of pose [param g] so its ankle lands on [param ankle] (skeleton space, cut to the leg's reach), the knee
+## toward [param pole], with a shin of [param lower].
+static func _leg_to(g: Array, skeleton: Skeleton3D, side: String, ankle: Vector3, pole: Vector3, lower: float) -> void:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
+	var thigh := skeleton.find_bone("UpperLeg" + side)  # perf-lint: allow string_build once per clip when the clips are made, never per frame
+	var knee := skeleton.find_bone("LowerLeg" + side)  # perf-lint: allow string_build once per clip when the clips are made, never per frame
+	if thigh < 0 or knee < 0:
+		return
+	var hip: Vector3 = (g[thigh] as Transform3D).origin
+	var upper: float = ((g[knee] as Transform3D).origin - hip).length()
+	var to := ankle - hip
+	var reach := clampf(to.length(), 0.001, (upper + lower) * 0.999)
+	var along := to.normalized()
+	var cos_hip := clampf((upper * upper + reach * reach - lower * lower) / (2.0 * upper * reach), -1.0, 1.0)
+	var out := pole - along * along.dot(pole)
+	if out.is_zero_approx():
+		out = Vector3.UP
+	var knee_at := hip + (along * cos_hip + out.normalized() * sqrt(1.0 - cos_hip * cos_hip)) * upper
+	_place_leg(g, skeleton, side, knee_at - hip, hip + along * reach - knee_at, lower)
+
+
+## The left leg of a slide: how straight it is out in front (share of its length) and how far its toes come up (radians).
+const SLIDE_LEG_OUT := 0.97
+const SLIDE_TOES_UP := 0.45
+## How far ahead of the hip the other foot is folded, as a share of the leg.
+const SLIDE_LEG_UNDER := 0.12
+
+
+## Gives every key of [param slide] legs that read as a slide (in place, once, when the clips are adopted): the left one out
+## in front with the heel down, the right one folded under. Hips, torso and head are left alone: the hit zones are the crouch's.
+static func _slide_legs(slide: Animation, skeleton: Skeleton3D) -> void:
+	var prefix := _skeleton_prefix(slide)
+	var tracks: Dictionary[int, int] = {}  # perf-lint: allow alloc once when the clips are made, never per frame
+	for bone: String in ["UpperLeg", "LowerLeg", "Foot", "PoleTarget"]:
+		for side: String in [".L", ".R"]:
+			var i := skeleton.find_bone(bone + side)  # perf-lint: allow string_build once when the clips are made, never per frame
+			for type: int in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D]:
+				var t := slide.find_track(NodePath("%s:%s%s" % [prefix, bone, side]), type)  # perf-lint: allow string_build once when the clips are made, never per frame
+				if i >= 0 and t >= 0:
+					tracks[t] = i
+	var rests := []  # perf-lint: allow alloc once when the clips are made, never per frame
+	for i in skeleton.get_bone_count():
+		rests.append(skeleton.get_bone_rest(i))
+	var rest_g := _globals(rests, skeleton)
+	# Every pose is worked out before a key is written, so none is built on another's result.
+	var poses: Dictionary[float, Array] = {}  # perf-lint: allow alloc once when the clips are made, never per frame
+	for t in tracks:
+		for k in slide.track_get_key_count(t):
+			var at := slide.track_get_key_time(t, k)
+			if not poses.has(at):
+				poses[at] = _slide_pose(_locals(slide, at, skeleton), rest_g, skeleton)
+	for t in tracks:
+		for k in slide.track_get_key_count(t):
+			var local: Transform3D = poses[slide.track_get_key_time(t, k)][tracks[t]]
+			var turned := slide.track_get_type(t) == Animation.TYPE_ROTATION_3D
+			slide.track_set_key_value(t, k, local.basis.get_rotation_quaternion() if turned else local.origin)
+
+
+## [param locals] with the legs of a slide ([method _slide_legs]), both feet at the height they stand at in the rest pose [param rest_g].
+static func _slide_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
+	var g := _globals(locals, skeleton)
+	for side: String in [".L", ".R"]:
+		var thigh := skeleton.find_bone("UpperLeg" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
+		var knee := skeleton.find_bone("LowerLeg" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
+		var foot := skeleton.find_bone("Foot" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
+		if thigh < 0 or knee < 0 or foot < 0:
+			continue
+		var hip: Vector3 = (g[thigh] as Transform3D).origin
+		var floor_y: float = (rest_g[foot] as Transform3D).origin.y
+		var lower: float = ((rest_g[foot] as Transform3D).origin - (rest_g[knee] as Transform3D).origin).length()
+		var span: float = ((g[knee] as Transform3D).origin - hip).length() + lower
+		if side == ".L":
+			var ahead := sqrt(maxf(pow(span * SLIDE_LEG_OUT, 2.0) - pow(hip.y - floor_y, 2.0), 0.0))
+			_leg_to(g, skeleton, side, Vector3(hip.x, floor_y, hip.z + ahead), Vector3.UP, lower)
+			_move_subtree(g, skeleton, foot, _about((g[foot] as Transform3D).origin, Basis(Vector3.RIGHT, -SLIDE_TOES_UP)))
+		else:
+			_leg_to(g, skeleton, side, Vector3(hip.x * 0.6, floor_y, hip.z + span * SLIDE_LEG_UNDER), Vector3(signf(hip.x) * 0.8, 0.5, 1.0), lower)
+	return _back_to_locals(g, skeleton)
+
+
 ## Turns bone [param bone] (and everything under it) about its own origin so that
 ## [param from_dir] points along [param to_dir]: the shortest turn, in skeleton space. Returns it.
 static func _turn_subtree(g: Array, skeleton: Skeleton3D, bone: int, from_dir: Vector3, to_dir: Vector3) -> Basis:

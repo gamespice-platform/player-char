@@ -66,6 +66,7 @@ func run() -> void:
 	suite._check(lh > ch - 0.15 and lh < ch + 0.1, "a slide holds the head at the hull, near the crouch (slide %.2f, crouch %.2f)" % [lh, ch])
 	suite._check(lh > 0.45 * sh, "a slide is not flat on the ground (head %.2f of %.2f standing)" % [lh, sh])
 	g.queue_free()
+	_check_slide_legs()
 	_check_air_crouch(true)
 	_check_air_crouch(false)
 
@@ -86,4 +87,30 @@ func _check_air_crouch(native: bool) -> void:
 	var air: Vector3 = _run_seq(g, falling, tucked)["end"]
 	suite._check(absf(air.y - low.y) < 0.08, "crouched in the air the head stays in the crouched hull, %s (floor %.2f, air %.2f, clip %s)" % [
 		"native" if native else "script", low.y, air.y, g.clip])
+	g.queue_free()
+
+
+## A bone in the figure's own space (forward is -Z).
+func _bone_at(g: GSHumanoidFigure, bone: String) -> Vector3:
+	var sk := g.skeleton()
+	sk.force_update_all_bone_transforms()
+	return (g.global_transform.affine_inverse() * sk.global_transform) * sk.get_bone_global_pose(sk.find_bone(bone)).origin
+
+
+## A slide reads as one: a leg out in front, the other folded under, both feet down where a standing body has them.
+func _check_slide_legs() -> void:
+	var g := GSHumanoidFigure.new()
+	suite.add_child(g)
+	g.build(GSHumanoidLook.stock(9), 1.372)
+	g.set_hold(GSHumanoidFigure.Hold.GUN)
+	var _stood := _run_seq(g, {}, {})
+	var ground := _bone_at(g, "Foot.L").y
+	var _slid := _run_seq(g, {"velocity": RUN}, {"crouched": true, "sliding": true, "velocity": RUN})
+	var hip := (_bone_at(g, "UpperLeg.L") + _bone_at(g, "UpperLeg.R")) * 0.5
+	var out := _bone_at(g, "Foot.L")
+	var under := _bone_at(g, "Foot.R")
+	suite._check(hip.z - out.z > 0.25 and absf(hip.z - under.z) < 0.15, "a slide puts one leg out in front and folds the other under (ahead of the hips %.2f and %.2f m)" % [
+		hip.z - out.z, hip.z - under.z])
+	suite._check(absf(out.y - ground) < 0.04 and absf(under.y - ground) < 0.04, "a slide keeps both feet on the floor (%.3f and %.3f m, standing %.3f)" % [
+		out.y, under.y, ground])
 	g.queue_free()

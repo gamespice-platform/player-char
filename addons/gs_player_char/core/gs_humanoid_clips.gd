@@ -305,8 +305,8 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 
 ## [param library] (in place) with each clip of [param real] replacing the same-named one, loop from [constant LOOPING].
 ## [param real] is `people/people_ual.res` (baked by `tools/ual_retarget.gd`, already right-handed), so this
-## runs after [method mirror] and [method synthesise].
-static func adopt(library: AnimationLibrary, real: AnimationLibrary) -> AnimationLibrary:
+## runs after [method mirror] and [method synthesise]. With [param skeleton] the slide gets legs of its own ([method _slide_legs]).
+static func adopt(library: AnimationLibrary, real: AnimationLibrary, skeleton: Skeleton3D = null) -> AnimationLibrary:
 	if library == null or real == null:
 		return library
 	for clip in real.get_animation_list():
@@ -316,6 +316,8 @@ static func adopt(library: AnimationLibrary, real: AnimationLibrary) -> Animatio
 			library.remove_animation(clip)
 		var _a := library.add_animation(clip, animation)
 	_raise_slide(library)
+	if skeleton != null and library.has_animation(SLIDE):
+		_slide_legs(library.get_animation(SLIDE), skeleton)
 	return library
 
 
@@ -600,22 +602,11 @@ static func _reach(g: Array, skeleton: Skeleton3D, side: String, w: Array, bent:
 			g[i] = onto * (bent[i] as Transform3D)
 	g[foot] = Transform3D((g[foot] as Transform3D).basis, (g[knee] as Transform3D).origin \
 			+ ((bent[foot] as Transform3D).origin - (bent[knee] as Transform3D).origin))
-	var upper: float = ((g[knee] as Transform3D).origin - hip).length()
 	var lower: float = ((g[foot] as Transform3D).origin - (g[knee] as Transform3D).origin).length()
 	var walk_hip: Vector3 = (w[thigh] as Transform3D).origin
 	var walk_ankle: Vector3 = (w[foot] as Transform3D).origin
 	var ahead := Vector3(walk_ankle.x - walk_hip.x, 0.0, walk_ankle.z - walk_hip.z) * CROUCH_WALK_STRIDE
-	var target := Vector3(hip.x, walk_ankle.y, hip.z) + ahead
-	var to := target - hip
-	var reach := clampf(to.length(), 0.001, (upper + lower) * 0.999)
-	var along := to.normalized()
-	var cos_hip := clampf((upper * upper + reach * reach - lower * lower) / (2.0 * upper * reach), -1.0, 1.0)
-	var pole := Vector3.BACK - along * along.dot(Vector3.BACK)
-	if pole.is_zero_approx():
-		pole = Vector3.UP
-	var knee_at := hip + (along * cos_hip + pole.normalized() * sqrt(1.0 - cos_hip * cos_hip)) * upper
-	var ankle := hip + along * reach
-	_place_leg(g, skeleton, side, knee_at - hip, ankle - knee_at, lower)
+	_leg_to(g, skeleton, side, Vector3(hip.x, walk_ankle.y, hip.z) + ahead, Vector3.BACK, lower)
 
 
 ## Pitches pose [param g]'s upper body forward [constant CROUCH_WALK_LEAN] more at the abdomen, the neck turned

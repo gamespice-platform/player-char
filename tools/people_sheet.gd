@@ -207,7 +207,7 @@ func _sheet_compare(path: String) -> void:
 	var clip_skeleton := probe.find_children("*", "Skeleton3D", true, false).front() as Skeleton3D
 	var made := GSHumanoidClips.synthesise(GSHumanoidClips.mirror(GSHumanoidClips.library_of(scene)), clip_skeleton)
 	var made_sit := GSHumanoidClips.sit_height(made, clip_skeleton)
-	var both := GSHumanoidClips.adopt(GSHumanoidClips.synthesise(GSHumanoidClips.mirror(GSHumanoidClips.library_of(scene)), clip_skeleton), real)
+	var both := GSHumanoidClips.adopt(GSHumanoidClips.synthesise(GSHumanoidClips.mirror(GSHumanoidClips.library_of(scene)), clip_skeleton), real, clip_skeleton)
 	var real_sit := GSHumanoidClips.sit_height(both, clip_skeleton)
 	probe.free()
 	var clips := real.get_animation_list()

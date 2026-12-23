@@ -379,7 +379,7 @@ static func _build(inputs: Dictionary, out: Dictionary, from: Dictionary) -> voi
 			out[BASE] = GSHumanoidClips.synthesise(library, skeleton)
 			var real_path := real_clips_path()
 			var real: AnimationLibrary = load(real_path) as AnimationLibrary if ResourceLoader.exists(real_path) else null
-			var _adopted := GSHumanoidClips.adopt(library, real)
+			var _adopted := GSHumanoidClips.adopt(library, real, skeleton)
 			out[&"rests"] = GSHumanoidClips.rests_of(skeleton)
 			out[&"sit_height"] = GSHumanoidClips.sit_height(library, skeleton)
 		elif skeleton != null:
