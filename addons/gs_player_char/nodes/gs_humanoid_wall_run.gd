@@ -26,6 +26,9 @@ var _keyed := {}
 ## over [member ease_seconds]; keeps its `wall`. Returns the weight.
 func step(motion: Dictionary, delta: float, live: bool) -> float:
 	var on := live and bool(motion.get("wall_running", false))
+	if not on and _raw == 0.0:
+		weight = 0.0
+		return 0.0
 	var w: Variant = motion.get("wall", null)
 	if on and w is Plane and (w as Plane).normal != Vector3.ZERO:
 		wall = w

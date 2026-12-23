@@ -728,6 +728,10 @@ var _floor_ankles: PackedFloat32Array = PackedFloat32Array()
 func _apply_swim(delta: float) -> void:
 	if _model == null:
 		return
+	# Upright and staying so, which is nearly everyone on nearly every step.
+	if _swim_pitch == 0.0 and _prop_pitch == 0.0 and _slide_lift == 0.0 and _own_back == 0.0 and not propped \
+			and _own.mode == GSHumanoidOwnView.THIRD and state != GSPlayerAnimState.SWIM and clip != GSHumanoidClips.SLIDE:
+		return
 	var wanted := SWIM_LEAN if state == GSPlayerAnimState.SWIM and not downed else 0.0
 	var before := _swim_pitch + _prop_pitch + _slide_lift + _own_back
 	var sliding := state != GSPlayerAnimState.SWIM and clip == GSHumanoidClips.SLIDE

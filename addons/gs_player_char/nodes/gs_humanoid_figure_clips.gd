@@ -579,7 +579,8 @@ func _step_restore(batch: Variant) -> void:
 
 
 func _step_close() -> void:
-	_own.cap_colour = GSHumanoidAssets.waist_colour(look)
+	if _own.mode == GSHumanoidOwnView.LEGS:
+		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
 	_own.apply(_skeleton, _mesh)
 	if _worn != null:
 		_worn_step()
@@ -627,8 +628,10 @@ func _feet_follow() -> void:
 ## and held back the hand sits well off the fore-end. So the hand goes back on the grip and the limit turns on from there.
 ## In a wall run it returns only as far as the run has eased out (`1 - wall_run.weight`): a snap makes it jump in one frame.
 func _regrip() -> void:
+	if not _st_seen or _st_far > SUPPORT_RANGE:
+		return
 	var blend := 1.0 - clampf(wall_run.weight, 0.0, 1.0) if _climb <= 0.0 else 1.0
-	if blend <= 0.0 or not _st_seen or _st_far > SUPPORT_RANGE or _reach_weight() <= 0.0 or not _turn_limit.turned():
+	if blend <= 0.0 or _reach_weight() <= 0.0 or not _turn_limit.turned():
 		return
 	_regrip_blend = blend
 	_apply_support()
@@ -641,5 +644,7 @@ func _skeleton_up() -> Vector3:
 
 
 func _apply_crawl_feet(speed: float, dt: float) -> void:
+	if not downed and _crawl.weight == 0.0 and _crawl.at.is_empty():
+		return
 	var id := StringName(downed_clips.get(&"crawl", GSHumanoidClips.CRAWL))
 	_crawl.step(self, _skeleton, downed and not propped and clip == id and _current_clip() == id, speed, dt)

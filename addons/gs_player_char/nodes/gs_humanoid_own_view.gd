@@ -23,7 +23,7 @@ var shown: bool = true
 var hide_head: bool = false
 ## Metres (at 1.8 m tall) the body trails behind the eye as the view tips from [constant LOOK_DOWN_FROM] to 85 degrees down ([method back_for]): over the cut waist, the hip cap fills the screen and reads as a face. 0 for a game that places the body itself.
 var look_down_back: float = 1.0
-## Colour of the disc that closes the cut waist in LEGS mode (the look's top: the hem left at the waist); set before [method apply].
+## Colour of the disc that closes the cut waist in LEGS mode (the look's top: the hem left at the waist); set before [method apply] in that mode.
 var cap_colour := Color("2f3a4f")
 ## Visual layers the first-person shadow (the shadow-only copy, or the mesh while `cl_legs` hides it) is drawn on
 ## instead of the mesh's, 0 for the mesh's: a game's own-body layer, which the eye's flashlight leaves out of its
@@ -47,6 +47,11 @@ var _shadow: Skeleton3D = null
 ## The bones shrunk this frame, after the clip: a clip may key a scale, so this is written every frame while hidden.
 func apply(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	if skeleton == null:
+		return
+	# Everyone but the player at the eye: drawn whole, with nothing left to put back.
+	if mode == THIRD and not hide_head and _cap == null and _shadow == null and _mesh_layers == 0 and _shrunk.is_empty():
+		if mesh != null and mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		return
 	var live := effective()
 	# Bone ids looked up by name only when the skeleton, its bone count or the mode change, not every frame.
