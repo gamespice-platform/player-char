@@ -41,7 +41,7 @@ const FREE_FROM := 0.3
 ## well, back to the foregrip. A longer reload holds at the foregrip with the gun still rolled.
 const RELOAD_PATH := 1.1
 ## A reload holds the gun this far under the body's own shoulder at least, metres on a 1.8 m figure.
-const RELOAD_UNDER_SHOULDER := 0.1
+const RELOAD_UNDER_SHOULDER := 0.05
 
 ## Where the other hand takes a magazine: the left hip, from the chest, metres on a 1.8 m figure; and the
 ## magazine well, in the gun's frame.
