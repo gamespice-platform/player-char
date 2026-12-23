@@ -25,9 +25,10 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 @export var sprint_grip := Vector3(0.12, 0.88, -0.25)
 @export var sprint_turn := Vector3(4.0, 14.0, -4.0)
 
-## Reloading: pulled in and rolled so the magazine well faces the other hand.
-@export var reload_grip := Vector3(0.12, 0.76, -0.28)
-@export var reload_turn := Vector3(-2.0, 15.0, 35.0)
+## Reloading: at the chest, turned across and rolled so the magazine well faces the other hand. At the hip (0.76 m) the
+## whole reload read from the front as the gun dropped to the thigh, the arms crossed over it and nothing moving.
+@export var reload_grip := Vector3(0.10, 1.12, -0.24)
+@export var reload_turn := Vector3(-8.0, 28.0, 20.0)
 
 ## Changing weapon: lowered by the side.
 @export var swap_grip := Vector3(0.22, 0.58, -0.18)
@@ -116,6 +117,9 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.support = Vector3(0.0, -0.05, -0.34)
 			c.follow = 0.6
 			c.kick = 0.02
+			# A heavy is reloaded low, where it is carried.
+			c.reload_grip = Vector3(0.12, 0.76, -0.28)
+			c.reload_turn = Vector3(-2.0, 15.0, 35.0)
 		"pistol", "handgun", "revolver":
 			c.id = &"pistol"
 			c.ready_grip = Vector3(0.06, 0.76, -0.30)
@@ -124,7 +128,7 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.aim_turn = Vector3(0.0, 0.0, 0.0)
 			c.sprint_grip = Vector3(0.25, 0.60, -0.14)
 			c.sprint_turn = Vector3(-65.0, 0.0, 0.0)
-			c.reload_grip = Vector3(0.10, 0.78, -0.28)
+			c.reload_grip = Vector3(0.08, 1.12, -0.30)
 			c.reload_turn = Vector3(5.0, 10.0, 20.0)
 			c.swap_grip = Vector3(0.24, 0.58, -0.14)
 			c.swap_turn = Vector3(-65.0, 0.0, 0.0)
