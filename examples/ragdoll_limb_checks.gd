@@ -22,6 +22,7 @@ func run() -> void:
 	await _hinges()
 	await _between_steps()
 	_handover()
+	await _lies_down()
 	yard.clear()
 	yard.queue_free()
 
@@ -140,3 +141,69 @@ func _handover() -> void:
 			speeds_of.append((part as RigidBody3D).linear_velocity.z)
 	suite._check(speeds_of.size() == 2 and absf(speeds_of[0] - speeds_of[1]) > 0.5,
 		"and its two shins start the fall at different speeds (%s)" % str(speeds_of))
+
+
+## [param people] runners shot dead: how many are still held up off the floor three seconds later (x),
+## and how many knees and elbows went more than [constant GIVE] degrees past straight on the way (y).
+func _held_up(people: int, at: float) -> Vector2i:
+	var crowd := GSPlayerRagdolls.new()
+	crowd.rules.max_count = 0
+	crowd.local_cap = 0
+	suite._world.add_child(crowd)
+	var bodies: Array[GSPlayerRagdoll] = []
+	for i in people:
+		var runner := GSHumanoidFigure.new()
+		suite._world.add_child(runner)
+		runner.position = Vector3(i % 20 * 8.0 - 76.0, 0, at + floorf(i / 20.0) * 8.0)
+		runner.build(GSHumanoidLook.stock(i % 7), 1.8)
+		runner.rotation.y = i * 0.7
+		runner.set_hold(GSHumanoidFigure.Hold.GUN)
+		runner.aim([0.0, 0.3, -0.4][i % 3])
+		for step in 2 + i % 9:
+			runner.animate([2.0, 4.5, 6.0][i % 3], 0.11)
+		var death: GSPlayerDeath = suite._death(&"crumple" if i % 4 == 0 else &"limp", Vector3.FORWARD.rotated(Vector3.UP, i * 1.9))
+		death.roll_seed = i * 31
+		death.damage = 60.0 + i % 4 * 25.0
+		bodies.append(crowd.spawn(runner, death))
+		runner.queue_free()
+	var least := {}
+	for i in 180:
+		await suite.get_tree().physics_frame
+		for body in bodies:
+			for bend in body._bends:
+				least[bend] = minf(least.get(bend, 0.0), bend.angle())
+	var past := least.values().filter(func(angle: float) -> bool: return angle < -deg_to_rad(GIVE)).size()
+	var held := 0
+	for body in bodies:
+		if body.centre().y > 0.42:
+			held += 1
+	crowd.clear()
+	crowd.queue_free()
+	return Vector2i(held, past)
+
+
+func _lies_down() -> void:
+	suite._section("a dead runner's arms are slippery, and its knees and elbows bend the right way")
+	var body := yard.spawn(suite._person(Vector3(0, 0, 72)), suite._death(&"limp", Vector3.FORWARD))
+	var arms := 0
+	var gripping := 0
+	for part in body._parts:
+		var friction: float = (part.body as RigidBody3D).physics_material_override.friction
+		if GSPlayerRagdoll.is_arm(part.role):
+			arms += int(is_equal_approx(friction, GSPlayerRagdoll.arm_friction))
+		else:
+			gripping += int(is_equal_approx(friction, GSPlayerRagdoll.FRICTION))
+	suite._check(arms == 4 and gripping == 6 and GSPlayerRagdoll.arm_friction < GSPlayerRagdoll.FRICTION * 0.5,
+		"four arm parts slide and the other six grip (%d, %d)" % [arms, gripping])
+	var people := 240
+	var now := await _held_up(people, -48.0)
+	var was := GSPlayerRagdoll.arm_friction
+	GSPlayerRagdoll.arm_friction = GSPlayerRagdoll.FRICTION
+	GSPlayerRagdoll.brake = false
+	var before := await _held_up(people, -48.0)
+	GSPlayerRagdoll.arm_friction = was
+	GSPlayerRagdoll.brake = true
+	# Printed, not checked: falls are chaotic, and this count moves by several between two places at one setting.
+	print("  of %d, held up off the floor: %d (%d with arms that grip)" % [people, now.x, before.x])
+	suite._check(now.y * 3 <= before.y,
+		"of %d knees and elbows, %d go the wrong way (%d without the brake)" % [people * 4, now.y, before.y])

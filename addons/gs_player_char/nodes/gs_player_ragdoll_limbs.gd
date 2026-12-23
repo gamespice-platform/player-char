@@ -5,6 +5,14 @@ extends "gs_player_ragdoll_smooth.gd"
 
 ## False builds a skinned body with whole arms and legs, as before (the baseline a suite compares with).
 static var bend := true
+## A hinged arm's grip on the floor. At [constant FRICTION], which every other part keeps, an arm folded
+## under the chest can hold the body off the ground; slippery, it slides out.
+static var arm_friction := 0.1
+## False leaves a knee's and elbow's stops to the physics engine alone, with lower limbs as easy to turn as
+## their boxes (the baseline a suite compares with).
+static var brake := true
+
+const FRICTION := 0.9
 
 ## Each lower limb and the upper one it hangs from.
 const UPPER_OF: Dictionary[int, int] = {
@@ -30,12 +38,42 @@ const UPPER_SHARE := 0.6
 const KNEE_DEG := 140.0
 const ELBOW_DEG := 145.0
 const STRAIGHT_GIVE_DEG := 4.0
+## The brake holds a limb this short of straight, so what a step adds after it still ends near straight.
+const BRAKE_SHORT_DEG := 8.0
+## How much harder a lower limb is to turn than its box: a thin forearm spins too fast for a physics step.
+const LOWER_INERTIA := 2.0
+## A lower limb turning less than this in a step is left to the hinge's own stop, in radians.
+const BRAKE_FROM := 0.05
+## How much of the way back to its stop a limb already past it is turned in one step.
+const BRAKE_BACK := 0.3
 ## The fastest the animated pose may throw a part at death: metres and radians a second.
 const LIMB_SPEED_MAX := 6.0
 const LIMB_SPIN_MAX := 12.0
 
 # How each bone was moving in the world as the figure died, from its animation; empty for none.
 var _bone_speeds: PackedVector3Array = PackedVector3Array()
+var _bends: Array[Bend] = []
+
+
+## One knee or elbow: its hinge's axis in the upper limb's frame, and its angles in radians from straight.
+class Bend:
+	extends RefCounted
+	var upper: RigidBody3D
+	var lower: RigidBody3D
+	var axis: Vector3
+	var rest: Basis
+	var start: float
+	var least: float
+	var most: float
+
+	## How far the limb is folded now, in radians from straight; negative is the wrong way.
+	func angle() -> float:
+		var turned := (upper.global_basis.inverse() * lower.global_basis * rest).get_rotation_quaternion()
+		return start + wrapf(2.0 * atan2(Vector3(turned.x, turned.y, turned.z).dot(axis), turned.w), -PI, PI)
+
+
+static func is_arm(role: int) -> bool:
+	return role == Role.ARM_L or role == Role.ARM_R or role == Role.FOREARM_L or role == Role.FOREARM_R
 
 
 static func is_leg(role: int) -> bool:
@@ -175,6 +213,40 @@ func _join_hinge(upper: Part, lower: Part, forward: Vector3) -> void:
 	joint.node_a = joint.get_path_to(upper.body)
 	joint.node_b = joint.get_path_to(lower.body)
 	lower.joint = joint
+	if is_arm(lower.role):
+		for part: Part in [upper, lower]:
+			(part.body as RigidBody3D).physics_material_override.friction = arm_friction
+	var bend_of := Bend.new()
+	bend_of.upper = upper.body as RigidBody3D
+	bend_of.lower = lower.body as RigidBody3D
+	bend_of.axis = (upper.body.global_basis.inverse() * axis).normalized()
+	bend_of.rest = (upper.body.global_basis.inverse() * lower.body.global_basis).inverse()
+	bend_of.start = now
+	bend_of.least = minf(now, deg_to_rad(BRAKE_SHORT_DEG))
+	bend_of.most = maxf(most, now + give)
+	_bends.append(bend_of)
+	if brake:
+		var sides := lower.size * lower.size
+		bend_of.lower.inertia = Vector3(sides.y + sides.z, sides.x + sides.z, sides.x + sides.y) * bend_of.lower.mass / 12.0 * LOWER_INERTIA
+
+
+## Slows a lower limb that would turn past its stop within the next step. The engine's hinge pushes back
+## only once a step has ended past the stop, and a struck forearm turns 50 degrees in one.
+func _brake_bends(delta: float) -> void:
+	if not brake or delta <= 0.0:
+		return
+	for b in _bends:
+		var spin := b.lower.angular_velocity
+		var axis := b.upper.global_basis * b.axis
+		var rate := (spin - b.upper.angular_velocity).dot(axis)
+		if absf(rate) * delta < BRAKE_FROM:
+			continue
+		var angle := b.angle()
+		var low := b.least - angle
+		var high := b.most - angle
+		var allowed := clampf(rate * delta, low if low < 0.0 else low * BRAKE_BACK, high if high > 0.0 else high * BRAKE_BACK) / delta
+		if allowed != rate:
+			b.lower.angular_velocity = spin + axis * (allowed - rate)
 
 
 ## The node that poses [param skinned], or null: a game may hand the ragdoll a plain node with the figure inside it.

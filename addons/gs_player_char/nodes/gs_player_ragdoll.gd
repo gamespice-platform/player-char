@@ -221,7 +221,7 @@ func _new_body(role: int, frame: Transform3D, part_mass: float) -> Part:
 	body.continuous_cd = true
 	body.can_sleep = true
 	var material := PhysicsMaterial.new()
-	material.friction = 0.9
+	material.friction = FRICTION
 	material.bounce = 0.05
 	body.physics_material_override = material
 	add_child(body)
@@ -829,6 +829,7 @@ func advance(delta: float) -> void:
 		else:
 			_hold_walls()
 			_watch_motion(delta)
+		_brake_bends(delta)
 	if not was_settled and _stepping != 1:
 		_pose_bones()
 
