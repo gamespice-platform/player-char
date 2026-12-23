@@ -37,7 +37,29 @@ func run() -> void:
 	var knife := GSHeldViewArms.grip_for(one, anchor, Vector3.ZERO, Vector3.ZERO, &"melee").kind
 	suite._check(rifle_kind == GSViewHandPoses.RIFLE and pistol == GSViewHandPoses.PISTOL and knife == GSViewHandPoses.KNIFE,
 		"the pose names the hands' kind, a reused grip's too (%s, %s, %s)" % [rifle_kind, pistol, knife])
+	var hip := Vector3(0, -0.1, 0.05)
+	var cup := GSHeldViewArms.grip_for(null, anchor, hip, Vector3(0.01, -0.06, -0.2), &"pistol").support
+	var mag := GSHeldViewArms.grip_for(null, anchor, hip, Vector3(0, -0.3, 0.1), &"pistol").support
+	suite._check(cup.is_equal_approx(Vector3(0.01, -0.205, 0.05)) and mag.is_equal_approx(Vector3(0, -0.3, 0.1)),
+		"a pistol's support hand stays at the firing grip and still follows the magazine (%s, %s)" % [cup, mag])
+	var low := GSHeldViewArms.grip_for(null, anchor, hip, Vector3.ZERO, &"pistol").grip
+	suite._check(low.is_equal_approx(hip + Vector3(0, -0.055, 0)), "a pistol's hands sit under the slide (%s)" % low)
 	anchor.free()
+
+	var view := Node3D.new()
+	var animated := Node3D.new()
+	animated.name = "Animated"
+	var frame := Node3D.new()
+	frame.name = "HandsFrame"
+	frame.scale = Vector3.ONE / 4.0
+	view.add_child(animated)
+	view.add_child(frame)
+	suite.add_child(view)
+	var shrunk := GSHeldViewArms.drawn_depth(frame)
+	var plain := GSHeldViewArms.drawn_depth(animated)
+	suite._check(is_equal_approx(shrunk, 4.0) and is_equal_approx(plain, 1.0),
+		"the arms on a shrunken hands frame are depth tested at the drawn gun (%s, %s)" % [shrunk, plain])
+	view.free()
 
 	var eye := GSPlayerViewArms.new()
 	suite.add_child(eye)

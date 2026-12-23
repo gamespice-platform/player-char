@@ -10,6 +10,10 @@ const ONE_HAND: Array[StringName] = [&"melee", &"thrown", &"fists"]
 
 ## The nearest a view model's hands frame brings the grip to the eye, metres: nearer, a life-size hand covers the view.
 const GRIP_MIN_DISTANCE := 0.36
+## Metres, in the anchor's frame, a pistol's hands sit below the view model's grip point.
+const PISTOL_DROP := 0.055
+## And this much further below them the support hand's point: its pose wraps the firing hand from above its point, so level with it covers the slide.
+const PISTOL_SUPPORT_DROP := 0.05
 
 var arms: GSPlayerViewArms = null
 var camera: Camera3D = null
@@ -33,6 +37,12 @@ static func grip_for(old: GSViewGrip, anchor: Node3D, grip: Vector3, fore: Vecto
 		made.support = fore
 	# Set on every call: a reused grip outlives the weapon it was made for.
 	made.kind = POSE_KINDS.get(pose, GSViewHandPoses.RIFLE)
+	# A fist centred on zee's grip point swallows a pistol seen from behind: the hands sit lower, under the slide. The support point is never ahead
+	# of or above them (a fore point along the bore lays the left forearm over the gun); it still follows a reload down to the magazine.
+	if made.kind == GSViewHandPoses.PISTOL:
+		made.grip.y -= PISTOL_DROP
+		if not one:
+			made.support = Vector3(fore.x, minf(fore.y, made.grip.y - PISTOL_SUPPORT_DROP), maxf(fore.z, grip.z))
 	return made
 
 
@@ -67,6 +77,18 @@ static func fit_view_model(model: Node, arms_scale: float = GSPlayerViewArms.HEL
 		model.set(&"hands_min_distance", GRIP_MIN_DISTANCE * (arms_scale if arms_scale > 0.0 else 1.0))
 
 
+## How many times further off than [param anchor] the weapon is drawn, for [member GSPlayerViewArms.draw_depth]: a zee view model's hands frame is
+## its drawn gun (the sibling "Animated") shrunk about the eye, so arms on it drew over all of the gun and hid a pistol. 1 for any other anchor.
+static func drawn_depth(anchor: Node3D) -> float:
+	if anchor == null or anchor.name != &"HandsFrame" or not anchor.is_inside_tree():
+		return 1.0
+	var animated := anchor.get_parent().get_node_or_null(^"Animated") as Node3D
+	if animated == null:
+		return 1.0
+	var s := animated.global_basis.y.length() / maxf(anchor.global_basis.y.length(), 0.000001)
+	return s if is_finite(s) and s >= 1.0 else 1.0
+
+
 ## Follows the camera and draws the arms on the last grip while [param wanted] (and the view model is drawn).
 ## [param speed] is the body's ground speed, for the arms' sway.
 func present(wanted: bool, speed: float, delta: float) -> void:
@@ -81,6 +103,7 @@ func present(wanted: bool, speed: float, delta: float) -> void:
 	global_rotation = Vector3(camera.global_rotation.x, camera.global_rotation.y, 0.0)
 	visible = on
 	arms.set_held(_grip if on else null)
+	arms.draw_depth = drawn_depth(_grip.anchor) if on else 1.0
 	arms.tick(speed, delta)
 
 
