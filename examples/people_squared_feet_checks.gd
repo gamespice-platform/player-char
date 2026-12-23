@@ -12,7 +12,7 @@ func _init(host: Node) -> void:
 
 ## The widest a knee and an ankle stand out past their own hip over [param animation]'s keys, and whether either crossed the middle.
 func _widths(animation: Animation, sk: Skeleton3D) -> Dictionary:
-	var out := {"knee": 0.0, "ankle": 0.0, "crossed": false, "hips": 0.0}
+	var out := {"knee": 0.0, "ankle": 0.0, "crossed": false, "hips": 0.0, "clear": INF}
 	var foot_rel := {}
 	for side in [".L", ".R"]:
 		var knee := sk.find_bone("LowerLeg" + side)
@@ -34,6 +34,7 @@ func _widths(animation: Animation, sk: Skeleton3D) -> Dictionary:
 			var s := signf(hip.x - middle)
 			out["knee"] = maxf(out["knee"], (knee_t.origin.x - hip.x) * s)
 			out["ankle"] = maxf(out["ankle"], (ankle.x - hip.x) * s)
+			out["clear"] = minf(out["clear"], (ankle.x - middle) * s / absf(hip.x - middle))
 			if (ankle.x - middle) * s < -0.001:
 				out["crossed"] = true
 	return out
@@ -64,4 +65,6 @@ func run() -> void:
 	suite._check(float(after["knee"]) <= hips * 0.25 + 0.002,
 		"a walk's knee stands at most a quarter hip width out past its hip (%.3f m, hips %.3f m apart; was %.3f)" % [after["knee"], hips, before["knee"]])
 	suite._check(not after["crossed"], "no squared walk ankle crosses the middle line")
+	suite._check(float(after["clear"]) >= GSHumanoidStand.FEET_CLEAR - 0.05,
+		"a squared walk's feet stay %.2f of the way out to their hips, never on one line (%.2f; was %.2f)" % [GSHumanoidStand.FEET_CLEAR, after["clear"], before["clear"]])
 	g.queue_free()

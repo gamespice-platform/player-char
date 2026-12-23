@@ -191,7 +191,9 @@ var auto_smooth_time: float = 0.0
 
 ## The clips whose rate follows the planted foot ([method _matched_rate]), and the fastest they play.
 const STRIDE_CLIPS: Array[StringName] = [GSHumanoidClips.WALK, GSHumanoidClips.WALK_GUN, GSHumanoidClips.RUN,
-	GSHumanoidClips.RUN_GUN, GSHumanoidClips.CROUCH_WALK, GSHumanoidClips.SPRINT]
+	GSHumanoidClips.RUN_GUN, GSHumanoidClips.CROUCH_WALK, GSHumanoidClips.SPRINT,
+	&"left_walk", &"left_walk_gun", &"left_run", &"left_run_gun", &"left_crouch_walk", &"left_sprint",
+	&"right_walk", &"right_walk_gun", &"right_run", &"right_run_gun", &"right_crouch_walk", &"right_sprint"]
 const STRIDE_MAX_RATE := 2.0
 ## Most the matched rate runs ahead of the clip's mean pace at the ground speed (a multiple of it); 0 (the default) leaves only [member stride_max_rate]. Lower trades a
 ## little foot slide where the clip stands a foot still for a swing that does not snap through in a frame or two.
@@ -326,7 +328,7 @@ func _ease_stance(delta: float) -> void:
 	var sliding := bool(_motion.get("sliding", false))
 	var crouch_to := clampf(float(_motion["crouch"]), 0.0, 1.0) if _motion.has("crouch") else (1.0 if sliding or bool(_motion.get("crouched", false)) else 0.0)
 	crouch_amount = move_toward(crouch_amount, crouch_to, delta / CROUCH_BLEND)
-	var fold_to := SLIDE_FOLD if sliding else maxf(crouch_to, SPRINT_FOLD if clip == GSHumanoidClips.SPRINT else 0.0)
+	var fold_to := SLIDE_FOLD if sliding else maxf(crouch_to, SPRINT_FOLD if GSHumanoidSideStep.base(clip) == GSHumanoidClips.SPRINT else 0.0)
 	_fold = move_toward(_fold, fold_to, delta / CROUCH_BLEND)
 
 

@@ -244,9 +244,11 @@ static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip
 ## in the walk and crouch walk, and cross inward where a foot steps under the body.
 const SQUARED: Array[StringName] = [GSHumanoidClips.CROUCH, GSHumanoidClips.CROUCH_WALK, &"ual_crouch_walk",
 	GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SPRINT, &"ual_jog", GSHumanoidClips.WALK, GSHumanoidClips.WALK_GUN]
-## How much of an ankle's sideways reach out past its own hip [method square_knees] keeps (0 puts it under the hip). An ankle stepped in
-## past the body's middle line is put back on it, so the legs never cross.
+## How much of an ankle's sideways reach out past its own hip [method square_knees] keeps (0 puts it under the hip).
 const FEET_OUT := 0.35
+## How far from the body's middle line [method square_knees] keeps an ankle, as a share of the way out to its own hip: both feet
+## on the one line drew two legs as a single thin column seen from the front.
+const FEET_CLEAR := 0.6
 
 
 ## [param library]'s [param clips] (in place, every one it has) with each key's legs bent again to the same ankles, the knee squared over the foot
@@ -254,41 +256,22 @@ const FEET_OUT := 0.35
 static func square_knees(library: AnimationLibrary, skeleton: Skeleton3D, clips: Array[StringName] = SQUARED) -> void:
 	if library == null or skeleton == null:
 		return
-	var legs: Array = []
-	for side in [".L", ".R"]:
-		var thigh := skeleton.find_bone("UpperLeg" + side)
-		var knee := skeleton.find_bone("LowerLeg" + side)
-		var foot := skeleton.find_bone("Foot" + side)
-		if thigh < 0 or knee < 0 or foot < 0:
-			return
-		legs.append([thigh, knee, skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(foot).origin, foot,
-			skeleton.find_bone("PoleTarget" + side)])
+	var legs := leg_bones(skeleton)
+	if legs.is_empty():
+		return
 	for clip in clips:
 		if not library.has_animation(clip):
 			continue
 		var animation := library.get_animation(clip)
 		var prefix := _skeleton_prefix(animation)
-		var written: Array = []
-		for leg: Array in legs:
-			written.append([leg[0], Animation.TYPE_ROTATION_3D])
-			written.append([leg[1], Animation.TYPE_ROTATION_3D])
-			written.append([leg[3], Animation.TYPE_POSITION_3D])
-			if leg[4] >= 0:
-				written.append([leg[4], Animation.TYPE_POSITION_3D])
-		var at := {}
-		for track in animation.get_track_count():
-			for k in animation.track_get_key_count(track):
-				at[animation.track_get_key_time(track, k)] = true
-		if at.is_empty():
+		var times := key_times(animation)
+		if times.is_empty():
 			continue
-		var times: Array = at.keys()
-		times.sort()
 		var poses: Array = []
 		for time: float in times:
 			var g := _globals(_locals(animation, time, skeleton), skeleton)
 			var middle := ((g[(legs[0] as Array)[0]] as Transform3D).origin.x + (g[(legs[1] as Array)[0]] as Transform3D).origin.x) * 0.5
 			for leg: Array in legs:
-				var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
 				var ankle: Vector3 = (g[leg[1]] as Transform3D) * (leg[2] as Vector3)
 				var hip_x: float = (g[leg[0]] as Transform3D).origin.x
 				var side := signf(hip_x - middle)
@@ -296,15 +279,59 @@ static func square_knees(library: AnimationLibrary, skeleton: Skeleton3D, clips:
 				var drawn := ankle
 				if out > 0.0:
 					drawn.x = hip_x + side * out * FEET_OUT
-				elif (drawn.x - middle) * side < 0.0:
-					drawn.x = middle
-				_bend_leg(g, skeleton, leg, drawn, true)
-				if not drawn.is_equal_approx(ankle):
-					_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, drawn - ankle))
-				if leg[4] >= 0:
-					_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
+				else:
+					drawn.x = middle + side * maxf((ankle.x - middle) * side, absf(hip_x - middle) * FEET_CLEAR)
+				put_ankle(g, skeleton, leg, drawn)
 			poses.append(_back_to_locals(g, skeleton))
-		_write_poses(animation, prefix, skeleton, written, times, poses)
+		_write_poses(animation, prefix, skeleton, leg_tracks(legs), times, poses)
+
+
+## Both legs as [thigh, knee, the shin's end in the knee's frame, foot, pole target (-1 without one)]; empty when a bone is missing.
+static func leg_bones(skeleton: Skeleton3D) -> Array:
+	var legs: Array = []
+	for side in [".L", ".R"]:
+		var thigh := skeleton.find_bone("UpperLeg" + side)
+		var knee := skeleton.find_bone("LowerLeg" + side)
+		var foot := skeleton.find_bone("Foot" + side)
+		if thigh < 0 or knee < 0 or foot < 0:
+			return []
+		legs.append([thigh, knee, skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(foot).origin, foot,
+			skeleton.find_bone("PoleTarget" + side)])
+	return legs
+
+
+## The tracks [method put_ankle] changes, for [method _write_poses].
+static func leg_tracks(legs: Array) -> Array:
+	var written: Array = []
+	for leg: Array in legs:
+		written.append([leg[0], Animation.TYPE_ROTATION_3D])
+		written.append([leg[1], Animation.TYPE_ROTATION_3D])
+		written.append([leg[3], Animation.TYPE_POSITION_3D])
+		if leg[4] >= 0:
+			written.append([leg[4], Animation.TYPE_POSITION_3D])
+	return written
+
+
+## Every time any track of [param animation] has a key at, in order.
+static func key_times(animation: Animation) -> Array:
+	var at := {}
+	for track in animation.get_track_count():
+		for k in animation.track_get_key_count(track):
+			at[animation.track_get_key_time(track, k)] = true
+	var times: Array = at.keys()
+	times.sort()
+	return times
+
+
+## Leg [param leg] ([method leg_bones]) of [param g] bent so its ankle is at [param to], the knee over the foot, the foot and the pole target carried along.
+static func put_ankle(g: Array, skeleton: Skeleton3D, leg: Array, to: Vector3) -> void:
+	var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
+	var ankle: Vector3 = (g[leg[1]] as Transform3D) * (leg[2] as Vector3)
+	_bend_leg(g, skeleton, leg, to, true)
+	if not to.is_equal_approx(ankle):
+		_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, to - ankle))
+	if leg[4] >= 0:
+		_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
 
 
 ## Replaces the [param written] tracks' keys with [param poses] (one local pose per time of [param times]).

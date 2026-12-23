@@ -116,7 +116,7 @@ func _mind_told() -> int:
 func _mind_bits() -> int:
 	var bits := int(downed) | int(propped) << 1 | int(seated) << 2 | int(driving) << 3 | int(sprinting) << 4 \
 			| int(zombie_gait) << 5 | int(overlay != &"") << 6 | int(_overlay_loop) << 7 | int(action != &"") << 8 \
-			| int(_action_full != &"") << 9 | int(clip == GSHumanoidClips.SPRINT) << 10
+			| int(_action_full != &"") << 9 | int(GSHumanoidSideStep.base(clip) == GSHumanoidClips.SPRINT) << 10
 	if _anim == null:
 		return bits
 	return bits | 1 << 11 | int(_anim.has_animation(GSHumanoidClips.DRIVE)) << 12 \

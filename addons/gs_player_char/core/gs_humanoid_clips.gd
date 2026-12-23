@@ -205,6 +205,7 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 	# ...and the crouched clips' knees swing out past the hips there (a splayed squat run): squared over the feet.
 	if stand_up > 0.0:
 		GSHumanoidStand.square_knees(out, to)
+		GSHumanoidSideStep.make(out, to)
 	return out
 
 

@@ -148,6 +148,7 @@ func _step_go(delta: float, seen: bool, far: float) -> bool:
 	_st_facing = global_basis if is_inside_tree() else basis
 	legs.update(_st_facing, _motion.get("velocity", Vector3.ZERO), delta)  # perf-lint: allow dynamic_call a Dictionary read
 	_st_wanted = _clip_for(state, _st_speed)
+	GSHumanoidSideStep.choose(legs, _st_wanted, _anim, delta)
 	if overlay != &"":
 		_overlay_time += delta * _overlay_rate
 		if _overlay_stopping:
@@ -183,7 +184,7 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	if _anim == null:
 		return false
 	_st_facing = facing
-	legs.twist = out[i + GSHumanoidNativeMind.Out.TWIST]
+	legs.travel = out[i + GSHumanoidNativeMind.Out.TWIST]
 	legs.along_speed = out[i + GSHumanoidNativeMind.Out.ALONG]
 	legs.backward = bits & GSHumanoidNativeMind.OUT_BACKWARD != 0
 	var which := int(out[i + GSHumanoidNativeMind.Out.CLIP])
@@ -195,6 +196,7 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	else:
 		named = downed_clips[&"propped" if which == GSHumanoidNativeMind.CLIP_PROPPED else &"crawl"]
 	_st_wanted = _want(named, out[i + GSHumanoidNativeMind.Out.RATE])
+	GSHumanoidSideStep.choose(legs, _st_wanted, _anim, delta)
 	if overlay != &"":
 		_overlay_time += delta * _overlay_rate
 		if _overlay_stopping:

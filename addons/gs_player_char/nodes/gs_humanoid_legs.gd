@@ -24,7 +24,12 @@ const FLOOR_NORMAL := 0.7
 
 ## The lower body's turn from the facing now, radians (positive to the figure's left).
 var twist: float = 0.0
-## How fast [member twist] is turning now, radians a second.
+## The way the legs travel off the facing, eased, radians: [member twist] and what a side step's own feet add ([GSHumanoidSideStep]).
+var travel: float = 0.0
+## The side being stepped to: 1 left, -1 right, 0 a plain stride; and how much of the travel its feet make now, radians.
+var side: float = 0.0
+var side_yaw: float = 0.0
+## How fast [member travel] is turning now, radians a second.
 var _twist_rate: float = 0.0
 ## Whether the stride clip plays backward.
 var backward: bool = false
@@ -67,7 +72,7 @@ var _n: RefCounted = GSHumanoidNativeLegs.legs() \
 		if not GSNativeHooks.overridden(self, GSHumanoidLegs, GSHumanoidNativeLegs.HOOKS, "figure legs") else null
 
 
-## Reads the ground [param velocity] (world) against [param facing] (the figure's world basis) and eases the twist.
+## Reads the ground [param velocity] (world) against [param facing] (the figure's world basis) and eases the travel and the twist.
 func update(facing: Basis, velocity: Vector3, dt: float) -> void:
 	var local := facing.inverse() * velocity if not is_zero_approx(facing.determinant()) else Vector3.ZERO
 	var flat := Vector2(local.x, local.z)
@@ -83,15 +88,23 @@ func update(facing: Basis, velocity: Vector3, dt: float) -> void:
 	else:
 		backward = false
 	var step := maxf(dt, 0.0)
-	var gap := want - twist
+	var gap := want - travel
 	var cap := minf(TURN_RATE, sqrt(2.0 * TURN_ACCEL * absf(gap)))
 	_twist_rate = move_toward(_twist_rate, signf(gap) * cap, TURN_ACCEL * step)
 	var moved := _twist_rate * step
 	if absf(moved) >= absf(gap):
-		twist = want
+		travel = want
 		_twist_rate = 0.0
 	else:
-		twist += moved
+		travel += moved
+	twist = travel - side_yaw
+
+
+## Steps to [param to] ([member side]) and hands the feet their share of the travel over [constant GSHumanoidSideStep.SECONDS].
+func step_to(to: float, dt: float) -> void:
+	side = to
+	side_yaw = move_toward(side_yaw, to * GSHumanoidSideStep.YAW, GSHumanoidSideStep.YAW * maxf(dt, 0.0) / GSHumanoidSideStep.SECONDS)
+	twist = travel - side_yaw
 
 
 ## Puts back what [method apply] wrote, before the clip is advanced: a bone no track keys would keep it and add up.

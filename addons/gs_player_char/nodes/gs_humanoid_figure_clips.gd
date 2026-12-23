@@ -159,7 +159,7 @@ func _stride_done(matched: float) -> void:
 
 func _stride_for(clip_id: StringName) -> PackedFloat32Array:
 	if not _strides.has(clip_id):
-		_strides[clip_id] = GSHumanoidStride.table_for(_anim.get_animation(clip_id), _skeleton, _model, _to_figure())
+		_strides[clip_id] = GSHumanoidStride.table_for(_anim.get_animation(clip_id), _skeleton, _model, GSHumanoidSideStep.along(clip_id) * _to_figure())
 	return _strides[clip_id]
 
 
@@ -188,9 +188,16 @@ func _play(wanted: StringName, rate: float) -> void:
 		clip = wanted
 		_play_clip(wanted, 0.0)
 		return
+	if GSHumanoidSideStep.same_stride(clip, wanted) and _current_clip() == clip:
+		# The same stride to another side: faded from where it is, as the hips take or give back the turn.
+		var at := _clip_position()
+		clip = wanted
+		_play_clip(wanted, GSHumanoidSideStep.SECONDS)
+		_seek_clip(at)
+		return
 	var from := _stride_fraction()
-	var low_from := clip == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.CROUCH or clip == GSHumanoidClips.CROUCH_WALK
-	var low_to := wanted == GSHumanoidClips.SLIDE or wanted == GSHumanoidClips.CROUCH or wanted == GSHumanoidClips.CROUCH_WALK
+	var low_from := clip == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.CROUCH or GSHumanoidSideStep.base(clip) == GSHumanoidClips.CROUCH_WALK
+	var low_to := wanted == GSHumanoidClips.SLIDE or wanted == GSHumanoidClips.CROUCH or GSHumanoidSideStep.base(wanted) == GSHumanoidClips.CROUCH_WALK
 	# Into or out of a crouched or sliding clip: the stance's own time, not a stride's, so the head does not pop up or down.
 	var stance := low_from != low_to
 	var blend := SLIDE_BLEND if wanted == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.SLIDE else (CROUCH_BLEND if stance else 0.15)
