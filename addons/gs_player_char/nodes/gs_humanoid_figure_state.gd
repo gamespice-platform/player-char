@@ -672,7 +672,7 @@ var _ease := GSHumanoidBlend.new()
 ## [method _lower_native]'s arguments, kept so a step allocates nothing.
 ## This step's body is off the floor and its legs drawn as posed ([member air_legs_free]).
 var _air_legs := false
-var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _turn_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.BONES, LIMB_TURN_EASE)
 ## The legs' clip pose held to [member limb_turn_rate] before the foot hold reads it (see [method animate]).
 var _stride_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.LEG_BONES, LIMB_TURN_EASE)

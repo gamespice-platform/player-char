@@ -440,6 +440,9 @@ const FOOT_STRETCH := 0.04
 func feet_on_legs(skeleton: Skeleton3D) -> void:
 	if skeleton == null:
 		return
+	if _n != null and GSHumanoidNativeLegs.follows_feet():
+		_n.call(&"feet_on_legs", skeleton)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		return
 	_legs_for(skeleton)
 	for k in _floor_legs.size():
 		var ankle := GSHumanoidIk.chain_pose(skeleton, _floor_legs[k][4]) * (_floor_legs[k][2] as Vector3)
@@ -499,6 +502,8 @@ static func _within(plane: Plane, hip: Vector3, target: Vector3, span: float) ->
 func lowest_ankle(skeleton: Skeleton3D, to_figure: Transform3D, floor_y: PackedFloat32Array) -> float:
 	if skeleton == null or floor_y.size() < LEGS.size():
 		return INF
+	if _n != null and GSHumanoidNativeLegs.follows_feet():
+		return _n.call(&"lowest_ankle", skeleton, to_figure, floor_y)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	_legs_for(skeleton)
 	var low := INF
 	for k in _floor_legs.size():

@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The people suite's native legs section: two figures of one look run one motion script, one posing legs and capping limb turn in script, one in GameSpice Sim's [code]GSSimLegs[/code] and [code]GSSimTurnLimit[/code] ([GSHumanoidNativeLegs]); bone poses compared each frame
 ## (within [constant TOLERANCE]), then cost per [method GSHumanoidFigure.animate]. With no library it says the native half was skipped and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. A third figure makes one native call per step
-## ([member GSHumanoidNativeLegs.fused] off) and two more are stepped together through [GSHumanoidFigureBatch]; all must pose to the bit like the fused one. Always five checks.
+## ([member GSHumanoidNativeLegs.fused] off) and two more are stepped together through [GSHumanoidFigureBatch]; all must pose to the bit like the fused one. Then a game's own legs: six checks.
 
 const Motion := preload("people_native_motion.gd")
 ## The native kernels do the script's f32 vector maths in its order; a float step of slack keeps a
@@ -10,6 +10,14 @@ const Motion := preload("people_native_motion.gd")
 const TOLERANCE := 1e-5
 
 var suite: Node
+
+
+class OwnLegs extends GSHumanoidLegs:
+	var asked := 0
+
+	func feet_on_legs(skeleton: Skeleton3D) -> void:
+		asked += 1
+		super(skeleton)
 
 
 func _init(host: Node) -> void:
@@ -92,8 +100,23 @@ func run() -> void:
 	suite._line("  per figure: animate with script legs %.2f us, native legs %.2f us" % [script_us, native_us])
 	suite._check(not native or on_native, "native on gives a figure GameSpice Sim's legs and turn limits")
 	_check_split(native, split, apart)
+	_check_own()
 	world.queue_free()
 	await suite.get_tree().process_frame
+
+
+## A game's [GSHumanoidLegs] with its own [method GSHumanoidLegs.feet_on_legs] is asked with native on.
+func _check_own() -> void:
+	var world := Node3D.new()
+	suite.add_child(world)
+	var figure := Motion.figure(world)
+	var own := OwnLegs.new()
+	figure.legs = own
+	for i in 10:
+		figure.set_motion(Motion.motion(i))
+		figure.animate(Motion.speed(i), 1.0 / 60.0)
+	suite._check(own.asked > 0, "a game's own feet_on_legs runs with native on (%d calls)" % own.asked)
+	world.queue_free()
 
 
 func _check_split(native: bool, split: float, apart: float) -> void:

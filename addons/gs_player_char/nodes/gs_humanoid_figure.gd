@@ -543,6 +543,7 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 	a[9] = floor_lift
 	a[10] = arm_rate
 	a[11] = 1.0 if _air_legs else 0.0
+	a[12] = 1.0 if seen and wall_run.weight <= 0.0 and GSHumanoidNativeLegs.follows_feet() else 0.0
 	_st_plan = plan
 	var wall_at := to_skel * wall
 	var up_at := (to_skel.basis * up).normalized()

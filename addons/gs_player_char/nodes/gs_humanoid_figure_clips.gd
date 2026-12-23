@@ -606,12 +606,13 @@ func _step_shut() -> void:
 	_frame_tf_ok = false
 
 
-## [method _lower_native]'s call answered: whether the feet's hold still holds.
+## [method _lower_native]'s call answered: whether the feet's hold still holds. The call pulled the feet in itself when told to.
 func _lower_done(holding: bool) -> void:
 	if _st_plan & 3 == 2:
 		_landing = _landing and holding
 	_regrip()
-	_feet_follow()
+	if _lower_args[12] <= 0.0:
+		_feet_follow()
 
 
 ## The shoes on the legs as the step left them drawn, on both lower paths ([method GSHumanoidLegs.feet_on_legs]). Not

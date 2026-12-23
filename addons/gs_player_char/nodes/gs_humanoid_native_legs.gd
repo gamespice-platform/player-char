@@ -36,6 +36,7 @@ static var _frees_legs: int = -1
 static var _frees_air_legs: int = -1
 static var _frees_air_stride: int = -1
 static var _eases := -1
+static var _follows: int = -1
 
 
 ## Whether the gs_sim extension provides all three classes (an older library without the pose class
@@ -86,6 +87,14 @@ static func frees_air_stride() -> bool:
 	if _frees_air_stride < 0:
 		_frees_air_stride = 1 if available() and ClassDB.class_has_method(LEGS_CLASS, &"frees_air_stride") else 0
 	return _frees_air_stride == 1
+
+
+## Whether the loaded `GSSimLegs` reads the lowest ankle and pulls the feet onto their legs (`feet_on_legs`), its `lower` too
+## when told so; an older library leaves both to the script.
+static func follows_feet() -> bool:
+	if _follows < 0:
+		_follows = 1 if available() and ClassDB.class_has_method(LEGS_CLASS, &"feet_on_legs") else 0
+	return _follows == 1
 
 
 ## A `GSSimLegs` for one [GSHumanoidLegs], or null for the script path.
