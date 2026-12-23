@@ -507,6 +507,9 @@ var _step_native: RefCounted = null
 var _step_bound := false
 ## Whether the last [method _lower_native] left its row in [member _lower_args] for the batch's one call.
 var _lower_queued := false
+## Whether the native list may decide this figure's floor plan too, and whether this step's lower leaves it to it.
+var _step_plans := false
+var _lower_planned := false
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true
 var _landing := false
@@ -671,9 +674,10 @@ var _upper_paths: Dictionary = {}
 ## upper-body bones carry do not snap to the new clip's pose (the legs are the stride match's and the turn limit's).
 var _cut_bones: Dictionary[String, int] = {}
 var _ease := GSHumanoidBlend.new()
-## [method _lower_native]'s arguments, kept so a step allocates nothing.
 ## This step's body is off the floor and its legs drawn as posed ([member air_legs_free]).
 var _air_legs := false
+## [method _lower_native]'s arguments, and what a planned lower takes after them, kept so a step allocates nothing.
+var _plan_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _turn_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.BONES, LIMB_TURN_EASE)
 ## The legs' clip pose held to [member limb_turn_rate] before the foot hold reads it (see [method animate]).
@@ -776,10 +780,12 @@ func _step_tell() -> void:
 ## [member legs] changes. A null one (no body, legs posed in script) unbinds, and the figure takes its own calls.
 func _step_bind() -> void:
 	_step_bound = false
+	_step_plans = false
 	if _step_slot < 0 or not GSHumanoidNativeSteps.binds():
 		return
 	_step_bound = _step_native.bind_body(_step_slot, legs._n if legs != null else null, _turn_limit._n, _stride_limit._n,
 			_skeleton, _model, _skel_to_model, _floor_ankles)
+	_step_plans = _step_bound and GSHumanoidNativeSteps.stands(self, legs, _step_slot, Transform3D(_model_basis, _model_origin))
 
 
 ## Whether the body follows the floor on a frame its clip does not step: always near and in view; past [member lift_range]

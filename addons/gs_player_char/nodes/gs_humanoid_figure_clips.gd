@@ -635,6 +635,50 @@ func _lower_done(holding: bool) -> void:
 		_feet_follow()
 
 
+## Whether it stands on a floor: not in the air, on a wall, a ladder, a seat or the ground.
+func _on_a_floor() -> bool:
+	return _skeleton != null and not (downed or seated or driving) and bool(_motion.get("on_floor", true)) \
+			and not bool(_motion.get("wall_running", false)) and wall_run.weight <= 0.0 and not state in OFF_FLOOR_STATES
+
+
+## Whether this step's floor plan is the native list's: only over an upright body, whose model is as built but for its height.
+func _plans_natively() -> bool:
+	return _step_plans and legs._n != null and _swim_pitch + _prop_pitch == 0.0 and _own_back == 0.0 \
+			and GSHumanoidNativeSteps.plans() and GSHumanoidNativeLegs.lowers()
+
+
+## What `GSSimFigureSteps.lower_plan` takes after [member _lower_args]: [method GSHumanoidFigure._floor_plan]'s state, in its order.
+func _plan_row(seen: bool, delta: float, lift_before: float) -> void:
+	var on_floor := _on_a_floor()
+	var p := _plan_args
+	p[0] = float((1 if seen and on_floor else 0) | (2 if state in STRIDE_STATES and clip in STRIDE_CLIPS else 0)
+			| (4 if is_inside_tree() else 0) | (8 if _on_floor_before else 0) | (16 if _landing else 0)
+			| (32 if seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else 0))
+	p[1] = lift_before
+	p[2] = height
+	p[3] = run_flight_floor_m
+	p[4] = _flight_drop
+	p[5] = foot_hold_reach
+	p[6] = FOOT_HOLD_SETTLE
+	p[7] = FOOT_STEP_LIFT
+	p[8] = foot_land_plant
+	p[9] = foot_step_off
+	if delta > 0.0:
+		_on_floor_before = on_floor
+
+
+## A planned lower answered: the plan's bits, 8 while the feet's hold holds and 16 while a landing goes on (below 0:
+## nothing was posed), and how far the body is drawn lowered.
+func _plan_done(answer: int, drop: float) -> void:
+	_st_plan = maxi(answer, 0) & 7
+	if answer >= 0:
+		_landing = answer & 16 != 0
+	if drop != _flight_drop:
+		_flight_drop = drop
+		_frame_tf_ok = false
+	_lower_done(answer >= 0 and answer & 8 != 0)
+
+
 ## The shoes on the legs as the step left them drawn, on both lower paths ([method GSHumanoidLegs.feet_on_legs]). Not
 ## under a wall run: its feet are on the wall by design, and pulling them in popped a shin 12.3 degrees as the run eased
 ## off (people_selftest "wall run (right wall)", limit 12).

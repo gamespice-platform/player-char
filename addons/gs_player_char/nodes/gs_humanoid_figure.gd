@@ -294,9 +294,10 @@ func _step_lower(batch: Variant) -> void:
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
 	var arm_rate := deg_to_rad(strike_turn_rate) if striking else (deg_to_rad(arm_turn_rate) if arm_turn_rate > 0.0 and seen else -1.0)
-	# Read off the clip's pose before either path below steps the legs, so both lower the body alike.
+	_lower_planned = batch is Array and _plans_natively()
+	# Read off the clip's pose before either path below steps the legs, so both lower the body alike; a planned lower reads it itself.
 	_flight_gap = legs.lowest_ankle(_skeleton, _model.transform * _skel_to_model, _floor_ankles) + _flight_drop - floor_lift \
-			if seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else INF
+			if not _lower_planned and seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else INF
 	if _lower_native(seen, delta, on_wall, wall_up, rate, arm_rate, batch):
 		return
 	# A stride limit held in the air kept the knee back from the take-off's tuck: the FC shoe 0.68 shins off its leg.
@@ -497,8 +498,7 @@ func _drop_flight(grounded: bool, delta: float) -> void:
 ## say what the feet's hold does (1 holds them, 2 steps them off, 3 lets go, 0 nothing) and bit 2 that the feet are on the floor.
 func _floor_plan(feet: bool, delta: float) -> int:
 	_lift_body()
-	var on_floor := _skeleton != null and not (downed or seated or driving) and bool(_motion.get("on_floor", true)) \
-		and not bool(_motion.get("wall_running", false)) and wall_run.weight <= 0.0 and not state in OFF_FLOOR_STATES
+	var on_floor := _on_a_floor()
 	var grounded := feet and on_floor
 	# A landing out of the air plants the feet where they came down (the next clip's stance is not where the air clip's feet are).
 	if delta > 0.0 and grounded and not _on_floor_before and foot_land_plant > 0.0 and foot_hold_reach > 0.0 \
@@ -532,7 +532,13 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 	var wall: Plane = GSHumanoidLegs.feet_wall(_skeleton, wall_run.wall) if legs.wall_weight > 0.0 else wall_run.wall
 	var on := legs.wall_weight > 0.0 and wall.normal != Vector3.ZERO
 	var to_skel := _skeleton.global_transform.affine_inverse() if on else Transform3D.IDENTITY
-	var plan := _floor_plan(seen, delta)
+	var planned := batch is Array and _lower_planned
+	var lift_before := floor_lift
+	var plan := 0
+	if planned:
+		_lift_body()
+	else:
+		plan = _floor_plan(seen, delta)
 	var a := _lower_args
 	a[0] = legs.wall_weight if on else 0.0
 	a[1] = rate
@@ -558,6 +564,8 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 		a[17] = up_at.x
 		a[18] = up_at.y
 		a[19] = up_at.z
+		if planned:
+			_plan_row(seen, delta, lift_before)
 		_lower_queued = true
 		return true
 	var to_figure := _model.transform * _skel_to_model

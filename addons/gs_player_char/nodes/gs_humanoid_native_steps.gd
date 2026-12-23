@@ -15,6 +15,11 @@ static var _steps: RefCounted = null
 static var _asked := false
 static var _revision := -1
 static var _binds := -1
+static var _plans := -1
+
+## What a planned lower does without calling: a figure whose class overrides one keeps its floor plan in script.
+const PLAN_HOOKS: PackedStringArray = ["_floor_plan", "_drop_flight", "_model_transform", "_lower_native", "_on_a_floor"]
+const PLAN_LEG_HOOKS: PackedStringArray = ["holding"]
 
 
 ## The shared native list, or null for the script loop.
@@ -34,6 +39,23 @@ static func binds() -> bool:
 	if _binds < 0:
 		_binds = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"bind_body") else 0
 	return native and _binds == 1
+
+
+## Whether the list also decides what the feet do on the floor (`lower_plan`); an older library is told it, figure by figure.
+static func plans() -> bool:
+	if _plans < 0:
+		_plans = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"lower_plan") else 0
+	return native and _plans == 1
+
+
+## Tells the list how the model of the figure in [param slot] was built ([param base]), for its floor plan; false when the
+## plan stays in script.
+static func stands(figure: Object, legs: GSHumanoidLegs, slot: int, base: Transform3D) -> bool:
+	if not plans() or GSHumanoidNativeSupport.overridden(figure, PLAN_HOOKS, "floor plan") \
+			or GSNativeHooks.overridden(legs, GSHumanoidLegs, PLAN_LEG_HOOKS, "floor plan"):
+		return false
+	shared().call(&"stand_body", slot, base)
+	return true
 
 
 ## Whether the list has not been told the ranges of tuning [param revision] yet; the caller tells it now.
