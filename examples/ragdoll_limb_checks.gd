@@ -9,6 +9,7 @@ const GIVE := 15.0
 
 var suite: Node
 var yard: GSPlayerRagdolls
+var _folded := 0
 
 
 func _init(host: Node) -> void:
@@ -23,6 +24,7 @@ func run() -> void:
 	await _between_steps()
 	_handover()
 	await _lies_down()
+	await _reaches_less()
 	yard.clear()
 	yard.queue_free()
 
@@ -177,9 +179,25 @@ func _held_up(people: int, at: float) -> Vector2i:
 	for body in bodies:
 		if body.centre().y > 0.42:
 			held += 1
+	_folded = 0
+	for body in bodies:
+		_folded += int(_doubled_up(body))
 	crowd.clear()
 	crowd.queue_free()
 	return Vector2i(held, past)
+
+
+## True when a thigh lies more than 100 degrees off the line the spine carries on along: the body settled doubled up.
+static func _doubled_up(body: GSPlayerRagdoll) -> bool:
+	var at := {}
+	for part in body._parts:
+		at[part.role] = (part.body as Node3D).global_position
+	var roles := GSPlayerRagdoll.Role
+	var spine: Vector3 = at[roles.HEAD] - (at[roles.LEG_L] + at[roles.LEG_R]) * 0.5
+	for side: Array in [[roles.LEG_L, roles.SHIN_L], [roles.LEG_R, roles.SHIN_R]]:
+		if (-spine).angle_to(at[side[1]] - at[side[0]]) > deg_to_rad(100.0):
+			return true
+	return false
 
 
 func _lies_down() -> void:
@@ -197,6 +215,7 @@ func _lies_down() -> void:
 		"four arm parts slide and the other six grip (%d, %d)" % [arms, gripping])
 	var people := 240
 	var now := await _held_up(people, -48.0)
+	var folded := _folded
 	var was := GSPlayerRagdoll.arm_friction
 	GSPlayerRagdoll.arm_friction = GSPlayerRagdoll.FRICTION
 	GSPlayerRagdoll.brake = false
@@ -205,5 +224,45 @@ func _lies_down() -> void:
 	GSPlayerRagdoll.brake = true
 	# Printed, not checked: falls are chaotic, and this count moves by several between two places at one setting.
 	print("  of %d, held up off the floor: %d (%d with arms that grip)" % [people, now.x, before.x])
+	suite._check(folded * 20 <= people, "of %d, %d settle with a thigh folded up past 100 degrees" % [people, folded])
 	suite._check(now.y * 3 <= before.y,
 		"of %d knees and elbows, %d go the wrong way (%d without the brake)" % [people * 4, now.y, before.y])
+
+
+## Bodies dying at a one-sided wall that faces away from them, without and with `_hold_reach`.
+func _reaches_less() -> void:
+	suite._section("a wall that faces away holds limbs too")
+	yard.clear()
+	yard.local_cap = 0
+	yard.rules.max_count = 0
+	var face: float = suite.FACE
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var mesh := ConcavePolygonShape3D.new()
+	var a := Vector3(face, 0, -100)
+	var b := Vector3(face, 0, 100)
+	var c := Vector3(face, 6, 100)
+	var d := Vector3(face, 6, -100)
+	mesh.set_faces(PackedVector3Array([a, b, c, a, c, d]))
+	shape.shape = mesh
+	wall.add_child(shape)
+	suite._world.add_child(wall)
+	var deep: Array[int] = []
+	for on in [false, true]:
+		GSPlayerRagdoll.reach = on
+		var bodies: Array[GSPlayerRagdoll] = []
+		for reaction: StringName in [&"limp", &"faceplant", &"stiff"]:
+			for x in [0.0, -0.1, -0.2, -0.3, -0.5]:
+				for turn in [0.0, 0.8, 1.6, 3.1]:
+					var fig: Node3D = suite._person(Vector3(x, 0, -90.0 + bodies.size() * 3.0))
+					fig.rotation.y = turn
+					bodies.append(yard.spawn(fig, suite._death(reaction, Vector3.RIGHT)))
+					fig.queue_free()
+		for i in 480:
+			await suite.get_tree().physics_frame
+		deep.append(bodies.filter(func(body: GSPlayerRagdoll) -> bool:
+			return suite._past_plane(body, Vector3.RIGHT, face) >= 0.15).size())
+		yard.clear()
+	wall.queue_free()
+	suite._check(deep[1] * 4 <= deep[0] * 3,
+		"of 60, those more than 15 cm past it: %d with the reach, %d without" % [deep[1], deep[0]])

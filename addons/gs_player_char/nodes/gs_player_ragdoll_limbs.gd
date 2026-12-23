@@ -11,6 +11,9 @@ static var arm_friction := 0.1
 ## False leaves a knee's and elbow's stops to the physics engine alone, with lower limbs as easy to turn as
 ## their boxes (the baseline a suite compares with).
 static var brake := true
+## False lets a part's end stay through a wall that faces away while its centre is this side of it (the
+## baseline a suite compares with).
+static var reach := true
 
 const FRICTION := 0.9
 
@@ -35,7 +38,7 @@ const CONTROL_WORDS: Array[String] = ["ctrl", "ik", "roll", "pole"]
 ## An upper limb's share of the whole limb's mass.
 const UPPER_SHARE := 0.6
 ## How far a knee and an elbow fold, and the give past straight, in degrees.
-const KNEE_DEG := 140.0
+const KNEE_DEG := 115.0
 const ELBOW_DEG := 145.0
 const STRAIGHT_GIVE_DEG := 4.0
 ## The brake holds a limb this short of straight, so what a step adds after it still ends near straight.
@@ -342,3 +345,49 @@ func lowest_point() -> float:
 				var b := copy.global_transform * copy.mesh.get_aabb()
 				lowest = minf(lowest, b.position.y)
 	return lowest
+
+
+## Collision is one-sided: a wall that faces away stops no contact, and the centre rays of _hold_walls see
+## only a part whose middle crossed. This looks along each part's long axis to both ends and pushes the part
+## back where one reaches through such a face. A face looking at the part is left to the physics engine.
+func _hold_reach() -> void:
+	if not reach or rules == null or not rules.hold_walls or not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	for i in _parts.size():
+		var part := _parts[i]
+		var body := part.body as RigidBody3D
+		if body == null:
+			continue
+		var half := Vector3.ZERO
+		var axis := part.size.max_axis_index()
+		half[axis] = part.size[axis] * 0.5
+		for end: Vector3 in [half, -half]:
+			var centre := body.global_transform * part.local_centre
+			var tip := body.global_transform * (part.local_centre + end)
+			var ray := PhysicsRayQueryParameters3D.create(centre, tip, rules.collision_mask)
+			if not space.intersect_ray(ray).is_empty():
+				continue
+			ray = PhysicsRayQueryParameters3D.create(tip, centre, rules.collision_mask)
+			var hit := space.intersect_ray(ray)
+			# Which side of a face is this body's: the side its trunk is on. A part
+			# with a wall between it and the trunk is `_hold_walls`' to bring back.
+			var trunk := _parts[0 if i > 0 else mini(1, _parts.size() - 1)]
+			if hit.is_empty() or trunk.body == null or _walled_off(space,
+					trunk.body.global_transform * trunk.local_centre, centre):
+				continue
+			var normal: Vector3 = hit.normal
+			if normal.dot(centre - tip) < 0.0:
+				normal = -normal
+			body.global_position += normal * (((hit.position as Vector3) - tip).dot(normal) + 0.01)
+			var into := body.linear_velocity.dot(normal)
+			if into < 0.0:
+				body.linear_velocity -= normal * into
+
+
+func _walled_off(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	for ray in [PhysicsRayQueryParameters3D.create(from, to, rules.collision_mask),
+			PhysicsRayQueryParameters3D.create(to, from, rules.collision_mask)]:
+		if not space.intersect_ray(ray).is_empty():
+			return true
+	return false

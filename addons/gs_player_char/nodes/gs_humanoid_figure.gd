@@ -276,14 +276,17 @@ func _step_lower(batch: Variant) -> void:
 	var on_wall := wall_run.step(_motion, delta, is_inside_tree())  # Eased, not flipped: a flip pops legs and arm.
 	if seen and _st_far <= ANIM_FAR and on_wall > 0.0:
 		wall_run.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), hold == Hold.NONE, hold != Hold.GUN)
+	var moving := move_pose.step(_motion, global_basis, delta, _move_live())
+	if seen and _st_far <= ANIM_FAR and moving > 0.0:
+		move_pose.apply(_skeleton, _to_figure(), hold == Hold.NONE, hold == Hold.NONE)
 	# Air clips are drawn as posed: their foot controls sit on each leg's end ([method GSHumanoidPoseMath._feet_on_legs]), and a knee held back from the take-off's tuck leaves the shoe half a shin off it.
 	# Not while the wall run is still eased in: its run clip gives way to the fall clip the frame the run ends, and lifting the limit with it
 	# draws the arms as posed, the support hand jumping far across in one frame.
-	var rate := deg_to_rad(limb_turn_rate) if seen and (on_wall > 0.0 or not clip in AIR_CLIPS) else 0.0
+	var rate := deg_to_rad(limb_turn_rate) if seen and moving <= 0.0 and (on_wall > 0.0 or not clip in AIR_CLIPS) else 0.0
 	# Off the floor the legs are drawn as posed even while the stride's clip still plays (a take-off's first frames): see
 	# [member air_legs_free]: neither the stride limit nor the turn limit holds them. On a library whose fused lower cannot free
 	# both ([method GSHumanoidNativeLegs.frees_air_stride]) the whole limit is off, fused or not, so both native paths pose alike.
-	_air_legs = air_legs_free and seen and on_wall <= 0.0 and not (downed or seated or driving) \
+	_air_legs = moving > 0.0 or air_legs_free and seen and on_wall <= 0.0 and not (downed or seated or driving) \
 			and "on_floor" in _motion and not bool(_motion["on_floor"]) \
 			and not ("wall_running" in _motion and bool(_motion["wall_running"])) \
 			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB
@@ -589,6 +592,18 @@ func set_motion(motion: Dictionary) -> void:
 	driving = bool(motion.get("driving", false))
 	if motion.has("aim"):
 		aim(float(motion["aim"]))
+
+
+## Poses one dash (`&"dash"`), launch (`&"launch"`) or wall jump (`&"wall_jump"`) from now: legs, chest lean and a launch's free arms, toward
+## the next [method set_motion]'s `velocity`, eased out on its own. Call it once, on the event. False for any other name.
+func play_move(named: StringName) -> bool:
+	return move_pose.play(named)
+
+
+## A move pose belongs to a body on its own feet: not downed, seated, driving, dead, swimming or climbing.
+func _move_live() -> bool:
+	return not (downed or seated or driving) and bool(_motion.get("alive", true)) \
+			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB and _skeleton != null and is_inside_tree()
 
 
 ## Where the player looks, up or down, in radians (up positive; `deg_to_rad` a controller's

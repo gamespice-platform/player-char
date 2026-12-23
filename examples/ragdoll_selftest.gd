@@ -4,8 +4,8 @@ extends Node
 ## death that travels, and real ragdolls falling onto a floor (headless).
 ## Run: godot --headless --path . res://examples/ragdoll_selftest.tscn
 
-const SECTIONS := 20
-const CHECKS := 156
+const SECTIONS := 21
+const CHECKS := 158
 
 var _passed := 0
 var _failed := 0

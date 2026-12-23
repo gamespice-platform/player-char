@@ -635,10 +635,11 @@ func _lower_done(holding: bool) -> void:
 		_feet_follow()
 
 
-## Whether it stands on a floor: not in the air, on a wall, a ladder, a seat or the ground.
+## Whether it stands on a floor: not in the air, on a wall, a ladder, a seat or the ground, nor in a move pose.
 func _on_a_floor() -> bool:
 	return _skeleton != null and not (downed or seated or driving) and bool(_motion.get("on_floor", true)) \
-			and not bool(_motion.get("wall_running", false)) and wall_run.weight <= 0.0 and not state in OFF_FLOOR_STATES
+			and not bool(_motion.get("wall_running", false)) and wall_run.weight <= 0.0 and move_pose.weight <= 0.0 \
+			and not state in OFF_FLOOR_STATES
 
 
 ## Whether this step's floor plan is the native list's: only over an upright body, whose model is as built but for its height.

@@ -5,6 +5,9 @@ extends "gs_player_ragdoll_limbs.gd"
 ## pushed per the death, settling and fading. Parts are named head, torso, arm, leg (left/right);
 ## other meshes ride the nearest part. Built by [GSPlayerRagdolls]; seeded from the death, never randf().
 
+## Where a skinned hip's swing cone is centred: this far forward of straight down the spine.
+const HIP_REST_DEG := 25.0
+
 ## Run a falling body's physics step (walls, motion, bones) in [constant NATIVE_POSE_CLASS] when it
 ## is loaded; false keeps the script (the A/B baseline). The web never has it.
 static var native_pose := true
@@ -346,10 +349,22 @@ func _make_joint(torso: Part, part: Part, looseness: float) -> void:
 	var joint := ConeTwistJoint3D.new()
 	joint.name = "Joint%s" % String(Role.keys()[part.role]).to_pascal_case()
 	add_child(joint)
+	# A cone is centred on the pose its joint is made in. A leg's is made with the limb turned to where a hip rests, so a
+	# leg caught mid-stride cannot swing as far again and fold the body in half.
+	var held := part.body.global_transform
+	if part.swing_centre != Vector3.ZERO:
+		var pivot := held * part.joint_local.origin
+		var along := (held.basis * part.joint_local.basis.x).normalized()
+		var turn := Basis(Quaternion(along, (torso.body.global_basis * part.swing_centre).normalized()))
+		part.body.global_transform = Transform3D(turn * held.basis, pivot + turn * (held.origin - pivot))
+		# The joint reads where the server has the body, and a node's move reaches it late.
+		part.body.force_update_transform()
 	joint.global_transform = part.body.global_transform * part.joint_local
 	_set_looseness_of(joint, part.role, looseness)
 	joint.node_a = joint.get_path_to(torso.body)
 	joint.node_b = joint.get_path_to(part.body)
+	part.body.global_transform = held
+	part.body.force_update_transform()
 	part.joint = joint
 
 
@@ -524,6 +539,11 @@ func _build_jointed_skeletal(mesh_groups: Dictionary) -> void:
 		_carry_bones(part, bones, found, true)
 		if role != Role.TORSO:
 			part.pivot = frame.origin
+		if bend and (role == Role.LEG_L or role == Role.LEG_R) and torso != null:
+			# Down the spine, tipped forward: a hip goes much further forward than back.
+			var down := (frame.origin - torso_at).slide(forward.cross(Vector3.UP).normalized()).normalized()
+			var fwd := forward.slide(down).normalized()
+			part.swing_centre = torso.body.global_basis.inverse() * down.rotated(down.cross(fwd).normalized(), deg_to_rad(HIP_REST_DEG))
 		if role == Role.TORSO:
 			torso = part
 	# Meshes riding on roles the skeleton has no part for go on the torso.
@@ -829,6 +849,7 @@ func advance(delta: float) -> void:
 		else:
 			_hold_walls()
 			_watch_motion(delta)
+		_hold_reach()
 		_brake_bends(delta)
 	if not was_settled and _stepping != 1:
 		_pose_bones()

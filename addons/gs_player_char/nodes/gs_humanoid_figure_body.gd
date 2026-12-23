@@ -319,3 +319,4 @@ func resume() -> void:
 	_stride_limit.clear()
 	secondary.forget()
 	carry.resume()
+	move_pose.clear()

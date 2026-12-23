@@ -38,6 +38,8 @@ const TWIST_DEG := {
 ## The part a body was built as: one rigid body (or, for TOPPLE, one node) and its role.
 class Part:
 	extends RefCounted
+	## A skinned leg's swing centre in the torso's frame; zero centres the cone on the pose it was joined in.
+	var swing_centre := Vector3.ZERO
 	var role: int = Role.OTHER
 	var body: Node3D = null
 	var joint: Joint3D = null
