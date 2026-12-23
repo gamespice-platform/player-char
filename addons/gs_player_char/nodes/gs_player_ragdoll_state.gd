@@ -55,6 +55,23 @@ class Part:
 	## Where its joint goes, in world space when built; INF for "work it out from the box".
 	var pivot: Vector3 = Vector3.INF
 
+## One knee or elbow: its hinge's axis in the upper limb's frame, and its angles in radians from straight.
+## Kept here, not in gs_player_ragdoll_limbs.gd: beside its use there it closed a parser cycle Godot 4.7 never frees.
+class Bend:
+	extends RefCounted
+	var upper: RigidBody3D
+	var lower: RigidBody3D
+	var axis: Vector3
+	var rest: Basis
+	var start: float
+	var least: float
+	var most: float
+
+	## How far the limb is folded now, in radians from straight; negative is the wrong way.
+	func angle() -> float:
+		var turned := (upper.global_basis.inverse() * lower.global_basis * rest).get_rotation_quaternion()
+		return start + wrapf(2.0 * atan2(Vector3(turned.x, turned.y, turned.z).dot(axis), turned.w), -PI, PI)
+
 var rules: GSPlayerRagdollRules = null
 var reaction: GSPlayerDeathReaction = null
 var death: GSPlayerDeath = null

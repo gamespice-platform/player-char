@@ -55,23 +55,6 @@ var _bone_speeds: PackedVector3Array = PackedVector3Array()
 var _bends: Array[Bend] = []
 
 
-## One knee or elbow: its hinge's axis in the upper limb's frame, and its angles in radians from straight.
-class Bend:
-	extends RefCounted
-	var upper: RigidBody3D
-	var lower: RigidBody3D
-	var axis: Vector3
-	var rest: Basis
-	var start: float
-	var least: float
-	var most: float
-
-	## How far the limb is folded now, in radians from straight; negative is the wrong way.
-	func angle() -> float:
-		var turned := (upper.global_basis.inverse() * lower.global_basis * rest).get_rotation_quaternion()
-		return start + wrapf(2.0 * atan2(Vector3(turned.x, turned.y, turned.z).dot(axis), turned.w), -PI, PI)
-
-
 static func is_arm(role: int) -> bool:
 	return role == Role.ARM_L or role == Role.ARM_R or role == Role.FOREARM_L or role == Role.FOREARM_R
 
