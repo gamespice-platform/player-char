@@ -142,7 +142,7 @@ func _sync_cap(skeleton: Skeleton3D) -> void:
 	var right := skeleton.find_bone("UpperLeg.R")
 	if effective() != LEGS or hips < 0 or abdomen < 0 or left < 0 or right < 0:
 		if is_instance_valid(_cap):
-			_cap.get_parent().queue_free()
+			_drop(_cap.get_parent())
 		_cap = null
 		return
 	if not is_instance_valid(_cap):
@@ -170,6 +170,14 @@ func _sync_cap(skeleton: Skeleton3D) -> void:
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
+## Out of the tree now, freed at the end of the frame: a body copied into a ragdoll this same frame must not
+## take the hip cap or the shadow skeleton with it.
+static func _drop(node: Node) -> void:
+	if node.get_parent() != null:
+		node.get_parent().remove_child(node)
+	node.queue_free()
+
+
 func _sync_shadow(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	var wanted := effective() != THIRD and mesh != null
 	if mesh != null:
@@ -178,7 +186,7 @@ func _sync_shadow(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 			mesh.cast_shadow = cast
 	if not wanted:
 		if is_instance_valid(_shadow):
-			_shadow.queue_free()
+			_drop(_shadow)
 		_shadow = null
 		return
 	if not is_instance_valid(_shadow):
