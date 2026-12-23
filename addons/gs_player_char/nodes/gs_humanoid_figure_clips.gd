@@ -485,7 +485,7 @@ func _rig_done(out: PackedFloat64Array, at: int) -> void:
 	carry.eased = told & GSHumanoidNativeRig.EASED != 0
 	_wrap_w = out[at + 4]
 	_st_supported = told & GSHumanoidNativeRig.SUPPORTED != 0
-	if _st_held and carry.eased and _st_supported:
+	if _st_held and carry.eased and _st_supported and told & GSHumanoidNativeRig.RESOLVED == 0:
 		_apply_support()
 
 

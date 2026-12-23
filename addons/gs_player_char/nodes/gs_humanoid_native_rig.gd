@@ -32,6 +32,8 @@ const ON_BONE := 2048
 ## The answer's bits.
 const EASED := 1
 const SUPPORTED := 2
+## The support arm was already solved again after the ease; a library that never says so leaves that to the figure.
+const RESOLVED := 4
 
 ## The methods a [GSHumanoidFigure] subclass may override that the rig does not call.
 const HOOKS: PackedStringArray = ["_apply_upper", "_upper_done", "_queue_hold", "_hold_done", "_fill_hold", "_support_target",
