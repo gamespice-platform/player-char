@@ -58,17 +58,43 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 		_open(figures, speeds, deltas, n, batch, live)
 	if live.is_empty():
 		return
-	var calls: Array = []
-	for f in live:
-		f._step_restore(calls)
-	if not calls.is_empty():
-		batch.call(&"restore", calls)
+	_restore(batch, live)
 	_clips(live)
 	_upper(batch, live)
 	_lower(batch, live)
+	_close(live)
+
+
+## Undoes every figure's last limits and legs: by slot for those the native list has the bones of, else by their own rows.
+static func _restore(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
+	var calls: Array = []  # perf-lint: allow all one flat call list a frame
+	var slots := PackedInt32Array()
+	var by_slot := GSHumanoidNativeSteps.binds() and GSHumanoidNativeLegs.restores()
+	for f in live:
+		if by_slot and f._step_bound:
+			slots.append(f._step_slot)
+		else:
+			f._step_restore(calls)
+	if not slots.is_empty():
+		GSHumanoidNativeSteps.shared().restore(slots)
+	if not calls.is_empty():
+		batch.call(&"restore", calls)  # perf-lint: allow dynamic_call the native batch is reached by name only
+
+
+## Ends every figure's step, the native counters of all in one call when the list takes slots.
+static func _close(live: Array[GSHumanoidFigure]) -> void:
+	var slots := PackedInt32Array()
+	var by_slot := GSHumanoidNativeSteps.binds()
 	for f in live:
 		f._step_close()
-		f._step_shut()
+		if by_slot and f._step_slot >= 0:
+			slots.append(f._step_slot)
+			f._frame_tf_on = false
+			f._frame_tf_ok = false
+		else:
+			f._step_shut()
+	if not slots.is_empty():
+		GSHumanoidNativeSteps.shared().shut_all(slots)
 
 
 ## Counts each figure's entries and starts the step of those due, into [param live] when there is a [param batch].
@@ -215,11 +241,23 @@ static func _upper(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
 static func _lower(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
 	var calls: Array = []
 	var queued: Array[GSHumanoidFigure] = []
+	var bound: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a frame
+	var slots := PackedInt32Array()
+	var rows := PackedFloat64Array()
 	for f in live:
 		var at := calls.size()
+		f._lower_queued = false
 		f._step_lower(calls)
-		if calls.size() > at:
+		if f._lower_queued:
+			bound.append(f)
+			slots.append(f._step_slot)
+			rows.append_array(f._lower_args)
+		elif calls.size() > at:
 			queued.append(f)
+	if not bound.is_empty():
+		var kept: PackedByteArray = GSHumanoidNativeSteps.shared().lower(slots, rows)
+		for i in bound.size():
+			bound[i]._lower_done(kept[i] != 0)
 	if queued.is_empty():
 		return
 	var held: PackedByteArray = batch.call(&"lower", calls)

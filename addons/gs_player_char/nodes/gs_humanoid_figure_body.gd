@@ -187,6 +187,7 @@ func _fit_to_height() -> void:
 			var foot := _skeleton.find_bone(names[2])
 			if foot >= 0:
 				_floor_ankles.append((_model.transform * _skel_to_model * _skeleton.get_bone_global_rest(foot).origin).y)
+	_step_bind()
 
 
 ## Remembers the upper-body bones the aim and overlay clips drive.

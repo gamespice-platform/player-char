@@ -505,6 +505,10 @@ var _tick_native: RefCounted = null
 ## fields with a getter on it read and write them there. -1 until its first batch.
 var _step_slot := -1
 var _step_native: RefCounted = null
+## Whether the native list poses this figure's restore and lower by its slot ([method _step_bind]).
+var _step_bound := false
+## Whether the last [method _lower_native] left its row in [member _lower_args] for the batch's one call.
+var _lower_queued := false
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true
 var _landing := false
@@ -672,7 +676,7 @@ var _ease := GSHumanoidBlend.new()
 ## [method _lower_native]'s arguments, kept so a step allocates nothing.
 ## This step's body is off the floor and its legs drawn as posed ([member air_legs_free]).
 var _air_legs := false
-var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _turn_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.BONES, LIMB_TURN_EASE)
 ## The legs' clip pose held to [member limb_turn_rate] before the foot hold reads it (see [method animate]).
 var _stride_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.LEG_BONES, LIMB_TURN_EASE)
@@ -688,6 +692,7 @@ var legs := GSHumanoidLegs.new():
 		legs = value
 		if value != null and GSNativeHooks.overridden(value, GSHumanoidLegs, GSHumanoidNativeLegs.TURN_HOOKS, "figure mind"):
 			_mind = null
+		_step_bind()
 var _auto_last: Vector3 = Vector3.INF
 var _auto_since: float = 0.0
 var _auto_seen: Vector3 = Vector3.INF
@@ -768,6 +773,17 @@ func _step_join(steps: RefCounted) -> void:
 func _step_tell() -> void:
 	if _step_slot >= 0:
 		_step_native.body(_step_slot, _mesh, _details.size(), _anim != null, height)
+		_step_bind()
+
+
+## Hands the native list the bones it restores and lowers for this figure: again whenever the body, its fit or
+## [member legs] changes. A null one (no body, legs posed in script) unbinds, and the figure takes its own calls.
+func _step_bind() -> void:
+	_step_bound = false
+	if _step_slot < 0 or not GSHumanoidNativeSteps.binds():
+		return
+	_step_bound = _step_native.bind_body(_step_slot, legs._n if legs != null else null, _turn_limit._n, _stride_limit._n,
+			_skeleton, _model, _skel_to_model, _floor_ankles)
 
 
 ## Whether the body follows the floor on a frame its clip does not step: always near and in view; past [member lift_range]

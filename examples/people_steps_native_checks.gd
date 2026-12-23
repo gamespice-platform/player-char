@@ -2,6 +2,7 @@ extends RefCounted
 
 ## The people suite's native step section: two rows of figures at the same places, near to far and behind the camera, run one motion script through [method GSHumanoidFigureBatch.animate_all],
 ## one row counted in script, one by GameSpice Sim's [code]GSSimFigureSteps[/code] ([GSHumanoidNativeSteps]). Every counter must be equal each frame and every bone pose the same.
+## With a library that keeps the figures' bones the native row's restore and lower go by slot, the other's by their own rows.
 ## With no library it says so and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
 
 const Motion := preload("people_native_motion.gd")
@@ -54,7 +55,7 @@ func run() -> void:
 					differ[counter] = int(differ.get(counter, 0)) + 1
 			skipped += int(by_script[n]._owed > 0.0)
 			gaps += int(Motion.gap(by_script[n].skeleton(), by_native[n].skeleton()) != 0.0)
-	var joined := by_native.all(func(f: GSHumanoidFigure) -> bool: return f._step_slot >= 0)
+	var joined := by_native.all(func(f: GSHumanoidFigure) -> bool: return f._step_slot >= 0 and f._step_bound == GSHumanoidNativeSteps.binds())
 	GSHumanoidNativeSteps.native = was
 	suite._check((native and joined and differ.is_empty() and gaps == 0 and skipped > 0) or (not native and not required),
 		"%d frames of %d figures: counters that differed %s, %d poses differ, %d figure frames skipped%s"

@@ -14,6 +14,7 @@ static var native := true
 static var _steps: RefCounted = null
 static var _asked := false
 static var _revision := -1
+static var _binds := -1
 
 
 ## The shared native list, or null for the script loop.
@@ -25,6 +26,14 @@ static func shared() -> RefCounted:
 		if ClassDB.class_exists(STEPS_CLASS):
 			_steps = ClassDB.instantiate(STEPS_CLASS)
 	return _steps
+
+
+## Whether the list also keeps each figure's skeleton, legs and limits (`bind_body`), so a frame's restore and lower take slots;
+## an older library is handed them figure by figure.
+static func binds() -> bool:
+	if _binds < 0:
+		_binds = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"bind_body") else 0
+	return native and _binds == 1
 
 
 ## Whether the list has not been told the ranges of tuning [param revision] yet; the caller tells it now.

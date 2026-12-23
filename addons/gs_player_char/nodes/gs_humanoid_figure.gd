@@ -529,7 +529,6 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 	var on := legs.wall_weight > 0.0 and wall.normal != Vector3.ZERO
 	var to_skel := _skeleton.global_transform.affine_inverse() if on else Transform3D.IDENTITY
 	var plan := _floor_plan(seen, delta)
-	var to_figure := _model.transform * _skel_to_model
 	var a := _lower_args
 	a[0] = legs.wall_weight if on else 0.0
 	a[1] = rate
@@ -547,6 +546,17 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 	_st_plan = plan
 	var wall_at := to_skel * wall
 	var up_at := (to_skel.basis * up).normalized()
+	if batch is Array and _step_bound and GSHumanoidNativeSteps.binds():
+		a[13] = wall_at.normal.x
+		a[14] = wall_at.normal.y
+		a[15] = wall_at.normal.z
+		a[16] = wall_at.d
+		a[17] = up_at.x
+		a[18] = up_at.y
+		a[19] = up_at.z
+		_lower_queued = true
+		return true
+	var to_figure := _model.transform * _skel_to_model
 	var to_world := global_transform * to_figure
 	if batch is Array:
 		batch.append_array([legs._n, _skeleton, wall_at, up_at, _turn_limit._n, _stride_limit._n, to_world, to_figure, _floor_ankles, a])
