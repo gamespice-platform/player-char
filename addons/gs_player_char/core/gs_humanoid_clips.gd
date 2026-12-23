@@ -195,9 +195,6 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 	if stand_up > 0.0:
 		for clip in GSHumanoidStand.STRIDE_LIMITED:
 			GSHumanoidStand.limit_sprint_reach(out, to, clip)
-		# ...and the runs dip the hips onto every stride, read as a lunge (the sprint's own lean and stride limits hold it).
-		for clip in GSHumanoidStand.STRIDE_LIMITED.slice(1):
-			GSHumanoidStand.raise_run_hips(out, to, clip)
 	GSHumanoidStand.limit_sprint_ankles(out, to)
 	# The runs' ankles only on a registered body, as their stride: the kit's own people keep their clips.
 	if stand_up > 0.0:
@@ -207,6 +204,9 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 	# ...and the crouched clips' knees swing out past the hips there (a splayed squat run): squared over the feet.
 	if stand_up > 0.0:
 		GSHumanoidStand.square_knees(out, to)
+		# Last of the leg passes, so none of them moves a levelled frame again; the side steps are made from it.
+		for clip: StringName in GSHumanoidStand.GAIT_BOB:
+			GSHumanoidStand.level_gait(out, to, clip)
 		GSHumanoidSideStep.make(out, to)
 	return out
 

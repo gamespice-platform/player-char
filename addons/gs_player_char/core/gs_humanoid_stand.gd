@@ -22,8 +22,6 @@ const SPRINT_STANCE := 0.08
 const SPRINT_MAX_ANKLE := 35.0
 ## How much of a leg's length a stood-up leg may reach across, so the knee keeps a little bend and never snaps straight.
 const STAND_REACH := 0.97
-## How much of a running key's hip drop below the rest [method raise_run_hips] takes back.
-const RUN_RISE := 0.8
 ## The clips a registered body's stride and ankles are limited in ([method limit_sprint_reach], [method limit_sprint_ankles]): every clip a bot runs in, not
 ## only the sprint (FC's bots run aiming, the gun run, at sprint pace).
 const STRIDE_LIMITED: Array[StringName] = [GSHumanoidClips.SPRINT, GSHumanoidClips.RUN_GUN, GSHumanoidClips.RUN]
@@ -161,82 +159,134 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, 
 	_write_poses(animation, prefix, skeleton, written, times, poses)
 
 
-## [param library]'s [param clip] (in place) with its hips carried [constant RUN_RISE] of the way back up from each key's drop below the rest (over the lower foot), so the run does not lunge down onto every stride.
-## The lower foot holds and limits each key's rise (it must still reach its ankle at [constant STAND_REACH]; lifting both feet with the hips would lift the whole body). The other foot, its IK control and pole target rise too,
-## so a trailing straight leg never pins the hips down; knees are re-squared over feet. Registered bodies only, after [method limit_sprint_reach]; once per body, on the clip build.
-static func raise_run_hips(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
+## How far the lower ankle may rise and fall over a gait, in leg lengths: about a jog's flight and a walk's heel-off.
+const GAIT_FLIGHT := 0.12
+## How far the hips may rise and fall over a gait, in leg lengths, per clip. The kit's run travels 0.4 of a leg and its walk 0.3, so a body popped up every step.
+const GAIT_BOB := {GSHumanoidClips.RUN: 0.08, GSHumanoidClips.RUN_GUN: 0.08, GSHumanoidClips.WALK: 0.12, GSHumanoidClips.WALK_GUN: 0.12}
+## The hips' height is set by the lower leg at this share of its length; the ankle is then pulled in to [constant STAND_REACH], which lifts a trailing heel.
+const GAIT_REACH := 1.03
+## The fastest a knee may open, in degrees per second of clip: the figure turns a limb 700 a second at most and plays the run about twice as fast,
+## so a knee that opens faster lands still bent (FC: 115 degrees under a planted foot).
+const GAIT_KNEE_OPENING := 360.0
+## How far over the ground an early-opened swing leg keeps its ankle, in leg lengths.
+const GAIT_CLEARANCE := 0.06
+
+
+## [param library]'s [param clip] (in place) with level hips: the feet's flight held to [constant GAIT_FLIGHT], the hips' travel to [constant GAIT_BOB], as high as
+## the lower leg reaches. A run keeps its own hip curve, scaled (it sinks into each stance); a walk's hips ride over the standing leg. Every key gets the same rule, so
+## nothing jumps where the feet swap. Registered bodies only, the last of the leg passes; once per body, on the clip build.
+static func level_gait(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
 		return
 	var body := skeleton.find_bone("Body")
-	if body < 0:
-		return
-	var legs: Array = []
-	for side in [".L", ".R"]:
-		var thigh := skeleton.find_bone("UpperLeg" + side)
-		var knee := skeleton.find_bone("LowerLeg" + side)
-		var foot := skeleton.find_bone("Foot" + side)
-		if thigh < 0 or knee < 0 or foot < 0:
-			return
-		legs.append([thigh, knee, skeleton.get_bone_global_rest(knee).affine_inverse() * skeleton.get_bone_global_rest(foot).origin, foot,
-			skeleton.find_bone("PoleTarget" + side)])
-	var leg_len := skeleton.get_bone_global_rest(legs[0][0]).origin.distance_to(skeleton.get_bone_global_rest(legs[0][3]).origin)
+	var legs := leg_bones(skeleton)
 	var animation := library.get_animation(clip)
-	var prefix := _skeleton_prefix(animation)
-	var written: Array = [[body, Animation.TYPE_POSITION_3D]]
-	for leg: Array in legs:
-		written.append([leg[0], Animation.TYPE_ROTATION_3D])
-		written.append([leg[1], Animation.TYPE_ROTATION_3D])
-		written.append([leg[3], Animation.TYPE_POSITION_3D])
-		if leg[4] >= 0:
-			written.append([leg[4], Animation.TYPE_POSITION_3D])
-	var at := {}
-	for w: Array in written:
-		var t := animation.find_track(NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])]), w[1])
-		for k in (animation.track_get_key_count(t) if t >= 0 else 0):
-			at[animation.track_get_key_time(t, k)] = true
-	if at.is_empty() or leg_len <= 0.0:
+	var times := key_times(animation)
+	if body < 0 or legs.is_empty() or times.is_empty():
 		return
-	var times: Array = at.keys()
-	times.sort()
+	var upper := skeleton.get_bone_global_rest(legs[0][0]).origin.distance_to(skeleton.get_bone_global_rest(legs[0][1]).origin)
+	var lower := (legs[0][2] as Vector3).length()
+	var leg_len := upper + lower
 	var frames: Array = []
+	var hips: PackedFloat32Array = []
+	var lows: PackedFloat32Array = []
+	# Per leg, per key: the ankle, and the hip over the body bone's height.
+	var ankles: Array = [PackedVector3Array(), PackedVector3Array()]
+	var thighs: Array = [PackedVector3Array(), PackedVector3Array()]
 	for time: float in times:
-		frames.append(_globals(_locals(animation, time, skeleton), skeleton))
-	var rest_gap := INF
-	for leg: Array in legs:
-		rest_gap = minf(rest_gap, skeleton.get_bone_global_rest(body).origin.y - (skeleton.get_bone_global_rest(leg[1]) * (leg[2] as Vector3)).y)
+		var g := _globals(_locals(animation, time, skeleton), skeleton)
+		frames.append(g)
+		hips.append((g[body] as Transform3D).origin.y)
+		for i in 2:
+			ankles[i].append((g[legs[i][1]] as Transform3D) * (legs[i][2] as Vector3))
+			thighs[i].append((g[legs[i][0]] as Transform3D).origin - Vector3.UP * hips[-1])
+		lows.append(minf(ankles[0][-1].y, ankles[1][-1].y))
+	# The kit's planted ankles sink under the floor, and the figure lifts them back onto it: a stance leg bent after the hips were set.
+	var ground := maxf(Array(lows).min(), skeleton.get_bone_global_rest(legs[0][3]).origin.y)
+	var heights := _gait_hips(hips, lows, ankles, thighs, leg_len, clip, ground)
+	for i in 2:
+		for k in times.size():
+			var hip: Vector3 = thighs[i][k] + Vector3.UP * heights[k]
+			thighs[i][k] = hip
+			ankles[i][k] = hip + (ankles[i][k] - hip).limit_length(leg_len * STAND_REACH)
+	for i in 2:
+		_open_early(times, thighs[i], ankles[i], ground + leg_len * GAIT_CLEARANCE, upper, lower)
 	var poses: Array = []
-	for g: Array in frames:
-		var ankles: Array[Vector3] = []
-		for leg: Array in legs:
-			ankles.append((g[leg[1]] as Transform3D) * (leg[2] as Vector3))
-		# The lower foot holds: the floor is put under it, so lifting both feet with the hips would only lift the whole body. The drop is
-		# read over that foot too: in the clip's flight both feet are up to 0.3 m off its floor, the hips low over them.
-		var low := 0 if ankles[0].y <= ankles[1].y else 1
-		var rise := maxf(0.0, (rest_gap - ((g[body] as Transform3D).origin.y - ankles[low].y)) * RUN_RISE)
-		var planted: Array[bool] = [low == 0, low == 1]
-		for i in legs.size():
+	for k in times.size():
+		var g: Array = frames[k]
+		_move_subtree(g, skeleton, body, Transform3D(Basis.IDENTITY, Vector3.UP * (heights[k] - hips[k])))
+		for i in 2:
+			# The foot hangs off the root, so it did not move with the hips: carried from where the shin ended before.
 			var leg: Array = legs[i]
-			var knee: Transform3D = g[leg[1]]
-			var hip: Vector3 = (g[leg[0]] as Transform3D).origin
-			var ankle := ankles[i]
-			if planted[i]:
-				var to := ankle - hip
-				var reach := ((knee.origin - hip).length() + (ankle - knee.origin).length()) * STAND_REACH
-				var room := to.y * to.y - to.length_squared() + reach * reach
-				rise = minf(rise, maxf(0.0, to.y + sqrt(room)) if room >= 0.0 else 0.0)
-		if rise > 0.0:
-			_move_subtree(g, skeleton, body, Transform3D(Basis.IDENTITY, Vector3.UP * rise))
-			for i in legs.size():
-				var leg: Array = legs[i]
-				var lift := Vector3.ZERO if planted[i] else Vector3.UP * rise
-				var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
-				_bend_leg(g, skeleton, leg, ankles[i] + lift, true)
-				if lift != Vector3.ZERO:
-					_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, lift))
-				if leg[4] >= 0:
-					_move_subtree(g, skeleton, leg[4], Transform3D(Basis.IDENTITY, (g[leg[1]] as Transform3D).origin - knee_was))
+			var foot: Transform3D = g[leg[3]]
+			var was: Vector3 = (g[leg[1]] as Transform3D) * (leg[2] as Vector3) - Vector3.UP * (heights[k] - hips[k])
+			put_ankle(g, skeleton, leg, ankles[i][k])
+			_move_subtree(g, skeleton, leg[3], Transform3D(Basis.IDENTITY, foot.origin + ankles[i][k] - was - (g[leg[3]] as Transform3D).origin))
 		poses.append(_back_to_locals(g, skeleton))
-	_write_poses(animation, prefix, skeleton, written, times, poses)
+	_write_poses(animation, _skeleton_prefix(animation), skeleton, [[body, Animation.TYPE_POSITION_3D]] + leg_tracks(legs), times, poses)
+
+
+## The body bone's height per key for [method level_gait]; [param ankles] (changed) come down with the flight, the lowest onto [param ground].
+static func _gait_hips(hips: PackedFloat32Array, lows: PackedFloat32Array, ankles: Array, thighs: Array, leg_len: float, clip: StringName, ground: float) -> PackedFloat32Array:
+	var lowest: float = Array(lows).min()
+	var flight: float = Array(lows).max() - lowest
+	# The pull in to STAND_REACH afterwards lifts the heel again by up to the difference, so that much of the flight is left for it.
+	var drop := maxf(0.0, 1.0 - leg_len * (GAIT_FLIGHT - (GAIT_REACH - STAND_REACH)) / maxf(flight, 0.0001))
+	var bob: float = leg_len * float(GAIT_BOB.get(clip, GAIT_FLIGHT))
+	var peak: float = Array(hips).max()
+	var share := minf(1.0, bob / maxf(peak - float(Array(hips).min()), 0.0001))
+	var runs := STRIDE_LIMITED.has(clip)
+	var caps: PackedFloat32Array = []
+	var top := INF
+	for k in hips.size():
+		for i in 2:
+			ankles[i][k] += Vector3.UP * (ground - lowest - (lows[k] - lowest) * drop)
+		var low := 0 if ankles[0][k].y <= ankles[1][k].y else 1
+		var to: Vector3 = ankles[low][k] - thighs[low][k]
+		var reach := leg_len * GAIT_REACH
+		caps.append(to.y + sqrt(maxf(0.0, reach * reach - to.x * to.x - to.z * to.z)))
+		top = minf(top, caps[k] + ((peak - hips[k]) * share if runs else bob))
+	var heights: PackedFloat32Array = []
+	for k in hips.size():
+		heights.append(top - (peak - hips[k]) * share if runs else minf(caps[k], top))
+	return heights
+
+
+## [param ankles] (changed) of one leg let down along the leg ahead of each landing and lifted early behind each push-off, so its knee opens no faster than [constant GAIT_KNEE_OPENING],
+## the swinging ankle let down no lower than [param least].
+static func _open_early(times: Array, thighs: PackedVector3Array, ankles: PackedVector3Array, least: float, upper: float, lower: float) -> void:
+	var last := times.size() - 1
+	var knees: PackedFloat32Array = []
+	for k in times.size():
+		knees.append(_knee_angle(thighs[k], ankles[k], upper, lower))
+	# Twice round: the clip loops, so a landing just after its start opens the knee before its end.
+	for _round in 2:
+		knees[last] = maxf(knees[last], knees[0])
+		for k in range(last - 1, -1, -1):
+			knees[k] = maxf(knees[k], knees[k + 1] - deg_to_rad(GAIT_KNEE_OPENING) * (float(times[k + 1]) - float(times[k])))
+	for k in times.size():
+		var leg := ankles[k] - thighs[k]
+		var far := sqrt(upper * upper + lower * lower - 2.0 * upper * lower * cos(knees[k]))
+		if far <= leg.length() + 0.0001 or leg.y >= 0.0:
+			continue
+		var along := leg.normalized()
+		ankles[k] = thighs[k] + along * minf(far, (minf(ankles[k].y, least) - thighs[k].y) / along.y)
+	# The floor stops a standing foot from being let down: it pushes off no faster instead, the heel leaving a little early.
+	for k in times.size():
+		knees[k] = _knee_angle(thighs[k], ankles[k], upper, lower)
+	for _round in 2:
+		for k in range(1, times.size()):
+			knees[k] = minf(knees[k], knees[k - 1] + deg_to_rad(GAIT_KNEE_OPENING) * (float(times[k]) - float(times[k - 1])))
+		knees[0] = minf(knees[0], knees[last])
+	for k in times.size():
+		var reach := sqrt(upper * upper + lower * lower - 2.0 * upper * lower * cos(knees[k]))
+		ankles[k] = thighs[k] + (ankles[k] - thighs[k]).limit_length(reach)
+
+
+## The angle of the knee, in radians, of a leg whose hip and ankle are at [param hip] and [param ankle].
+static func _knee_angle(hip: Vector3, ankle: Vector3, upper: float, lower: float) -> float:
+	var far := hip.distance_to(ankle)
+	return acos(clampf((upper * upper + lower * lower - far * far) / (2.0 * upper * lower), -1.0, 1.0))
 
 
 ## The crouched clips [method square_knees] squares on a registered body: their kit knees swing out past the hips (a splayed squat run). The runs too: low-tier run frames
@@ -427,9 +477,8 @@ static func _bend_leg(g: Array, skeleton: Skeleton3D, leg: Array, ankle: Vector3
 	var to := ankle - hip
 	var along := to.normalized()
 	var reach := clampf(to.length(), 0.001, (upper + lower) * 0.999)
-	var bend := knee_was - hip
-	if square:
-		bend.x = 0.0
+	# Straight ahead, not where the knee was: a nearly straight leg's knee is on the line to the ankle, and what is left of it pointed anywhere (the walk's knees fell inward).
+	var bend := Vector3.BACK if square else knee_was - hip
 	var pole := bend - along * along.dot(bend)
 	if pole.is_zero_approx():
 		pole = Vector3.BACK - along * along.dot(Vector3.BACK)

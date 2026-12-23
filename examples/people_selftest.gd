@@ -5,7 +5,7 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 64
-const CHECKS := 664
+const CHECKS := 668
 
 
 func _ready() -> void:
@@ -63,6 +63,7 @@ func _run() -> void:
 	await preload("people_support_grip_checks.gd").new(self).run()
 	await preload("people_rail_carry_checks.gd").new(self).run()
 	await preload("people_squared_feet_checks.gd").new(self).run()
+	await preload("people_run_flight_checks.gd").new(self).run()
 	await preload("people_side_step_checks.gd").new(self).run()
 	await held.run_gun_steady()
 	await held.run_full_body_action()
