@@ -85,7 +85,8 @@ func _hands(there: bool) -> void:
 	var gaps := 0
 	var kinds := GSViewHandPoses.table().keys()
 	for i in kinds.size() * 6:
-		var curls: Dictionary = (GSViewHandPoses.table()[kinds[i / 6]] as Dictionary)[&"firing"]
+		var row: Dictionary = GSViewHandPoses.table()[kinds[i / 6]]  # a kind holds one hand or both
+		var curls: Dictionary = row.get(&"firing", row.get(&"support", {}))
 		for hand in pair:
 			hand.pose(curls, 0.3)
 		gaps += int(Motion.gap(pair[0]._skeleton, pair[1]._skeleton) != 0.0 or pair[0].curls() != pair[1].curls())
