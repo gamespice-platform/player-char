@@ -79,6 +79,18 @@ func _want(named: StringName, rate: float) -> Array:  # perf-lint: allow untyped
 	return _st_wanted
 
 
+## A body crouched in the air is drawn crouched: a crouch-jump pulls the feet up to the crouched hull, so the upright air clip
+## stood a head above the hull and its hit zones. Run on what the script or the native mind chose, so both draw the same.
+func _tuck_in_air() -> void:
+	if clip_in_air(_st_wanted[0]) and "crouched" in _motion and bool(_motion["crouched"]):
+		_want(GSHumanoidClips.CROUCH, 1.0)
+
+
+## Whether [param named] is a clip of a body off the floor or just landed.
+static func clip_in_air(named: StringName) -> bool:
+	return named == GSHumanoidClips.JUMP or named == GSHumanoidClips.FALL or named == GSHumanoidClips.LAND
+
+
 ## The zombie gait's clip and rate for a ground state, or empty. The rates are the clips' own ground speeds (metres a second).
 func _zombie_clip_for(p_state: StringName, speed: float) -> Array:
 	match p_state:

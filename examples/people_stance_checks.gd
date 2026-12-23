@@ -25,7 +25,7 @@ func _run_seq(g: GSHumanoidFigure, a: Dictionary, b: Dictionary) -> Dictionary:
 	var last := Vector3.INF
 	for phase in 2:
 		var m := {"on_floor": true, "alive": true}
-		m.merge(a if phase == 0 else b)
+		m.merge(a if phase == 0 else b, true)
 		var sp := (m.get("velocity", Vector3.ZERO) as Vector3).length()
 		for i in 90 if phase == 0 else 60:
 			g.set_motion(m)
@@ -65,4 +65,25 @@ func run() -> void:
 	suite._check(worst < 0.1, "no stance pops: head moves at most %.3f a frame" % worst)
 	suite._check(lh > ch - 0.15 and lh < ch + 0.1, "a slide holds the head at the hull, near the crouch (slide %.2f, crouch %.2f)" % [lh, ch])
 	suite._check(lh > 0.45 * sh, "a slide is not flat on the ground (head %.2f of %.2f standing)" % [lh, sh])
+	g.queue_free()
+	_check_air_crouch(true)
+	_check_air_crouch(false)
+
+
+## A crouch-jump pulls the feet up to the crouched hull, so in the air the head sits where a crouch on the floor has it.
+## [param native] false is the script's own clip choice.
+func _check_air_crouch(native: bool) -> void:
+	var g := GSHumanoidFigure.new()
+	if not native:
+		g._mind = null
+	suite.add_child(g)
+	g.build(GSHumanoidLook.stock(9), 1.372)
+	g.set_hold(GSHumanoidFigure.Hold.GUN)
+	var low: Vector3 = _run_seq(g, {}, {"crouched": true})["end"]
+	var falling := {"on_floor": false, "vertical": -3.0, "velocity": Vector3(0, -3, -4)}
+	var tucked := falling.duplicate()
+	tucked["crouched"] = true
+	var air: Vector3 = _run_seq(g, falling, tucked)["end"]
+	suite._check(absf(air.y - low.y) < 0.08, "crouched in the air the head stays in the crouched hull, %s (floor %.2f, air %.2f, clip %s)" % [
+		"native" if native else "script", low.y, air.y, g.clip])
 	g.queue_free()

@@ -17,7 +17,7 @@ signal sound(id: StringName, position: Vector3, strength: float)
 ## Every part has stopped and been frozen.
 signal settled_now
 
-enum Role { TORSO, HEAD, ARM_L, ARM_R, LEG_L, LEG_R, OTHER }
+enum Role { TORSO, HEAD, ARM_L, ARM_R, LEG_L, LEG_R, OTHER, FOREARM_L, FOREARM_R, SHIN_L, SHIN_R }
 
 ## Share of the body's mass each part carries; renormalised over the parts a figure has.
 const MASS_SHARE := {
@@ -26,8 +26,8 @@ const MASS_SHARE := {
 }
 
 ## How far each joint swings and twists, in degrees, before [member GSPlayerDeathReaction.looseness].
-## A shoulder swings far and a neck does not; a hip in between. Cone limits are symmetric, so a
-## knee-less leg folds as far back as forward, which a block figure cannot show anyway.
+## A shoulder swings far and a neck does not; a hip in between. Cone limits are symmetric.
+## Knees and elbows are hinges of their own (gs_player_ragdoll_limbs.gd).
 const SWING_DEG := {
 	Role.HEAD: 40.0, Role.ARM_L: 95.0, Role.ARM_R: 95.0, Role.LEG_L: 60.0, Role.LEG_R: 60.0,
 }
@@ -40,7 +40,7 @@ class Part:
 	extends RefCounted
 	var role: int = Role.OTHER
 	var body: Node3D = null
-	var joint: ConeTwistJoint3D = null
+	var joint: Joint3D = null
 	var copies: Array[MeshInstance3D] = []
 	## Each copy's transform as built, for the fade to shrink from.
 	var copy_rest: Array[Transform3D] = []

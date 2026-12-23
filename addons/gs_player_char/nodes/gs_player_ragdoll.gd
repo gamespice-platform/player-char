@@ -1,5 +1,5 @@
 class_name GSPlayerRagdoll
-extends "gs_player_ragdoll_native.gd"
+extends "gs_player_ragdoll_limbs.gd"
 
 ## One dead body: the figure's meshes copied onto rigid bodies joined at hips, shoulders and neck,
 ## pushed per the death, settling and fading. Parts are named head, torso, arm, leg (left/right);
@@ -56,6 +56,9 @@ static func build(
 	# else it holds (a gun on a hand bone) is copied as meshes and rides on the nearest part.
 	var skinned := skinned_meshes(figure, hidden)
 	if not skinned.is_empty():
+		var poser := poser_of(figure, skinned[0])
+		if poser != null:
+			made._bone_speeds = poser.call(&"bone_speeds")
 		made._copy_skeleton(skinned)
 		meshes = meshes.filter(func(m: MeshInstance3D) -> bool: return not skinned.has(m))
 
@@ -81,6 +84,8 @@ static func build(
 			else:
 				made._build_jointed(groups)
 			made._drive(forward, velocity)
+			if not made._jointed_on_land:
+				made._carry_animation()
 		GSPlayerRagdollRules.Style.STIFF:
 			made._build_one(meshes, figure, true)
 			made._drive(forward, velocity)
@@ -156,7 +161,10 @@ func _finish_joints(torso: Part) -> void:
 
 	var torso_centre := _part_centre(torso)
 	for part in _parts:
-		if part != torso:
+		var upper := _part(UPPER_OF[part.role]) if UPPER_OF.has(part.role) else null
+		if upper != null and part.pivot != Vector3.INF:
+			_join_hinge(upper, part, GSPlayerRagdollMath.unit(-_skel_base.basis.z, Vector3.FORWARD))
+		elif part != torso:
 			_join(torso, part, torso_centre)
 
 	# No part of one body collides with another: blocks that overlap at a shoulder would
@@ -417,6 +425,7 @@ func _copy_skeleton(skinned: Array[MeshInstance3D]) -> void:
 			var parent := _skel.get_bone_parent(i)
 			_bone_roles[i] = _bone_roles[parent] if parent >= 0 else Role.TORSO
 	_bone_order = PackedInt32Array(order)
+	_split_limbs()
 
 
 ## A bone's transform in the world, from the copied skeleton's pose.
@@ -483,14 +492,16 @@ func _skeletal_points() -> Dictionary:
 func _build_jointed_skeletal(mesh_groups: Dictionary) -> void:
 	var found := _skeletal_points()
 	var points: Dictionary = found["points"]
+	_fold_limbs(points)
+	mesh_groups = _split_meshes(mesh_groups, points)
 	var share_total := 0.0
 	for role: int in points:
-		share_total += float(MASS_SHARE.get(role, 0.05))
+		share_total += _mass_share(role, points)
 	var torso_at := GSPlayerRagdollMath.mean(points.get(Role.TORSO, []), global_position)
 	var forward := GSPlayerRagdollMath.unit(-_skel_base.basis.z, Vector3.FORWARD)
 
 	var torso: Part = null
-	for role: int in [Role.TORSO, Role.HEAD, Role.ARM_L, Role.ARM_R, Role.LEG_L, Role.LEG_R]:
+	for role in SKINNED_ROLES:
 		if not points.has(role):
 			continue
 		var bones: Array = []
@@ -503,9 +514,11 @@ func _build_jointed_skeletal(mesh_groups: Dictionary) -> void:
 			var anchor: int = found["anchors"][role]
 			frame = Transform3D(GSPlayerRagdollMath.ortho(_bone_world(anchor).basis), centre)
 		else:
-			var top := _top_of(bones, torso_at)
+			var top := _bend_point(role)
+			if top == Vector3.INF:
+				top = _top_of(bones, torso_at)
 			frame = Transform3D(GSPlayerRagdollMath.basis_along(centre - top, forward), top)
-		var part := _new_body(role, frame, rules.mass * float(MASS_SHARE.get(role, 0.05)) / maxf(share_total, 0.01))
+		var part := _new_body(role, frame, rules.mass * _mass_share(role, points) / maxf(share_total, 0.01))
 		if mesh_groups.has(role):
 			var _b := _copy_meshes(part, mesh_groups[role], frame)
 		_carry_bones(part, bones, found, true)
@@ -553,10 +566,10 @@ func _carry_bones(part: Part, bones: Array, found: Dictionary, reshape: bool, co
 	var ys: Array[float] = []
 	var zs: Array[float] = []
 	if column:
-		for arm: int in [Role.ARM_L, Role.ARM_R]:
+		for arm: int in [Role.ARM_L, Role.ARM_R, Role.FOREARM_L, Role.FOREARM_R]:
 			var _gone := roles.erase(arm)
 	# A leg's box takes all of its points, or boots poke through corpses; see trimmed_bounds.
-	var whole := part.role == Role.LEG_L or part.role == Role.LEG_R
+	var whole := is_leg(part.role)
 	var bounds := AABB()
 	var boxed := false
 	if native_pose and native_step_available():
@@ -661,12 +674,18 @@ func _drive(forward: Vector3, velocity: Vector3) -> void:
 			# the seed: a body sitting down hard and going over.
 			var axis := Vector3.UP.cross(forward).normalized()
 			var back := 1.0 if _rng.randf() < 0.5 else -1.0
+			var thigh := Vector3.ZERO
 			for part in _parts:
 				var body := part.body as RigidBody3D
 				body.linear_velocity = base + Vector3.DOWN * 1.2
 				if part.role == Role.LEG_L or part.role == Role.LEG_R:
 					body.angular_velocity = -axis * _rng.randf_range(4.0, 6.5) * torque
 					body.linear_velocity += forward * 1.4
+					thigh = body.angular_velocity
+				elif is_leg(part.role):
+					# The shin is drawn after its thigh, and folds back under it.
+					body.angular_velocity = thigh * -0.8
+					body.linear_velocity += forward * 0.7
 				elif part.role == Role.TORSO:
 					body.angular_velocity = axis * back * _rng.randf_range(0.8, 1.6) * torque
 		_:
@@ -743,13 +762,6 @@ func _feet_point(forward: Vector3) -> Vector3:
 	var at := _part_centre(torso) if torso != null else global_position
 	var along := at.dot(forward)
 	return Vector3(at.x, lowest, at.z) + forward * (front - along)
-
-
-func _part(role: int) -> Part:
-	for part in _parts:
-		if part.role == role:
-			return part
-	return null
 
 
 func _start_topple(figure: Node3D, forward: Vector3) -> void:
@@ -845,6 +857,7 @@ func advance(delta: float) -> void:
 				copy.transparency = 1.0 - left
 		if left <= 0.0:
 			queue_free()
+	_note_step()
 
 
 ## What lies between [param a] and [param b], found from either end. Map collision is one-sided
@@ -1048,32 +1061,6 @@ func joint_count() -> int:
 		if part.joint != null:
 			n += 1
 	return n
-
-
-## The lowest point of any part's box, in world space: a suite's "is it through the floor".
-func lowest_point() -> float:
-	var lowest := INF
-	for part in _parts:
-		var body := part.body
-		for child in body.get_children():
-			if child is CollisionShape3D:
-				var box := (child as CollisionShape3D).shape as BoxShape3D
-				var half := box.size * 0.5
-				for sx in [-1.0, 1.0]:
-					for sy in [-1.0, 1.0]:
-						for sz in [-1.0, 1.0]:
-							var p := body.global_transform * ((child as CollisionShape3D).position + Vector3(sx * half.x, sy * half.y, sz * half.z))
-							lowest = minf(lowest, p.y)
-	if lowest == INF and _skel != null:
-		for part in _parts:
-			var box := part.body.global_transform * AABB(part.local_centre - part.size * 0.5, part.size)
-			lowest = minf(lowest, box.position.y)
-	if lowest == INF:
-		for part in _parts:
-			for copy in part.copies:
-				var b := copy.global_transform * copy.mesh.get_aabb()
-				lowest = minf(lowest, b.position.y)
-	return lowest
 
 
 ## Where the body's middle is now.

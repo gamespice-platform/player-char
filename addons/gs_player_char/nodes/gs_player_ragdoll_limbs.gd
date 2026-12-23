@@ -1,0 +1,259 @@
+extends "gs_player_ragdoll_smooth.gd"
+
+## [GSPlayerRagdoll]'s knees and elbows: a skinned figure's arms and legs are two parts each, joined by
+## a hinge that bends one way. A figure of rigid blocks, or one with no such bones, keeps whole limbs.
+
+## False builds a skinned body with whole arms and legs, as before (the baseline a suite compares with).
+static var bend := true
+
+## Each lower limb and the upper one it hangs from.
+const UPPER_OF: Dictionary[int, int] = {
+	Role.FOREARM_L: Role.ARM_L, Role.FOREARM_R: Role.ARM_R,
+	Role.SHIN_L: Role.LEG_L, Role.SHIN_R: Role.LEG_R,
+}
+const LOWER_OF: Dictionary[int, int] = {
+	Role.ARM_L: Role.FOREARM_L, Role.ARM_R: Role.FOREARM_R,
+	Role.LEG_L: Role.SHIN_L, Role.LEG_R: Role.SHIN_R,
+}
+## A skinned body's parts, each after the one it hangs from.
+const SKINNED_ROLES: Array[int] = [
+	Role.TORSO, Role.HEAD, Role.ARM_L, Role.FOREARM_L, Role.ARM_R, Role.FOREARM_R,
+	Role.LEG_L, Role.SHIN_L, Role.LEG_R, Role.SHIN_R,
+]
+const LOWER_WORDS: Array[String] = ["lowerarm", "forearm", "hand", "wrist", "lowerleg", "shin", "calf", "foot", "toe"]
+const UPPER_LEG_WORDS: Array[String] = ["upleg", "upperleg", "thigh"]
+## Rig controls: they have a place but no flesh, so no limb is measured from them.
+const CONTROL_WORDS: Array[String] = ["ctrl", "ik", "roll", "pole"]
+## An upper limb's share of the whole limb's mass.
+const UPPER_SHARE := 0.6
+## How far a knee and an elbow fold, and the give past straight, in degrees.
+const KNEE_DEG := 140.0
+const ELBOW_DEG := 145.0
+const STRAIGHT_GIVE_DEG := 4.0
+## The fastest the animated pose may throw a part at death: metres and radians a second.
+const LIMB_SPEED_MAX := 6.0
+const LIMB_SPIN_MAX := 12.0
+
+# How each bone was moving in the world as the figure died, from its animation; empty for none.
+var _bone_speeds: PackedVector3Array = PackedVector3Array()
+
+
+static func is_leg(role: int) -> bool:
+	return role == Role.LEG_L or role == Role.LEG_R or role == Role.SHIN_L or role == Role.SHIN_R
+
+
+## Gives the bones past a knee or elbow the lower limb's role, parents first ([member _bone_order]).
+func _split_limbs() -> void:
+	if not bend:
+		return
+	for bone in _bone_order:
+		var role := _bone_roles[bone]
+		if not LOWER_OF.has(role):
+			continue
+		var parent := _skel.get_bone_parent(bone)
+		var under := parent >= 0 and _bone_roles[parent] == LOWER_OF[role]
+		if under or _is_lower(_plain(bone), _plain(parent) if parent >= 0 else ""):
+			_bone_roles[bone] = LOWER_OF[role]
+
+
+func _plain(bone: int) -> String:
+	return _skel.get_bone_name(bone).to_lower().replace("_", "").replace("-", "").replace(".", "").replace(" ", "")
+
+
+static func _has_word(text: String, words: Array[String]) -> bool:
+	for word in words:
+		if text.contains(word):
+			return true
+	return false
+
+
+static func _is_lower(text: String, parent: String) -> bool:
+	if _has_word(text, LOWER_WORDS):
+		return true
+	return text.contains("leg") and not _has_word(text, UPPER_LEG_WORDS) and _has_word(parent, UPPER_LEG_WORDS)
+
+
+## A limb whose flesh is all on one side of its joint is one part: its lower bones go back to the upper.
+## [param points] is by role, so it changes with them.
+func _fold_limbs(points: Dictionary) -> void:
+	for lower: int in UPPER_OF:
+		var upper := UPPER_OF[lower]
+		if points.has(lower) == points.has(upper):
+			continue
+		if points.has(lower):
+			points[upper] = points[lower]
+			var _gone := points.erase(lower)
+		for bone in _bone_roles.size():
+			if _bone_roles[bone] == lower:
+				_bone_roles[bone] = upper
+
+
+## The share of the body's mass a part of [param role] carries among the parts in [param points].
+func _mass_share(role: int, points: Dictionary) -> float:
+	if UPPER_OF.has(role):
+		return float(MASS_SHARE[UPPER_OF[role]]) * (1.0 - UPPER_SHARE)
+	var share := float(MASS_SHARE.get(role, 0.05))
+	return share * UPPER_SHARE if LOWER_OF.has(role) and points.has(LOWER_OF[role]) else share
+
+
+## The meshes a limb holds (a gun), moved to its lower part when that has the bone nearest them.
+func _split_meshes(groups: Dictionary, points: Dictionary) -> Dictionary:
+	var out := {}
+	for role: int in groups:
+		for mesh: MeshInstance3D in groups[role]:
+			var to := role
+			if LOWER_OF.has(role) and points.has(LOWER_OF[role]) and _nearest_role(mesh.global_position, role) == LOWER_OF[role]:
+				to = LOWER_OF[role]
+			if not out.has(to):
+				out[to] = [] as Array[MeshInstance3D]
+			(out[to] as Array[MeshInstance3D]).append(mesh)
+	return out
+
+
+func _nearest_role(at: Vector3, upper: int) -> int:
+	var best := upper
+	var best_d := INF
+	for bone in _bone_roles.size():
+		if _bone_roles[bone] != upper and _bone_roles[bone] != LOWER_OF[upper]:
+			continue
+		var d := at.distance_squared_to(_bone_at(bone))
+		if d < best_d:
+			best_d = d
+			best = _bone_roles[bone]
+	return best
+
+
+func _bone_at(bone: int) -> Vector3:
+	return _skel_base * _skel.get_bone_global_pose(bone).origin
+
+
+## The knee or elbow: the lower limb's bone that hangs from the upper one, or INF when none does.
+func _bend_point(role: int) -> Vector3:
+	if UPPER_OF.has(role):
+		for bone in _bone_order:
+			var parent := _skel.get_bone_parent(bone)
+			if _bone_roles[bone] == role and parent >= 0 and _bone_roles[parent] == UPPER_OF[role]:
+				return _bone_at(bone)
+	return Vector3.INF
+
+
+## Where a lower limb ends: its foot or hand bone, else the middle of [param part]'s box. A boot's
+## vertices are no guide, since most of them are in front of the ankle.
+func _limb_end(part: Part) -> Vector3:
+	for bone in part.bones:
+		var text := _plain(bone)
+		if not _has_word(text, CONTROL_WORDS) and (text.contains("foot") or text.contains("hand") or text.contains("wrist")):
+			return _bone_at(bone)
+	return part.body.global_transform * part.local_centre
+
+
+## Joins [param lower] to [param upper] with a hinge from straight to folded, about the axis the limb
+## is already bent round, or the way that joint bends when it is straight.
+func _join_hinge(upper: Part, lower: Part, forward: Vector3) -> void:
+	var leg := is_leg(lower.role)
+	var up_dir := GSPlayerRagdollMath.unit((lower.pivot - upper.pivot) * 10.0, Vector3.DOWN)
+	var low_dir := GSPlayerRagdollMath.unit((_limb_end(lower) - lower.pivot) * 10.0, up_dir)
+	var fold := -forward if leg else forward
+	var natural := up_dir.cross(fold)
+	if natural.length_squared() < 0.01:
+		natural = up_dir.cross(Vector3.DOWN if leg else Vector3.UP)
+	var bent := up_dir.cross(low_dir)
+	var axis := bent.normalized() if bent.length() > 0.26 else natural.normalized()
+	var now := up_dir.signed_angle_to(low_dir, axis)
+	var most := deg_to_rad(KNEE_DEG if leg else ELBOW_DEG)
+	var give := deg_to_rad(STRAIGHT_GIVE_DEG)
+
+	var joint := HingeJoint3D.new()
+	joint.name = "Bend%d" % lower.role
+	add_child(joint)
+	var x := (up_dir - axis * up_dir.dot(axis)).normalized()
+	joint.global_transform = Transform3D(Basis(x, axis.cross(x), axis), lower.pivot)
+	joint.set_flag(HingeJoint3D.FLAG_USE_LIMIT, true)
+	# The hinge counts its angle the other way round from a right-handed turn about its axis.
+	joint.set_param(HingeJoint3D.PARAM_LIMIT_LOWER, -maxf(most - now, give))
+	joint.set_param(HingeJoint3D.PARAM_LIMIT_UPPER, maxf(now, 0.0) + give)
+	joint.node_a = joint.get_path_to(upper.body)
+	joint.node_b = joint.get_path_to(lower.body)
+	lower.joint = joint
+
+
+## The node that poses [param skinned], or null: a game may hand the ragdoll a plain node with the figure inside it.
+static func poser_of(root: Node, skinned: Node) -> Node:
+	var at := skinned
+	while at != null:
+		if at.has_method(&"bone_speeds"):
+			return at
+		if at == root:
+			return null
+		at = at.get_parent()
+	return null
+
+
+## Adds to each part the speed its animation was moving it at, so a body falls out of its stride
+## rather than out of a statue.
+func _carry_animation() -> void:
+	if _bone_speeds.size() != _bone_roles.size():
+		return
+	for part in _parts:
+		var body := part.body as RigidBody3D
+		if body == null:
+			continue
+		var at := PackedVector3Array()
+		var speed := PackedVector3Array()
+		for bone in part.bones:
+			if _has_word(_plain(bone), CONTROL_WORDS):
+				continue
+			at.append(_bone_at(bone))
+			speed.append(_bone_speeds[bone])
+			for child in _skel.get_bone_children(bone):
+				at.append(_bone_at(child))
+				speed.append(_bone_speeds[child])
+		if at.is_empty():
+			continue
+		var middle := Vector3.ZERO
+		var drift := Vector3.ZERO
+		for i in at.size():
+			middle += at[i] / at.size()
+			drift += speed[i] / at.size()
+		var turn := Vector3.ZERO
+		var spread := 0.0
+		for i in at.size():
+			turn += (at[i] - middle).cross(speed[i] - drift)
+			spread += at[i].distance_squared_to(middle)
+		var spin := (turn / spread).limit_length(LIMB_SPIN_MAX) if spread > 0.0001 else Vector3.ZERO
+		var centre_at := body.global_transform * part.local_centre
+		body.linear_velocity += (drift + spin.cross(centre_at - middle)).limit_length(LIMB_SPEED_MAX)
+		body.angular_velocity += spin
+
+
+func _part(role: int) -> Part:
+	for part in _parts:
+		if part.role == role:
+			return part
+	return null
+
+
+## The lowest point of any part's box, in world space: a suite's "is it through the floor".
+func lowest_point() -> float:
+	var lowest := INF
+	for part in _parts:
+		var body := part.body
+		for child in body.get_children():
+			if child is CollisionShape3D:
+				var box := (child as CollisionShape3D).shape as BoxShape3D
+				var half := box.size * 0.5
+				for sx in [-1.0, 1.0]:
+					for sy in [-1.0, 1.0]:
+						for sz in [-1.0, 1.0]:
+							var p := body.global_transform * ((child as CollisionShape3D).position + Vector3(sx * half.x, sy * half.y, sz * half.z))
+							lowest = minf(lowest, p.y)
+	if lowest == INF and _skel != null:
+		for part in _parts:
+			var box := part.body.global_transform * AABB(part.local_centre - part.size * 0.5, part.size)
+			lowest = minf(lowest, box.position.y)
+	if lowest == INF:
+		for part in _parts:
+			for copy in part.copies:
+				var b := copy.global_transform * copy.mesh.get_aabb()
+				lowest = minf(lowest, b.position.y)
+	return lowest

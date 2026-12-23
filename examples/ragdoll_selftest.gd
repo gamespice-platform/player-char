@@ -4,8 +4,8 @@ extends Node
 ## death that travels, and real ragdolls falling onto a floor (headless).
 ## Run: godot --headless --path . res://examples/ragdoll_selftest.tscn
 
-const SECTIONS := 16
-const CHECKS := 142
+const SECTIONS := 19
+const CHECKS := 154
 
 var _passed := 0
 var _failed := 0
@@ -32,6 +32,7 @@ func _run() -> void:
 	await _test_styles()
 	await _test_cap_and_life()
 	await _test_skinned()
+	await preload("ragdoll_limb_checks.gd").new(self).run()
 	await GSRagdollPoseNativeChecks.new(self).run()
 	await _test_faceplant_sweep()
 	await GSRagdollWeaponChecks.new(self).run()
@@ -441,8 +442,8 @@ func _person(at: Vector3) -> GSHumanoidFigure:
 	return person
 
 
-## A skinned person (GameSpice Player Char's people) falls by its bones: the same parts and joints as a
-## block figure, carrying the copied skeleton's bones, so it is the skin that ends up on the floor.
+## A skinned person (GameSpice Player Char's people) falls by its bones: a block figure's parts
+## with knees and elbows, carrying the copied skeleton's bones, so it is the skin that ends up on the floor.
 func _test_skinned() -> void:
 	_section("a skinned body falls by its bones")
 	var yard := GSPlayerRagdolls.new()
@@ -452,8 +453,8 @@ func _test_skinned() -> void:
 	var person := _person(Vector3(0, 0, 40))
 	_hand_box(person, Vector3(0.06, 0.12, 0.4))
 	var body := yard.spawn(person, _death(&"limp", Vector3(1, 0, 0)))
-	_check(body != null and bool(body.describe()["skinned"]) and body.part_count() == 6 and body.joint_count() == 5,
-		"six parts, five joints, from the skeleton (%s)" % (str(body.describe()) if body != null else "none"))
+	_check(body != null and bool(body.describe()["skinned"]) and body.part_count() == 10 and body.joint_count() == 9,
+		"ten parts, nine joints, from the skeleton (%s)" % (str(body.describe()) if body != null else "none"))
 	_check(not person.visible and body.skeleton_copy() != null and body.skeleton_copy().get_child_count() >= 1,
 		"the figure is hidden and its skinned mesh is drawn on a copied skeleton")
 	var skin_mesh := GSPlayerRagdoll.skinned_meshes(person, true)[0].mesh
@@ -486,7 +487,7 @@ func _test_skinned() -> void:
 	var plant := yard.spawn(_person(Vector3(4, 0, 40)), _death(&"face_plant"))
 	_check(plant.part_count() == 1, "a face plant starts as one piece")
 	await _settle(plant, 8.0)
-	_check(plant.landed and plant.part_count() == 6 and plant.joint_count() == 5,
+	_check(plant.landed and plant.part_count() == 10 and plant.joint_count() == 9,
 		"and goes jointed when it lands (%s)" % str(plant.describe()))
 	_check((plant.centre() - Vector3(4, 0, 40)).dot(Vector3(0, 0, -1)) > 0.3, "forward, onto its face")
 

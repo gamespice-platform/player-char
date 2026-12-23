@@ -42,19 +42,26 @@ func _pose_bones_native() -> void:
 
 
 func _plan_native() -> void:
-	_poser = ClassDB.instantiate(NATIVE_POSE_CLASS)
 	_plan_bodies.clear()
+	for part in _parts:
+		_plan_bodies.append(part.body)
+	_poser = _planned(_plan_bodies)
+
+
+## A new native poser of this body's bones from [param bodies], one for each part.
+func _planned(bodies: Array[Node3D]) -> Object:
+	var poser: Object = ClassDB.instantiate(NATIVE_POSE_CLASS)
 	_plan_offsets.clear()
 	var part_of := PackedInt32Array()
 	var bones := PackedInt32Array()
 	for p in _parts.size():
 		var part := _parts[p]
-		_plan_bodies.append(part.body)
 		for i in part.bones.size():
 			part_of.append(p)
 			bones.append(part.bones[i])
 			_plan_offsets.append(part.bone_offsets[i])
-	var _writes: int = _poser.plan(_plan_bodies, part_of, bones, _plan_offsets, _bone_order)
+	var _writes: int = poser.plan(bodies, part_of, bones, _plan_offsets, _bone_order)
+	return poser
 
 
 ## Forgets the native plan because the parts changed; the rest clock carries on into the next one.

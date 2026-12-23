@@ -93,6 +93,34 @@ func _clip_length() -> float:
 	return float(_clips.call(&"current_animation_length")) if _clips != null else _anim.current_animation_length
 
 
+## How each bone of the skeleton is moving in the world, in metres a second, from the clip that plays:
+## a corpse takes it over. The pose is left as it was. Called once a death, never per frame.
+func bone_speeds() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if _skeleton == null or _current_clip() == &"":
+		return out
+	const STEP := 1.0 / 60.0
+	var count := _skeleton.get_bone_count()
+	var held: Array[Transform3D] = []
+	for bone in count:
+		held.append(_skeleton.get_bone_pose(bone))
+	var at := _clip_position()
+	var from := maxf(minf(at, _clip_length() - STEP), 0.0)
+	_seek_clip(from)
+	var was := PackedVector3Array()
+	for bone in count:
+		was.append(_skeleton.get_bone_global_pose(bone).origin)
+	_seek_clip(from + STEP)
+	var turn := _skeleton.global_basis
+	var rate := _clip_rate() / STEP
+	for bone in count:
+		out.append(turn * (_skeleton.get_bone_global_pose(bone).origin - was[bone]) * rate)
+	_seek_clip(at)
+	for bone in count:
+		_skeleton.set_bone_pose(bone, held[bone])
+	return out
+
+
 ## Tells the native mind the settings that changed since its last step, and returns the step's own bits.
 func _mind_told() -> int:
 	if _mind_tune:
