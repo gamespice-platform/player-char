@@ -49,6 +49,7 @@ func _check_air_feet() -> void:
 	var anim: AnimationPlayer = g.get("_anim")
 	var worst := 0.0
 	var where := ""
+	var widest := {}
 	for clip: StringName in [GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND]:
 		if not anim.has_animation(clip):
 			continue
@@ -65,6 +66,8 @@ func _check_air_feet() -> void:
 				elif a.track_get_type(k) == Animation.TYPE_ROTATION_3D:
 					sk.set_bone_pose_rotation(bone, a.rotation_track_interpolate(k, t))
 			sk.force_update_all_bone_transforms()
+			var apart := sk.get_bone_global_pose(sk.find_bone("Foot.L")).origin.distance_to(sk.get_bone_global_pose(sk.find_bone("Foot.R")).origin)
+			widest[clip] = maxf(float(widest.get(clip, 0.0)), apart)
 			for names: Array in GSHumanoidLegs.LEGS:
 				var lower := sk.find_bone(names[1])
 				var foot := sk.find_bone(names[2])
@@ -75,6 +78,10 @@ func _check_air_feet() -> void:
 					where = "%s %s at %.2f s" % [clip, names[2], t]
 			t += 0.05
 	suite._check(worst <= 0.3, "jump, fall and land keep each foot on the end of its leg (worst %.2f shins off, %s)" % [worst, where])
+	# The kit's jump ended and its land began in a split wider than the tucked fall between them, so the legs shot apart and back at each change.
+	var split := float(widest.get(GSHumanoidClips.FALL, 0.0)) + 0.05
+	suite._check(float(widest.get(GSHumanoidClips.JUMP, INF)) <= split and float(widest.get(GSHumanoidClips.LAND, INF)) <= split,
+			"the jump and the landing open the legs no wider than the fall between them (%s)" % widest)
 	g.queue_free()
 
 

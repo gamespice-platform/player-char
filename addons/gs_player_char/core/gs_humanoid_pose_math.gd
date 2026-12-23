@@ -3,6 +3,9 @@ extends RefCounted
 
 ## Skeleton-space pose arithmetic the synthesised clips of [GSHumanoidClips] are built from: local and global bone transforms, subtree moves, leg placement.
 
+## Longest gap in seconds between a made air clip's foot keys ([method _feet_on_legs]).
+const FOOT_KEY_STEP := 1.0 / 60.0
+
 
 ## Lays one leg along [param thigh_dir] from the hip and [param shin_dir] from the knee (both in
 ## skeleton space), and puts the foot (and the knee's pole target) where the shin now ends,
@@ -150,6 +153,10 @@ static func _feet_on_legs(animation: Animation, skeleton: Skeleton3D) -> void:
 		if lower < 0 or foot < 0 or t < 0 or skeleton.get_bone_parent(foot) < 0:
 			continue
 		var end: Vector3 = (rest_g[lower] as Transform3D).affine_inverse() * (rest_g[foot] as Transform3D).origin
+		# Between sparse keys the shin turns away from a foot drawn in a straight line.
+		for step in ceili(animation.length / FOOT_KEY_STEP):
+			var time := step * FOOT_KEY_STEP
+			var _k := animation.position_track_insert_key(t, time, animation.position_track_interpolate(t, time))
 		var at := PackedVector3Array()  # perf-lint: allow alloc once per foot when the clips are made, never per frame
 		for k in animation.track_get_key_count(t):
 			var g := _globals(_locals(animation, animation.track_get_key_time(t, k), skeleton), skeleton)
@@ -158,3 +165,22 @@ static func _feet_on_legs(animation: Animation, skeleton: Skeleton3D) -> void:
 	for t: int in placed:
 		for k in placed[t].size():
 			animation.track_set_key_value(t, k, placed[t][k])
+
+
+## The thighs and shins of [param clip] (in place) eased into [param into]'s opening pose over the clip's last [param share], or out of it over the first.
+## A clip that ends on another pose than the next one opens with shoots the legs apart between the two.
+static func _ease_legs(clip: Animation, into: Animation, share: float, at_end: bool) -> void:
+	var span := maxf(clip.length * share, 0.001)
+	for t in clip.get_track_count():
+		if clip.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(clip.track_get_path(t).get_concatenated_subnames())
+		var other := into.find_track(clip.track_get_path(t), Animation.TYPE_ROTATION_3D)
+		if other < 0 or not (bone.begins_with("UpperLeg") or bone.begins_with("LowerLeg")):
+			continue
+		var to := into.rotation_track_interpolate(other, 0.0)
+		for k in clip.track_get_key_count(t):
+			var time := clip.track_get_key_time(t, k)
+			var away := (clip.length - time if at_end else time) / span
+			var v := clip.track_get_key_value(t, k) as Quaternion
+			clip.track_set_key_value(t, k, v.slerp(to, 1.0 - smoothstep(0.0, 1.0, away)).normalized())

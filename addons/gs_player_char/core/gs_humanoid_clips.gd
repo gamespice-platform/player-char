@@ -41,6 +41,8 @@ const SLIDE := &"ual_slide"
 const SLIDE_HULL_FIT := 0.75
 ## How far the fall's legs are turned toward the crouch's ([method _tuck_fall]): 0 is the kit's split, 1 a crouch's tuck.
 const FALL_TUCK := 0.5
+## Share of the jump's end and the land's start eased into the tucked fall: see [method GSHumanoidPoseMath._ease_legs].
+const FALL_JOIN := 0.6
 
 ## The library's zombie idle and shuffling walk, only from `people/people_ual.res`; a figure with [member GSHumanoidFigure.zombie_gait] but without them plays the made ones.
 const ZOMBIE_IDLE := &"ual_zombie_idle"
@@ -274,6 +276,10 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 		var _a := library.add_animation(pair[1], made)
 
 	_tuck_fall(library)
+	if library.has_animation(FALL):
+		for name: StringName in [JUMP, LAND]:
+			if library.has_animation(name):
+				_ease_legs(library.get_animation(name), library.get_animation(FALL), FALL_JOIN, name == JUMP)
 	var rest_y := _body_height(idle, 0.0)
 	for name: StringName in [JUMP, FALL, LAND]:
 		if library.has_animation(name):
