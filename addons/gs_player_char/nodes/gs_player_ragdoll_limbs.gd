@@ -53,6 +53,9 @@ const LIMB_SPIN_MAX := 12.0
 # How each bone was moving in the world as the figure died, from its animation; empty for none.
 var _bone_speeds: PackedVector3Array = PackedVector3Array()
 var _bends: Array[Bend] = []
+# The native poser that was last offered [member _bends], and whether it brakes them.
+var _brake_poser: Object = null
+var _brakes_native := false
 
 
 static func is_arm(role: int) -> bool:
@@ -216,8 +219,15 @@ func _join_hinge(upper: Part, lower: Part, forward: Vector3) -> void:
 ## Slows a lower limb that would turn past its stop within the next step. The engine's hinge pushes back
 ## only once a step has ended past the stop, and a struck forearm turns 50 degrees in one.
 func _brake_bends(delta: float) -> void:
-	if not brake or delta <= 0.0:
+	if not brake or delta <= 0.0 or _bends.is_empty():
 		return
+	if _poser != null:
+		if _brake_poser != _poser:
+			_brake_poser = _poser
+			_brakes_native = _hand_bends()
+		if _brakes_native:
+			_poser.brake(delta)
+			return
 	for b in _bends:
 		var spin := b.lower.angular_velocity
 		var axis := b.upper.global_basis * b.axis
@@ -230,6 +240,26 @@ func _brake_bends(delta: float) -> void:
 		var allowed := clampf(rate * delta, low if low < 0.0 else low * BRAKE_BACK, high if high > 0.0 else high * BRAKE_BACK) / delta
 		if allowed != rate:
 			b.lower.angular_velocity = spin + axis * (allowed - rate)
+
+
+## Gives the native poser the bends, once for each poser; false from a library without the brake.
+func _hand_bends() -> bool:
+	if not ClassDB.class_has_method(NATIVE_POSE_CLASS, &"brake"):
+		return false
+	var uppers: Array[RigidBody3D] = []
+	var lowers: Array[RigidBody3D] = []
+	var axes := PackedVector3Array()
+	var rests: Array[Basis] = []
+	var stops := PackedFloat64Array()
+	for b in _bends:
+		uppers.append(b.upper)
+		lowers.append(b.lower)
+		axes.append(b.axis)
+		rests.append(b.rest)
+		stops.append(b.start)
+		stops.append(b.least)
+		stops.append(b.most)
+	return _poser.bends(uppers, lowers, axes, rests, stops)
 
 
 ## The node that poses [param skinned], or null: a game may hand the ragdoll a plain node with the figure inside it.
