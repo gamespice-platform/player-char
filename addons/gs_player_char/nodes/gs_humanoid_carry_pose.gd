@@ -40,6 +40,8 @@ const FREE_FROM := 0.3
 ## Seconds of the other hand's reload path: off the foregrip to the magazine well, down to the belt, back to the
 ## well, back to the foregrip. A longer reload holds at the foregrip with the gun still rolled.
 const RELOAD_PATH := 1.1
+## A reload holds the gun this far under the body's own shoulder at least, metres on a 1.8 m figure.
+const RELOAD_UNDER_SHOULDER := 0.1
 
 ## Where the other hand takes a magazine: the left hip, from the chest, metres on a 1.8 m figure; and the
 ## magazine well, in the gun's frame.
@@ -162,6 +164,8 @@ var _shoulder := -1
 var _hand_frame := Transform3D.IDENTITY
 var _hand_frame_inv := Transform3D.IDENTITY
 var _chest_ref := Transform3D.IDENTITY
+## The held pose's gun shoulder over the feet, metres: what [method _reload_grip] stays under.
+var _shoulder_y := INF
 var _skeleton_id := 0
 ## The hand's other finger roots (the kit hangs every finger off the forearm, beside the hand bone): each turned
 ## with the hand, or the stance turned the middle finger alone and the rest fanned out as a claw. Per animation,
@@ -334,6 +338,14 @@ func stepped(delta: float, out: PackedFloat64Array, at: int) -> void:
 		_count_fingers(delta)
 
 
+## The style's reload grip, lowered for a body whose shoulder sits under it: the grips are drawn for a 1.8 m
+## figure's proportions, and on a big-headed avatar they put the reloading gun across the face.
+func _reload_grip(size: float) -> Vector3:
+	var grip := style.reload_grip
+	grip.y = minf(grip.y, _shoulder_y / size - RELOAD_UNDER_SHOULDER)
+	return grip
+
+
 func _count_fingers(delta: float) -> void:
 	_finger_left = maxf(_finger_left - delta, 0.0)
 	if weight <= 0.001:
@@ -500,7 +512,7 @@ func _apply_script(skeleton: Skeleton3D, model: Node3D, bones: Array[int], anima
 	var eased := smoothstep(0.0, 1.0, aim)
 	grip = grip.lerp(s.aim_grip, eased)
 	turn = turn.slerp(_turns[2], eased)
-	grip = grip.lerp(s.reload_grip, reload)
+	grip = grip.lerp(_reload_grip(size), reload)
 	turn = turn.slerp(_turns[3], reload)
 	grip = grip.lerp(s.swap_grip, swap)
 	turn = turn.slerp(_turns[4], swap)
@@ -596,7 +608,7 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 		for q in _turns:
 			turns.append_array([q.x, q.y, q.z, q.w])
 		var s := style
-		native.call(&"carry_style", PackedVector3Array([s.ready_grip, s.sprint_grip, s.aim_grip, s.reload_grip, s.swap_grip]),
+		native.call(&"carry_style", PackedVector3Array([s.ready_grip, s.sprint_grip, s.aim_grip, _reload_grip(size), s.swap_grip]),
 				turns, PackedFloat64Array([s.follow, s.kick, s.kick_climb, s.bolt, s.bolt_back, s.bolt_roll]),
 				s.walk_sway, s.run_sway, s.support)
 	var keyed: PackedByteArray = _finger_keys(skeleton, model, animation) if not _fingers.is_empty() else PackedByteArray()
@@ -739,6 +751,7 @@ func _measure(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_fig
 	_hand_frame = GSHumanoidFrames.hand_frame(skeleton, anim, model, to_figure)
 	_hand_frame_inv = _hand_frame.affine_inverse()
 	_chest_ref = GSHumanoidFrames.held_pose(skeleton, anim, model, _chest)
+	_shoulder_y = (to_figure * GSHumanoidFrames.held_pose(skeleton, anim, model, upper)).origin.y
 	_chest_chain = GSHumanoidIk.chain_to(skeleton, _chest)
 	# A carry already easing in script stays there: the last pose lives on one side.
 	if _ease == null and _finger_last.is_empty() and not scripted:
