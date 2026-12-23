@@ -32,6 +32,11 @@ func run() -> void:
 	var again := GSHeldViewArms.grip_for(two, anchor, Vector3(0, -0.12, 0), Vector3(0, -0.1, -0.32), &"rifle")
 	suite._check(not one.is_two_hand() and two.is_two_hand() and again == two and is_equal_approx(again.support.z, -0.32),
 		"a melee pose is one hand, a rifle two, and a moved grip reuses the grip")
+	var rifle_kind := again.kind
+	var pistol := GSHeldViewArms.grip_for(again, anchor, Vector3.ZERO, Vector3.ZERO, &"pistol").kind
+	var knife := GSHeldViewArms.grip_for(one, anchor, Vector3.ZERO, Vector3.ZERO, &"melee").kind
+	suite._check(rifle_kind == GSViewHandPoses.RIFLE and pistol == GSViewHandPoses.PISTOL and knife == GSViewHandPoses.KNIFE,
+		"the pose names the hands' kind, a reused grip's too (%s, %s, %s)" % [rifle_kind, pistol, knife])
 	anchor.free()
 
 	var eye := GSPlayerViewArms.new()

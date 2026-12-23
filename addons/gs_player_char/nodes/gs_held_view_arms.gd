@@ -16,6 +16,10 @@ var camera: Camera3D = null
 var view_model: Node3D = null
 var _grip: GSViewGrip = null
 
+## [signal hands_reached]'s pose names to the hands' kinds: without it every weapon was held as a rifle, and a pistol vanished behind two rifle hands.
+const POSE_KINDS: Dictionary[StringName, StringName] = {&"rifle": GSViewHandPoses.RIFLE, &"pistol": GSViewHandPoses.PISTOL, &"heavy": GSViewHandPoses.LAUNCHER,
+	&"melee": GSViewHandPoses.KNIFE, &"thrown": GSViewHandPoses.GRENADE, &"fists": GSViewHandPoses.FISTS}
+
 
 ## The grip [param old] becomes when a view model reports its hands: one hand for [constant ONE_HAND] poses,
 ## two otherwise. Reuses [param old] while the anchor and the hand count stay.
@@ -27,6 +31,8 @@ static func grip_for(old: GSViewGrip, anchor: Node3D, grip: Vector3, fore: Vecto
 	made.grip = grip
 	if not one:
 		made.support = fore
+	# Set on every call: a reused grip outlives the weapon it was made for.
+	made.kind = POSE_KINDS.get(pose, GSViewHandPoses.RIFLE)
 	return made
 
 
