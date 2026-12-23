@@ -1,7 +1,6 @@
-## An uploaded humanoid model worn over a [GSHumanoidFigure]: it hangs under the figure's skeleton, scaled to the figure's
-## height, and takes that skeleton's pose each step whatever its own rig (Mixamo, a T-pose, or plain nodes without a skin).
+## An uploaded humanoid model worn over a [GSHumanoidFigure] by [method GSHumanoidFigure.wear_model], whatever its own rig:
+## it hangs under the figure's skeleton, scaled to the figure's height, and takes that skeleton's pose each step.
 ## The figure keeps its own skeleton, so clips, aim, hand mounts and hit zones are unchanged; only its mesh is hidden.
-## Made by [method GSHumanoidFigure.wear_model].
 class_name GSHumanoidWorn
 extends Node3D
 

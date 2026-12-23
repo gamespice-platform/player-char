@@ -79,8 +79,9 @@ func _overrides() -> void:
 		await suite.get_tree().process_frame
 		for f in figures:
 			f.set_motion(Motion.motion(40))
+			f.set_support_grip(f.global_position + Vector3(-0.1, 1.3, -0.5))
 		Carried._batch(figures, 2.2)
-	suite._check(target._rig == null and target.asked > 0, "an overridden support target was asked %d times" % target.asked)
-	suite._check(reach._hold_n == null and reach.asked > 0, "an overridden reach weight was asked %d times" % reach.asked)
+	suite._check(target._rig == null and target.asked >= 10, "an overridden support target was asked %d times in 10 frames" % target.asked)
+	suite._check(reach._hold_n == null and reach.asked >= 10, "an overridden reach weight was asked %d times in 10 frames" % reach.asked)
 	world.queue_free()
 	await suite.get_tree().process_frame

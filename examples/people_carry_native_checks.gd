@@ -19,9 +19,14 @@ class OwnCarry extends GSHumanoidCarryPose:
 
 class OwnFigure extends GSHumanoidFigure:
 	var asked := 0
+	## The first drawn step's second ease, which jumps to the held stance.
+	var seeds := 0
 
 	func _ease_stance(delta: float) -> void:
-		asked += 1
+		if is_finite(delta):
+			asked += 1
+		else:
+			seeds += 1
 		super(delta)
 
 
@@ -131,7 +136,8 @@ func _overrides() -> void:
 			f.set_motion(Motion.motion(40))
 		_batch(figures, 2.2)
 	suite._check(carry.scripted and carry._state == null and carry.steps == 10, "an overridden carry step ran %d of 10 frames" % carry.steps)
-	suite._check(own._mind == null and own.asked == 10, "an overridden stance ease ran %d of 10 frames" % own.asked)
+	suite._check(own._mind == null and own.asked == 10 and own.seeds == 1,
+			"an overridden stance ease ran %d of 10 frames, and %d of 1 to seed the first" % [own.asked, own.seeds])
 	suite._check(figures[1].legs._n == null, "an overridden foot hold poses that figure's legs in script")
 	suite._check(figures[2]._mind == null and turn.turns == 10, "an overridden leg turn ran %d of 10 frames" % turn.turns)
 	world.queue_free()
