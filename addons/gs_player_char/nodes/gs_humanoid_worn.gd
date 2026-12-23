@@ -10,6 +10,12 @@ const Upload := preload("../core/gs_humanoid_upload.gd")
 const COVERED := &"gs_worn_over"
 ## A bone of the figure scaled under this is shot off or shrunk away; the model's follows.
 const GONE := 0.01
+## [method follow] in GameSpice Sim, and the methods a subclass may override that it does not call.
+const NATIVE_CLASS := &"GSSimWornPose"
+const HOOKS: PackedStringArray = ["follow", "_ground", "_under_hips"]
+
+## Pose natively when the library is loaded. Read when a model is first posed: one already posed keeps its side.
+static var native := true
 
 ## The model's own nodes.
 var scene: Node3D = null
@@ -48,6 +54,9 @@ var _kit_ankle: float = 0.0
 var _soles := PackedInt32Array()
 var _sole_at: Array[Vector3] = []
 var _sole_rest: float = 0.0
+## This fit in GameSpice Sim, or null for the script; asked at the first step.
+var _native: RefCounted = null
+var _asked := false
 
 
 ## [param p_scene] (kept, and freed with the result) fitted to [param skeleton], a body [param kit_tall] skeleton units
@@ -109,6 +118,11 @@ func _process(_delta: float) -> void:
 func follow(skeleton: Skeleton3D) -> void:
 	if skeleton == null:
 		return
+	if not _asked:
+		_asked = true
+		_native = _to_native()
+	if _native != null and _native.call(&"follow", skeleton):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		return
 	for i in _read.size():
 		var bone := _read[i]
 		var local := skeleton.get_bone_pose(bone)
@@ -142,6 +156,20 @@ func follow(skeleton: Skeleton3D) -> void:
 			_nodes[i].transform = local
 		else:
 			(_nodes[i] as Skeleton3D).set_bone_pose(_bone[i], local)
+
+
+## The fit handed to GameSpice Sim, or null when the script poses this model.
+func _to_native() -> RefCounted:
+	if not native or not ClassDB.class_exists(NATIVE_CLASS) or GSNativeHooks.overridden(self, GSHumanoidWorn, HOOKS, "worn model"):
+		return null
+	var ids := PackedInt64Array()
+	for node in _nodes:
+		ids.append(node.get_instance_id())
+	var twin: RefCounted = ClassDB.instantiate(NATIVE_CLASS)
+	twin.call(&"kit", _read, _read_parent, _thighs, _kit_feet, _kit_centre, _kit_ankle)
+	var fits: bool = twin.call(&"model", ids, _bone, _rest, _parent, _kit, _undo, _facing, _size, _hips,
+			PackedVector3Array([_hips_off, _centre]), _soles, PackedVector3Array(_sole_at), _sole_rest)
+	return twin if fits else null
 
 
 ## Legs of another length than the kit's stand on the same floor: the hips move so the lower sole is where the kit's is.
