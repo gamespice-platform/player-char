@@ -594,18 +594,6 @@ func set_motion(motion: Dictionary) -> void:
 		aim(float(motion["aim"]))
 
 
-## Poses one dash (`&"dash"`), launch (`&"launch"`) or wall jump (`&"wall_jump"`) from now: legs, chest lean and a launch's free arms, toward
-## the next [method set_motion]'s `velocity`, eased out on its own. Call it once, on the event. False for any other name.
-func play_move(named: StringName) -> bool:
-	return move_pose.play(named)
-
-
-## A move pose belongs to a body on its own feet: not downed, seated, driving, dead, swimming or climbing.
-func _move_live() -> bool:
-	return not (downed or seated or driving) and bool(_motion.get("alive", true)) \
-			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB and _skeleton != null and is_inside_tree()
-
-
 ## Where the player looks, up or down, in radians (up positive; `deg_to_rad` a controller's
 ## `state.pitch`). Drawn on the next [method animate]: waist and chest bend by it, held to
 ## [constant AIM_LIMIT].

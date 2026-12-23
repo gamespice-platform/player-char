@@ -320,3 +320,16 @@ func resume() -> void:
 	secondary.forget()
 	carry.resume()
 	move_pose.clear()
+
+
+## Poses one dash (`&"dash"`), launch (`&"launch"`) or wall jump (`&"wall_jump"`) from now: legs, chest lean and a launch's free arms, toward
+## the next [method set_motion]'s `velocity`, eased out on its own. Call it once, on the event. False for any other name.
+func play_move(named: StringName) -> bool:
+	return move_pose.play(named)
+
+
+## A move pose belongs to a body on its own feet: not downed, seated, driving, swimming or climbing ([method GSHumanoidFigure.set_motion]'s
+## `alive` is the pose's own to read).
+func _move_live() -> bool:
+	return not (downed or seated or driving) and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB \
+			and _skeleton != null and is_inside_tree()

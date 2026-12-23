@@ -45,7 +45,7 @@ func clear() -> void:
 func step(motion: Dictionary, facing: Basis, delta: float, live: bool) -> float:
 	if kind == &"":
 		return 0.0
-	if not live or bool(motion.get("wall_running", false)):
+	if not live or bool(motion.get("wall_running", false)) or not bool(motion.get("alive", true)):
 		clear()
 		return 0.0
 	if direction == Vector3.ZERO:

@@ -16,6 +16,8 @@ static var brake := true
 static var reach := true
 
 const FRICTION := 0.9
+## Where a skinned hip's swing cone is centred: this far forward of straight down the spine.
+const HIP_REST_DEG := 25.0
 
 ## Each lower limb and the upper one it hangs from.
 const UPPER_OF: Dictionary[int, int] = {
@@ -391,3 +393,25 @@ func _walled_off(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -
 		if not space.intersect_ray(ray).is_empty():
 			return true
 	return false
+
+
+## Centres a skinned leg's swing cone down the spine, tipped forward: a hip goes much further forward than back.
+## [param to_hip] runs from the torso to the hip; the centre is kept in the torso's frame.
+func _centre_hip(leg: Part, torso: Part, to_hip: Vector3, forward: Vector3) -> void:
+	var down := to_hip.slide(forward.cross(Vector3.UP).normalized()).normalized()
+	var fwd := forward.slide(down).normalized()
+	leg.swing_centre = torso.body.global_basis.inverse() * down.rotated(down.cross(fwd).normalized(), deg_to_rad(HIP_REST_DEG))
+
+
+## A cone is centred on the pose its joint is made in: turns [param part] with a swing centre to it, so a leg caught
+## mid-stride cannot swing as far again and fold the body in half. Returns where the body was, to put it back after.
+func _turn_to_swing_centre(torso: Part, part: Part) -> Transform3D:
+	var held := part.body.global_transform
+	if part.swing_centre != Vector3.ZERO:
+		var pivot := held * part.joint_local.origin
+		var along := (held.basis * part.joint_local.basis.x).normalized()
+		var turn := Basis(Quaternion(along, (torso.body.global_basis * part.swing_centre).normalized()))
+		part.body.global_transform = Transform3D(turn * held.basis, pivot + turn * (held.origin - pivot))
+		# The joint reads where the server has the body, and a node's move reaches it late.
+		part.body.force_update_transform()
+	return held

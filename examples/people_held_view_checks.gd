@@ -25,7 +25,13 @@ func run() -> void:
 		"a bare-legged site skin is dressed, not shorts the skin's colour (%s on %s)" % [c.bottom.to_html(false), c.skin.to_html(false)])
 	var k := GSHumanoidLook.from_letter("k")
 	suite._check(k.bottom == Color(GSHumanoidLook.SITE_SKINS["k"][3]), "a clothed one keeps its own bottom")
+	_grip_checks()
+	_depth_checks()
+	_lean_checks()
+	await _worn_arms_checks()
 
+
+func _grip_checks() -> void:
 	var anchor := Node3D.new()
 	var one := GSHeldViewArms.grip_for(null, anchor, Vector3(0, -0.1, 0), Vector3.ZERO, &"melee")
 	var two := GSHeldViewArms.grip_for(one, anchor, Vector3(0, -0.1, 0), Vector3(0, -0.1, -0.3), &"rifle")
@@ -46,6 +52,8 @@ func run() -> void:
 	suite._check(low.is_equal_approx(hip + Vector3(0, -0.055, 0)), "a pistol's hands sit under the slide (%s)" % low)
 	anchor.free()
 
+
+func _depth_checks() -> void:
 	var view := Node3D.new()
 	var animated := Node3D.new()
 	animated.name = "Animated"
@@ -61,6 +69,8 @@ func run() -> void:
 		"the arms on a shrunken hands frame are depth tested at the drawn gun (%s, %s)" % [shrunk, plain])
 	view.free()
 
+
+func _lean_checks() -> void:
 	var eye := GSPlayerViewArms.new()
 	suite.add_child(eye)
 	var at_eye := eye._lean_kept_behind(Vector3(0.05, 0.1, -0.3), Vector3(0.2, -0.2, -0.05), Vector3(-0.2, -0.2, 0.0))
@@ -69,6 +79,8 @@ func run() -> void:
 		"a lean never lifts the shoulders nor carries them in front of the eye (%s, %s)" % [at_eye, behind])
 	eye.free()
 
+
+func _worn_arms_checks() -> void:
 	var camera := Camera3D.new()
 	suite.add_child(camera)
 	var vm := FakeViewModel.new()
