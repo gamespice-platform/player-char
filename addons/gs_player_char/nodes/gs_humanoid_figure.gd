@@ -318,7 +318,7 @@ func _step_lower(batch: Variant) -> void:
 
 
 ## Clips drawn without the limb turn limit.
-const AIR_CLIPS: Array[StringName] = [GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND]
+const AIR_CLIPS: Array[StringName] = [GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND, GSHumanoidClips.AIR_TUCK]
 
 
 ## Counts this frame against [member anim_step] and, when it is not a drawn one, carries its time and returns true.

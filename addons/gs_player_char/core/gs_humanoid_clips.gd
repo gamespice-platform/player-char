@@ -18,6 +18,8 @@ const CROUCH_WALK := &"crouch_walk"
 const JUMP := &"jump"
 const FALL := &"fall"
 const LAND := &"land"
+## Crouched off the floor: the crouch with its legs folded back under it, where [constant CROUCH] itself reads as a seat on nothing.
+const AIR_TUCK := &"air_tuck"
 const SLASH := &"slash"
 const STAB := &"stab"
 const PUNCH := &"punch"
@@ -50,10 +52,10 @@ const ZOMBIE_WALK := &"ual_zombie_walk"
 
 ## Every clip a figure is expected to have, for a suite and a contact sheet.
 const ALL: Array[StringName] = [IDLE, IDLE_GUN, WALK, WALK_GUN, RUN, RUN_GUN, CROUCH, CROUCH_WALK,
-	JUMP, FALL, LAND, SLASH, STAB, PUNCH, HIT, DEATH, CRAWL, WAVE, YES, NO, DUCK, SIT, DRIVE, CLIMB, SWIM]
+	JUMP, FALL, LAND, AIR_TUCK, SLASH, STAB, PUNCH, HIT, DEATH, CRAWL, WAVE, YES, NO, DUCK, SIT, DRIVE, CLIMB, SWIM]
 
 ## Clips that loop; the rest play once and hold their last frame.
-const LOOPING: Array[StringName] = [IDLE, IDLE_GUN, WALK, WALK_GUN, RUN, RUN_GUN, CROUCH, CROUCH_WALK, FALL, CRAWL, SIT, DRIVE, CLIMB, SWIM, SPRINT,
+const LOOPING: Array[StringName] = [IDLE, IDLE_GUN, WALK, WALK_GUN, RUN, RUN_GUN, CROUCH, CROUCH_WALK, FALL, AIR_TUCK, CRAWL, SIT, DRIVE, CLIMB, SWIM, SPRINT,
 	ZOMBIE_IDLE, ZOMBIE_WALK, &"ual_jog", &"ual_crouch_walk"]
 
 ## How much of the duck's bend a crouch walk's upper body keeps (its hips' height and legs are
@@ -279,6 +281,8 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 
 	_tuck_fall(library)
 	if library.has_animation(FALL):
+		if skeleton != null:
+			_set_legs(library.get_animation(FALL), skeleton, _hang_pose)
 		for name: StringName in [JUMP, LAND]:
 			if library.has_animation(name):
 				_ease_legs(library.get_animation(name), library.get_animation(FALL), FALL_JOIN, name == JUMP)
@@ -299,6 +303,7 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 		if library.has_animation(SWIM):
 			library.remove_animation(SWIM)
 		var _w := library.add_animation(SWIM, _swimming(idle, skeleton))
+		_make_air_tuck(library, skeleton, CROUCH, AIR_TUCK)
 		# GSHumanoidActions by path, not by name: it names this file, and the pair was a parser cycle Godot 4.7 never frees.
 		var _actions: AnimationLibrary = load("res://addons/gs_player_char/core/gs_humanoid_actions.gd").add_to(library, idle, skeleton)
 
@@ -307,7 +312,7 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 
 ## [param library] (in place) with each clip of [param real] replacing the same-named one, loop from [constant LOOPING].
 ## [param real] is `people/people_ual.res` (baked by `tools/ual_retarget.gd`, already right-handed), so this
-## runs after [method mirror] and [method synthesise]. With [param skeleton] the slide gets legs of its own ([method _slide_legs]).
+## runs after [method mirror] and [method synthesise]. With [param skeleton] the slide gets legs of its own ([method _slide_pose]).
 static func adopt(library: AnimationLibrary, real: AnimationLibrary, skeleton: Skeleton3D = null) -> AnimationLibrary:
 	if library == null or real == null:
 		return library
@@ -319,7 +324,9 @@ static func adopt(library: AnimationLibrary, real: AnimationLibrary, skeleton: S
 		var _a := library.add_animation(clip, animation)
 	_raise_slide(library)
 	if skeleton != null and library.has_animation(SLIDE):
-		_slide_legs(library.get_animation(SLIDE), skeleton)
+		_set_legs(library.get_animation(SLIDE), skeleton, _slide_pose)
+	if skeleton != null:
+		_make_air_tuck(library, skeleton, CROUCH, AIR_TUCK)
 	return library
 
 

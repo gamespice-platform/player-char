@@ -59,9 +59,17 @@ const SLIDE_TOES_UP := 0.45
 const SLIDE_LEG_UNDER := 0.12
 
 
-## Gives every key of [param slide] legs that read as a slide (in place, once, when the clips are adopted): the left one out
-## in front with the heel down, the right one folded under. Hips, torso and head are left alone: the hit zones are the crouch's.
-static func _slide_legs(slide: Animation, skeleton: Skeleton3D) -> void:
+## The legs of a body off the floor, degrees from straight down: left thigh and shin, right thigh and shin, ahead positive.
+## Every shin hangs back from its knee: a shin ahead of a level thigh is a chair's.
+const HANG_LEGS := Vector4(38.0, -30.0, 6.0, -48.0)
+const TUCK_LEGS := Vector4(48.0, -62.0, 26.0, -80.0)
+## Share of its shin's lean a foot off the floor turns with, toes down.
+const AIR_TOES := 0.6
+
+
+## Gives every key of [param slide] the legs [param posed] makes of its pose (in place, once, when the clips are made):
+## [method _slide_pose], [method _hang_pose] or [method _tuck_pose]. Hips, torso and head are left alone, so the hit zones still fit.
+static func _set_legs(slide: Animation, skeleton: Skeleton3D, posed: Callable) -> void:
 	var prefix := _skeleton_prefix(slide)
 	var tracks: Dictionary[int, int] = {}  # perf-lint: allow alloc once when the clips are made, never per frame
 	for bone: String in ["UpperLeg", "LowerLeg", "Foot", "PoleTarget"]:
@@ -81,7 +89,7 @@ static func _slide_legs(slide: Animation, skeleton: Skeleton3D) -> void:
 		for k in slide.track_get_key_count(t):
 			var at := slide.track_get_key_time(t, k)
 			if not poses.has(at):
-				poses[at] = _slide_pose(_locals(slide, at, skeleton), rest_g, skeleton)
+				poses[at] = posed.call(_locals(slide, at, skeleton), rest_g, skeleton)  # perf-lint: allow dynamic_call once per key when the clips are made, never per frame
 	for t in tracks:
 		for k in slide.track_get_key_count(t):
 			var local: Transform3D = poses[slide.track_get_key_time(t, k)][tracks[t]]
@@ -89,7 +97,7 @@ static func _slide_legs(slide: Animation, skeleton: Skeleton3D) -> void:
 			slide.track_set_key_value(t, k, local.basis.get_rotation_quaternion() if turned else local.origin)
 
 
-## [param locals] with the legs of a slide ([method _slide_legs]), both feet at the height they stand at in the rest pose [param rest_g].
+## [param locals] with the legs of a slide: the left one out in front with the heel down, the right one folded under, both feet at the height they stand at in the rest pose [param rest_g].
 static func _slide_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
 	var g := _globals(locals, skeleton)
 	for side: String in [".L", ".R"]:
@@ -108,6 +116,44 @@ static func _slide_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> A
 			_move_subtree(g, skeleton, foot, _about((g[foot] as Transform3D).origin, Basis(Vector3.RIGHT, -SLIDE_TOES_UP)))
 		else:
 			_leg_to(g, skeleton, side, Vector3(hip.x * 0.6, floor_y, hip.z + span * SLIDE_LEG_UNDER), Vector3(signf(hip.x) * 0.8, 0.5, 1.0), lower)
+	return _back_to_locals(g, skeleton)
+
+
+## [param locals] with the legs of a body falling free: one knee a little ahead, both shins trailing.
+static func _hang_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
+	return _air_pose(locals, rest_g, skeleton, HANG_LEGS)
+
+
+## [param locals] with the legs of a crouch-jump: knees up, shins folded back.
+static func _tuck_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
+	return _air_pose(locals, rest_g, skeleton, TUCK_LEGS)
+
+
+## [param named] in [param library], made from its own [param crouch] so the head stays where the crouched hull has it. Once, when the clips are made.
+static func _make_air_tuck(library: AnimationLibrary, skeleton: Skeleton3D, crouch: StringName, named: StringName) -> void:
+	if not library.has_animation(crouch):
+		return
+	var made := library.get_animation(crouch).duplicate(true) as Animation
+	_set_legs(made, skeleton, _tuck_pose)
+	if library.has_animation(named):
+		library.remove_animation(named)
+	var _t := library.add_animation(named, made)
+
+
+## [param locals] with its thighs and shins at [param legs] ([constant HANG_LEGS]) and the feet turned with the shins.
+static func _air_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D, legs: Vector4) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
+	var g := _globals(locals, skeleton)
+	for right: int in [0, 1]:
+		var side := ".R" if right == 1 else ".L"
+		var knee := skeleton.find_bone("LowerLeg" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
+		var foot := skeleton.find_bone("Foot" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
+		if knee < 0 or foot < 0:
+			continue
+		var thigh := deg_to_rad(legs[right * 2])
+		var shin := deg_to_rad(legs[right * 2 + 1])
+		var lower: float = ((rest_g[foot] as Transform3D).origin - (rest_g[knee] as Transform3D).origin).length()
+		_place_leg(g, skeleton, side, Vector3(0.0, -cos(thigh), sin(thigh)), Vector3(0.0, -cos(shin), sin(shin)), lower)
+		_move_subtree(g, skeleton, foot, _about((g[foot] as Transform3D).origin, Basis(Vector3.RIGHT, -shin * AIR_TOES)))
 	return _back_to_locals(g, skeleton)
 
 

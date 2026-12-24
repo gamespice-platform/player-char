@@ -72,10 +72,18 @@ func _want(named: StringName, rate: float) -> Array:  # perf-lint: allow untyped
 
 
 ## A body crouched in the air is drawn crouched: a crouch-jump pulls the feet up to the crouched hull, so the upright air clip
-## stood a head above the hull and its hit zones. Run on what the script or the native mind chose, so both draw the same.
+## stood a head above the hull and its hit zones. Its legs fold back ([constant GSHumanoidClips.AIR_TUCK]): the floor's crouch read as a
+## seat on nothing. A wall run whose game found no wall falls. Run on what the script or the native mind chose, so both draw the same.
 func _tuck_in_air() -> void:
+	if _st_wanted[0] in STRIDE_CLIPS and "wall_running" in _motion and bool(_motion["wall_running"]) and "wall" in _motion and (_motion["wall"] as Plane).normal == Vector3.ZERO:
+		if state == GSPlayerAnimState.JUMP:
+			_want(GSHumanoidClips.JUMP, 1.0)
+		elif state == GSPlayerAnimState.FALL:
+			_want(GSHumanoidClips.FALL, 1.0)
+		elif state == GSPlayerAnimState.LAND:
+			_want(GSHumanoidClips.LAND, 1.4)
 	if clip_in_air(_st_wanted[0]) and "crouched" in _motion and bool(_motion["crouched"]):
-		_want(GSHumanoidClips.CROUCH, 1.0)
+		_want(GSHumanoidClips.AIR_TUCK if _anim != null and _anim.has_animation(GSHumanoidClips.AIR_TUCK) else GSHumanoidClips.CROUCH, 1.0)
 
 
 ## Whether [param named] is a clip of a body off the floor or just landed.
@@ -200,8 +208,8 @@ func _play(wanted: StringName, rate: float) -> void:
 		_seek_clip(at)
 		return
 	var from := _stride_fraction()
-	var low_from := clip == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.CROUCH or GSHumanoidSideStep.base(clip) == GSHumanoidClips.CROUCH_WALK
-	var low_to := wanted == GSHumanoidClips.SLIDE or wanted == GSHumanoidClips.CROUCH or GSHumanoidSideStep.base(wanted) == GSHumanoidClips.CROUCH_WALK
+	var low_from := clip == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.CROUCH or clip == GSHumanoidClips.AIR_TUCK or GSHumanoidSideStep.base(clip) == GSHumanoidClips.CROUCH_WALK
+	var low_to := wanted == GSHumanoidClips.SLIDE or wanted == GSHumanoidClips.CROUCH or wanted == GSHumanoidClips.AIR_TUCK or GSHumanoidSideStep.base(wanted) == GSHumanoidClips.CROUCH_WALK
 	# Into or out of a crouched or sliding clip: the stance's own time, not a stride's, so the head does not pop up or down.
 	var stance := low_from != low_to
 	var blend := SLIDE_BLEND if wanted == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.SLIDE else (CROUCH_BLEND if stance else 0.15)
