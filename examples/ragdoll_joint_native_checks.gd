@@ -33,6 +33,16 @@ func run() -> void:
 	yard.local_cap = 8
 	suite._world.add_child(yard)
 	var wall := _limbs._one_sided_wall()
+	# A floor under them: killed over nothing they are in flight, and no clip drives a body in flight.
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(20, 1, 20)
+	shape.shape = box
+	shape.position = Vector3(FACE - 6.0, -0.5, 4.0)
+	ground.add_child(shape)
+	suite._world.add_child(ground)
+	await suite.get_tree().physics_frame
 	var bodies: Array[GSPlayerRagdoll] = []
 	for reaction: StringName in [&"limp", &"headshot_launch", &"crumple"]:
 		var person: GSHumanoidFigure = suite._person(Vector3(FACE - 6.0, 0, 4.0 * bodies.size()))
@@ -61,6 +71,7 @@ func run() -> void:
 		"a tipping plank is pushed the same (%d parts pushed, %d differ)" % tipped)
 	yard.queue_free()
 	wall.queue_free()
+	ground.queue_free()
 
 
 func _compare_all(body: GSPlayerRagdoll, tied: Array, driven: Array, capped: Array, tipped: Array) -> void:

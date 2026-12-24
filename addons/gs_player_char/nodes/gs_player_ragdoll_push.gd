@@ -1,6 +1,46 @@
 extends "gs_player_ragdoll_air.gd"
 ## [GSPlayerRagdoll] as it is let go: the pushes a death gives its parts.
 
+## The furthest a body built through a wall is moved back out of it.
+const STEP_OUT_MAX := 0.6
+
+
+## Moves the whole body back onto the trunk's side of any wall a part was built through: map collision is one-sided, so
+## such a part is never pushed out, and the joints' own yank is absorbed.
+# hot-script: runs once per death as the body is built, never in a tick or frame
+func _step_out_of_walls() -> void:
+	var torso := _part(Role.TORSO)
+	if rules == null or not rules.hold_walls or not is_inside_tree() or torso == null:
+		return
+	var space := get_world_3d().direct_space_state
+	var from := _part_centre(torso)
+	var back := Vector3.ZERO
+	for part in _parts:
+		var body := part.body as RigidBody3D
+		var basis := body.global_transform.basis.orthonormalized()
+		var centre := _part_centre(part)
+		for corner in 8:
+			var signs := Vector3(1 if corner & 1 else -1, 1 if corner & 2 else -1, 1 if corner & 4 else -1)
+			var at := centre + basis * (part.size * 0.5 * signs)
+			var hit := GSPlayerRagdoll.crossing(space, from, at, body.collision_mask)
+			# A floor or a ceiling is the tick's to hold, not a wall.
+			if hit.is_empty() or absf((hit.normal as Vector3).y) > 0.5:
+				continue
+			var out := Vector3(hit.normal.x, 0.0, hit.normal.z).normalized()
+			if out.dot(from - hit.position) < 0.0:
+				out = -out
+			var need: float = (hit.position - at).dot(out) + 0.01 - back.dot(out)
+			if need > 0.0:
+				back += out * need
+	back = back.limit_length(STEP_OUT_MAX)
+	if back == Vector3.ZERO:
+		return
+	for part in _parts:
+		(part.body as RigidBody3D).global_position += back
+		(part.body as RigidBody3D).force_update_transform()
+		if part.joint != null:
+			part.joint.global_position += back
+
 
 # hot-script: runs once per death as the body is built, never in a tick or frame
 func _drive(forward: Vector3, velocity: Vector3) -> void:

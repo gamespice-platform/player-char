@@ -88,6 +88,7 @@ static func build(
 				made._jointed_on_land = true
 			else:
 				made._build_jointed(groups)
+			made._step_out_of_walls()
 			made._drive(forward, velocity)
 			if not made._jointed_on_land:
 				made._carry_animation()
@@ -95,6 +96,7 @@ static func build(
 					made._build_clip_drive()
 		GSPlayerRagdollRules.Style.STIFF:
 			made._build_one(meshes, figure, true)
+			made._step_out_of_walls()
 			made._drive(forward, velocity)
 		_:
 			made._build_one(meshes, figure, false)

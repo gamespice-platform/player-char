@@ -23,7 +23,8 @@ func advance(motion: Dictionary, delta: float, speed_now: float = NAN) -> String
 ## jump or fall. The run clip showed once a hop. GameSpice Sim's figure mind holds it the same way.
 # native-twin: GSSimFigureMind.step
 func _hop_touch(motion: Dictionary, delta: float, speed_now: float) -> bool:  # perf-lint: allow untyped_array the mixed-key motion, read only
-	var touching := (_state == JUMP or _state == FALL) and bool(motion.get("on_floor", true)) and bool(motion.get("alive", true)) \
+	# Air with no rise or fall in it was not a hop: a wall run skims level, and its end draws the run at once.
+	var touching := (_state == JUMP or _state == FALL) and _air_vertical != 0.0 and bool(motion.get("on_floor", true)) and bool(motion.get("alive", true)) \
 			and not bool(motion.get("swimming", false)) and not bool(motion.get("climbing", false))
 	var speed := float(motion.get("speed", 0.0)) if is_nan(speed_now) else speed_now
 	_touch = _touch + delta if touching and speed > move_speed else 0.0
