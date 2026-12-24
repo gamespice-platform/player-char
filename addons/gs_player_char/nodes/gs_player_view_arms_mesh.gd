@@ -102,6 +102,14 @@ func _strip_gear(figure: GSHumanoidFigure) -> void:
 		pass
 
 
+## [member hide_vertex_fn] in the strip cache's key. A Callable's hash takes in the object it is bound to, so [method GSPlayerViewArms.not_arm]
+## bound to each rig stripped the same body again for every rig (a kill view's spike): static, it is keyed by its script instead.
+func _hide_key() -> int:
+	if hide_vertex_fn.is_standard() and hide_vertex_fn.get_method() == &"not_arm" and hide_vertex_fn.get_object() == self:
+		return hash([&"not_arm", (get_script() as Script).get_instance_id()])  # perf-lint: allow alloc cold build stage, not per tick
+	return hide_vertex_fn.hash()
+
+
 ## The first of the strip's phases: the cached result when this body was stripped before ([method _strip_phase] then has nothing left), else the empty meshes the phases fill.
 ## The strip is the dearest part of a first build, so it runs in pieces ([method GSPlayerViewArms.build_step] does one a call):
 ## a surface's triangles dropped and the arms reshaped, its smoothing, its cap and one-arm copy.
@@ -115,7 +123,7 @@ func _strip_begin(figure: GSHumanoidFigure) -> void:
 
 	var old := instance.mesh
 	# The hide function by hash, never the Callable: a lambda held in this static outlives its script and corrupted the heap at exit.
-	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, arm_girth, sleeve_fit and real_hands, hide_vertex_fn.hash()]  # perf-lint: allow alloc cold build stage, not per tick
+	var cache_key := [old.get_instance_id(), mirror_support_forearm, sleeve_smooth_levels, forearm_taper, arm_girth, sleeve_fit and real_hands, _hide_key()]  # perf-lint: allow alloc cold build stage, not per tick
 	var hit: Array = _strip_cache.get(cache_key, [])  # perf-lint: allow all cold build stage, not per tick
 	if not hit.is_empty() and hit[0] == old:
 		instance.set_instance_shader_parameter(&"cut_region", hit[3])
