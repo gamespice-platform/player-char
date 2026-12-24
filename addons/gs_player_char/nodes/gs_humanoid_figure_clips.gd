@@ -607,21 +607,8 @@ func _plan_bits(seen: bool, delta: float) -> int:
 func _told_row(seen: bool, delta: float, lift_before: float, rate: float, arm_rate: float) -> bool:
 	if not GSHumanoidNativeSteps.tells():
 		return false
-	if _lower_tune:
-		var l := _limit_args
-		l[0] = height
-		l[1] = run_flight_floor_m
-		l[2] = foot_hold_reach
-		l[3] = FOOT_HOLD_SETTLE
-		l[4] = FOOT_STEP_LIFT
-		l[5] = foot_land_plant
-		l[6] = foot_step_off
-		l[7] = FOOT_HOLD_HEIGHT
-		l[8] = FOOT_HOLD_RELEASE
-		l[9] = 1.0 if GSHumanoidNativeLegs.follows_feet() else 0.0
-		if not _step_native.limits_body(_step_slot, l):
-			return false
-		_lower_tune = false
+	if _lower_tune and not _tell_limits():
+		return false
 	var t := _told_args
 	t[0] = _plan_bits(seen, delta) | (64 if seen else 0) | (128 if _air_legs else 0)
 	t[1] = delta
@@ -630,6 +617,28 @@ func _told_row(seen: bool, delta: float, lift_before: float, rate: float, arm_ra
 	t[4] = _flight_drop
 	t[5] = rate
 	t[6] = arm_rate
+	# Read by [method _lower_done]: the native lower already drew the shoes on the legs, so the script must not again.
+	_lower_args[12] = 1.0 if seen and _limit_args[9] > 0.0 else 0.0
+	return true
+
+
+# hot-script: runs only on the frame after a setting changed
+## Hands the body's floor settings to the native list. False: the list refused them.
+func _tell_limits() -> bool:
+	var l := _limit_args
+	l[0] = height
+	l[1] = run_flight_floor_m
+	l[2] = foot_hold_reach
+	l[3] = FOOT_HOLD_SETTLE
+	l[4] = FOOT_STEP_LIFT
+	l[5] = foot_land_plant
+	l[6] = foot_step_off
+	l[7] = FOOT_HOLD_HEIGHT
+	l[8] = FOOT_HOLD_RELEASE
+	l[9] = 1.0 if GSHumanoidNativeLegs.follows_feet() else 0.0
+	if not _step_native.limits_body(_step_slot, l):
+		return false
+	_lower_tune = false
 	return true
 
 
