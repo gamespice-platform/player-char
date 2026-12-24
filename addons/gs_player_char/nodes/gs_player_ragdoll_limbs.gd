@@ -379,21 +379,26 @@ func lowest_point() -> float:
 	return lowest
 
 
-## Collision is one-sided: a wall that faces away stops no contact, and the centre rays of _hold_walls see
-## only a part whose middle crossed. This looks along each limb to both ends, and to every corner of the
-## trunk, the head and a thick limb, and pushes the part back where one reaches through such a face.
+## A wall that faces away stops no contact, so this looks along each limb to both ends and to the corners of
+## the trunk, the head and a thick limb, and pushes the part back where one reaches through such a face.
+## Each step looks at half the ends, the other half the next: the rays are most of what a falling body costs.
 func _hold_reach() -> void:
 	if not reach or rules == null or not rules.hold_walls or not is_inside_tree():
 		return
 	_offer_limbs()
-	if _reach_native:
+	_reach_turn = 1 - _reach_turn
+	if _reach_turns_native:
+		_poser.hold_reach_turn(_reach_turn)
+	elif _reach_native:
 		_poser.hold_reach()
 	else:
-		_hold_reach_script()
+		_hold_reach_script(_reach_turn)
 
 
-# native-twin: GSSimRagdollPose.hold_reach
-func _hold_reach_script() -> void:
+## Looks at every end when [param turn] is negative, else at the half that turn (0 or 1) has: of a box's
+## corners two opposite ones on every face, of a limb one end.
+# native-twin: GSSimRagdollPose.hold_reach_turn
+func _hold_reach_script(turn := -1) -> void:
 	var space := get_world_3d().direct_space_state
 	for i in _parts.size():
 		var part := _parts[i]
@@ -402,6 +407,8 @@ func _hold_reach_script() -> void:
 		var half := part.size * 0.5
 		if _is_wide(part):
 			for corner in 8:
+				if turn >= 0 and ((corner ^ corner >> 1 ^ corner >> 2) & 1) != turn:
+					continue
 				var x := half.x if corner & 1 else -half.x
 				var y := half.y if corner & 2 else -half.y
 				_hold_end(space, i, Vector3(x, y, half.z if corner & 4 else -half.z))
@@ -409,8 +416,10 @@ func _hold_reach_script() -> void:
 		var end := Vector3.ZERO
 		var longest := part.size.max_axis_index()
 		end[longest] = half[longest]
-		_hold_end(space, i, end)
-		_hold_end(space, i, -end)
+		if turn != 1:
+			_hold_end(space, i, end)
+		if turn != 0:
+			_hold_end(space, i, -end)
 
 
 ## Pushes part [param i] back when [param end], from its middle, is through a face that looks away from it. A face

@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The ragdoll suite's native limb section: GameSpice Sim's [code]hold_reach[/code] and [code]brake_cones[/code]
 ## against the script's, every part's place and speed to the bit. With no library it says so and passes;
-## [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. Always two checks, so the suite's count is fixed.
+## [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. Always three checks, so the suite's count is fixed.
 
 const TRIALS := 60
 const STEP := 1.0 / 60.0
@@ -43,15 +43,26 @@ func run() -> void:
 		body.set_physics_process(false)
 	var reach := [0, 0]
 	var cones := [0, 0]
+	var turns := native and ClassDB.class_has_method(GSPlayerRagdoll.NATIVE_POSE_CLASS, &"hold_reach_turn")
 	if native:
 		for trial in TRIALS:
 			for body in bodies:
+				if turns:
+					var turn := trial & 1
+					_compare(body, reach, _throw_at_wall, body._hold_reach_script.bind(turn), func() -> void: body._poser.hold_reach_turn(turn))
 				_compare(body, reach, _throw_at_wall, body._hold_reach_script, func() -> void: body._poser.hold_reach())
 				_compare(body, cones, _bend_out, body._brake_cones_script.bind(STEP), func() -> void: body._poser.brake_cones(STEP))
 	suite._check(allowed or (reach[0] >= TRIALS and reach[1] == 0),
 		"a limb through a wall comes back the same (%d parts moved, %d differ)" % reach)
 	suite._check(allowed or (cones[0] >= TRIALS and cones[1] == 0),
 		"a limb about to pass its cone is slowed the same (%d parts slowed, %d differ)" % cones)
+	var copies := [0, 0]
+	var drawn := native and ClassDB.class_has_method(GSPlayerRagdoll.NATIVE_POSE_CLASS, &"copies_between")
+	if drawn:
+		for body in bodies:
+			_compare_copies(body, copies)
+	suite._check(allowed or not drawn or (copies[0] >= TRIALS and copies[1] == 0),
+		"a rigid mesh is drawn between steps the same (%d moved, %d differ)" % copies)
 	yard.queue_free()
 	wall.queue_free()
 
@@ -74,6 +85,46 @@ func _compare(body: GSPlayerRagdoll, tally: Array, disturb: Callable, by_script:
 		tally[0] += int(var_to_bytes(script[i]) != var_to_bytes(given[i]))
 		tally[1] += int(var_to_bytes(script[i]) != var_to_bytes(native[i]))
 	_restore(body, start)
+
+
+## Hangs meshes on two of [param body]'s parts, moves the parts one noted step and draws them by both at several
+## fractions; [param tally] counts the meshes that moved and those the two placed differently.
+func _compare_copies(body: GSPlayerRagdoll, tally: Array) -> void:
+	for p: int in [0, 0, 2]:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = BoxMesh.new()
+		mesh.transform = Transform3D(Basis(_any(1.0).normalized(), _rng.randf()).scaled(Vector3(0.5, 1.2, 0.8)), _any(0.4))
+		body._parts[p].body.add_child(mesh)
+		body._parts[p].copies.append(mesh)
+		body._parts[p].copy_rest.append(mesh.transform)
+	if body._poser == null:
+		body._plan_native()
+	body._forget_steps()
+	body._note_step()
+	for trial in TRIALS / 4:
+		_bend_out(body)
+		for part in body._parts:
+			part.body.global_position += _any(0.1)
+		body._note_step()
+		var fraction := _rng.randf()
+		body.draw_between(fraction)
+		var native := _copy_places(body)
+		body._copies_between(fraction)
+		var script := _copy_places(body)
+		var i := 0
+		for part in body._parts:
+			for rest in part.copy_rest:
+				tally[0] += int(script[i] != rest)
+				tally[1] += int(var_to_bytes(script[i]) != var_to_bytes(native[i]))
+				i += 1
+
+
+static func _copy_places(body: GSPlayerRagdoll) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for part in body._parts:
+		for copy in part.copies:
+			out.append(copy.transform)
+	return out
 
 
 ## Moves the body so a part of it is somewhere across the wall, and gives every part a speed.

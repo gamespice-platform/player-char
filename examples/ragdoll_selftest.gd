@@ -5,7 +5,7 @@ extends Node
 ## Run: godot --headless --path . res://examples/ragdoll_selftest.tscn
 
 const SECTIONS := 33
-const CHECKS := 214
+const CHECKS := 215
 
 var _passed := 0
 var _failed := 0

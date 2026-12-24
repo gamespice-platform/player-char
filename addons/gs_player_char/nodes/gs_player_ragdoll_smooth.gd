@@ -7,10 +7,13 @@ extends "gs_player_ragdoll_native.gd"
 ## False draws a body only where its last physics step left it (the baseline a suite compares with).
 static var smooth := true
 static var _native_between_known := -1
+static var _native_copies_known := -1
 
 # The native poser holding both transforms of every part itself (then the arrays below stay empty), or
 # null while this script keeps them.
 var _keeper: Object = null
+# Whether that poser moves the rigid meshes too.
+var _keeper_copies := false
 # Where each part was before the last step and after it.
 var _step_from: Array[Transform3D] = []
 var _step_to: Array[Transform3D] = []
@@ -31,6 +34,7 @@ static func native_between_available() -> bool:
 
 
 ## Draws the body at [param fraction] (0 to 1) of the way through its last physics step.
+# hot-script: chooses the library (GSSimRagdollPose.pose_between, copies_between) or the script of an older one
 func draw_between(fraction: float) -> void:
 	var count := _parts.size()
 	if not smooth or settled or (_keeper == null and _step_to.size() != count):
@@ -45,7 +49,11 @@ func draw_between(fraction: float) -> void:
 		_between.pose(_skel, _skel_base.affine_inverse())  # perf-lint: allow dynamic_call the library's class is only known at run time
 	elif _skel != null:
 		_bones_between(fraction)
-	if not expiring:
+	if expiring:
+		return
+	if _keeper_copies:
+		_keeper.copies_between(fraction)
+	else:
 		_copies_between(fraction)
 
 
@@ -65,6 +73,7 @@ func _bones_between(fraction: float) -> void:
 
 ## The rigid meshes (a block figure's all, a skinned one's gun). They hang on their part, so each is
 ## moved within it; the fade writes them itself.
+# native-twin: GSSimRagdollPose.copies_between
 func _copies_between(fraction: float) -> void:
 	for p in _parts.size():
 		var part := _parts[p]
@@ -90,6 +99,7 @@ func _plan_between() -> void:
 
 
 ## Notes where a physics step left the parts; the first note after a change of parts has no step before it.
+# native-twin: GSSimRagdollPose.note_between
 func _note_step() -> void:
 	if settled:
 		if is_processing():
@@ -110,6 +120,7 @@ func _note_step() -> void:
 		_forget_steps()
 		if _skel != null and _poser != null and native_between_available():
 			_keeper = _poser
+			_keeper_copies = _hand_copies()
 			_keeper.note_between()
 			return
 		for part in _parts:
@@ -123,10 +134,32 @@ func _note_step() -> void:
 			_step_to[p] = now
 
 
+## Gives [member _keeper] the rigid meshes and where each hangs on its part; false when the library cannot move them.
+# hot-script: runs once, when a body starts falling
+func _hand_copies() -> bool:
+	if _native_copies_known < 0:
+		_native_copies_known = 1 if ClassDB.class_has_method(NATIVE_POSE_CLASS, &"copies_between") else 0
+	if _native_copies_known == 0:
+		return false
+	var part_of := PackedInt32Array()
+	var meshes: Array[Node3D] = []
+	var rest: Array[Transform3D] = []
+	for p in _parts.size():
+		var part := _parts[p]
+		for i in part.copies.size():
+			part_of.append(p)
+			meshes.append(part.copies[i])
+			rest.append(part.copy_rest[i])
+	_keeper.plan_copies(part_of, meshes, rest)
+	return true
+
+
+# hot-script: runs once, when a body stops falling
 func _forget_steps() -> void:
 	if _keeper != null:
 		_keeper.forget_between()
 		_keeper = null
+		_keeper_copies = false
 	_step_from.clear()
 	_step_to.clear()
 	_between = null

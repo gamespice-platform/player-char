@@ -24,6 +24,10 @@ var _stepping := -1
 # The poser last offered this body's boxes and cones ([method _offer_limbs]), and which of them it took.
 var _offered_to: Object = null
 var _reach_native := false
+## The library can look at half the ends a step ([code]hold_reach_turn[/code]); an older one looks at all.
+var _reach_turns_native := false
+## Which half of the ends [method _hold_reach] looked at last.
+var _reach_turn := 1
 var _cones_native := false
 
 
@@ -99,6 +103,7 @@ func _offer_limbs() -> void:
 		return
 	_offered_to = _poser
 	_reach_native = _poser != null and rules != null and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"hold_reach") and _hand_reaches()
+	_reach_turns_native = _reach_native and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"hold_reach_turn")
 	_cones_native = _poser != null and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"brake_cones") and _hand_cones()
 
 
