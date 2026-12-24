@@ -8,6 +8,8 @@ extends "gs_player_ragdoll_drive.gd"
 ## Run a falling body's physics step (walls, motion, bones) in [constant NATIVE_POSE_CLASS] when it
 ## is loaded; false keeps the script (the A/B baseline). The web never has it.
 static var native_pose := true
+## How far down a face plant's up axis is when it goes limp (a suite compares it with the 0.64 it was).
+static var plank_let_go_up := PLANK_LET_GO_UP
 
 
 ## Builds a body from [param figure] under [param world], or null when the style is HIDE or the
@@ -644,7 +646,7 @@ func _drive_plank(forward: Vector3, velocity: Vector3) -> void:
 ## a box lies flush, so below the tipping angle the spin is topped up. A wall still stops it, and
 ## the push gives up after a second.
 func _keep_tipping(delta: float) -> void:
-	if _jointed_on_land and not landed and _parts.size() == 1 and _parts[0].body.global_basis.y.y < PLANK_LET_GO_UP:
+	if _jointed_on_land and not landed and _parts.size() == 1 and _parts[0].body.global_basis.y.y < plank_let_go_up:
 		_let_go()
 		return
 	if _plank_axis == Vector3.ZERO:

@@ -14,6 +14,9 @@ static var brake := true
 ## False lets a part's end stay through a wall that faces away while its centre is this side of it (the
 ## baseline a suite compares with).
 static var reach := true
+## False lets a leg start outside its cone (the baseline a suite compares with): the engine closes the whole gap in one
+## step, which spun the trunk at 55 rad/s and threw the head off its neck.
+static var start_inside := true
 
 const FRICTION := 0.9
 ## Where a skinned hip's swing cone is centred: this far forward of straight down the spine.
@@ -414,13 +417,17 @@ func _centre_hip(leg: Part, torso: Part, to_hip: Vector3, forward: Vector3) -> v
 
 
 ## A cone is centred on the pose its joint is made in: turns [param part] with a swing centre to it, so a leg caught
-## mid-stride cannot swing as far again and fold the body in half. Returns where the body was, to put it back after.
-func _turn_to_swing_centre(torso: Part, part: Part) -> Transform3D:
+## mid-stride cannot swing as far again and fold the body in half. It turns at most [param widest], so the pose it is
+## put back to lies inside the cone. Returns where the body was, to put it back after.
+func _turn_to_swing_centre(torso: Part, part: Part, widest: float) -> Transform3D:
 	var held := part.body.global_transform
 	if part.swing_centre != Vector3.ZERO:
 		var pivot := held * part.joint_local.origin
 		var along := (held.basis * part.joint_local.basis.x).normalized()
-		var turn := Basis(Quaternion(along, (torso.body.global_basis * part.swing_centre).normalized()))
+		var way := Quaternion(along, (torso.body.global_basis * part.swing_centre).normalized())
+		if start_inside:
+			way = Quaternion.IDENTITY.slerp(way, minf(1.0, widest / maxf(way.get_angle(), 0.0001)))
+		var turn := Basis(way)
 		part.body.global_transform = Transform3D(turn * held.basis, pivot + turn * (held.origin - pivot))
 		# The joint reads where the server has the body, and a node's move reaches it late.
 		part.body.force_update_transform()

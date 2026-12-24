@@ -15,6 +15,9 @@ const HIPS_SHARE := 0.6
 const CONE_RETURN_MAX := 5.0
 ## Where the brake holds a part, as a share of the joint's span: what a step adds after it still ends inside.
 const CONE_HOLD := 0.9
+## A leg's cone is centred no further than this share of its span from the pose the leg died in: an engine that
+## starts a joint outside its cone closes the whole gap in one step.
+const CONE_START := 0.85
 
 
 ## Gives the pelvis, and the bones above it, their own part: what is below the first spine bone.
@@ -203,7 +206,7 @@ func _make_joint(torso: Part, part: Part, looseness: float) -> void:
 	var joint := ConeTwistJoint3D.new()
 	joint.name = "Joint%s" % String(Role.keys()[part.role]).to_pascal_case()
 	add_child(joint)
-	var held := _turn_to_swing_centre(torso, part)
+	var held := _turn_to_swing_centre(torso, part, deg_to_rad(float(SWING_DEG.get(part.role, 45.0)) * looseness) * CONE_START)
 	joint.global_transform = part.body.global_transform * part.joint_local
 	_set_looseness_of(joint, part.role, looseness)
 	joint.node_a = joint.get_path_to(torso.body)
