@@ -6,7 +6,11 @@ extends "gs_player_ragdoll_native.gd"
 
 ## False draws a body only where its last physics step left it (the baseline a suite compares with).
 static var smooth := true
+static var _native_between_known := -1
 
+# The native poser holding both transforms of every part itself (then the arrays below stay empty), or
+# null while this script keeps them.
+var _keeper: Object = null
 # Where each part was before the last step and after it.
 var _step_from: Array[Transform3D] = []
 var _step_to: Array[Transform3D] = []
@@ -19,12 +23,21 @@ func _process(_delta: float) -> void:
 	draw_between(Engine.get_physics_interpolation_fraction())
 
 
+## Whether the library's poser keeps the last step and draws within it; an older one only poses.
+static func native_between_available() -> bool:
+	if _native_between_known < 0:
+		_native_between_known = 1 if native_pose_available() and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"pose_between") else 0
+	return _native_between_known == 1
+
+
 ## Draws the body at [param fraction] (0 to 1) of the way through its last physics step.
 func draw_between(fraction: float) -> void:
 	var count := _parts.size()
-	if not smooth or settled or _step_to.size() != count:
+	if not smooth or settled or (_keeper == null and _step_to.size() != count):
 		return
-	if _skel != null and _poser != null:
+	if _keeper != null:
+		var _drawn: bool = _keeper.pose_between(_skel, _skel_base.affine_inverse(), fraction)
+	elif _skel != null and _poser != null:
 		if _between == null:
 			_plan_between()
 		for p in count:
@@ -57,9 +70,15 @@ func _copies_between(fraction: float) -> void:
 		var part := _parts[p]
 		if part.copies.is_empty():
 			continue
-		var off := part.body.global_transform.affine_inverse() * _step_from[p].interpolate_with(_step_to[p], fraction)
+		var off := part.body.global_transform.affine_inverse() * _part_between(p, fraction)
 		for i in part.copies.size():
 			part.copies[i].transform = off * part.copy_rest[i]
+
+
+func _part_between(p: int, fraction: float) -> Transform3D:
+	if _keeper != null:
+		return _keeper.between_at(p, fraction)
+	return _step_from[p].interpolate_with(_step_to[p], fraction)
 
 
 func _plan_between() -> void:
@@ -83,9 +102,16 @@ func _note_step() -> void:
 		return
 	if not is_processing():
 		set_process(true)
+	if _keeper != null:
+		_keeper.note_between()
+		return
 	var count := _parts.size()
 	if _step_to.size() != count:
 		_forget_steps()
+		if _skel != null and _poser != null and native_between_available():
+			_keeper = _poser
+			_keeper.note_between()
+			return
 		for part in _parts:
 			_step_from.append(part.body.global_transform)
 			_step_to.append(part.body.global_transform)
@@ -98,6 +124,9 @@ func _note_step() -> void:
 
 
 func _forget_steps() -> void:
+	if _keeper != null:
+		_keeper.forget_between()
+		_keeper = null
 	_step_from.clear()
 	_step_to.clear()
 	_between = null
