@@ -669,3 +669,58 @@ func _apply_crawl_feet(speed: float, dt: float) -> void:
 		return
 	var id := StringName(downed_clips.get(&"crawl", GSHumanoidClips.CRAWL))
 	_crawl.step(self, _skeleton, downed and not propped and clip == id and _current_clip() == id, speed, dt)
+
+
+# hot-script: a few compares and one sign flip on a row GSSimPoseBlend already made
+## [param row] with its bone count negated when a gun was held but its hold was not solved: the body was off every camera or far, or
+## is the player's own, with no gun model to reach for. [method _apply_record] solves the hold when it draws the row.
+func _mark_unheld(row: PackedFloat32Array) -> PackedFloat32Array:
+	if hold != Hold.GUN or row.is_empty() or downed or clip == GSHumanoidClips.DEATH:
+		return row
+	if first_person != GSHumanoidOwnView.THIRD or not (_st_seen and _st_far <= minf(ANIM_FAR, SUPPORT_RANGE)):
+		row[0] = -row[0]
+	return row
+
+
+# hot-script: kill replay only; the blend it wraps runs in GSSimPoseBlend
+## Draws the blend of two rows, then the gun's hold when either was marked by [method _mark_unheld]. Every bone was just written,
+## so the solve starts from the row and does not add up.
+func _apply_record(a: PackedFloat32Array, b: PackedFloat32Array, alpha: float) -> bool:
+	# Turned positive in place for the blend and back after, so a replayed frame builds no array.
+	var a_unheld := not a.is_empty() and a[0] < 0.0
+	if a_unheld:
+		a[0] = -a[0]
+	var b_unheld := not b.is_empty() and b[0] < 0.0
+	if b_unheld:
+		b[0] = -b[0]
+	var drawn := GSHumanoidPoseRecord.apply(_skeleton, _model, a, b, alpha)
+	if a_unheld:
+		a[0] = -a[0]
+	if b_unheld:
+		b[0] = -b[0]
+	if drawn and (a_unheld or b_unheld) and clip != GSHumanoidClips.DEATH:
+		_solve_unheld()
+	return drawn
+
+
+# hot-script: kill replay only, for rows recorded unsolved; calls the figure's own carry and support solves
+## Both hands on the gun at full weight, whatever the live body does by now: it may have died or let go since the row was
+## recorded, and its eased-out weights would leave one arm hanging. The live state is put back after.
+func _solve_unheld() -> void:
+	var was_support := _support_weight
+	var was_carry := carry.weight
+	var was_regrip := _regrip_blend
+	var was_downed := downed
+	_support_weight = 1.0
+	carry.weight = 1.0
+	_regrip_blend = 1.0
+	downed = false
+	# The player's own first-person body stands collapsed between steps: nothing to solve on.
+	_own.unshrink(_skeleton, true)
+	_apply_carry()
+	_apply_support()
+	_own.reshrink(_skeleton)
+	_support_weight = was_support
+	carry.weight = was_carry
+	_regrip_blend = was_regrip
+	downed = was_downed

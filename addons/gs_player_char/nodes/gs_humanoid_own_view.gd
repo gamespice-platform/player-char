@@ -113,6 +113,13 @@ func unshrink(skeleton: Skeleton3D, posed: bool) -> bool:
 	return posed
 
 
+# hot-script: kill replay only, a few bone writes on the player's own body
+## [method unshrink] taken back, for a solve made between two steps of the figure.
+func reshrink(skeleton: Skeleton3D) -> void:
+	for bone in _shrunk:
+		skeleton.set_bone_pose_scale(bone, GONE)
+
+
 ## Every bone at its own size again, for a respawn, then what this view hides.
 func mend(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	if skeleton == null:

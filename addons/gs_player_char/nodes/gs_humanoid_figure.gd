@@ -741,13 +741,13 @@ func mesh() -> MeshInstance3D:
 ## The pose as drawn now, for a replay (overlays, aim and swim tilt included); [method pose_apply]
 ## puts it back. See [GSHumanoidPoseRecord] for the layout.
 func pose_record() -> PackedFloat32Array:
-	return GSHumanoidPoseRecord.record(_skeleton, _model)
+	return _mark_unheld(GSHumanoidPoseRecord.record(_skeleton, _model))
 
 
 ## Draws the pose between two [method pose_record]s, [param alpha] of the way to [param b]. False
 ## (and nothing changed) when either is from another skeleton.
 func pose_apply(a: PackedFloat32Array, b: PackedFloat32Array, alpha: float) -> bool:
-	if not GSHumanoidPoseRecord.apply(_skeleton, _model, a, b, alpha):
+	if not _apply_record(a, b, alpha):
 		return false
 	# Two recorded rows apart the blend can carry a foot under the floor; every leg bone was just written, so the lift does not add up.
 	_apply_floor()
