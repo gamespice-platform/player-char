@@ -104,6 +104,15 @@ func _sync_layers(mesh: MeshInstance3D) -> void:
 		_mesh_layers = 0
 
 
+## After a step that posed (returned as [param posed]), the hidden bones back at full size for the next one; [method apply]
+## shrinks them again after it. A collapsed shoulder gave the arm's IK and ease nothing to solve on, and the garbage pose eased into third person.
+func unshrink(skeleton: Skeleton3D, posed: bool) -> bool:
+	if posed:
+		for bone in _shrunk:
+			skeleton.set_bone_pose_scale(bone, Vector3.ONE)
+	return posed
+
+
 ## Every bone at its own size again, for a respawn, then what this view hides.
 func mend(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	if skeleton == null:

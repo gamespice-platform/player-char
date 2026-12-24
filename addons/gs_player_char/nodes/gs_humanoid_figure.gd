@@ -130,7 +130,7 @@ func _step_count(speed: float, delta: float) -> bool:
 func _step_due() -> bool:
 	var delta := _owed
 	_owed = 0.0
-	return _step_go(delta, _step_seen, _step_distance)
+	return _own.unshrink(_skeleton, _step_go(delta, _step_seen, _step_distance))
 
 
 ## [method _step_due] over [param delta] seconds, seen or not from [param far] metres.
