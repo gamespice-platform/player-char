@@ -375,6 +375,15 @@ func lowest_point() -> float:
 func _hold_reach() -> void:
 	if not reach or rules == null or not rules.hold_walls or not is_inside_tree():
 		return
+	_offer_limbs()
+	if _reach_native:
+		_poser.hold_reach()
+	else:
+		_hold_reach_script()
+
+
+# native-twin: GSSimRagdollPose.hold_reach
+func _hold_reach_script() -> void:
 	var space := get_world_3d().direct_space_state
 	for i in _parts.size():
 		var part := _parts[i]

@@ -103,6 +103,15 @@ func _cone_of(parent: Part, part: Part, joint: ConeTwistJoint3D, looseness: floa
 func _brake_cones(delta: float) -> void:
 	if not cone_brake or delta <= 0.0:
 		return
+	_offer_limbs()
+	if _cones_native:
+		_poser.brake_cones(delta)
+	else:
+		_brake_cones_script(delta)
+
+
+# native-twin: GSSimRagdollPose.brake_cones
+func _brake_cones_script(delta: float) -> void:
 	for part in _parts:
 		var cone := part.cone
 		if cone == null or part.joint == null:
@@ -219,6 +228,7 @@ func _make_joint(torso: Part, part: Part, looseness: float) -> void:
 	part.body.global_transform = held
 	part.body.force_update_transform()
 	part.joint = joint
+	_offered_to = null
 	_weigh_down(part)
 
 

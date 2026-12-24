@@ -18,6 +18,10 @@ var _armed := false
 # Decided at the first step, so switching [member native_pose] never splits a body's state: -1 not
 # yet, 0 the script, 1 native.
 var _stepping := -1
+# The poser last offered this body's boxes and cones ([method _offer_limbs]), and which of them it took.
+var _offered_to: Object = null
+var _reach_native := false
+var _cones_native := false
 
 
 ## Whether the gs_sim extension provides [constant NATIVE_POSE_CLASS]; asked once.
@@ -83,6 +87,48 @@ func _ask_native(delta: float) -> int:
 				rules.settle_speed, rules.settle_time, rules.max_sim_time, reaction.land_speed,
 				PLANK_STALL_SECONDS, PLANK_GIVE_UP_AGE]), _still_for)
 	return _poser.step(delta, age, age - _sim_from, landed, _jointed_on_land)
+
+
+## Gives the native poser what [method _hold_reach] and [method _brake_cones] read, once for each poser and again
+## when a joint is rebuilt; a library without a twin leaves that one to the script.
+func _offer_limbs() -> void:
+	if _poser != null and _offered_to == _poser:
+		return
+	_offered_to = _poser
+	_reach_native = _poser != null and rules != null and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"hold_reach") and _hand_reaches()
+	_cones_native = _poser != null and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"brake_cones") and _hand_cones()
+
+
+func _hand_reaches() -> bool:
+	var sizes := PackedVector3Array()
+	var centres := PackedVector3Array()
+	var heads := PackedByteArray()
+	for part in _parts:
+		sizes.append(part.size)
+		centres.append(part.local_centre)
+		heads.append(1 if part.role == Role.HEAD else 0)
+	return _poser.reaches(sizes, centres, heads, rules.collision_mask)
+
+
+func _hand_cones() -> bool:
+	var parents: Array[RigidBody3D] = []
+	var children: Array[RigidBody3D] = []
+	var axes := PackedVector3Array()
+	var alongs := PackedVector3Array()
+	var rests: Array[Basis] = []
+	var spans := PackedFloat64Array()
+	for part in _parts:
+		var cone := part.cone
+		if cone == null or part.joint == null:
+			continue
+		parents.append(cone.parent)
+		children.append(cone.child)
+		axes.append(cone.axis)
+		alongs.append(cone.along)
+		rests.append(cone.rest)
+		spans.append(cone.swing)
+		spans.append(cone.twist)
+	return _poser.cones(parents, children, axes, alongs, rests, spans)
 
 
 ## The points of every role in [param roles], in the script's order.

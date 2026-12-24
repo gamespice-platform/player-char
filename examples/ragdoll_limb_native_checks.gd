@@ -1,0 +1,130 @@
+extends RefCounted
+
+## The ragdoll suite's native limb section: GameSpice Sim's [code]hold_reach[/code] and [code]brake_cones[/code]
+## against the script's, every part's place and speed to the bit. With no library it says so and passes;
+## [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. Always two checks, so the suite's count is fixed.
+
+const TRIALS := 60
+const STEP := 1.0 / 60.0
+const FACE := 300.0
+
+var suite: Node
+var _rng := RandomNumberGenerator.new()
+
+
+func _init(host: Node) -> void:
+	suite = host
+
+
+func run() -> void:
+	suite._section("limbs are held and braked natively as in script, to the bit")
+	_rng.seed = 11
+	var native := GSPlayerRagdoll.native_pose_available() \
+		and ClassDB.class_has_method(GSPlayerRagdoll.NATIVE_POSE_CLASS, &"hold_reach") \
+		and ClassDB.class_has_method(GSPlayerRagdoll.NATIVE_POSE_CLASS, &"brake_cones")
+	var allowed := not native and OS.get_environment("GS_SIM_REQUIRE_NATIVE") != "1"
+	if not native:
+		suite._line("  gs-sim's limb twins are not loaded: the native half is skipped")
+	var yard := GSPlayerRagdolls.new()
+	yard.rules.lifetime = 60.0
+	yard.rules.max_count = 8
+	yard.local_cap = 8
+	suite._world.add_child(yard)
+	var wall := _one_sided_wall()
+	var bodies: Array[GSPlayerRagdoll] = []
+	for reaction: StringName in [&"limp", &"headshot_launch", &"crumple"]:
+		var person: GSHumanoidFigure = suite._person(Vector3(FACE - 6.0, 0, 4.0 * bodies.size()))
+		bodies.append(yard.spawn(person, suite._death(reaction, Vector3.RIGHT)))
+		person.queue_free()
+	for i in 20:
+		await suite.get_tree().physics_frame
+	# Held still, so what the two answer is compared on the same parts.
+	for body in bodies:
+		body.set_physics_process(false)
+	var reach := [0, 0]
+	var cones := [0, 0]
+	if native:
+		for trial in TRIALS:
+			for body in bodies:
+				_compare(body, reach, _throw_at_wall, body._hold_reach_script, func() -> void: body._poser.hold_reach())
+				_compare(body, cones, _bend_out, body._brake_cones_script.bind(STEP), func() -> void: body._poser.brake_cones(STEP))
+	suite._check(allowed or (reach[0] >= TRIALS and reach[1] == 0),
+		"a limb through a wall comes back the same (%d parts moved, %d differ)" % reach)
+	suite._check(allowed or (cones[0] >= TRIALS and cones[1] == 0),
+		"a limb about to pass its cone is slowed the same (%d parts slowed, %d differ)" % cones)
+	yard.queue_free()
+	wall.queue_free()
+
+
+## Puts [param body]'s parts somewhere by [param disturb], lets both act from there and adds to
+## [param tally] the parts the script changed and the parts the two left differently.
+func _compare(body: GSPlayerRagdoll, tally: Array, disturb: Callable, by_script: Callable, by_native: Callable) -> void:
+	if body._poser == null:
+		body._plan_native()
+	body._offer_limbs()
+	var start := _state(body)
+	disturb.call(body)
+	var given := _state(body)
+	by_script.call()
+	var script := _state(body)
+	_restore(body, given)
+	by_native.call()
+	var native := _state(body)
+	for i in given.size():
+		tally[0] += int(var_to_bytes(script[i]) != var_to_bytes(given[i]))
+		tally[1] += int(var_to_bytes(script[i]) != var_to_bytes(native[i]))
+	_restore(body, start)
+
+
+## Moves the body so a part of it is somewhere across the wall, and gives every part a speed.
+func _throw_at_wall(body: GSPlayerRagdoll) -> void:
+	var picked: RigidBody3D = body._parts[_rng.randi_range(0, body._parts.size() - 1)].body
+	var by := Vector3(FACE + _rng.randf_range(-0.3, 0.1) - picked.global_position.x, _rng.randf(), 0)
+	for part in body._parts:
+		var rigid := part.body as RigidBody3D
+		rigid.global_position += by
+		rigid.linear_velocity = _any(4.0)
+
+
+## Turns every part a little and spins it hard.
+func _bend_out(body: GSPlayerRagdoll) -> void:
+	for part in body._parts:
+		var rigid := part.body as RigidBody3D
+		rigid.global_basis = Basis(_any(1.0).normalized(), _rng.randf_range(0.0, 1.2)) * rigid.global_basis
+		rigid.angular_velocity = _any(20.0)
+
+
+func _any(most: float) -> Vector3:
+	return Vector3(_rng.randf_range(-most, most), _rng.randf_range(-most, most), _rng.randf_range(-most, most))
+
+
+static func _state(body: GSPlayerRagdoll) -> Array[Array]:
+	var out: Array[Array] = []
+	for part in body._parts:
+		var rigid := part.body as RigidBody3D
+		out.append([rigid.global_transform, rigid.linear_velocity, rigid.angular_velocity])
+	return out
+
+
+static func _restore(body: GSPlayerRagdoll, state: Array[Array]) -> void:
+	for i in state.size():
+		var rigid := body._parts[i].body as RigidBody3D
+		rigid.global_transform = state[i][0]
+		rigid.linear_velocity = state[i][1]
+		rigid.angular_velocity = state[i][2]
+
+
+## A wall at [constant FACE] whose faces look away from the bodies.
+func _one_sided_wall() -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var mesh := ConcavePolygonShape3D.new()
+	var a := Vector3(FACE, -5, -100)
+	var b := Vector3(FACE, -5, 100)
+	var c := Vector3(FACE, 6, 100)
+	var d := Vector3(FACE, 6, -100)
+	mesh.set_faces(PackedVector3Array([a, b, c, a, c, d]))
+	shape.shape = mesh
+	wall.add_child(shape)
+	suite._world.add_child(wall)
+	return wall
