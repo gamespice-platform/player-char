@@ -26,6 +26,19 @@ class OwnStage extends GSPlayerViewArms:
 		return 0.0
 
 
+class OwnSize extends GSPlayerViewArms:
+	var asked := 0
+
+	func _most_hand_size(at: Vector3) -> float:
+		asked += 1
+		return super(at)
+
+
+class OwnEase extends GSViewReload:
+	static func _ease(_t: float, _from: float, _to: float) -> float:
+		return 0.0
+
+
 func _init(host: Node) -> void:
 	suite = host
 
@@ -35,7 +48,9 @@ func run() -> void:
 	var there := ClassDB.class_has_method(&"GSSimViewArms", &"stretch") and ClassDB.class_has_method(&"GSSimViewHand", &"pose")
 	suite._check(there or OS.has_environment("CI"), "GSSimViewArms.stretch and GSSimViewHand.pose are loaded (library %s)" % there)
 	await _pair(there)
+	await _hands_pair()
 	_hands(there)
+	_reloads()
 	suite._section("a game's own first-person arms take effect with native on")
 	await _overrides()
 
@@ -79,6 +94,65 @@ func _pair(there: bool) -> void:
 	weapon.queue_free()
 
 
+## Where the wrists aim, how they sway and how the hands are seated, on a rifle, one hand (sprinting) and both fists, under an eye that turns.
+func _hands_pair() -> void:
+	var there := ClassDB.class_has_method(&"GSSimViewArms", &"aim_hands")
+	var pair: Array[GSPlayerViewArms] = [_arms(GSPlayerViewArms.new(), false), _arms(GSPlayerViewArms.new(), true)]
+	var weapon := Node3D.new()
+	suite.add_child(weapon)
+	var grip := Vector3(0.0, -0.08, 0.1)
+	var fists := GSViewGrip.one_hand(weapon, grip)
+	fists.kind = GSViewHandPoses.FISTS
+	var grips: Array[GSViewGrip] = [GSViewGrip.two_hand(weapon, grip, Vector3(-0.03, -0.07, -0.1)), GSViewGrip.one_hand(weapon, grip), fists]
+	var aims := 0
+	var seats := 0
+	var shrunk := 0
+	for i in FRAMES:
+		weapon.position = Vector3(0.08, -0.2, -0.3 - 0.2 * sin(i * 0.11))
+		for arms in pair:
+			if i % 20 == 0:
+				arms.set_held(grips[(i / 20) % grips.size()])
+			arms.rotation = Vector3(0.0, i * 0.02, 0.0)
+			arms.run = 0.5 + 0.5 * sin(i * 0.09)
+			arms.run_phase = i * 0.03
+			arms.hand_min_depth = 0.25 if i > 60 else 0.0
+			arms.hand_max_life = 0.8 if i > 60 else 0.0
+			arms.real_hands = i < 110
+			arms.tick(3.0, 1.0 / 60.0)
+		aims += int(pair[0]._sway != pair[1]._sway or pair[0]._wrists != pair[1]._wrists or pair[0]._unarmed_left != pair[1]._unarmed_left)
+		for h in pair[0].hands().size():
+			seats += int(pair[0].hands()[h].global_transform != pair[1].hands()[h].global_transform)
+		shrunk += int(pair[0]._hand_too_big)
+		await suite.get_tree().process_frame
+	suite._check(pair[0]._hander == null and (pair[1]._hander != null) == there, "the hands are aimed and seated natively (library %s)" % there)
+	suite._check(aims == 0, "%d of %d frames' sway or wrists differ" % [aims, FRAMES])
+	suite._check(seats == 0 and pair[0].hands().size() == 2 and shrunk > 0, "%d hands seated elsewhere, %d frames drawn smaller" % [seats, shrunk])
+	for arms in pair:
+		arms.queue_free()
+	weapon.queue_free()
+
+
+## The magazine change through every mark and past both ends, from a hand on the gun and from none; an own ease keeps the script.
+func _reloads() -> void:
+	var there := ClassDB.class_exists(&"GSSimViewReload")
+	var was := GSViewReload.native
+	var pair: Array[GSViewReload] = [GSViewReload.for_magazine(Vector3(0.01, -0.1, -0.06), 0.12), GSViewReload.for_magazine(Vector3(0.01, -0.1, -0.06), 0.12)]
+	var gaps := 0
+	for home: Vector3 in [Vector3(-0.03, -0.07, -0.25), Vector3.INF]:
+		for i in 221:
+			for side in 2:
+				GSViewReload.native = side == 1
+				pair[side].out_dir = Vector3(0.1, -1.0, 0.2) if i % 2 == 0 else Vector3.ZERO
+				pair[side].sample((i - 10) / 200.0, home)
+			gaps += int(pair[0].hand != pair[1].hand or pair[0].offset != pair[1].offset or pair[0].fresh != pair[1].fresh or pair[0].holding != pair[1].holding)
+	GSViewReload.native = true
+	var own := OwnEase.new()
+	own.sample(0.2, Vector3.ZERO)
+	GSViewReload.native = was
+	suite._check(gaps == 0 and (GSViewReload._twin() != null) == there, "%d of 442 reload samples differ (library %s)" % [gaps, there])
+	suite._check(own.offset == Vector3.ZERO, "a reload's own ease is asked with native on")
+
+
 ## Every bind pose of the drawn arms' skin.
 func _binds(arms: GSPlayerViewArms) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
@@ -114,19 +188,23 @@ func _hands(there: bool) -> void:
 func _overrides() -> void:
 	var own := OwnGap.new()
 	var stage := OwnStage.new()
+	var size := OwnSize.new()
 	var weapon := Node3D.new()
 	suite.add_child(weapon)
 	weapon.position = Vector3(0.08, -0.2, -0.4)
-	for arms: GSPlayerViewArms in [own, stage]:
+	for arms: GSPlayerViewArms in [own, stage, size]:
 		_arms(arms, true)
 		arms.set_held(GSViewGrip.two_hand(weapon, Vector3(0.0, -0.08, 0.1), Vector3(-0.03, -0.07, -0.1)))
 	for i in 10:
 		own.tick(0.0, 1.0 / 60.0)
 		stage.tick(0.0, 1.0 / 60.0)
+		size.tick(0.0, 1.0 / 60.0)
 		await suite.get_tree().process_frame
 	suite._check(own._reacher == null and own.asked >= 10, "an overridden hand gap was asked %d times in 10 frames" % own.asked)
 	suite._check(own._pass == null and stage._pass == null, "an override keeps the reach out of the one call")
 	suite._check(stage.asked >= 10, "an overridden stretch was asked %d times in 10 frames" % stage.asked)
+	suite._check(size._hander == null and size.asked >= 10, "an overridden hand size was asked %d times in 10 frames" % size.asked)
+	size.queue_free()
 	own.queue_free()
 	stage.queue_free()
 	weapon.queue_free()

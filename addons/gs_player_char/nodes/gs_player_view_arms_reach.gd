@@ -19,6 +19,9 @@ const HOOKS: PackedStringArray = ["_lean_kept_behind", "_reach_local", "_arm_pos
 ## The stages the whole native reach ([code]GSSimViewArms.reach_pass[/code]) does not call: overriding one runs the reach stage by stage.
 const PASS_HOOKS: PackedStringArray = ["_reach_native", "_reach_native_frame", "_extend_limit_to", "_stretch_binds", "_stretch_bind", "_reset_reach",
 	"_lean", "_lean_far", "_stretch_upper", "_left_out", "_arm_frame", "_bind_bone"]
+## The steps the native hands ([code]aim_hands[/code], [code]seat_hands[/code]) do not call: overriding one keeps the hands in script.
+const HAND_HOOKS: PackedStringArray = ["_wrist_targets", "_kept_deep", "_hand_frame", "_seat", "_most_hand_size", "_hand_world_size",
+	"_unarmed_right"]
 
 
 ## The native arms, made once, or null for the script ([member native_reach] off, no such class, or one of [constant HOOKS] overridden).
@@ -38,6 +41,12 @@ func _native_arms() -> Object:
 	_poser = _reacher if ClassDB.class_has_method(&"GSSimViewArms", &"stretch") else null
 	if ClassDB.class_has_method(&"GSSimViewArms", &"reach_pass") and (base == null or not GSNativeHooks.overridden(self, base, PASS_HOOKS, "view arms pass")):
 		_pass = _reacher
+	if ClassDB.class_has_method(&"GSSimViewArms", &"aim_hands") and (base == null or not GSNativeHooks.overridden(self, base, HAND_HOOKS, "view arms hands")):
+		_hander = _reacher
+		_hand_points.resize(17)
+		_hand_numbers.resize(8)
+		_seat_points.resize(8)
+		_seat_numbers.resize(6)
 	return _reacher
 
 

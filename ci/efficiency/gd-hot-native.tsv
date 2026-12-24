@@ -534,7 +534,6 @@ addons/gs_player_char/nodes/gs_player_sprite_visual.gd::set_frame::hot_gdscript	
 addons/gs_player_char/nodes/gs_player_sprite_visual.gd::set_row::hot_gdscript	4
 addons/gs_player_char/nodes/gs_player_sprite_visual.gd::set_shown::hot_gdscript	2
 addons/gs_player_char/nodes/gs_player_sprite_visual.gd::set_stance::hot_gdscript	2
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_advance_sway::hot_gdscript	7
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_apply_draw_depth::hot_gdscript	21
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_apply_mode::hot_gdscript	21
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_bolt_pinch::hot_gdscript	11
@@ -543,20 +542,15 @@ addons/gs_player_char/nodes/gs_player_view_arms.gd::_fit::hot_gdscript	10
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_gap::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_grip_hands::hot_gdscript	7
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_grip_hands_now::hot_gdscript	23
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_hand_world_size::hot_gdscript	1
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_kept_deep::hot_gdscript	12
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_lean::hot_gdscript	10
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_left_out::hot_gdscript	3
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_mirrored::hot_gdscript	6
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_mirrored_cached::hot_gdscript	4
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_place_hands::hot_gdscript	28
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_pose_size::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_reach_left_script::hot_gdscript	14
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_real_on::hot_gdscript	1
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_seat::hot_gdscript	9
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_show_when_fitted::hot_gdscript	2
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_slide_to_reach::hot_gdscript	15
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_wrist_targets::hot_gdscript	17
 addons/gs_player_char/nodes/gs_player_view_arms.gd::arms::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::hand_error::hot_gdscript	17
 addons/gs_player_char/nodes/gs_player_view_arms.gd::lensed::hot_gdscript	5
@@ -596,8 +590,6 @@ addons/gs_player_char/nodes/gs_player_view_arms_pole.gd::_eye_frame::hot_gdscrip
 addons/gs_player_char/nodes/gs_player_view_arms_pole.gd::_slew_pole::hot_gdscript	18
 addons/gs_player_char/nodes/gs_player_view_arms_pole.gd::_steady_pole::hot_gdscript	10
 addons/gs_player_char/nodes/gs_player_view_arms_state.gd::_arm_scale::hot_gdscript	4
-addons/gs_player_char/nodes/gs_player_view_arms_state.gd::_hand_frame::hot_gdscript	12
-addons/gs_player_char/nodes/gs_player_view_arms_state.gd::_most_hand_size::hot_gdscript	4
 addons/gs_player_char/nodes/gs_player_view_arms_state.gd::extend_limit::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_view_arms_state.gd::hand_life_size::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_view_arms_state.gd::lens::hot_gdscript	4

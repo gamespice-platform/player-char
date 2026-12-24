@@ -265,6 +265,7 @@ var _frame_tick := PackedInt32Array([-1, -1])
 
 
 ## [method GSViewHandPoses.frame] for hand [param slot], read once for the wrist targets and again for the seating in one tick.
+# native-twin: GSSimViewArms.aim_hands
 func _hand_frame(slot: int, pose: Dictionary, forward: Vector3, up: Vector3) -> Basis: # perf-lint: allow untyped_array a hand pose row
 	if _hands_tick and _frame_tick[slot] == _ticks and is_same(_frame_pose[slot], pose) and forward == _frame_fwd[slot] and up == _frame_up[slot]:
 		return _frame_basis[slot]
@@ -315,6 +316,14 @@ var _pass_points := PackedVector3Array()
 var _pass_numbers := PackedFloat64Array()
 var _pass_moved := false
 var _pass_left := Vector3.ZERO
+## The same object when it also aims the wrists and seats the hands; those calls' arguments, refilled each tick, and the free left's
+## target the last aim gave (INF: the script's).
+var _hander: Object = null
+var _hand_points := PackedVector3Array()
+var _hand_numbers := PackedFloat64Array()
+var _seat_points := PackedVector3Array()
+var _seat_numbers := PackedFloat64Array()
+var _free_left := Vector3.INF
 ## [member max_lean], [member lean_shoulder_ahead]; and the shoulder's limit (negative: none), the stretch's (0: none), [member reach_forearm_max].
 var _lean_limits := PackedFloat64Array([0.0, 0.0])
 var _stretch_limits := PackedFloat64Array([0.0, 0.0, 0.0])
@@ -394,8 +403,8 @@ const HAND_LIFE_DEPTH := 0.4
 
 
 ## The largest world size a hand at [param at] may be drawn: [member hand_max_life] life-size hands at
-## [constant HAND_LIFE_DEPTH], shrunk with its distance from the eye (INF when off). Distance, not depth: a sprinting
-## fist swung low beside the eye is out of the view, not filling it.
+## [constant HAND_LIFE_DEPTH], shrunk with distance (INF when off), not depth: a sprinting fist low beside the eye is out of view.
+# native-twin: GSSimViewArms.seat_hands
 func _most_hand_size(at: Vector3) -> float:
 	if hand_max_life <= 0.0:
 		return INF

@@ -2,8 +2,7 @@ extends RefCounted
 
 ## The people suite's native step section: two rows of figures at the same places, near to far and behind the camera, run one motion script through [method GSHumanoidFigureBatch.animate_all],
 ## one row counted in script, one by GameSpice Sim's [code]GSSimFigureSteps[/code] ([GSHumanoidNativeSteps]). Every counter must be equal each frame and every bone pose the same.
-## With a library that keeps the figures' bones the native row's restore and lower go by slot, the other's by their own rows.
-## With no library it says so and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
+## With a library that keeps the figures' bones the native row's restore and lower go by slot, the other's by their own rows. No library passes and says so; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
 
 const Motion := preload("people_native_motion.gd")
 const DEPTHS: Array[float] = [-2.0, -9.0, -18.0, -35.0, -70.0, 6.0, 30.0]

@@ -1,5 +1,5 @@
 class_name GSPlayerViewArms
-extends "gs_player_view_arms_pass.gd"
+extends "gs_player_view_arms_seat.gd"
 
 ## Your own arms in first person: put it under the camera's yaw pivot (not its pitch, or the arms swing with the look).
 ## [method set_downed] plays the crawl; [method set_held] poses the arms on a weapon mesh the host supplies ([GSViewGrip]).
@@ -306,12 +306,18 @@ func _fit() -> void:
 	_base = _arms.position
 
 
+# native-twin: GSSimViewArms.sway
 func _advance_sway(speed: float, delta: float) -> void:
 	var run := clampf(speed / 6.0, 0.0, 1.0)
 	_phase += delta * (TAU * 0.25 + run * TAU * 2.0)
-	var breath := sin(_phase * 0.5) * breath_amplitude
-	var step := run * bob_amplitude
-	_sway = Vector3(cos(_phase) * step * 0.5, breath + absf(sin(_phase)) * step, 0.0) if _holding() else Vector3.ZERO
+	if not _holding():
+		_sway = Vector3.ZERO
+	elif _hander != null:
+		_sway = _hander.sway(_phase, run, breath_amplitude, bob_amplitude)
+	else:
+		var breath := sin(_phase * 0.5) * breath_amplitude
+		var step := run * bob_amplitude
+		_sway = Vector3(cos(_phase) * step * 0.5, breath + absf(sin(_phase)) * step, 0.0)
 
 	if _fitted and _arms != null:
 		_arms.position = _base + _sway * 0.5
@@ -334,10 +340,8 @@ func _reach(skeleton: Skeleton3D) -> void:
 		_pack_pass_bones()
 
 	_native_arms()
-	var targets := _wrist_targets(_grip)
-	var right_target: Vector3 = targets[0]
-	var support_target: Vector3 = targets[1]
-	right_target = _unarmed_right(right_target)
+	var right_target := _aimed_right()
+	var support_target := _wrists[1]
 	if _reach_pass(skeleton, figure, right_target, support_target):
 		return
 
@@ -394,6 +398,17 @@ func _reach(skeleton: Skeleton3D) -> void:
 
 	if debug_pose:
 		_draw_pose(skeleton, drawn)
+
+
+## The firing wrist's target this tick, the support's left in [member _wrists].
+# native-twin: GSSimViewArms.aim_hands
+func _aimed_right() -> Vector3:
+	_free_left = Vector3.INF
+	if _hander != null:
+		return _aim_hands(_grip_hands(_grip) if real_hands and _hands.size() == 2 else _NO_DRAWN)
+	var targets := _wrist_targets(_grip)
+	_wrists[1] = targets[1]
+	return _unarmed_right(targets[0])
 
 
 ## The support elbow's pole (skeleton space): the firing one mirrored, or [member support_elbow_pole] for a two-hand grip that sets one.
@@ -581,6 +596,7 @@ func _mirrored_cached(hand: Dictionary) -> Dictionary:  # perf-lint: allow untyp
 
 
 ## The real hands' world size: [method hand_life_size] in this node's scale.
+# native-twin: GSSimViewArms.seat_hands
 func _hand_world_size() -> float:
 	return hand_life_size() * global_transform.basis.get_scale().y
 
@@ -597,6 +613,7 @@ func wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
 
 
 ## [method wrist_targets] into [member _wrists], reused: the tick reads it at once and keeps nothing.
+# native-twin: GSSimViewArms.aim_hands
 func _wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
 	var basis := global_transform.basis
 	if not (real_hands and _hands.size() == 2):
@@ -618,6 +635,7 @@ func _wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
 
 
 ## [param targets] with each finite one closer to the eye than [member hand_min_depth] moved out along the view's forward to it.
+# native-twin: GSSimViewArms.aim_hands
 func _kept_deep(targets: Array[Vector3]) -> Array[Vector3]:
 	if hand_min_depth <= 0.0:
 		return targets
@@ -634,6 +652,7 @@ func _kept_deep(targets: Array[Vector3]) -> Array[Vector3]:
 
 
 ## Seats the real hands on the solved wrists and closes their fingers; hides them when they are not drawn.
+# native-twin: GSSimViewArms.seat_hands
 func _place_hands(skeleton: Skeleton3D) -> void:
 	if _hands.size() != 2:
 		return
@@ -645,31 +664,39 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 	if not on:
 		return
 	var hands := _grip_hands(_grip)
-	var s := _hand_world_size()
 	var rate := 1.0 if finger_rate <= 0.0 else 1.0 - exp(-finger_rate * _delta)
-	var big := false
 	var forward := _grip.hand_forward_world(0)
 	var up := _grip.hand_up_world(0)
-	# The firing hand on a bolt handle keeps the support hand's size: drawn smaller it reads as a different, child's hand on the same arms; hand_max_life still shrinks it if it nears the eye.
-	big = _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s, rate)
-	if not left_on:
-		_report_size(big)
-		return
 	var support: Dictionary = hands[1]
-	forward = _grip.hand_forward_world(1)
-	up = _grip.hand_up_world(1)
-	if support.is_empty():
+	var support_forward := _grip.hand_forward_world(1)
+	var support_up := _grip.hand_up_world(1)
+	if left_on and support.is_empty():
 		# The free hand pumping in a sprint (or shown idle): a fist, knuckles to the view's front.
 		support = _mirrored_cached((hand_poses.get(GSViewHandPoses.FISTS, {}) as Dictionary).get(&"firing", {}))
-		forward = global_transform.basis * Vector3.FORWARD
-		up = global_transform.basis * Vector3.UP
-	# Reaching across to a bolt handle brings the hand near the eye; it shrinks so it stays a hand, not a paddle.
-	var folded := maxf(1.0 - smoothstep(0.0, 1.0, _fold), 0.001)
-	big = _seat(_hands[1], 1, skeleton, _left[2], support, forward, up, s * folded * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate) or big
+		support_forward = global_transform.basis * Vector3.FORWARD
+		support_up = global_transform.basis * Vector3.UP
+	if _hander != null:
+		_seat_numbers[1] = _pack_seat(0, hands[0], forward, up)
+		if left_on:
+			_seat_numbers[2] = _pack_seat(4, support, support_forward, support_up)
+		var over := _seat_hands(skeleton, left_on)
+		_hands[0].pose(hands[0], rate)
+		if left_on:
+			_hands[1].pose(support, rate)
+		_report_size(over)
+		return
+	var s := _hand_world_size()
+	# The firing hand on a bolt handle keeps the support hand's size: drawn smaller it reads as a different, child's hand on the same arms; hand_max_life still shrinks it if it nears the eye.
+	var big := _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s, rate)
+	if left_on:
+		# Reaching across to a bolt handle brings the hand near the eye; it shrinks so it stays a hand, not a paddle.
+		var folded := maxf(1.0 - smoothstep(0.0, 1.0, _fold), 0.001)
+		big = _seat(_hands[1], 1, skeleton, _left[2], support, support_forward, support_up, s * folded * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate) or big
 	_report_size(big)
 
 
 ## Seats [param hand] on [param wrist]; true when it had to be drawn smaller to stay within [member hand_max_life].
+# native-twin: GSSimViewArms.seat_hands
 func _seat(hand: GSViewHand, slot: int, skeleton: Skeleton3D, wrist: int, pose: Dictionary, forward: Vector3, up: Vector3, s: float, rate: float) -> bool:
 	var at := skeleton.global_transform * _arm_pose(skeleton, wrist).origin
 	var size := s * _pose_size(pose)

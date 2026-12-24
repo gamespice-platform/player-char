@@ -31,6 +31,7 @@ func _runs_left() -> bool:
 
 ## The right wrist's target [param right] with the pump and breath added (unchanged unless [method _unarmed]); sets
 ## [member _unarmed_left] to the left's.
+# native-twin: GSSimViewArms.aim_hands
 func _unarmed_right(right: Vector3) -> Vector3:
 	if not _unarmed():
 		return right
@@ -51,9 +52,12 @@ func _unarmed_right(right: Vector3) -> Vector3:
 
 ## Where the free (left) wrist goes when it is not on the weapon: the unarmed guard, or the one-hand sprint's pumping fist
 ## at [member run_left], dropping toward the hip as [member run] eases off.
+# native-twin: GSSimViewArms.aim_hands
 func _free_left_target() -> Vector3:
 	if _unarmed():
 		return _unarmed_left
+	if _free_left.is_finite():
+		return _free_left
 	var r := clampf(run, 0.0, 1.0)
 	var swing := -sin(TAU * run_phase) if is_finite(run_phase) else 0.0
 	return global_transform * (run_left + run_left_pump * swing * r + RUN_LEFT_DROP * (1.0 - r))

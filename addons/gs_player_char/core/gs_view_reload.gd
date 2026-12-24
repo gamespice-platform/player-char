@@ -32,6 +32,18 @@ var offset := Vector3.ZERO
 var fresh := false
 var holding := false
 
+## Whether [method sample] runs in GameSpice Sim (GSSimViewReload) when it is loaded; the script is the spec and fallback.
+static var native := true
+const NATIVE_CLASS := &"GSSimViewReload"
+## The method the native sample answers for: a subclass with its own keeps the script.
+const HOOKS: PackedStringArray = ["_ease"]
+
+static var _shared: Object = null
+static var _asked := false
+var _scripted := GSNativeHooks.overridden(self, GSViewReload, HOOKS, "view reload")
+var _points := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+var _numbers := PackedFloat64Array([0.0, 0.0, 0.0])
+
 var _home := Vector3.INF
 var _home_for: GSViewGrip = null
 var _rest := Transform3D.IDENTITY
@@ -47,9 +59,20 @@ static func for_magazine(p_well: Vector3, p_length: float, p_prop: Node3D = null
 	return r
 
 
+## The one GSSimViewReload every reload calls (it keeps nothing), or null without the library.
+static func _twin() -> Object:
+	if not _asked:
+		_asked = true
+		_shared = ClassDB.instantiate(NATIVE_CLASS) if ClassDB.class_exists(NATIVE_CLASS) else null
+	return _shared
+
+
 ## Fills [member hand], [member offset], [member fresh] and [member holding] at progress [param t], the support hand
 ## starting from and returning to [param home] (INF: from [member away], for a one-hand weapon).
+# native-twin: GSSimViewReload.sample
 func sample(t: float, home: Vector3) -> void:
+	if native and not _scripted and _twin() != null and _sample_natively(t, home):
+		return
 	var down := out_dir.normalized() if out_dir.is_finite() and out_dir.length() > 0.001 else Vector3.DOWN
 	var grab := well + down * (length * 0.55)
 	var pulled := down * (length * 1.15)
@@ -76,6 +99,25 @@ func sample(t: float, home: Vector3) -> void:
 		hand = grab.lerp(start, _ease(t, marks[4], marks[5]))
 		return
 	hand = grab + offset
+
+
+func _sample_natively(t: float, home: Vector3) -> bool:
+	_points[0] = well
+	_points[1] = out_dir
+	_points[2] = away
+	_points[3] = home
+	_numbers[0] = length
+	_numbers[1] = line_up
+	_numbers[2] = line_up_at
+	# perf-lint: allow dynamic_call the optional library has no script type
+	var got: PackedVector3Array = _shared.sample(t, _points, _numbers, marks)
+	if got.size() != 3:
+		return false
+	hand = got[0]
+	offset = got[1]
+	fresh = got[2].x > 0.5
+	holding = got[2].y > 0.5
+	return true
 
 
 ## Draws progress [param t] on [param grip] (its support point and pose) and the prop; 0 or 1 is [method finish].
