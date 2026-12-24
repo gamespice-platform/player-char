@@ -106,7 +106,7 @@ class Cone:
 		var turned := (parent.global_basis.orthonormalized().inverse() * child.global_basis.orthonormalized() * rest).get_rotation_quaternion()
 		return wrapf(2.0 * atan2(Vector3(turned.x, turned.y, turned.z).dot(axis), turned.w), -PI, PI)
 
-## One joint the clip drive holds: the turn of the child part in its parent's frame at each sample of the clip.
+
 ## One joint as [method GSPlayerRagdoll._keep_joined] sees it: its place in both parts' own frames.
 class Link:
 	extends RefCounted
@@ -116,6 +116,7 @@ class Link:
 	var in_child: Vector3
 
 
+## One joint the clip drive holds: the turn of the child part in its parent's frame at each sample of the clip.
 class Driven:
 	extends RefCounted
 	var parent: RigidBody3D

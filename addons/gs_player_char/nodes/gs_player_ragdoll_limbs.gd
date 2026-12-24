@@ -378,8 +378,8 @@ func lowest_point() -> float:
 
 
 ## Collision is one-sided: a wall that faces away stops no contact, and the centre rays of _hold_walls see
-## only a part whose middle crossed. This looks along each part's long axis to both ends, and across the head, which
-## is as wide as it is long, and pushes the part back where one reaches through such a face.
+## only a part whose middle crossed. This looks along each limb to both ends, and to every corner of the
+## trunk, the head and a thick limb, and pushes the part back where one reaches through such a face.
 func _hold_reach() -> void:
 	if not reach or rules == null or not rules.hold_walls or not is_inside_tree():
 		return
@@ -397,13 +397,18 @@ func _hold_reach_script() -> void:
 		var part := _parts[i]
 		if not part.body is RigidBody3D:
 			continue
+		var half := part.size * 0.5
+		if _is_wide(part):
+			for corner in 8:
+				var x := half.x if corner & 1 else -half.x
+				var y := half.y if corner & 2 else -half.y
+				_hold_end(space, i, Vector3(x, y, half.z if corner & 4 else -half.z))
+			continue
+		var end := Vector3.ZERO
 		var longest := part.size.max_axis_index()
-		for axis in 3:
-			if axis == longest or part.role == Role.HEAD:
-				var half := Vector3.ZERO
-				half[axis] = part.size[axis] * 0.5
-				_hold_end(space, i, half)
-				_hold_end(space, i, -half)
+		end[longest] = half[longest]
+		_hold_end(space, i, end)
+		_hold_end(space, i, -end)
 
 
 ## Pushes part [param i] back when [param end], from its middle, is through a face that looks away from it. A face

@@ -15,15 +15,16 @@ const AIR_LIE := 1.9
 ## The travel, metres a second, that carries a body over its own way whichever way it was shot: tipped against it, the
 ## feet that met the floor first threw the trunk back up to sit.
 const AIR_TRAVEL := 2.0
-## Metres its middle sinks further than its feet do, from standing to lying.
+## Metres the middle of a body launched off the floor sinks further than its feet do, from standing to lying.
 const AIR_SINK := 0.7
 ## The slowest and fastest it turns, radians a second.
 const AIR_SLOWEST := 1.5
-const AIR_FASTEST := 4.5
+const AIR_FASTEST := 5.5
 ## The share of a launch's seeded tumble the whole body takes: the trunk alone was given all of it, and the limbs ate it.
 const AIR_TUMBLE := 0.4
-## A limb's share of its upper part's turn at first: it trails, and its joint opens in the air.
-const AIR_TRAIL := 0.45
+## A limb's share of its upper part's turn at first: it trails, and its joint opens in the air. Much less, and the shins
+## hang under a body that has gone over, and land first.
+const AIR_TRAIL := 0.9
 ## The fastest a limb swings of its own at first, radians a second, by the seed.
 const AIR_SWING := 3.0
 ## Angular damping until it lands: the settling body's stopped a tumble in half a second.
@@ -49,10 +50,12 @@ func _note_flight(feet: Vector3) -> void:
 		reaction = GSPlayerDeathReactions.stock().find(GSPlayerDeathReactions.LIMP)
 
 
-## How fast a body leaving at [param rise] metres a second upward turns to lie down as it meets the floor.
+## How fast a body leaving at [param rise] metres a second upward turns to lie down as it meets the floor. Killed above
+## the floor it has only until its feet are down: a short fall timed by its middle landed on its shins.
 func _air_turn(rise: float) -> float:
 	var pull := maxf(float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * rules.gravity_scale, 0.1)
-	var flight := (rise + sqrt(rise * rise + 2.0 * pull * (_air_drop + AIR_SINK))) / pull
+	var sink := 0.0 if _air_drop > AIR_REACH else AIR_SINK
+	var flight := (rise + sqrt(rise * rise + 2.0 * pull * (_air_drop + sink))) / pull
 	return clampf(AIR_LIE * _rng.randf_range(0.85, 1.15) / maxf(flight, 0.1), AIR_SLOWEST, AIR_FASTEST)
 
 

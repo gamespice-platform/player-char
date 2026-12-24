@@ -6,6 +6,8 @@ extends RefCounted
 const SEEDS := 24
 ## Of [constant SEEDS] killed 3 m up, how many may meet the floor with a shin first.
 const FEET_FIRST := 12
+## And of those killed 0.6 m up, as in a hop, with a third of a second to turn in.
+const FEET_FIRST_LOW := 10
 ## How upright a body killed 3 m up may still be when it meets the floor: 1 stands, 0 lies.
 const UPRIGHT := 0.5
 ## How far a joint must bend on average in the first half second in the air, radians a second.
@@ -43,15 +45,19 @@ func _flight() -> void:
 	GSPlayerRagdoll.air_loose = true
 	var folded := _batch(&"crumple", 1.5, 235.0)
 	var standing := _batch(&"crumple", 0.0, 240.0)
+	var low := _batch(&"limp", 0.6, 245.0)
 	suite._check(folded.all(func(b: GSPlayerRagdoll) -> bool: return b.reaction.id == &"limp"), "knees do not fold like a seat in the air")
 	suite._check(standing.all(func(b: GSPlayerRagdoll) -> bool: return b.reaction.id == &"crumple"), "and still fold on the ground")
 	var said: Array[String] = []
 	var good: Array[bool] = []
-	for seen in await _landings([limp, launched, before]):
+	var low_first := 0
+	for seen in await _landings([limp, launched, before, low]):
 		said.append("(%d of %d shin first, %.2f upright, joints %.1f rad/s)" % [seen.x, SEEDS, seen.y, seen.z])
+		low_first = int(seen.x)
 		good.append(seen.x <= FEET_FIRST and seen.y < UPRIGHT and seen.z > LOOSE)
 	suite._check(good[0], "a limp body goes over loose %s" % said[0])
 	suite._check(good[1], "and one shot in the head %s" % said[1])
+	suite._check(low_first <= FEET_FIRST_LOW, "a short drop does not land shin first either %s" % said[3])
 	suite._check(not good[2], "turning the trunk alone did not %s" % said[2])
 	yard.clear()
 	await _over_its_way()

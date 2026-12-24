@@ -68,8 +68,8 @@ func _pulled_into_wall(at: Vector3, pull: Vector3) -> bool:
 		and GSPlayerRagdoll.crossing(space, _links[0].parent.global_position, at, rules.collision_mask).is_empty()
 
 
-## Brings parts back to the ones they hang from, twice over (a trunk moved for one limb leaves the others
-## behind): a wall check moves one part alone, and drew a neck metres long. True if any moved.
+## Brings parts back to the ones they hang from, trunk outwards: a wall check moves one part alone, and drew
+## a neck metres long. True if any moved.
 func _keep_joined() -> bool:
 	if not keep_joined:
 		return false
@@ -102,7 +102,7 @@ func _tie_native() -> void:
 # native-twin: GSSimRagdollPose.keep_joined
 func _keep_joined_script() -> bool:
 	var moved := false
-	for link in _links + _links:
+	for link in _links:
 		var parent := link.parent
 		var child := link.child
 		var arm := child.global_basis * link.in_child
@@ -114,8 +114,7 @@ func _keep_joined_script() -> bool:
 		var out := apart / gap
 		var pull := out * (gap - JOINT_GIVE)
 		if _pulled_into_wall(child.global_position, pull):
-			# The trunk sees this part, so the upper one is the part that is through the wall.
-			parent.global_position += pull
+			_bring_rest(link, pull)
 			moved = true
 			continue
 		child.global_position -= pull
@@ -125,6 +124,18 @@ func _keep_joined_script() -> bool:
 			child.linear_velocity -= out * leaving
 		moved = true
 	return moved
+
+
+## Moves all of the body but what hangs from [param torn] by [param by]: the trunk sees the part a wall holds, so
+## the rest comes to it. Moved alone, the part above would open its other joints.
+func _bring_rest(torn: Link, by: Vector3) -> void:
+	_links[0].parent.global_position += by
+	var hanging: Array[RigidBody3D] = [torn.child]
+	for link in _links:
+		if hanging.has(link.parent):
+			hanging.append(link.child)
+		elif link != torn:
+			link.child.global_position += by
 
 
 ## Gives the pelvis, and the bones above it, their own part: what is below the first spine bone.

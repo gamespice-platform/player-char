@@ -6,6 +6,9 @@ extends "gs_player_ragdoll_state.gd"
 ## GameSpice Sim's class that poses the bones natively (bit-identical to [method _pose_bones_script]),
 ## reached by name so this addon loads without the extension.
 const NATIVE_POSE_CLASS := &"GSSimRagdollPose"
+## Metres across from which a limb is looked at by its corners too: a corner of a thinner one stands
+## little past its end.
+const THICK := 0.2
 static var _native_known := -1
 static var _native_step_known := -1
 # One native instance for the box maths, which keeps nothing between calls.
@@ -102,12 +105,12 @@ func _offer_limbs() -> void:
 func _hand_reaches() -> bool:
 	var sizes := PackedVector3Array()
 	var centres := PackedVector3Array()
-	var heads := PackedByteArray()
+	var wide := PackedByteArray()
 	for part in _parts:
 		sizes.append(part.size)
 		centres.append(part.local_centre)
-		heads.append(1 if part.role == Role.HEAD else 0)
-	return _poser.reaches(sizes, centres, heads, rules.collision_mask)
+		wide.append(1 if _is_wide(part) else 0)
+	return _poser.reaches(sizes, centres, wide, rules.collision_mask)
 
 
 func _hand_cones() -> bool:
@@ -150,3 +153,10 @@ func _restart_rest() -> void:
 	_still_for = 0.0
 	if _armed:
 		_poser.stir()
+
+
+## Whether a part is wide enough for a corner to be through a wall that both its ends are clear of.
+static func _is_wide(part: Part) -> bool:
+	var size := part.size
+	var across := size.x + size.y + size.z - maxf(size.x, maxf(size.y, size.z)) - minf(size.x, minf(size.y, size.z))
+	return across > THICK or part.role == Role.TORSO or part.role == Role.HIPS or part.role == Role.HEAD
