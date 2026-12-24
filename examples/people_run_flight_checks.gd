@@ -10,7 +10,7 @@ const KNEE_LINE := 0.1
 const OPENING_SLACK := 1.05
 ## The share of its width the narrow body's hips keep, and the least its run's ankles may stand off the middle, as a share of the hips' height.
 const NARROW := 0.15
-const LANE := 0.135
+const LANE := 0.155
 
 var suite: Node
 

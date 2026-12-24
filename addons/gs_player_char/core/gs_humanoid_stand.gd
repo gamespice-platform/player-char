@@ -295,9 +295,11 @@ static func _knee_angle(hip: Vector3, ankle: Vector3, upper: float, lower: float
 
 ## The crouched clips [method square_knees] squares on a registered body: their kit knees swing out past the hips (a splayed squat run). The runs too: low-tier run frames
 ## read the knees bowed out past the hips. The walks too, with the feet drawn in: squared over feet planted wider than the hips, the knees still read over a hip width apart
-## in the walk and crouch walk, and cross inward where a foot steps under the body.
+## in the walk and crouch walk, and cross inward where a foot steps under the body. The jump, fall and landing too: a nearly straight leg's knee sat a hair to one side,
+## and the foot hold bends a landing leg the way its knee points, so it threw that knee out and the foot in under the body.
 const SQUARED: Array[StringName] = [GSHumanoidClips.CROUCH, GSHumanoidClips.CROUCH_WALK, &"ual_crouch_walk",
-	GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SPRINT, &"ual_jog", GSHumanoidClips.WALK, GSHumanoidClips.WALK_GUN]
+	GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.SPRINT, &"ual_jog", GSHumanoidClips.WALK, GSHumanoidClips.WALK_GUN,
+	GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND]
 ## How much of an ankle's sideways reach out past its own hip [method square_knees] keeps (0 puts it under the hip).
 const FEET_OUT := 0.35
 ## How far from the body's middle line [method square_knees] keeps an ankle, as a share of the way out to its own hip: both feet
@@ -342,11 +344,11 @@ static func square_knees(library: AnimationLibrary, skeleton: Skeleton3D, clips:
 
 ## The least a run keeps each ankle from the body's middle line, on average over the clip, as a share of the hips' rest height. A rig with narrow hips
 ## (FC military: 0.19 of that height apart, where swat's are 0.25) ran with one boot hiding the other, so from the front it had one leg.
-const RUN_LANE := 0.135
+const RUN_LANE := 0.155
 
 
 ## [param library]'s [param clip] (in place) with each ankle moved out to [constant RUN_LANE] where its mean over the clip is nearer the middle: one shift per leg for
-## every key, so the stride keeps its shape. Wide-hipped bodies are left alone. Registered bodies' runs only; once per body, on the clip build.
+## every key, so the stride keeps its shape. Wide-hipped bodies are left alone. Registered bodies' walks and runs only; once per body, on the clip build.
 static func keep_run_lane(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
 		return

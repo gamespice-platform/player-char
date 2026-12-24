@@ -72,7 +72,7 @@ static func make(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
 		if not library.has_animation(clip):
 			continue
 		# Sampling the clip is most of the cost, so both sides are made from one reading of it.
-		var source: Animation = library.get_animation(clip)
+		var source := GSHumanoidRunStride.for_side(library.get_animation(clip), skeleton)
 		var times := GSHumanoidStand.key_times(source)
 		var read: Array = []
 		for time: float in times:

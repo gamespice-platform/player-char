@@ -123,8 +123,9 @@ const MIN_RUN_HEAD := 0.85
 ## The knee of the leg on the floor (degrees, 180 straight) in that gun run: the real match's swat drew 137 to 154, a squat is under 100.
 ## Measured at the drawn ankle (the shin's end), never the Foot bone: the floor IK bends the leg and leaves the foot control where the clip put it.
 const MIN_RUN_STANCE_KNEE := 125.0
-## A drawn ankle within this of its rest height (metres, on the 1.372 m test body) is on the floor; higher, it is a swing foot reaching down in the flight phase.
-const STANCE_ANKLE := 0.03
+## A drawn ankle within this of its rest height (metres, on the 1.372 m test body) is on the floor, as in the stride checks; higher, it is a swing foot. At 0.03 the frame
+## after toe-off counted: the ankle 0.014 to 0.029 up and rising 0.9 to 1.6 m/s, its knee already folding for the swing (118 to 124 deg; 128 and up on the floor).
+const STANCE_ANKLE := preload("people_run_stride_checks.gd").PLANTED
 ## The least a registered body's gun run may carry its hips (pelvis over the lowest foot, of the body's drawn height) against a walk's: the kit's run dipped
 ## them onto every stride (FC real match, swat: 0.40 against the idle's 0.57, a lunge).
 const MIN_RUN_HIPS := 0.85
@@ -213,7 +214,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 	var ratio: float = float(low[1]) / maxf(float(low[0]), 0.001)
 	suite._check(ratio >= MIN_SPRINT_HEAD, "a sprint with a rifle keeps the head up, not a squat (%.2f of a walk's head height, least %.2f)" % [ratio, MIN_SPRINT_HEAD])
 	var run: float = float(low[2]) / maxf(float(low[0]), 0.001)
-	suite._check(run >= MIN_RUN_HEAD and stance >= MIN_RUN_STANCE_KNEE,
+	suite._check(run >= MIN_RUN_HEAD and stance >= MIN_RUN_STANCE_KNEE and stance < INF,
 		"a registered body's gun run at 5.7 m/s keeps the head up and the stance leg long, not a squat (%.2f of a walk's head height, least %.2f; stance knee %.0f deg, least %.0f; clips %s)" \
 		% [run, MIN_RUN_HEAD, stance, MIN_RUN_STANCE_KNEE, clips.keys()])
 	var dip: float = float(hips[2]) / maxf(float(hips[0]), 0.001)

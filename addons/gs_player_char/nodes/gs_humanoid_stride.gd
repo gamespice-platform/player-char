@@ -17,6 +17,12 @@ static func table_for(animation: Animation, skeleton: Skeleton3D, model: Node3D,
 	var feet := [skeleton.find_bone("Foot.L"), skeleton.find_bone("Foot.R")]
 	if animation == null or feet.has(-1) or animation.length <= 0.0:
 		return table
+	# A reshaped run says how far its cycle goes: one pace, on the ground and over it, so the clip plays evenly.
+	if animation.has_meta(GSHumanoidRunStride.PACE):
+		var cycle := float(animation.get_meta(GSHumanoidRunStride.PACE)) * to_figure.basis.get_scale().z
+		for i in SAMPLES + 1:
+			table.append(cycle * i / SAMPLES)
+		return table
 	var origins := _foot_origins(animation, skeleton, String(model.get_path_to(skeleton)), feet, SAMPLES)
 	var points: Array = []
 	for i in SAMPLES + 1:

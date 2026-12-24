@@ -206,7 +206,7 @@ var stride_max_rate: float = STRIDE_MAX_RATE:
 			stride_max_rate = value
 ## Fastest a leg bone (upper, lower, feet) turns on screen, degrees a second; 0 draws every pose as posed (arms too). Off-pace clips, clip cuts or a foot let go by the floor IK otherwise swing a knee 100 degrees in a frame or two.
 ## 700 (under 12 degrees a 60 fps frame) holds a knee under the pop threshold. Its cost: the limit drags a fast runner's planted foot (much less at 1300), so a game with fast people and no knee pops sets 1300 on its rig
-## before [method build] (the default stays 700 for Fatal Contact's pop-prone people). The arms keep [member arm_turn_rate]. Drawing only ([GSHumanoidTurnLimit]).
+## before [method build] (the default stays 700 for Fatal Contact's pop-prone people). The arms keep [member arm_turn_rate]. A reshaped run ([GSHumanoidRunStride]) raises it for the legs with its speed. Drawing only ([GSHumanoidTurnLimit]).
 var limb_turn_rate: float = 700.0:
 	set(value):
 		if _rate_ok("limb_turn_rate", value):
@@ -683,6 +683,8 @@ var _auto_pending: float = 0.0
 var _auto_velocity: Vector3 = Vector3.ZERO
 var _model_basis: Basis = Basis.IDENTITY
 var _strides: Dictionary = {}
+## Per clip of [member _strides], the leg turn a metre of ground needs ([method GSHumanoidRunStride.leg_turn]).
+var _leg_turns: Dictionary[StringName, float] = {}
 var _model_origin: Vector3 = Vector3.ZERO
 # The skeleton's frame under the model, and each leg's drawn ankle at rest in the figure's frame (the lowest it is drawn).
 var _skel_to_model: Transform3D = Transform3D.IDENTITY

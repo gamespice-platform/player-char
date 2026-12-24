@@ -210,6 +210,9 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 		for clip: StringName in GSHumanoidStand.GAIT_BOB:
 			GSHumanoidStand.level_gait(out, to, clip)
 		for clip in GSHumanoidStand.STRIDE_LIMITED:
+			GSHumanoidRunStride.reshape(out, to, clip)
+			GSHumanoidStand.keep_run_lane(out, to, clip)
+		for clip: StringName in [WALK, WALK_GUN]:
 			GSHumanoidStand.keep_run_lane(out, to, clip)
 		GSHumanoidSideStep.make(out, to)
 	return out

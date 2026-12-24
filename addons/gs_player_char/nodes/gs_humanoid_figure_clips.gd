@@ -169,9 +169,12 @@ func _stride_done(matched: float) -> void:
 	_anim.speed_scale = matched
 
 
+# hot-script: fills each clip's row once per body; a steady frame is one dictionary read
 func _stride_for(clip_id: StringName) -> PackedFloat32Array:
 	if not _strides.has(clip_id):
-		_strides[clip_id] = GSHumanoidStride.table_for(_anim.get_animation(clip_id), _skeleton, _model, GSHumanoidSideStep.along(clip_id) * _to_figure())
+		var animation := _anim.get_animation(clip_id)
+		_strides[clip_id] = GSHumanoidStride.table_for(animation, _skeleton, _model, GSHumanoidSideStep.along(clip_id) * _to_figure())
+		_leg_turns[clip_id] = GSHumanoidRunStride.leg_turn(animation, _skeleton, _to_figure())
 	return _strides[clip_id]
 
 

@@ -206,6 +206,7 @@ func _index_bones() -> void:
 
 
 ## Drops the body built before and everything cached from it, for [method build] to start over.
+# hot-script: runs once per body build, never on a steady frame
 func _forget_body() -> void:
 	if _worn != null:
 		_worn_scene = _worn.take_scene()
@@ -236,6 +237,7 @@ func _forget_body() -> void:
 	_idle_gun = null
 	_aim_plans.clear()
 	_strides.clear()
+	_leg_turns.clear()
 	_machine.forget_state()
 	_mind_flags = true
 	if _mind != null:
