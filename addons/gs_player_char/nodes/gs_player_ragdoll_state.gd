@@ -10,6 +10,14 @@ const PLANK_STALL_SECONDS := 0.15
 ## A plank still on its feet this long after death lets go whether or not it is still, so a jittering
 ## contact (a prop it shoves, a cushion edge) cannot hold it up until max_sim_time freezes it standing.
 const PLANK_GIVE_UP_AGE := 2.5
+## The plank goes limp once its up axis is this far down (50 degrees): held to the ground it fell as a
+## statue in the pose of the clip it died in.
+const PLANK_LET_GO_UP := 0.64
+## The fastest a limb or the head turns, radians a second; the torso is not held.
+const LIMB_SPIN_CEILING := 14.0
+## A body born overlapping a wall is thrown out of it by these spins: held from the start, its arm
+## stayed through the wall.
+const LIMB_SPIN_FREE_SECONDS := 0.4
 
 ## A body's sound: the reaction's start or land sound, where, and how hard (0 to 1).
 signal sound(id: StringName, position: Vector3, strength: float)

@@ -279,6 +279,16 @@ static func poser_of(root: Node, skinned: Node) -> Node:
 	return null
 
 
+## A floor or a joint can spin a light limb several turns a second in one tick, which reads as a twitch.
+func _cap_limb_spin() -> void:
+	if age < LIMB_SPIN_FREE_SECONDS:
+		return
+	for i in range(1, _parts.size()):
+		var body := _parts[i].body as RigidBody3D
+		if body != null and body.angular_velocity.length_squared() > LIMB_SPIN_CEILING * LIMB_SPIN_CEILING:
+			body.angular_velocity = body.angular_velocity.limit_length(LIMB_SPIN_CEILING)
+
+
 ## Adds to each part the speed its animation was moving it at, so a body falls out of its stride
 ## rather than out of a statue.
 func _carry_animation() -> void:

@@ -6,6 +6,9 @@ extends RefCounted
 
 const SEEDS := 8
 const GIVE := 15.0
+## A limb over this, radians a second, reads as a twitch. The ceiling is set before the step, so one
+## tick of a joint's push can end above it.
+const TWITCH := 24.0
 
 var suite: Node
 var yard: GSPlayerRagdolls
@@ -25,6 +28,7 @@ func run() -> void:
 	_handover()
 	await _lies_down()
 	await _reaches_less()
+	await _falls_loose()
 	yard.clear()
 	yard.queue_free()
 
@@ -266,3 +270,28 @@ func _reaches_less() -> void:
 	wall.queue_free()
 	suite._check(deep[1] * 4 <= deep[0] * 3,
 		"of 60, those more than 15 cm past it: %d with the reach, %d without" % [deep[1], deep[0]])
+
+
+## Held to the floor a face plant tipped over as a statue mid-stride, and a floor or a joint spun a limb
+## at thirty and more radians a second.
+func _falls_loose() -> void:
+	suite._section("a face plant goes limp on the way down, and no limb twitches")
+	var early := 0
+	var fastest := 0.0
+	for s in SEEDS:
+		var death: GSPlayerDeath = suite._death([&"face_plant", &"limp", &"crumple"][s % 3], Vector3(sin(s), 0, cos(s)))
+		death.roll_seed = 300 + s
+		var body := yard.spawn(suite._person(Vector3(3.0 * s, 0, 90)), death)
+		var waited := 0
+		var jointed := body.part_count() > 1
+		while waited < 400 and not body.settled:
+			await suite.get_tree().physics_frame
+			waited += 1
+			if not jointed and body.part_count() > 1:
+				jointed = true
+				early += 0 if body.landed else 1
+			for i in range(1, body._parts.size()):
+				fastest = maxf(fastest, (body._parts[i].body as RigidBody3D).angular_velocity.length())
+	var plants := ceili(SEEDS / 3.0)
+	suite._check(early == plants, "a face plant is jointed before its face lands (%d of %d)" % [early, plants])
+	suite._check(fastest < TWITCH, "no limb or head twitches (fastest %.1f rad/s)" % fastest)

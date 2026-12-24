@@ -65,7 +65,7 @@ enum Pose {
 
 ## How far each joint may swing, as a fraction of its normal limit. 1 is the plain ragdoll;
 ## below about 0.3 a hard landing can make the joints fight and fling the body, which is why
-## [constant Pose.FACE_PLANT] is one rigid piece until it lands rather than tight joints.
+## [constant Pose.FACE_PLANT] starts as one rigid piece rather than tight joints.
 @export_range(0.0, 2.0, 0.01) var looseness: float = 1.0
 
 @export_group("Sound")

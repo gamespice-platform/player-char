@@ -78,7 +78,7 @@ static func build(
 	match chosen_style:
 		GSPlayerRagdollRules.Style.RAGDOLL:
 			if made.reaction.pose == GSPlayerDeathReaction.Pose.FACE_PLANT:
-				# A plank until the face lands, then jointed; tight joints on impact threw the figure away (docs/ragdolls.md).
+				# A plank until it has tipped well over (or lands), then jointed; tight joints on impact threw the figure away (docs/ragdolls.md).
 				made._build_one(meshes, figure, true)
 				made._jointed_on_land = true
 			else:
@@ -735,6 +735,9 @@ func _drive_plank(forward: Vector3, velocity: Vector3) -> void:
 ## a box lies flush, so below the tipping angle the spin is topped up. A wall still stops it, and
 ## the push gives up after a second.
 func _keep_tipping(delta: float) -> void:
+	if _jointed_on_land and not landed and _parts.size() == 1 and _parts[0].body.global_basis.y.y < PLANK_LET_GO_UP:
+		_let_go()
+		return
 	if _plank_axis == Vector3.ZERO:
 		return
 	_plank_time += delta
@@ -817,6 +820,7 @@ func _physics_process(delta: float) -> void:
 	advance(delta)
 
 
+
 ## Ages the body by [param delta]: the topple, the land check, settling and the fade. Public so
 ## a suite can step it.
 func advance(delta: float) -> void:
@@ -836,6 +840,7 @@ func advance(delta: float) -> void:
 			_watch_motion(delta)
 		_hold_reach()
 		_brake_bends(delta)
+		_cap_limb_spin()
 	if not was_settled and _stepping != 1:
 		_pose_bones()
 
@@ -935,16 +940,21 @@ func _stall_or_settle() -> void:
 	if _jointed_on_land and not landed and _parts.size() == 1 \
 			and (_still_for >= PLANK_STALL_SECONDS or age >= PLANK_GIVE_UP_AGE) \
 			and absf(_parts[0].body.global_basis.y.dot(Vector3.UP)) > 0.55:
-		_jointed_on_land = false
-		_plank_axis = Vector3.ZERO
-		_restart_rest()
-		for part in _parts:
-			(part.body as RigidBody3D).angular_damp = rules.angular_damp
-		_become_jointed()
+		_let_go()
 		return
 
 	if _still_for >= rules.settle_time or age - _sim_from >= rules.max_sim_time:
 		freeze_all()
+
+
+## The plank becomes the jointed body before it has landed: tipped past [constant PLANK_LET_GO_UP], or stalled.
+func _let_go() -> void:
+	_jointed_on_land = false
+	_plank_axis = Vector3.ZERO
+	_restart_rest()
+	for part in _parts:
+		(part.body as RigidBody3D).angular_damp = rules.angular_damp
+	_become_jointed()
 
 
 ## Lets a frozen body move again (a shot into it), simulating for up to another
