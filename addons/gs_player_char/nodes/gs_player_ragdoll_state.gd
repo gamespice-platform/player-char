@@ -106,6 +106,20 @@ class Cone:
 		var turned := (parent.global_basis.orthonormalized().inverse() * child.global_basis.orthonormalized() * rest).get_rotation_quaternion()
 		return wrapf(2.0 * atan2(Vector3(turned.x, turned.y, turned.z).dot(axis), turned.w), -PI, PI)
 
+## One joint the clip drive holds: the turn of the child part in its parent's frame at each sample of the clip.
+class Driven:
+	extends RefCounted
+	var parent: RigidBody3D
+	var child: RigidBody3D
+	var poses: Array[Quaternion] = []
+	## The part of a change in their relative spin the child takes; the parent takes the rest, the other way.
+	var share: float
+	## The joint and the middle of the child, in the child's frame.
+	var pivot: Vector3
+	var centre: Vector3
+	## A knee's or elbow's axis in the parent's frame: it is driven about that alone. ZERO for a cone joint.
+	var hinge := Vector3.ZERO
+
 var rules: GSPlayerRagdollRules = null
 var reaction: GSPlayerDeathReaction = null
 var death: GSPlayerDeath = null

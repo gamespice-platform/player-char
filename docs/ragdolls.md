@@ -47,6 +47,8 @@ The stock set: `limp` (4), `headshot_launch` (6, headshots only), `power_launch`
 | `sv_ragdoll_max` | 8 | most bodies at once (default 8, 0 = unlimited; a browser keeps its own lower local cap) |
 | `sv_ragdoll_force` | 1 | multiplies every push and launch; 0 drops bodies where they stood |
 | `sv_ragdoll_torque` | 1 | multiplies the spin a fall gets |
+| `sv_ragdoll_drive` | 1 | how firmly a skinned body follows its death clip as it starts to fall; 0 is limp from the first step |
+| `sv_ragdoll_drive_time` | 0.6 | seconds until that has faded out |
 | `sv_ragdoll_exaggerate` | 0 | 1 allows the launch reactions and flips; 0 is a heavy drop with no throw |
 | `sv_ragdoll_shootable` | 0 | 1 lets `GSPlayerRagdolls.shoot` push a lying body |
 | `sv_ragdoll_weapon_drop` | 1 | the dead player's weapon drops as a short-lived prop (`GSPlayerRagdolls.drop_prop`) |
@@ -103,6 +105,8 @@ A figure drawn by a skeleton (the family's people, game-zombie-zone's zombies) f
 **A brake on the hinges.** The engine's hinge pushes back only once a step has ended past its stop, and a struck forearm can turn 50 degrees in one step, so elbows and knees flicked the wrong way. Before each step `_brake_bends` slows a lower limb that would pass its stop, starting 8 degrees short of straight, and a lower limb is twice as hard to turn as its box (`LOWER_INERTIA`; more props bodies up again). Over 720 such deaths, the elbows that ever went 15 degrees past straight fell from 343 of 1440 to 86, the knees from 108 to 1, and the frames spent there from 950 to 147. What is left is an elbow for a frame or two. `GSPlayerRagdoll.brake = false` turns both off.
 
 **It falls out of its stride.** At death `GSHumanoidFigure.bone_speeds()` reads how fast each bone was moving in the clip that played, and each part starts with that on top of the body's own velocity and the shot's.
+
+**It starts as an animation.** A body with no pose to go to falls like a jointed doll. `gs_player_ragdoll_drive.gd` turns each joint toward the reaction's clip (`GSPlayerDeathReaction.clip`, `clip_from`, `clip_rate`): `limp`, `headshot_launch` and `power_launch` play `ual_knockback`, `crumple` plays `ual_death` from 0.55 s. The drive fades over `sv_ragdoll_drive_time`, faster once the body lands. It only turns parts against each other, sharing the change by inertia, so the shot's push and the stride's speed stay as they were. A `face_plant` has no clip: it is one stiff piece until it has tipped. `sv_ragdoll_drive 0`, or `GSPlayerRagdoll.clip_drive = false` on one machine, turns it off.
 
 **Drawn between physics steps.** The parts move once a physics tick; `gs_player_ragdoll_smooth.gd` draws the bones and any rigid mesh between the last two steps on every frame, and stops when the body settles. `GSPlayerRagdoll.smooth = false` turns it off. It draws one tick behind the parts, so read a part, not a bone, for where the body is.
 

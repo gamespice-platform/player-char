@@ -1,5 +1,5 @@
 class_name GSPlayerRagdoll
-extends "gs_player_ragdoll_joints.gd"
+extends "gs_player_ragdoll_drive.gd"
 
 ## One dead body: the figure's meshes copied onto rigid bodies joined at hips, shoulders and neck,
 ## pushed per the death, settling and fading. Parts are named head, torso, arm, leg (left/right);
@@ -59,6 +59,8 @@ static func build(
 		var poser := poser_of(figure, skinned[0])
 		if poser != null:
 			made._bone_speeds = poser.call(&"bone_speeds")
+			if clip_drive and made.reaction.clip != &"" and poser.has_method(&"death_clip"):
+				made._clip = poser.call(&"death_clip", made.reaction.clip) as Animation
 		made._copy_skeleton(skinned)
 		meshes = meshes.filter(func(m: MeshInstance3D) -> bool: return not skinned.has(m))
 
@@ -86,6 +88,7 @@ static func build(
 			made._drive(forward, velocity)
 			if not made._jointed_on_land:
 				made._carry_animation()
+				made._build_clip_drive()
 		GSPlayerRagdollRules.Style.STIFF:
 			made._build_one(meshes, figure, true)
 			made._drive(forward, velocity)
@@ -745,6 +748,7 @@ func advance(delta: float) -> void:
 			_hold_walls()
 			_watch_motion(delta)
 		_hold_reach()
+		_drive_to_clip(delta)
 		_brake_bends(delta)
 		_brake_cones(delta)
 		_cap_limb_spin()

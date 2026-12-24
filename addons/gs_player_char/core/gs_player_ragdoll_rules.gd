@@ -29,6 +29,8 @@ const CVAR_TORQUE := "sv_ragdoll_torque"
 const CVAR_EXAGGERATE := "sv_ragdoll_exaggerate"
 const CVAR_SHOOTABLE := "sv_ragdoll_shootable"
 const CVAR_WEAPON_DROP := "sv_ragdoll_weapon_drop"
+const CVAR_DRIVE := "sv_ragdoll_drive"
+const CVAR_DRIVE_TIME := "sv_ragdoll_drive_time"
 const CVAR_WEAPON_TIME := "sv_ragdoll_weapon_time"
 
 ## Whether a dead body is physically simulated. Off, every death uses [constant Style.TOPPLE]
@@ -57,6 +59,13 @@ const CVAR_WEAPON_TIME := "sv_ragdoll_weapon_time"
 ## Off (the default): a heavy drop, no launches and no flips; the launch reactions are not drawn.
 ## On: the exaggerated, thrown body.
 @export var exaggerate: bool = false
+
+## How hard a falling body's joints are turned toward its reaction's clip ([member GSPlayerDeathReaction.clip]).
+## 1 is the stock hold, 0 leaves the body limp from the first step.
+@export_range(0.0, 5.0, 0.05, "or_greater") var drive_strength: float = 1.0
+
+## Seconds that hold takes to fade out; landing ends it sooner.
+@export_range(0.0, 5.0, 0.05, "or_greater") var drive_time: float = 0.6
 
 ## Whether a shot into a lying body pushes it ([method GSPlayerRagdolls.shoot]).
 @export var shootable: bool = false
@@ -156,6 +165,10 @@ func cvar_specs() -> Array[Dictionary]:
 			"description": "Multiplies the spin a dead body gets"},
 		{"name": CVAR_EXAGGERATE, "value": "1" if exaggerate else "0", "min": 0.0, "max": 1.0,
 			"description": "1 allows launches and flips; 0 (default) is a heavy drop"},
+		{"name": CVAR_DRIVE, "value": String.num(drive_strength), "min": 0.0,
+			"description": "How hard a falling body is held to its death clip; 0 is limp from the start"},
+		{"name": CVAR_DRIVE_TIME, "value": String.num(drive_time), "min": 0.0,
+			"description": "Seconds the hold to the death clip takes to fade out"},
 		{"name": CVAR_SHOOTABLE, "value": "1" if shootable else "0", "min": 0.0, "max": 1.0,
 			"description": "1 lets shots push a lying body"},
 		{"name": CVAR_WEAPON_DROP, "value": "1" if weapon_drop else "0", "min": 0.0, "max": 1.0,
@@ -247,6 +260,14 @@ func set_cvar(cvar_name: String, value: String) -> bool:
 			if text.to_float() < 0.0:
 				return _refuse(cvar_name, value)
 			torque_scale = text.to_float()
+		CVAR_DRIVE:
+			if not text.is_valid_float() or text.to_float() < 0.0:
+				return _refuse(cvar_name, value)
+			drive_strength = text.to_float()
+		CVAR_DRIVE_TIME:
+			if not text.is_valid_float() or text.to_float() < 0.0:
+				return _refuse(cvar_name, value)
+			drive_time = text.to_float()
 		CVAR_EXAGGERATE:
 			if not text.is_valid_int():
 				return _refuse(cvar_name, value)
@@ -307,6 +328,8 @@ func describe() -> Dictionary:
 		"force": force_scale,
 		"torque": torque_scale,
 		"exaggerate": exaggerate,
+		"drive": drive_strength,
+		"drive_time": drive_time,
 		"shootable": shootable,
 		"weapon_drop": weapon_drop,
 		"weights": reaction_weights,

@@ -220,17 +220,22 @@ func _lies_down() -> void:
 	var people := 240
 	var now := await _held_up(people, -48.0)
 	var folded := _folded
+	# The brake is measured on limp bodies: the death clip's drive alone keeps most limbs from going the wrong way.
+	GSPlayerRagdoll.clip_drive = false
+	var limp := await _held_up(people, -48.0)
 	var was := GSPlayerRagdoll.arm_friction
 	GSPlayerRagdoll.arm_friction = GSPlayerRagdoll.FRICTION
 	GSPlayerRagdoll.brake = false
 	var before := await _held_up(people, -48.0)
 	GSPlayerRagdoll.arm_friction = was
 	GSPlayerRagdoll.brake = true
+	GSPlayerRagdoll.clip_drive = true
 	# Printed, not checked: falls are chaotic, and this count moves by several between two places at one setting.
 	print("  of %d, held up off the floor: %d (%d with arms that grip)" % [people, now.x, before.x])
 	suite._check(folded * 20 <= people, "of %d, %d settle with a thigh folded up past 100 degrees" % [people, folded])
-	suite._check(now.y * 3 <= before.y,
-		"of %d knees and elbows, %d go the wrong way (%d without the brake)" % [people * 4, now.y, before.y])
+	suite._check(limp.y * 3 <= before.y,
+		"of %d knees and elbows, %d go the wrong way (%d without the brake)" % [people * 4, limp.y, before.y])
+	suite._check(now.y <= limp.y, "and no more do when the death clip drives them (%d)" % now.y)
 
 
 ## Bodies dying at a one-sided wall that faces away from them, without and with `_hold_reach`.

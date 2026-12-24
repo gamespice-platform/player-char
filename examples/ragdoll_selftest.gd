@@ -4,8 +4,8 @@ extends Node
 ## death that travels, and real ragdolls falling onto a floor (headless).
 ## Run: godot --headless --path . res://examples/ragdoll_selftest.tscn
 
-const SECTIONS := 22
-const CHECKS := 162
+const SECTIONS := 24
+const CHECKS := 171
 
 var _passed := 0
 var _failed := 0
@@ -34,6 +34,7 @@ func _run() -> void:
 	await _test_skinned()
 	await preload("ragdoll_limb_checks.gd").new(self).run()
 	await preload("ragdoll_joint_checks.gd").new(self).run()
+	await preload("ragdoll_drive_checks.gd").new(self).run()
 	await GSRagdollPoseNativeChecks.new(self).run()
 	await _test_faceplant_sweep()
 	await GSRagdollWeaponChecks.new(self).run()
@@ -213,7 +214,7 @@ func _test_rules() -> void:
 	var rules := GSPlayerRagdollRules.new()
 	_check(rules.effective_style() == GSPlayerRagdollRules.Style.RAGDOLL, "ragdolls by default")
 	var made := rules.bind_cvars(_add_cvar)
-	_check(made.size() == 11, "eleven sv_ragdoll cvars")
+	_check(made.size() == 13, "thirteen sv_ragdoll cvars")
 	_check(rules.max_count == 5, "a value the cvar already held is read back (sv_ragdoll_max 5)")
 	(_made_cvars["sv_ragdoll"] as _FakeCvar).set_string("0")
 	_check(not rules.enabled and rules.effective_style() == GSPlayerRagdollRules.Style.TOPPLE,

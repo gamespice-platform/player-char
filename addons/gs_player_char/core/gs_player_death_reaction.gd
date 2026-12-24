@@ -68,6 +68,16 @@ enum Pose {
 ## [constant Pose.FACE_PLANT] starts as one rigid piece rather than tight joints.
 @export_range(0.0, 2.0, 0.01) var looseness: float = 1.0
 
+## The clip whose poses the joints are driven toward as the fall starts ([member GSPlayerRagdollRules.drive_time]),
+## when the body has it. Empty: limp from the first step.
+@export var clip: StringName = &""
+
+## Seconds into [member clip] the fall starts at.
+@export_range(0.0, 10.0, 0.01) var clip_from: float = 0.0
+
+## How fast [member clip] plays; 1 is as authored.
+@export_range(0.1, 4.0, 0.05) var clip_rate: float = 1.0
+
 @export_group("Sound")
 
 ## Played where the body starts, at the moment of death. Empty for none.

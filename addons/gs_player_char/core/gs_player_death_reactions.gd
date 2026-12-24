@@ -36,6 +36,7 @@ static func stock() -> GSPlayerDeathReactions:
 	limp.weight = 4.0
 	limp.pose = GSPlayerDeathReaction.Pose.LIMP
 	limp.land_sound = SOUND_THUD
+	limp.clip = &"ual_knockback"
 	out.add(limp)
 
 	# A headshot throws the head back and the body up after it: the reward the shooter sees.
@@ -53,6 +54,7 @@ static func stock() -> GSPlayerDeathReactions:
 	head.start_sound = SOUND_WHOOSH
 	head.land_sound = SOUND_THUD
 	head.land_speed = 3.0
+	head.clip = &"ual_knockback"
 	out.add(head)
 
 	# A heavy weapon carries the whole body along the shot.
@@ -71,6 +73,7 @@ static func stock() -> GSPlayerDeathReactions:
 	power.start_sound = SOUND_WHOOSH
 	power.land_sound = SOUND_THUD
 	power.land_speed = 3.0
+	power.clip = &"ual_knockback"
 	out.add(power)
 
 	# Straight down on the face, stiff, and a smack when it lands.
@@ -95,6 +98,8 @@ static func stock() -> GSPlayerDeathReactions:
 	crumple.hit_push = 0.8
 	crumple.land_sound = SOUND_SLUMP
 	crumple.land_speed = 1.0
+	crumple.clip = &"ual_death"
+	crumple.clip_from = 0.55
 	out.add(crumple)
 
 	return out

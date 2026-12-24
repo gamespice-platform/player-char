@@ -121,6 +121,11 @@ func bone_speeds() -> PackedVector3Array:
 	return out
 
 
+## The clip a dead body is driven toward, or null when this body has none by that name.
+func death_clip(id: StringName) -> Animation:
+	return _anim.get_animation(id) if _anim != null and _anim.has_animation(id) else null
+
+
 ## Tells the native mind the settings that changed since its last step, and returns the step's own bits.
 func _mind_told() -> int:
 	if _mind_tune:
