@@ -25,6 +25,8 @@ var _mood_frame := -1
 var _told_slot := -1
 var _told_arm := false
 var _told_hand := false
+## Whether the support hand was measured for the game's grip since; a cupped hand is measured by its first wrap.
+var _told_wrap := false
 var _told_style: GSHumanoidCarry = null
 var _told_clips: RefCounted = null
 var _told_node: Variant = null
@@ -133,6 +135,10 @@ func _queue_told(seen: bool, far: float, up: Vector3) -> void:
 		now |= GSHumanoidNativeRig.NOW_EXPLICIT
 	if support_point.is_finite():
 		now |= GSHumanoidNativeRig.NOW_GIVEN
+		if not _told_wrap and _told_arm and seen and far <= ANIM_FAR and not downed and carry.weight > 0.001 and carry.style != null \
+				and carry.style.two_handed:
+			_told_wrap = true
+			_wrap.tell(_hold_n, _skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP)
 	GSHumanoidNativeRig.queue_told(self, _step_native, _step_slot, now, aim_pitch, legs.twist, up, _overlay_weight, _speed,
 			carry.support_grip, _support_local)
 
@@ -149,8 +155,6 @@ func _tell_hold(two: bool) -> void:
 		flags |= GSHumanoidNativeRig.HOLD_PLAN
 	if _st_held:
 		flags |= GSHumanoidNativeRig.HOLD_ARM
-		if two:
-			_wrap.tell(_hold_n, _skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP)
 	var strides := clip in STRIDE_CLIPS and _clips != null
 	_told_slot = -1
 	if _step_native.call(&"hold_rig", _step_slot, _rig, flags,  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
@@ -160,6 +164,7 @@ func _tell_hold(two: bool) -> void:
 			support_node if is_instance_valid(support_node) else null, support_node_offset):
 		_told_slot = _step_slot
 	_told_arm = _st_held
+	_told_wrap = false
 	_told_hand = hold != Hold.NONE
 	_told_style = style
 	_told_clips = _clips
