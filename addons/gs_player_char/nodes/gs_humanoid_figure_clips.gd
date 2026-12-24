@@ -2,16 +2,8 @@ extends "gs_humanoid_figure_support.gd"
 
 ## [GSHumanoidFigure]'s clip choice, aim, upper body and swim lean, split out to keep each file small.
 
-## The arms in one native call ([GSHumanoidNativeRig]), null for the script, what it is bound to and what it was told last.
+## The arms in one native call ([GSHumanoidNativeRig]), null for the script.
 var _rig: RefCounted = GSHumanoidNativeRig.make(self)
-var _rig_skeleton: Skeleton3D = null
-var _rig_carry: GSHumanoidCarryPose = null
-var _rig_ease: RefCounted = null
-var _rig_clip := &""
-var _rig_arm := PackedInt32Array()
-var _rig_keyed := PackedByteArray()
-var _rig_plan := PackedFloat64Array()
-var _rig_row := PackedFloat64Array()
 
 ## The clip and rate [param p_state] plays at [param speed]: [member _st_wanted], written in place (read it before the next call).
 func _clip_for(p_state: StringName, speed: float) -> Array:
@@ -284,13 +276,19 @@ func _aim_plan() -> Variant:
 		return null
 	if state == GSPlayerAnimState.DEAD or state == GSPlayerAnimState.SWIM or state == GSPlayerAnimState.CLIMB:
 		return null
+	return _clip_plan()
+
+
+## The playing clip's aim plan, kept per animation, whether or not this frame bends by it.
+# hot-script: made once an animation, then one lookup; a steady figure's slot keeps it
+func _clip_plan() -> Variant:
 	var animation := _anim.get_animation(clip)
 	if animation == null:
 		return null
 	var arm := 1 if hold != Hold.NONE else 0
 	var plans: Variant = _aim_plans.get(animation)
 	if plans == null:
-		plans = [null, null]
+		plans = [null, null]  # perf-lint: allow alloc once an animation
 	if plans[arm] == null:
 		plans[arm] = GSHumanoidAim.plan(_skeleton, _model, animation, arm == 1)
 		if _pose_n != null:
@@ -401,111 +399,9 @@ func _hold_done(grip: Vector3, held: Vector4) -> void:
 		_apply_support()
 
 
-## This frame's arms as one row for the figure's rig, drawn with every other figure's by [method GSHumanoidNativeRig.flush]; false
-## for a frame it does not draw: a free hand, or a carry whose finger ease is not made yet.
-func _queue_rig(seen: bool, far: float, up: Vector3) -> bool:
-	var style := carry.style
-	var two := style != null and style.two_handed
-	if _hold_n == null or carry._ease == null or carry._state == null \
-			or (two and carry.explicit and carry.swap >= GSHumanoidCarryPose.FREE_FROM):
-		return false
-	var bits := GSHumanoidNativeRig.TWIST if legs.fused_twist(up) != null else 0
-	var plan: Variant = _aim_plan() if seen else null
-	var held: Array = _carry_args() if seen and far <= ANIM_FAR else _NO_ARGS  # perf-lint: allow untyped_array one native call's mixed arguments
-	_st_held = not held.is_empty()
-	if plan != null:
-		bits |= GSHumanoidNativeRig.AIM
-	if _st_held:
-		bits |= GSHumanoidNativeRig.HELD
-	if downed:
-		bits |= GSHumanoidNativeRig.DOWNED
-	elif seen and far <= SUPPORT_RANGE:
-		bits |= GSHumanoidNativeRig.RANGE
-	if two:
-		bits |= GSHumanoidNativeRig.TWO_HANDED
-		if style.support.length() < CUP_REACH:
-			bits |= GSHumanoidNativeRig.SHORT
-	if carry.explicit:
-		bits |= GSHumanoidNativeRig.EXPLICIT
-	_rig_row.resize(GSHumanoidNativeRig.ROW)
-	if bits & (GSHumanoidNativeRig.HELD | GSHumanoidNativeRig.RANGE) != 0:
-		bits |= _rig_grip()
-	_bind_rig(held, plan)
-	if _st_held and two and not downed and support_point.is_finite():
-		_wrap.tell(_hold_n, _skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP)
-	_rig_row[0] = bits
-	_rig_row[1] = aim_pitch
-	_rig_row[2] = -SPRINT_DROP * sprint_blend
-	_rig_row[3] = legs.twist
-	_put_rig(4, up)
-	_put_rig(10, carry.support_grip)
-	_rig_row[13] = _support_weight
-	if _st_held:
-		var frame: PackedFloat64Array = held[2]
-		for i in 6:
-			_rig_row[14 + i] = frame[i]
-	GSHumanoidNativeRig.queue(self, _rig, _to_figure(), _rig_row)
-	return true
-
-
-## Writes the game's own grip into [member _rig_row], as [method _support_target] picks it, and answers its bits.
-func _rig_grip() -> int:
-	var bits := GSHumanoidNativeRig.GIVEN if support_point.is_finite() else 0
-	var handed := _handed()
-	if handed:
-		bits |= GSHumanoidNativeRig.HANDED
-	var point := Vector3.INF
-	if support_node != null and carry.reload <= 0.0 and carry.style != null and carry.style.two_handed:
-		point = _support_node_at()
-		if point.is_finite() and _node_bone >= 0:
-			bits |= GSHumanoidNativeRig.ON_BONE
-			_rig_row[20] = _node_bone
-	if not point.is_finite() and handed:
-		point = _support_local if _support_local.is_finite() else _handed_local()
-	if point.is_finite():
-		bits |= GSHumanoidNativeRig.GAME_GRIP
-	_put_rig(7, point)
-	return bits
-
-
-func _put_rig(at: int, v: Vector3) -> void:
-	_rig_row[at] = v.x
-	_rig_row[at + 1] = v.y
-	_rig_row[at + 2] = v.z
-
-
-## Binds the rig to this body, and hands it the clip's bones, when either is not what it was told last. [param held] is
-## [method _carry_args]'s answer and [param plan] the aim's, each kept as it was when there is none.
-func _bind_rig(held: Array, plan: Variant) -> void:  # perf-lint: allow untyped_array one native call's mixed arguments
-	var fresh := _rig_skeleton != _skeleton or _rig_carry != carry or _rig_ease != carry._ease
-	if fresh:
-		_rig_skeleton = _skeleton
-		_rig_carry = carry
-		_rig_ease = carry._ease
-		_rig.call(&"bind_to", _skeleton, _pose_n, legs._n, _hold_n, carry._ease, carry._state)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	var arm: PackedInt32Array = held[0] if _st_held else _rig_arm
-	var keyed: PackedByteArray = held[1] if _st_held else _rig_keyed
-	var aim: PackedFloat64Array = plan if plan != null else _rig_plan
-	if not fresh and clip == _rig_clip and is_same(arm, _rig_arm) and is_same(keyed, _rig_keyed) and is_same(aim, _rig_plan):
-		return
-	_rig_clip = clip
-	_rig_arm = arm
-	_rig_keyed = keyed
-	_rig_plan = aim
-	var support := _support_packed_for(clip)
-	_rig.call(&"clip", _anim.get_animation(clip).get_instance_id(), arm, keyed, aim, support,  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		_support_chain_from(support[0]) if not support.is_empty() else _no_ints)
-
-
-## The rig's answer for this figure, from [param at] in [param out].
-func _rig_done(out: PackedFloat64Array, at: int) -> void:
-	var told := int(out[at + 3])
-	carry.support_grip = Vector3(out[at], out[at + 1], out[at + 2])
-	carry.eased = told & GSHumanoidNativeRig.EASED != 0
-	_wrap_w = out[at + 4]
-	_st_supported = told & GSHumanoidNativeRig.SUPPORTED != 0
-	if _st_held and carry.eased and _st_supported and told & GSHumanoidNativeRig.RESOLVED == 0:
-		_apply_support()
+## [code]gs_humanoid_figure_rig.gd[/code]'s arms in one native call; false for a frame they are not drawn that way.
+func _queue_rig(_seen: bool, _far: float, _up: Vector3) -> bool:
+	return false
 
 
 ## [method _apply_carry]'s arm as `GSSimFigurePose` arguments ([method GSHumanoidCarryPose.native_args]), or empty.

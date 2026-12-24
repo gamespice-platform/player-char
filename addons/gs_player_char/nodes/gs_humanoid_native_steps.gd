@@ -18,6 +18,7 @@ static var _binds := -1
 static var _plans := -1
 static var _tells := -1
 static var _minds := -1
+static var _holds := -1
 
 ## What a planned lower does without calling: a figure whose class overrides one keeps its floor plan in script.
 const PLAN_HOOKS: PackedStringArray = ["_floor_plan", "_drop_flight", "_model_transform", "_lower_native", "_on_a_floor", "_plan_row", "_plan_bits", "_told_row"]
@@ -41,6 +42,14 @@ static func binds() -> bool:
 	if _binds < 0:
 		_binds = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"bind_body") else 0
 	return native and _binds == 1
+
+
+
+## Whether the list also keeps what a figure holds (`hold_rig`), so its arms take fifteen numbers a frame (`rigs`).
+static func holds() -> bool:
+	if _holds < 0:
+		_holds = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"hold_rig") else 0
+	return native and _holds == 1 and GSHumanoidNativeClips.steps()
 
 
 ## Whether the list also decides what the feet do on the floor (`lower_plan`); an older library is told it, figure by figure.

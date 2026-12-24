@@ -221,7 +221,7 @@ addons/gs_player_char/nodes/gs_humanoid_figure_body.gd::real_clips_path::hot_gds
 addons/gs_player_char/nodes/gs_humanoid_figure_body.gd::resume::hot_gdscript	12
 addons/gs_player_char/nodes/gs_humanoid_figure_body.gd::wear_model::hot_gdscript	16
 addons/gs_player_char/nodes/gs_humanoid_figure_body.gd::wears_model::hot_gdscript	1
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_aim_plan::hot_gdscript	17
+addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_aim_plan::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_aim::hot_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_carry::hot_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_crawl_feet::hot_gdscript	4
@@ -243,11 +243,8 @@ addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_plan_bits::hot_gdscrip
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_plan_done::hot_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_plan_row::hot_gdscript	11
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_plans_natively::hot_gdscript	2
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_put_rig::hot_gdscript	3
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_queue_rig::hot_gdscript	42
+addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_queue_rig::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_regrip::hot_gdscript	9
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_rig_done::hot_gdscript	7
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_rig_grip::hot_gdscript	16
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_skeleton_up::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_sprint_clip_for::hot_gdscript	9
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_start_overlay::hot_gdscript	11

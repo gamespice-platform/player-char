@@ -1,4 +1,4 @@
-extends "gs_humanoid_figure_clips.gd"
+extends "gs_humanoid_figure_rig.gd"
 
 ## [GSHumanoidFigure]'s ticking, split out to keep each file small: whether a figure runs its own `_process` or is one
 ## of the figures [code]gs_humanoid_figure_ticks.gd[/code] runs in one loop. The frame itself is [method _tick], which
