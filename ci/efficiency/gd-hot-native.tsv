@@ -52,7 +52,6 @@ addons/gs_player_char/core/gs_humanoid_pose_math.gd::_move_subtree::hot_gdscript
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_place_leg::hot_gdscript	17
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_point_bone::hot_gdscript	5
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_skeleton_prefix::hot_gdscript	5
-addons/gs_player_char/core/gs_humanoid_pose_math.gd::_slide_legs::hot_gdscript	24
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_slide_pose::hot_gdscript	18
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_turn_subtree::hot_gdscript	7
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_write_pose::hot_gdscript	10
@@ -257,7 +256,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_stride_for::hot_gdscri
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_stride_fraction::hot_gdscript	11
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_stride_step::hot_gdscript	2
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_told_row::hot_gdscript	26
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_tuck_in_air::hot_gdscript	2
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_upper_done::hot_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_want::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_worn_step::hot_gdscript	7
@@ -553,7 +551,6 @@ addons/gs_player_char/nodes/gs_player_view_arms.gd::_mirrored::hot_gdscript	6
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_mirrored_cached::hot_gdscript	4
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_place_hands::hot_gdscript	28
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_pose_size::hot_gdscript	1
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_reach::hot_gdscript	60
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_reach_left_script::hot_gdscript	14
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_real_on::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_seat::hot_gdscript	9

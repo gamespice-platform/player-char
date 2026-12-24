@@ -16,6 +16,9 @@ const _REACH_HOLD := 16
 ## [method _hold_trunk] and [method _swap_blend] are called either way, so overriding one of those takes only that stage out of native.
 const HOOKS: PackedStringArray = ["_lean_kept_behind", "_reach_local", "_arm_pose", "_arm_lengths", "_extend", "_slide_to_reach", "_steady_pole",
 	"_slew_pole", "_clear_pole", "_gap", "_reach_left_script", "_swap_wrist_eye"]
+## The stages the whole native reach ([code]GSSimViewArms.reach_pass[/code]) does not call: overriding one runs the reach stage by stage.
+const PASS_HOOKS: PackedStringArray = ["_reach_native", "_reach_native_frame", "_extend_limit_to", "_stretch_binds", "_stretch_bind", "_reset_reach",
+	"_lean", "_lean_far", "_stretch_upper", "_left_out", "_arm_frame", "_bind_bone"]
 
 
 ## The native arms, made once, or null for the script ([member native_reach] off, no such class, or one of [constant HOOKS] overridden).
@@ -33,6 +36,8 @@ func _native_arms() -> Object:
 		return null
 	_reacher = ClassDB.instantiate(&"GSSimViewArms")
 	_poser = _reacher if ClassDB.class_has_method(&"GSSimViewArms", &"stretch") else null
+	if ClassDB.class_has_method(&"GSSimViewArms", &"reach_pass") and (base == null or not GSNativeHooks.overridden(self, base, PASS_HOOKS, "view arms pass")):
+		_pass = _reacher
 	return _reacher
 
 
@@ -192,6 +197,9 @@ var _stretched_from: Array[Transform3D] = []
 
 ## Puts back what last frame's reach stretched and zeroes the reach's readings, before this frame's.
 func _reset_reach(skeleton: Skeleton3D) -> void:
+	if _pass_moved:
+		_pass_moved = false
+		_pass.reach_release(skeleton)
 	for bone in _extended:
 		skeleton.set_bone_pose_position(bone, skeleton.get_bone_rest(bone).origin)
 	_extended.clear()

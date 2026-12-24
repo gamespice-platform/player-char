@@ -307,6 +307,14 @@ var _reacher: Object = null
 var _reacher_tried := false
 var _poser: Object = null
 var _no_bones := PackedInt32Array()
+## The same object when it also takes the whole reach in one call; that call's arguments, refilled each tick, whether the last one
+## left a bone stretched (it puts them back itself), and the left target it reached.
+var _pass: Object = null
+var _pass_bones := PackedInt32Array()
+var _pass_points := PackedVector3Array()
+var _pass_numbers := PackedFloat64Array()
+var _pass_moved := false
+var _pass_left := Vector3.ZERO
 ## [member max_lean], [member lean_shoulder_ahead]; and the shoulder's limit (negative: none), the stretch's (0: none), [member reach_forearm_max].
 var _lean_limits := PackedFloat64Array([0.0, 0.0])
 var _stretch_limits := PackedFloat64Array([0.0, 0.0, 0.0])

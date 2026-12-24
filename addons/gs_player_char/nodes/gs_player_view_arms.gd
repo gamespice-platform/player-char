@@ -1,5 +1,5 @@
 class_name GSPlayerViewArms
-extends "gs_player_view_arms_unarmed.gd"
+extends "gs_player_view_arms_pass.gd"
 
 ## Your own arms in first person: put it under the camera's yaw pivot (not its pitch, or the arms swing with the look).
 ## [method set_downed] plays the crawl; [method set_held] poses the arms on a weapon mesh the host supplies ([GSViewGrip]).
@@ -318,9 +318,10 @@ func _advance_sway(speed: float, delta: float) -> void:
 
 
 ## Two-bone IK of each hand onto the grip, after the clip: the firing arm (right, as the people hold a gun) and, for a two-hand grip, the left.
+# native-twin: GSSimViewArms.reach_pass
 func _reach(skeleton: Skeleton3D) -> void:
 	if not _holding() or not _grip.is_valid() or not (_arms is GSHumanoidFigure):
-		if not _extended.is_empty():  # a reach let go puts its stretch back, else the arm keeps it
+		if _pass_moved or not _extended.is_empty():  # a reach let go puts its stretch back, else the arm keeps it
 			_reset_reach(skeleton)
 		return
 
@@ -330,14 +331,18 @@ func _reach(skeleton: Skeleton3D) -> void:
 		_right = GSHumanoidIk.keyed_bones(skeleton, figure.body_node(), _clip_of(figure), ["UpperArm.R", "LowerArm.R", "Middle1.R"])
 		_left = GSHumanoidIk.keyed_bones(skeleton, figure.body_node(), _clip_of(figure), ["UpperArm.L", "LowerArm.L", "Middle1.L"])
 		_extend_scale = _arm_scale(skeleton, _right)
+		_pack_pass_bones()
 
-	_reset_reach(skeleton)
-	_arm_frame(skeleton)
-
+	_native_arms()
 	var targets := _wrist_targets(_grip)
 	var right_target: Vector3 = targets[0]
 	var support_target: Vector3 = targets[1]
 	right_target = _unarmed_right(right_target)
+	if _reach_pass(skeleton, figure, right_target, support_target):
+		return
+
+	_reset_reach(skeleton)
+	_arm_frame(skeleton)
 	_lean(skeleton, figure, right_target, support_target)
 
 	var to_skeleton := skeleton.global_transform.affine_inverse()
@@ -345,7 +350,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 	# Only the debug draw reads it: no array made per frame otherwise.
 	var drawn: Array = [] if debug_pose else _NO_DRAWN
 
-	if _native_arms() != null:
+	if _reacher != null:
 		_reach_native_frame(skeleton)
 
 	if not _right.is_empty():
@@ -388,10 +393,7 @@ func _reach(skeleton: Skeleton3D) -> void:
 	_stretch_binds(skeleton)
 
 	if debug_pose:
-		if _pose_debug == null:
-			_pose_debug = GSViewArmsPoseDebug.new()
-			add_child(_pose_debug)
-		_pose_debug.draw(skeleton, drawn)
+		_draw_pose(skeleton, drawn)
 
 
 ## The support elbow's pole (skeleton space): the firing one mirrored, or [member support_elbow_pole] for a two-hand grip that sets one.
@@ -746,6 +748,7 @@ func _clear() -> void:
 			hand.queue_free()
 	_hands.clear()
 	_extended.clear()
+	_pass_moved = false
 	_two_arm_mesh = null
 	_one_arm_mesh = null
 	_bones.clear()

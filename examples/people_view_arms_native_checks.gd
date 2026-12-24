@@ -56,6 +56,8 @@ func _pair(there: bool) -> void:
 	var grips: Array[GSViewGrip] = [GSViewGrip.two_hand(weapon, grip, Vector3(-0.03, -0.07, -0.1)), GSViewGrip.one_hand(weapon, grip),
 		GSViewGrip.two_hand(weapon, grip, Vector3(0.0, -0.05, -0.6)), null]
 	var gaps := 0
+	var binds := 0
+	var stretched := 0
 	for i in FRAMES:
 		if i % 20 == 0:
 			for arms in pair:
@@ -64,12 +66,26 @@ func _pair(there: bool) -> void:
 		for arms in pair:
 			arms.tick(3.0 if i % 40 < 20 else 0.0, 1.0 / 60.0)
 		gaps += int(Motion.gap((pair[0].arms() as GSHumanoidFigure).skeleton(), (pair[1].arms() as GSHumanoidFigure).skeleton()) != 0.0)
+		binds += int(_binds(pair[0]) != _binds(pair[1]) or pair[0]._leaned != pair[1]._leaned or pair[0].reach_extended_left != pair[1].reach_extended_left)
+		stretched += int(not pair[0]._stretched_binds.is_empty())
 		await suite.get_tree().process_frame
+	var whole := ClassDB.class_has_method(&"GSSimViewArms", &"reach_pass")
+	suite._check(pair[0]._pass == null and (pair[1]._pass != null) == whole, "the whole reach runs in one call (library %s)" % whole)
+	suite._check(binds == 0 and stretched > 0, "%d of %d frames' skin binds or lean differ, %d stretched" % [binds, FRAMES, stretched])
 	suite._check(pair[0]._poser == null and (pair[1]._poser != null) == there, "the switch picks the side")
 	suite._check(gaps == 0, "%d of %d frames' poses differ" % [gaps, FRAMES])
 	for arms in pair:
 		arms.queue_free()
 	weapon.queue_free()
+
+
+## Every bind pose of the drawn arms' skin.
+func _binds(arms: GSPlayerViewArms) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var skin := (arms.arms() as GSHumanoidFigure).mesh().skin
+	for b in skin.get_bind_count() if skin != null else 0:
+		out.append(skin.get_bind_pose(b))
+	return out
 
 
 func _hands(there: bool) -> void:
@@ -109,6 +125,7 @@ func _overrides() -> void:
 		stage.tick(0.0, 1.0 / 60.0)
 		await suite.get_tree().process_frame
 	suite._check(own._reacher == null and own.asked >= 10, "an overridden hand gap was asked %d times in 10 frames" % own.asked)
+	suite._check(own._pass == null and stage._pass == null, "an override keeps the reach out of the one call")
 	suite._check(stage.asked >= 10, "an overridden stretch was asked %d times in 10 frames" % stage.asked)
 	own.queue_free()
 	stage.queue_free()
