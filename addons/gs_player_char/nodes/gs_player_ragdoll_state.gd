@@ -170,6 +170,8 @@ var _skel_base: Transform3D = Transform3D.IDENTITY
 var _skinned: Array[MeshInstance3D] = []
 var _skinned_rest: Array[Transform3D] = []
 var _bone_roles: PackedInt32Array = PackedInt32Array()
+## Bones of a limb the body was broken off, shrunk to nothing: no part, no box and no joint, only carried on the trunk.
+var _lost: Dictionary[int, bool] = {}
 var _bone_order: PackedInt32Array = PackedInt32Array()
 # Reused by [method _pose_bones_script] and the native plan, so posing allocates nothing per frame.
 var _wanted: Dictionary = {}

@@ -1,5 +1,5 @@
 class_name GSPlayerRagdoll
-extends "gs_player_ragdoll_drive.gd"
+extends "gs_player_ragdoll_air.gd"
 
 ## One dead body: the figure's meshes copied onto rigid bodies joined at hips, shoulders and neck,
 ## pushed per the death, settling and fading. Parts are named head, torso, arm, leg (left/right);
@@ -53,6 +53,7 @@ static func build(
 	made._rng.seed = made.death.roll_seed
 	made._anchor = figure.global_position + Vector3.UP * 0.9
 	world.add_child(made)
+	made._note_flight(figure.global_position)
 
 	# A skinned figure: its skeleton is copied, and the parts carry bones rather than meshes. What
 	# else it holds (a gun on a hand bone) is copied as meshes and rides on the nearest part.
@@ -90,7 +91,8 @@ static func build(
 			made._drive(forward, velocity)
 			if not made._jointed_on_land:
 				made._carry_animation()
-				made._build_clip_drive()
+				if not made._in_flight:
+					made._build_clip_drive()
 		GSPlayerRagdollRules.Style.STIFF:
 			made._build_one(meshes, figure, true)
 			made._drive(forward, velocity)
@@ -318,6 +320,9 @@ func _copy_skeleton(skinned: Array[MeshInstance3D]) -> void:
 		var parent := _skel.get_bone_parent(i)
 		if role == Role.OTHER:
 			role = _bone_roles[parent] if parent >= 0 and parent < i else Role.TORSO
+		if is_shrunk(_skel.get_bone_global_pose(i), _skel.get_bone_global_rest(i)):
+			_lost[i] = true
+			role = Role.TORSO
 		_bone_roles[i] = role
 		var d := 0
 		var p := parent
@@ -342,9 +347,9 @@ func _bone_world(bone: int) -> Transform3D:
 	return _skel_base * _skel.get_bone_global_pose(bone)
 
 
-## Where the body is, per role: world points of the skinned meshes' vertices (each by the bone
-## that moves it most; every third, which is plenty for a box), and per role the bone that moves
-## the most of them. Falls back to the bones' own joints when the mesh's arrays are not readable.
+## Where the body is, per role: world points of the skinned vertices (every third, each by the bone that moves it
+## most), and that bone per role. Falls back to the bones' own joints when the mesh's arrays are not readable.
+# hot-script: runs once per death as the body is built, never in a tick or frame
 func _skeletal_points() -> Dictionary:
 	var points := {}
 	var counts := {}
@@ -366,6 +371,8 @@ func _skeletal_points() -> Dictionary:
 				if picked.is_empty() or bind >= bind_bones.size() or bind_bones[bind] < 0:
 					continue
 				var bone := bind_bones[bind]
+				if _lost.has(bone):
+					continue
 				var pose := _skel_base * _skel.get_bone_global_pose(bone) * skin.get_bind_pose(bind)
 				var role := _bone_roles[bone]
 				if not points.has(role):
@@ -380,6 +387,8 @@ func _skeletal_points() -> Dictionary:
 		# Nothing readable: the joints, each bone to each of its children.
 		for i in _skel.get_bone_count():
 			var role := _bone_roles[i]
+			if _lost.has(i):
+				continue
 			if not points.has(role):
 				points[role] = []
 				counts[role] = {}
@@ -556,6 +565,7 @@ func _pose_bones_script() -> void:
 			_skel.set_bone_global_pose(bone, _wanted[bone])
 
 
+# hot-script: runs once per death as the body is built, never in a tick or frame
 func _drive(forward: Vector3, velocity: Vector3) -> void:
 	var k := rules.force_scale
 	# Launches and flips are the exaggerated option; off, a LAUNCH reaction falls as a limp one.
@@ -617,6 +627,9 @@ func _drive(forward: Vector3, velocity: Vector3) -> void:
 		var tip := Vector3.UP.cross(fall_dir).normalized() * (1.2 + strength * 0.4)
 		var tumble := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * reaction.spin * 0.35 * wild
 		var flip := Vector3.UP.cross(fall_dir).normalized() * reaction.spin * k * wild
+		if _in_flight:
+			_throw_as_one(torso, (Vector3.UP.cross(_air_way(fall_dir, forward, base)).normalized() * _air_turn(base.y) + tumble * AIR_TUMBLE) * torque)
+			return
 		body.angular_velocity += (tip + tumble + flip) * torque
 		if _part(Role.HIPS) != null:
 			(_part(Role.HIPS).body as RigidBody3D).angular_velocity += (tip * 0.5 + tumble + flip) * torque

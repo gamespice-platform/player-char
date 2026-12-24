@@ -304,11 +304,13 @@ func _carry_animation() -> void:
 		var at := PackedVector3Array()
 		var speed := PackedVector3Array()
 		for bone in part.bones:
-			if _has_word(_plain(bone), CONTROL_WORDS):
+			if _lost.has(bone) or _has_word(_plain(bone), CONTROL_WORDS):
 				continue
 			at.append(_bone_at(bone))
 			speed.append(_bone_speeds[bone])
 			for child in _skel.get_bone_children(bone):
+				if _lost.has(child):
+					continue
 				at.append(_bone_at(child))
 				speed.append(_bone_speeds[child])
 		if at.is_empty():

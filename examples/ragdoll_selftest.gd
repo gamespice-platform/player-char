@@ -4,8 +4,8 @@ extends Node
 ## death that travels, and real ragdolls falling onto a floor (headless).
 ## Run: godot --headless --path . res://examples/ragdoll_selftest.tscn
 
-const SECTIONS := 26
-const CHECKS := 175
+const SECTIONS := 28
+const CHECKS := 187
 
 var _passed := 0
 var _failed := 0
@@ -36,6 +36,7 @@ func _run() -> void:
 	await preload("ragdoll_joint_checks.gd").new(self).run()
 	await preload("ragdoll_drive_checks.gd").new(self).run()
 	await preload("ragdoll_start_checks.gd").new(self).run()
+	await preload("ragdoll_air_checks.gd").new(self).run()
 	await GSRagdollPoseNativeChecks.new(self).run()
 	await _test_faceplant_sweep()
 	await GSRagdollWeaponChecks.new(self).run()
@@ -259,11 +260,12 @@ func _build_world() -> void:
 	_world = Node3D.new()
 	add_child(_world)
 	var floor_body := StaticBody3D.new()
+	# To z 400: a check that stands its people past the floor's end kills them in the air.
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(200, 1, 200)
+	box.size = Vector3(300, 1, 500)
 	shape.shape = box
-	shape.position = Vector3(0, -0.5, 0)
+	shape.position = Vector3(0, -0.5, 150)
 	floor_body.add_child(shape)
 	_world.add_child(floor_body)
 
