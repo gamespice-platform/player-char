@@ -50,6 +50,8 @@ const STRAIGHT_GIVE_DEG := 4.0
 const BRAKE_SHORT_DEG := 8.0
 ## How much harder a limb is to turn than its box: a thin arm that lands spins too fast for a physics step.
 const LIMB_INERTIA := 4.0
+## Times [constant LIMB_INERTIA] for this body: more for one that falls ([member air_weight]).
+var _limb_weight := 1.0
 ## A lower limb turning less than this in a step is left to the hinge's own stop, in radians.
 const BRAKE_FROM := 0.05
 ## How much of the way back to its stop a limb already past it is turned in one step.
@@ -223,10 +225,10 @@ func _join_hinge(upper: Part, lower: Part, forward: Vector3) -> void:
 		_weigh_down(lower)
 
 
-static func _weigh_down(part: Part) -> void:
+func _weigh_down(part: Part) -> void:
 	var body := part.body as RigidBody3D
 	var sides := part.size * part.size
-	body.inertia = Vector3(sides.y + sides.z, sides.x + sides.z, sides.x + sides.y) * body.mass / 12.0 * LIMB_INERTIA
+	body.inertia = Vector3(sides.y + sides.z, sides.x + sides.z, sides.x + sides.y) * body.mass / 12.0 * LIMB_INERTIA * _limb_weight
 
 
 ## Slows a lower limb that would turn past its stop within the next step. The engine's hinge pushes back

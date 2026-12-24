@@ -5,6 +5,9 @@ extends "gs_player_ragdoll_drive.gd"
 
 ## False gives the trunk alone its turn and holds the joints to the death clip in the air (the baseline a suite compares with).
 static var air_loose := true
+## How much harder the limbs of a body that falls or is thrown are to turn than those of one that dies standing. 1 is
+## the baseline a suite compares with: a hand that met the floor first was flicked round by 40 degrees in one step.
+static var air_weight := 6.0
 
 ## Metres under the feet that still count as standing.
 const AIR_REACH := 0.5
@@ -45,6 +48,7 @@ func _note_flight(feet: Vector3) -> void:
 	var under := GSPlayerRagdoll.crossing(space, feet + Vector3.UP * 0.4, feet + Vector3.DOWN * AIR_DEEP, rules.collision_mask)
 	_air_drop = AIR_DEEP if under.is_empty() else maxf(feet.y - (under.position as Vector3).y, 0.0)
 	_in_flight = thrown or _air_drop > AIR_REACH
+	_limb_weight = air_weight if _in_flight else 1.0
 	_air_plant = _in_flight and reaction.pose == GSPlayerDeathReaction.Pose.FACE_PLANT
 	if _in_flight and reaction.pose in [GSPlayerDeathReaction.Pose.CRUMPLE, GSPlayerDeathReaction.Pose.FACE_PLANT]:
 		reaction = GSPlayerDeathReactions.stock().find(GSPlayerDeathReactions.LIMP)

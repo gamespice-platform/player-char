@@ -1,11 +1,14 @@
 extends RefCounted
 
-## The ragdoll suite's joints: a body never comes apart at one, not where a wall holds one part back either.
+## The ragdoll suite's joints: a body never comes apart at one, and no arm or leg twitches, on the ground, off it, or
+## where a wall holds one part back.
 
 const Joints := preload("res://addons/gs_player_char/nodes/gs_player_ragdoll_joints.gd")
 ## The furthest two joined parts are drawn apart, metres.
 const APART := 0.1
 const SEEDS := 24
+## A limb over this, radians a second, reads as a twitch: the limit of ragdoll_limb_checks.gd.
+const TWITCH := 24.0
 var suite: Node
 var yard: GSPlayerRagdolls
 var after: After
@@ -18,6 +21,11 @@ class Seen:
 	var where := ""
 	var neck := 0.0
 	var lost := 0
+	## The fastest a limb or head turned once its speed is held, and in the free start before (LIMB_SPIN_FREE_SECONDS).
+	var spin := 0.0
+	var spun := ""
+	var early := 0.0
+	var early_at := ""
 
 
 ## Speaks after the bodies' own step, when they are as they will be drawn.
@@ -48,6 +56,7 @@ func run() -> void:
 	var ground := _floor()
 	await suite.get_tree().physics_frame
 	await _open()
+	await _air()
 	await _walls()
 	yard.queue_free()
 	after.queue_free()
@@ -67,6 +76,31 @@ func _open() -> void:
 	suite._check(seen.lost == 0, "and all of them end on the ground (%d of %d do not)" % [seen.lost, bodies.size()])
 
 
+## Killed in the air, from a hop's height and from a fall's.
+func _air() -> void:
+	suite._section("a body killed off the ground stays in one piece and does not twitch")
+	var seen: Seen
+	for height: float in [0.6, 3.0]:
+		seen = await _watch(_drop(height))
+		_judge("from %.1f m" % height, seen)
+		# A low fall lands inside the free start, so there it counts.
+		suite._check(seen.early < TWITCH, "nor in the first %.1f s" % GSPlayerRagdoll.LIMB_SPIN_FREE_SECONDS)
+	var weight := GSPlayerRagdoll.air_weight
+	GSPlayerRagdoll.air_weight = 1.0
+	var light := _drop(3.0)
+	GSPlayerRagdoll.air_weight = weight
+	var before := await _watch(light)
+	suite._check(before.spin > TWITCH and before.spin > seen.spin, "limbs as light as a standing body's did (%.1f rad/s)" % before.spin)
+
+
+func _drop(height: float) -> Array[GSPlayerRagdoll]:
+	var bodies: Array[GSPlayerRagdoll] = []
+	for s in SEEDS * 2:
+		bodies.append(_die(&"limp" if s < SEEDS else &"headshot_launch",
+			Vector3(4.0 * (s % SEEDS) - 46.0, height, 220.0 if s < SEEDS else 226.0), s % SEEDS, 6.0))
+	return bodies
+
+
 ## Runners shot at a thin wall that faces away from them, and under a lintel their heads meet.
 func _walls() -> void:
 	suite._section("a wall that holds one part back does not pull the body apart")
@@ -82,6 +116,8 @@ func _walls() -> void:
 func _judge(named: String, seen: Seen) -> void:
 	suite._check(seen.apart < APART, "%s no joint opens (%.2f m at the %s)" % [named, seen.apart, seen.where])
 	suite._check(seen.neck < APART, "%s the drawn neck keeps its length (%.2f m longer)" % [named, seen.neck])
+	suite._check(seen.spin < TWITCH, "%s no limb twitches (%.1f rad/s at the %s; %.1f at the %s in the first %.1f s)" % [
+		named, seen.spin, seen.spun, seen.early, seen.early_at, GSPlayerRagdoll.LIMB_SPIN_FREE_SECONDS])
 
 
 ## The suite's own floor ends at z 100: without this one every body here falls for ever and proves nothing.
@@ -140,6 +176,10 @@ func _watch(bodies: Array[GSPlayerRagdoll]) -> Seen:
 		joints.append(_joints(body))
 		necks.append(_drawn_neck(body))
 	for step in 300:
+		# Before the bodies' own step, which slows a fast limb: this is what the solver left and what was drawn.
+		await suite.get_tree().physics_frame
+		for body in bodies:
+			_spin(body, seen)
 		await after.stepped
 		for b in bodies.size():
 			var body := bodies[b]
@@ -157,6 +197,19 @@ func _watch(bodies: Array[GSPlayerRagdoll]) -> Seen:
 		seen.lost += int(absf(body.centre().y) > 0.6)
 	yard.clear()
 	return seen
+
+
+static func _spin(body: GSPlayerRagdoll, seen: Seen) -> void:
+	for i in range(1, body._parts.size()):
+		var part := body._parts[i]
+		var speed := (part.body as RigidBody3D).angular_velocity.length()
+		if body.age <= GSPlayerRagdoll.LIMB_SPIN_FREE_SECONDS:
+			if speed > seen.early:
+				seen.early = speed
+				seen.early_at = GSPlayerRagdoll.Role.keys()[part.role]
+		elif speed > seen.spin:
+			seen.spin = speed
+			seen.spun = GSPlayerRagdoll.Role.keys()[part.role]
 
 
 ## Every joint: the parent, the joint in the parent, the child, the joint in the child, the child's role.
