@@ -648,13 +648,34 @@ func _plans_natively() -> bool:
 			and GSHumanoidNativeSteps.plans() and GSHumanoidNativeLegs.lowers()
 
 
+## Stands the drawn body on the floor its origin is drawn inside ([member floor_mask]). Whatever the clip: a body interpolated across a riser is often drawn mid-hop (its drawn state is in the air) while its sim stands on the tread.
+## Raised at once, never eased: an eased rise is a body sunk into the step it just climbed. Not seated, swimming, climbing or dead.
+func _lift_body() -> void:
+	var at := global_position if is_inside_tree() else Vector3.INF
+	if _model == null:
+		_lift_at = at
+		return
+	var allowed := _skeleton != null and not (seated or driving) and not state in NO_LIFT_STATES
+	# Unmoved, with the same mask, reach and state: the floor under it is the one already found (the world is
+	# taken as still under a still body, as between drawn frames), so no ray is cast again.
+	if at == _lift_at and at.is_finite() and allowed == _lift_allowed and floor_mask == _lift_mask \
+			and floor_reach == _lift_reach:
+		return
+	_lift_at = at
+	_lift_allowed = allowed
+	_lift_mask = floor_mask
+	_lift_reach = floor_reach
+	var lift := legs.floor_lift(self, floor_mask, floor_reach) if allowed else 0.0
+	if lift != floor_lift:
+		floor_lift = lift
+		_model.transform = _model_transform()
+		_frame_tf_ok = false
+
+
 ## What `GSSimFigureSteps.lower_plan` takes after [member _lower_args]: [method GSHumanoidFigure._floor_plan]'s state, in its order.
 func _plan_row(seen: bool, delta: float, lift_before: float) -> void:
-	var on_floor := _on_a_floor()
 	var p := _plan_args
-	p[0] = float((1 if seen and on_floor else 0) | (2 if state in STRIDE_STATES and clip in STRIDE_CLIPS else 0)
-			| (4 if is_inside_tree() else 0) | (8 if _on_floor_before else 0) | (16 if _landing else 0)
-			| (32 if seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else 0))
+	p[0] = _plan_bits(seen, delta)
 	p[1] = lift_before
 	p[2] = height
 	p[3] = run_flight_floor_m
@@ -664,8 +685,48 @@ func _plan_row(seen: bool, delta: float, lift_before: float) -> void:
 	p[7] = FOOT_STEP_LIFT
 	p[8] = foot_land_plant
 	p[9] = foot_step_off
+
+
+## The plan's six bits, and this step's floor kept for the next one's.
+func _plan_bits(seen: bool, delta: float) -> int:
+	var on_floor := _on_a_floor()
+	var bits := ((1 if seen and on_floor else 0) | (2 if state in STRIDE_STATES and clip in STRIDE_CLIPS else 0)
+			| (4 if is_inside_tree() else 0) | (8 if _on_floor_before else 0) | (16 if _landing else 0)
+			| (32 if seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else 0))
 	if delta > 0.0:
 		_on_floor_before = on_floor
+	return bits
+
+
+## Leaves the short row `GSSimFigureSteps.lower_told` takes for a body off the walls; the settings behind it go over only after one
+## changed. False (an older library): [method _plan_row] fills the long one.
+func _told_row(seen: bool, delta: float, lift_before: float, rate: float, arm_rate: float) -> bool:
+	if not GSHumanoidNativeSteps.tells():
+		return false
+	if _lower_tune:
+		var l := _limit_args
+		l[0] = height
+		l[1] = run_flight_floor_m
+		l[2] = foot_hold_reach
+		l[3] = FOOT_HOLD_SETTLE
+		l[4] = FOOT_STEP_LIFT
+		l[5] = foot_land_plant
+		l[6] = foot_step_off
+		l[7] = FOOT_HOLD_HEIGHT
+		l[8] = FOOT_HOLD_RELEASE
+		l[9] = 1.0 if GSHumanoidNativeLegs.follows_feet() else 0.0
+		if not _step_native.limits_body(_step_slot, l):
+			return false
+		_lower_tune = false
+	var t := _told_args
+	t[0] = _plan_bits(seen, delta) | (64 if seen else 0) | (128 if _air_legs else 0)
+	t[1] = delta
+	t[2] = floor_lift
+	t[3] = lift_before
+	t[4] = _flight_drop
+	t[5] = rate
+	t[6] = arm_rate
+	return true
 
 
 ## A planned lower answered: the plan's bits, 8 while the feet's hold holds and 16 while a landing goes on (below 0:

@@ -434,30 +434,6 @@ func _gun_at_wall(delta: float) -> bool:
 	return _wall_hit
 
 
-## Stands the drawn body on the floor its origin is drawn inside ([member floor_mask]). Whatever the clip: a body interpolated across a riser is often drawn mid-hop (its drawn state is in the air) while its sim stands on the tread.
-## Raised at once, never eased: an eased rise is a body sunk into the step it just climbed. Not seated, swimming, climbing or dead.
-func _lift_body() -> void:
-	var at := global_position if is_inside_tree() else Vector3.INF
-	if _model == null:
-		_lift_at = at
-		return
-	var allowed := _skeleton != null and not (seated or driving) and not state in NO_LIFT_STATES
-	# Unmoved, with the same mask, reach and state: the floor under it is the one already found (the world is
-	# taken as still under a still body, as between drawn frames), so no ray is cast again.
-	if at == _lift_at and at.is_finite() and allowed == _lift_allowed and floor_mask == _lift_mask \
-			and floor_reach == _lift_reach:
-		return
-	_lift_at = at
-	_lift_allowed = allowed
-	_lift_mask = floor_mask
-	_lift_reach = floor_reach
-	var lift := legs.floor_lift(self, floor_mask, floor_reach) if allowed else 0.0
-	if lift != floor_lift:
-		floor_lift = lift
-		_model.transform = _model_transform()
-		_frame_tf_ok = false
-
-
 ## Stands a standing body on the floor under its origin ([member floor_mask]) and lifts drawn ankles a clip's stride carries under it ([method GSHumanoidLegs.on_floor]).
 ## Not in the air, on a wall, a ladder, a seat or the ground. Returns whether the feet were kept out of the floor.
 ## With [param delta] (a clip step), a stride's planted feet are first held where they came down ([member foot_hold_reach]).
@@ -530,11 +506,19 @@ func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: f
 		return false
 	# The wall in skeleton space before the body is lifted, as the separate calls read it.
 	legs.wall_weight = clampf(weight, 0.0, 1.0)
+	var lift_before := floor_lift
+	_lower_short = false
+	if _lower_planned and batch is Array and legs.wall_weight <= 0.0 and wall_run.weight <= 0.0:
+		_lift_body()
+		_lower_short = _told_row(seen, delta, lift_before, rate, arm_rate)
+		if _lower_short:
+			_st_plan = 0
+			_lower_queued = true
+			return true
 	var wall: Plane = GSHumanoidLegs.feet_wall(_skeleton, wall_run.wall) if legs.wall_weight > 0.0 else wall_run.wall
 	var on := legs.wall_weight > 0.0 and wall.normal != Vector3.ZERO
 	var to_skel := _skeleton.global_transform.affine_inverse() if on else Transform3D.IDENTITY
 	var planned := batch is Array and _lower_planned
-	var lift_before := floor_lift
 	var plan := 0
 	if planned:
 		_lift_body()

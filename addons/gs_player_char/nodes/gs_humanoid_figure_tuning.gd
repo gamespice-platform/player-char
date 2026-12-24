@@ -138,6 +138,44 @@ static func _range_ok(what: String, value: float) -> bool:
 	push_error("GSHumanoidFigure.%s must be a finite number of metres, 0 or more (0: no limit), got %s" % [what, value])
 	return false
 
+## Whether a setting `GSSimFigureSteps.limits_body` takes changed since the native list was told.
+var _lower_tune := true
+## Farthest a planted foot of a stride is held off where its clip draws it, metres ([method GSHumanoidLegs.hold_feet]): the clip, played at the matched rate,
+## still sweeps a planted foot back a little faster or slower than the ground goes by, and the hold pins it where it came down instead. Past this it drags
+## (a sharp turn, a teleport). 0 draws the clip's feet as they are. Drawing only.
+var foot_hold_reach: float = FOOT_HOLD_REACH:
+	set(value):
+		if _rate_ok("foot_hold_reach", value, "0: off"):
+			foot_hold_reach = value
+			_lower_tune = true
+const FOOT_HOLD_REACH := 0.15
+## Seconds a foot held through a stride takes to step onto the stopped pose when the body stops ([method GSHumanoidLegs.step_off]): without it the idle blend
+## drags the planted foot across the floor. 0 lets the blend have it. Drawing only.
+var foot_step_off: float = FOOT_STEP_OFF:
+	set(value):
+		if _rate_ok("foot_step_off", value, "0: off"):
+			foot_step_off = value
+			_lower_tune = true
+const FOOT_STEP_OFF := 0.3
+## Seconds a landing takes to step the feet it came down on onto the pose the next clip draws ([method GSHumanoidLegs.step_off] from a landing): the air
+## clip's feet come down ahead of the stance and the blend slid them back (a jump read foot_slide 1.1 m/s on the clip metric). 0 lets the blend have it.
+## Drawing only.
+var foot_land_plant: float = FOOT_LAND_PLANT:
+	set(value):
+		if _rate_ok("foot_land_plant", value, "0: off"):
+			foot_land_plant = value
+			_lower_tune = true
+const FOOT_LAND_PLANT := 0.3
+## How high (metres) that step lifts the foot.
+const FOOT_STEP_LIFT := 0.16
+
+
+static func _rate_ok(what: String, value: float, zero := "0: no limit") -> bool:
+	if is_finite(value) and value >= 0.0:
+		return true
+	push_error("GSHumanoidFigure.%s must be a finite number, 0 or more (%s), got %s" % [what, zero, value])  # perf-lint: allow string_build only for a refused setting
+	return false
+
 ## The bone a weapon is held in. The kit's people are left-handed, so the clip set is mirrored once
 ## on load ([method GSHumanoidClips.mirror]) and others see the gun in the hand first person holds it in.
 const HAND_BONE := "Middle1.R"

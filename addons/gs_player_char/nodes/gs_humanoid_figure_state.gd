@@ -94,6 +94,7 @@ var height: float = 1.8:
 		if value != height:
 			height = value
 			_mind_tune = true
+			_lower_tune = true
 
 ## How much wider (left to right, and front to back by a third of that, see GSHumanoidFigure.DEPTH_GIRTH) than tall the body is drawn, 1 = the model's own build. Height is fixed by
 ## [member height], so a game whose hull is wide for its height (Fatal Contact: 0.61 m across on a 1.37 m person) widens the
@@ -237,31 +238,6 @@ const LIMB_TURN_EASE := 1.0 / 30.0
 const STRIKE_CLIPS: Array[StringName] = [GSHumanoidClips.SLASH, GSHumanoidClips.STAB, GSHumanoidClips.PUNCH]
 
 
-## Farthest a planted foot of a stride is held off where its clip draws it, metres ([method GSHumanoidLegs.hold_feet]): the clip, played at the matched rate,
-## still sweeps a planted foot back a little faster or slower than the ground goes by, and the hold pins it where it came down instead. Past this it drags
-## (a sharp turn, a teleport). 0 draws the clip's feet as they are. Drawing only.
-var foot_hold_reach: float = FOOT_HOLD_REACH:
-	set(value):
-		if _rate_ok("foot_hold_reach", value, "0: off"):
-			foot_hold_reach = value
-const FOOT_HOLD_REACH := 0.15
-## Seconds a foot held through a stride takes to step onto the stopped pose when the body stops ([method GSHumanoidLegs.step_off]): without it the idle blend
-## drags the planted foot across the floor. 0 lets the blend have it. Drawing only.
-var foot_step_off: float = FOOT_STEP_OFF:
-	set(value):
-		if _rate_ok("foot_step_off", value, "0: off"):
-			foot_step_off = value
-const FOOT_STEP_OFF := 0.3
-## Seconds a landing takes to step the feet it came down on onto the pose the next clip draws ([method GSHumanoidLegs.step_off] from a landing): the air
-## clip's feet come down ahead of the stance and the blend slid them back (a jump read foot_slide 1.1 m/s on the clip metric). 0 lets the blend have it.
-## Drawing only.
-var foot_land_plant: float = FOOT_LAND_PLANT:
-	set(value):
-		if _rate_ok("foot_land_plant", value, "0: off"):
-			foot_land_plant = value
-const FOOT_LAND_PLANT := 0.3
-## How high (metres) that step lifts the foot.
-const FOOT_STEP_LIFT := 0.16
 ## Ground speed (metres a second) at or above which a landing plays the walk or run straight away, not the land clip
 ## ([member GSPlayerAnimState.land_stride_speed]): the land clip stands still, and on a body that lands moving its planted
 ## feet skated along the floor (prop-hunt's hop at 2.9 m/s, 1.45 m/s). 0 always plays the land clip.
@@ -277,12 +253,6 @@ const FOOT_HOLD_HEIGHT := 0.04
 const FOOT_HOLD_SETTLE := 1.0
 const FOOT_HOLD_RELEASE := 0.12
 
-
-static func _rate_ok(what: String, value: float, zero := "0: no limit") -> bool:
-	if is_finite(value) and value >= 0.0:
-		return true
-	push_error("GSHumanoidFigure.%s must be a finite number, 0 or more (%s), got %s" % [what, zero, value])
-	return false
 
 ## The states whose clip is a stride (its rate is matched to the ground), no floor lift, off the floor.
 const STRIDE_STATES: Array[StringName] = [GSPlayerAnimState.WALK, GSPlayerAnimState.RUN, GSPlayerAnimState.CROUCH_WALK]
@@ -485,7 +455,10 @@ var floor_reach: float = 0.45
 ## How far the body is drawn above its origin now to stand on the floor under it, metres.
 var floor_lift: float = 0.0
 ## A running body's lower foot is drawn at most this far above the floor (metres at 1.8 m) through the clip's flight phase; 0 leaves the clip's flight as it is.
-var run_flight_floor_m: float = 0.08
+var run_flight_floor_m: float = 0.08:
+	set(value):
+		run_flight_floor_m = value
+		_lower_tune = true
 ## How far the body is drawn lowered now for [member run_flight_floor_m], metres.
 var _flight_drop: float = 0.0
 ## The lower ankle's height over the floor as the clip drew it this step, before the drop; INF when not lowering.
@@ -512,6 +485,8 @@ var _lower_queued := false
 ## Whether the native list may decide this figure's floor plan too, and whether this step's lower leaves it to it.
 var _step_plans := false
 var _lower_planned := false
+## Whether that planned row is the short one ([method GSHumanoidFigureClips._told_row]).
+var _lower_short := false
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true
 var _landing := false
@@ -679,6 +654,9 @@ var _ease := GSHumanoidBlend.new()
 ## This step's body is off the floor and its legs drawn as posed ([member air_legs_free]).
 var _air_legs := false
 ## [method _lower_native]'s arguments, and what a planned lower takes after them, kept so a step allocates nothing.
+var _told_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0])
+## The settings behind that row, in `GSSimFigureSteps.limits_body` order.
+var _limit_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _plan_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _turn_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.BONES, LIMB_TURN_EASE)
@@ -783,6 +761,7 @@ func _step_tell() -> void:
 func _step_bind() -> void:
 	_step_bound = false
 	_step_plans = false
+	_lower_tune = true
 	if _step_slot < 0 or not GSHumanoidNativeSteps.binds():
 		return
 	_step_bound = _step_native.bind_body(_step_slot, legs._n if legs != null else null, _turn_limit._n, _stride_limit._n,

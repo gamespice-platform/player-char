@@ -260,11 +260,18 @@ static func _lower(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
 	var planned: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a frame
 	var plan_slots := PackedInt32Array()
 	var plan_rows := PackedFloat64Array()
+	var told: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a frame
+	var told_slots := PackedInt32Array()
+	var told_rows := PackedFloat64Array()
 	for f in live:
 		var at := calls.size()
 		f._lower_queued = false
 		f._step_lower(calls)
-		if f._lower_queued and f._lower_planned:
+		if f._lower_queued and f._lower_planned and f._lower_short:
+			told.append(f)
+			told_slots.append(f._step_slot)
+			told_rows.append_array(f._told_args)
+		elif f._lower_queued and f._lower_planned:
 			planned.append(f)
 			plan_slots.append(f._step_slot)
 			plan_rows.append_array(f._lower_args)
@@ -283,6 +290,10 @@ static func _lower(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
 		var answers: PackedFloat64Array = GSHumanoidNativeSteps.shared().lower_plan(plan_slots, plan_rows)
 		for i in planned.size():
 			planned[i]._plan_done(int(answers[i * 2]), answers[i * 2 + 1])
+	if not told.is_empty():
+		var answers: PackedFloat64Array = GSHumanoidNativeSteps.shared().lower_told(told_slots, told_rows)
+		for i in told.size():
+			told[i]._plan_done(int(answers[i * 2]), answers[i * 2 + 1])
 	if queued.is_empty():
 		return
 	var held: PackedByteArray = batch.call(&"lower", calls)
