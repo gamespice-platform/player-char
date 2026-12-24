@@ -161,7 +161,6 @@ func _step_go(delta: float, seen: bool, far: float) -> bool:
 ## [method _step_go]'s other half with the native mind: what it decided, from entry [param i] of [param out], read back for
 ## the stages that pose the figure ([param facing] is the figure's own), and the carry and arms eased by it.
 func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
-	var delta := _st_delta
 	var bits := int(out[i + GSHumanoidNativeMind.Out.BITS])
 	state = GSHumanoidNativeMind.STATES[int(out[i])]
 	crouch_amount = out[i + GSHumanoidNativeMind.Out.CROUCH]
@@ -173,15 +172,15 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	if bits & GSHumanoidNativeMind.OUT_STOP != 0:
 		stop_action()
 	if bits & GSHumanoidNativeCarry.OUT_STEPPED != 0:
-		carry.stepped(delta, out, i + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
+		carry.stepped(_st_delta, out, i + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
 	else:
-		carry.step(delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
+		carry.step(_st_delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
 	_tell_sprint()
 	var standing := bits & GSHumanoidNativeMind.OUT_STANDING != 0
 	arms.fist_to = 1.0 if hold == Hold.MELEE and standing else 0.0
 	if not standing:
 		arms.charge = -1.0
-	arms.step(delta, bits & GSHumanoidNativeMind.OUT_PUMPING != 0, _speed, _stride_fraction() if _anim != null else -1.0)
+	arms.step(_st_delta, bits & GSHumanoidNativeMind.OUT_PUMPING != 0, _speed, _stride_fraction() if _anim != null else -1.0)
 	if _anim == null:
 		return false
 	_st_facing = facing
@@ -197,12 +196,13 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	else:
 		named = downed_clips[&"propped" if which == GSHumanoidNativeMind.CLIP_PROPPED else &"crawl"]
 	_st_wanted = _want(named, out[i + GSHumanoidNativeMind.Out.RATE])
-	_tuck_in_air()
-	GSHumanoidSideStep.choose(legs, _st_wanted, _anim, delta)
+	if which < 0 or not GSHumanoidNativeMind.tucks:
+		_tuck_in_air()
+	GSHumanoidSideStep.choose(legs, _st_wanted, _anim, _st_delta)
 	if overlay != &"":
-		_overlay_time += delta * _overlay_rate
+		_overlay_time += _st_delta * _overlay_rate
 		if _overlay_stopping:
-			_stop_time += delta
+			_stop_time += _st_delta
 	_st_up = _skeleton_up()
 	return true
 

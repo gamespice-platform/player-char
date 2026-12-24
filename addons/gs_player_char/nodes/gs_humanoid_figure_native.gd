@@ -173,4 +173,5 @@ func _mind_bits() -> int:
 			| int(_anim.has_animation(GSHumanoidClips.SLIDE)) << 13 \
 			| int(_anim.has_animation(GSHumanoidClips.ZOMBIE_IDLE)) << 14 \
 			| int(_anim.has_animation(GSHumanoidClips.ZOMBIE_WALK)) << 15 \
-			| int(_anim.has_animation(GSHumanoidClips.SPRINT)) << 16
+			| int(_anim.has_animation(GSHumanoidClips.SPRINT)) << 16 \
+			| 1 << 17 | int(_anim.has_animation(GSHumanoidClips.AIR_TUCK)) << 18

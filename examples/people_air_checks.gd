@@ -1,6 +1,5 @@
 extends RefCounted
 ## The suite's air states: a body off the floor hangs, tucks or runs a wall, and never sits on nothing or strides on nothing
-## (owner footage 2026-12-23: seated poses in the air at 35:13 and 40:52, bots running in mid-air beside stairs at 40:34).
 
 const DT := 1.0 / 60.0
 ## A seat: thighs this near level with shins this near upright (degrees).
@@ -39,6 +38,48 @@ func run() -> void:
 		await _check_wall_run(native)
 		await _check_landing(native)
 	await _check_all_differ()
+	_check_pose_twin()
+	await _check_clip_twin()
+
+
+## The made legs of an air clip are the script's bit for bit when GameSpice Sim makes them (both sides are the script without it).
+func _check_pose_twin() -> void:
+	var g := _figure(true)
+	var sk := g.skeleton()
+	var rests := []
+	for i in sk.get_bone_count():
+		rests.append(sk.get_bone_rest(i))
+	var rest_g := GSHumanoidPoseMath._globals(rests, sk)
+	var same := true
+	for legs: Vector4 in [GSHumanoidPoseMath.HANG_LEGS, GSHumanoidPoseMath.TUCK_LEGS]:
+		GSHumanoidPoseMath.native_air = false
+		var script := GSHumanoidPoseMath._air_pose(rests, rest_g, sk, legs)
+		GSHumanoidPoseMath.native_air = true
+		same = same and script != rests and GSHumanoidPoseMath._air_pose(rests, rest_g, sk, legs) == script
+	suite._check(same, "air legs: GameSpice Sim's are the script's, bit for bit (%s)" % ("native" if ClassDB.class_exists(GSHumanoidPoseMath.AIR_POSE_CLASS) else "no library"))
+	g.queue_free()
+
+
+## A native figure and a script one play the same clip at the same rate, step for step, through every air state.
+func _check_clip_twin() -> void:
+	var apart := PackedStringArray()
+	for wall: Variant in [null, Plane(), Plane(Vector3.LEFT, -0.4)]:
+		for crouched: bool in [false, true]:
+			for vertical: float in [4.0, -4.0]:
+				var pair := [_figure(true), _figure(false)]
+				var motion := {"on_floor": false, "vertical": vertical, "crouched": crouched, "crouch": float(crouched), "wall_running": wall != null}
+				if wall != null:
+					motion["wall"] = wall
+				for step: Dictionary in [{"on_floor": true}, motion, {"on_floor": true, "crouched": crouched}]:
+					for i in 12:
+						var _a: Dictionary = await _hold(pair[0], step, 5.0, 1)
+						var _b: Dictionary = await _hold(pair[1], step, 5.0, 1)
+						if pair[0]._st_wanted != pair[1]._st_wanted:
+							apart.append("%s/%s after %s" % [pair[0]._st_wanted, pair[1]._st_wanted, step])
+				for g: GSHumanoidFigure in pair:
+					g.queue_free()
+	suite._check(apart.is_empty(), "air clips: native and script choose the same (%d apart, %s, natively tucked: %s)" % [apart.size(), "" if apart.is_empty() else apart[0], GSHumanoidNativeMind.tucks])
+
 
 
 func _by(native: bool) -> String:

@@ -210,9 +210,8 @@ func on_wall(skeleton: Skeleton3D, wall: Plane, up: Vector3, weight: float) -> v
 
 
 ## The plane the feet of a wall run step on: [param wall] while the wall-side leg reaches it; past that, eased from
-## [constant WALL_NEAR] to [constant WALL_FAR], one parallel to it [constant WALL_REACH] leg lengths off the hips. A body rolled
-## onto a wall about its feet swings its hips off it, and legs aimed at a wall they cannot reach point straight sideways: the
-## runner sat in the air, feet at hip height.
+## [constant WALL_NEAR] to [constant WALL_FAR], one parallel to it [constant WALL_REACH] leg lengths off the hips: legs
+## aimed at a wall they cannot reach point straight sideways, a runner sitting in the air.
 static func feet_wall(skeleton: Skeleton3D, wall: Plane) -> Plane:
 	if skeleton == null or wall.normal == Vector3.ZERO:
 		return wall

@@ -65,36 +65,53 @@ const HANG_LEGS := Vector4(38.0, -30.0, 6.0, -48.0)
 const TUCK_LEGS := Vector4(48.0, -62.0, 26.0, -80.0)
 ## Share of its shin's lean a foot off the floor turns with, toes down.
 const AIR_TOES := 0.6
+## GameSpice Sim's twin of [method _air_pose], and whether to use it when loaded: off poses in script (a check compares the two).
+const AIR_POSE_CLASS := &"GSSimAirPose"
+static var native_air := true
 
 
 ## Gives every key of [param slide] the legs [param posed] makes of its pose (in place, once, when the clips are made):
 ## [method _slide_pose], [method _hang_pose] or [method _tuck_pose]. Hips, torso and head are left alone, so the hit zones still fit.
+# hot-script: runs once when the clips are made, reading and writing engine Animation keys; the air poses it asks for are native
 static func _set_legs(slide: Animation, skeleton: Skeleton3D, posed: Callable) -> void:
-	var prefix := _skeleton_prefix(slide)
-	var tracks: Dictionary[int, int] = {}  # perf-lint: allow alloc once when the clips are made, never per frame
-	for bone: String in ["UpperLeg", "LowerLeg", "Foot", "PoleTarget"]:
-		for side: String in [".L", ".R"]:
-			var i := skeleton.find_bone(bone + side)  # perf-lint: allow string_build once when the clips are made, never per frame
-			for type: int in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D]:
-				var t := slide.find_track(NodePath("%s:%s%s" % [prefix, bone, side]), type)  # perf-lint: allow string_build once when the clips are made, never per frame
-				if i >= 0 and t >= 0:
-					tracks[t] = i
-	var rests := []  # perf-lint: allow alloc once when the clips are made, never per frame
-	for i in skeleton.get_bone_count():
-		rests.append(skeleton.get_bone_rest(i))
-	var rest_g := _globals(rests, skeleton)
-	# Every pose is worked out before a key is written, so none is built on another's result.
-	var poses: Dictionary[float, Array] = {}  # perf-lint: allow alloc once when the clips are made, never per frame
-	for t in tracks:
-		for k in slide.track_get_key_count(t):
-			var at := slide.track_get_key_time(t, k)
-			if not poses.has(at):
-				poses[at] = posed.call(_locals(slide, at, skeleton), rest_g, skeleton)  # perf-lint: allow dynamic_call once per key when the clips are made, never per frame
+	var tracks := _leg_tracks(slide, skeleton)
+	var poses := _leg_poses(slide, skeleton, tracks, posed)
 	for t in tracks:
 		for k in slide.track_get_key_count(t):
 			var local: Transform3D = poses[slide.track_get_key_time(t, k)][tracks[t]]
 			var turned := slide.track_get_type(t) == Animation.TYPE_ROTATION_3D
 			slide.track_set_key_value(t, k, local.basis.get_rotation_quaternion() if turned else local.origin)
+
+
+## The bone each leg track of [param clip] turns or moves, by track.
+# hot-script: runs once when the clips are made, finding engine Animation tracks by name
+static func _leg_tracks(clip: Animation, skeleton: Skeleton3D) -> Dictionary[int, int]:
+	var prefix := _skeleton_prefix(clip)
+	var tracks: Dictionary[int, int] = {}  # perf-lint: allow alloc once when the clips are made, never per frame
+	for bone: String in ["UpperLeg", "LowerLeg", "Foot", "PoleTarget"]:
+		for side: String in [".L", ".R"]:
+			var i := skeleton.find_bone(bone + side)  # perf-lint: allow string_build once when the clips are made, never per frame
+			for type: int in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D]:
+				var t := clip.find_track(NodePath("%s:%s%s" % [prefix, bone, side]), type)  # perf-lint: allow string_build once when the clips are made, never per frame
+				if i >= 0 and t >= 0:
+					tracks[t] = i
+	return tracks
+
+
+## What [param posed] makes of [param clip]'s pose at every key time of [param tracks]: all worked out before a key is written, so none is built on another's result.
+# hot-script: runs once when the clips are made, sampling engine Animation tracks
+static func _leg_poses(clip: Animation, skeleton: Skeleton3D, tracks: Dictionary[int, int], posed: Callable) -> Dictionary[float, Array]:
+	var rests := []  # perf-lint: allow alloc once when the clips are made, never per frame
+	for i in skeleton.get_bone_count():
+		rests.append(skeleton.get_bone_rest(i))
+	var rest_g := _globals(rests, skeleton)
+	var poses: Dictionary[float, Array] = {}  # perf-lint: allow alloc once when the clips are made, never per frame
+	for t in tracks:
+		for k in clip.track_get_key_count(t):
+			var at := clip.track_get_key_time(t, k)
+			if not poses.has(at):
+				poses[at] = posed.call(_locals(clip, at, skeleton), rest_g, skeleton)  # perf-lint: allow dynamic_call once per key when the clips are made, never per frame
+	return poses
 
 
 ## [param locals] with the legs of a slide: the left one out in front with the heel down, the right one folded under, both feet at the height they stand at in the rest pose [param rest_g].
@@ -120,11 +137,13 @@ static func _slide_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> A
 
 
 ## [param locals] with the legs of a body falling free: one knee a little ahead, both shins trailing.
+# native-twin: GSSimAirPose.pose
 static func _hang_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
 	return _air_pose(locals, rest_g, skeleton, HANG_LEGS)
 
 
 ## [param locals] with the legs of a crouch-jump: knees up, shins folded back.
+# native-twin: GSSimAirPose.pose
 static func _tuck_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
 	return _air_pose(locals, rest_g, skeleton, TUCK_LEGS)
 
@@ -141,7 +160,11 @@ static func _make_air_tuck(library: AnimationLibrary, skeleton: Skeleton3D, crou
 
 
 ## [param locals] with its thighs and shins at [param legs] ([constant HANG_LEGS]) and the feet turned with the shins.
+# native-twin: GSSimAirPose.pose
 static func _air_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D, legs: Vector4) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
+	var native := _air_pose_native(locals, rest_g, skeleton, legs)
+	if not native.is_empty():
+		return native
 	var g := _globals(locals, skeleton)
 	for right: int in [0, 1]:
 		var side := ".R" if right == 1 else ".L"
@@ -155,6 +178,22 @@ static func _air_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D, legs: 
 		_place_leg(g, skeleton, side, Vector3(0.0, -cos(thigh), sin(thigh)), Vector3(0.0, -cos(shin), sin(shin)), lower)
 		_move_subtree(g, skeleton, foot, _about((g[foot] as Transform3D).origin, Basis(Vector3.RIGHT, -shin * AIR_TOES)))
 	return _back_to_locals(g, skeleton)
+
+
+## [method _air_pose] in GameSpice Sim, or empty without it. The object is made here, not shared: clips are made on a worker.
+# native-twin: GSSimAirPose.pose
+static func _air_pose_native(locals: Array, rest_g: Array, skeleton: Skeleton3D, legs: Vector4) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
+	if not native_air or not ClassDB.class_exists(AIR_POSE_CLASS):
+		return []  # perf-lint: allow alloc once per key when the clips are made, never per frame
+	var parents := PackedInt32Array()  # perf-lint: allow alloc once per key when the clips are made, never per frame
+	for i in skeleton.get_bone_count():
+		parents.append(skeleton.get_bone_parent(i))
+	var bones := PackedInt32Array()  # perf-lint: allow alloc once per key when the clips are made, never per frame
+	for side: String in [".L", ".R"]:
+		for bone: String in ["UpperLeg", "LowerLeg", "Foot", "PoleTarget"]:
+			bones.append(skeleton.find_bone(bone + side))  # perf-lint: allow string_build once per key when the clips are made, never per frame
+	var twin: Object = ClassDB.instantiate(AIR_POSE_CLASS)
+	return twin.call(&"pose", locals, rest_g, parents, bones, legs, AIR_TOES)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## Turns bone [param bone] (and everything under it) about its own origin so that

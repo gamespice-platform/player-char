@@ -13,7 +13,7 @@ static var native := true
 
 ## `flags`' bits, in order.
 enum Flag { DOWNED, PROPPED, SEATED, DRIVING, SPRINTING, ZOMBIE_GAIT, OVERLAY, OVERLAY_LOOP, ACTION, ACTION_FULL, ON_SPRINT,
-	ANIM, HAS_DRIVE, HAS_SLIDE, HAS_ZOMBIE_IDLE, HAS_ZOMBIE_WALK, HAS_SPRINT }
+	ANIM, HAS_DRIVE, HAS_SLIDE, HAS_ZOMBIE_IDLE, HAS_ZOMBIE_WALK, HAS_SPRINT, AIR, HAS_AIR_TUCK }
 ## `step`'s bits.
 const IN_TREE := 1
 const GRIP := 2
@@ -33,7 +33,7 @@ const CLIP_PROPPED := -2
 
 ## The methods a [GSHumanoidFigure] subclass may override that a native mind does not call.
 const HOOKS: PackedStringArray = ["_step_state", "_clip_for", "_zombie_clip_for", "_sprint_clip_for", "_ease_stance",
-	"_end_action_if_moved", "_gun_at_wall"]
+	"_end_action_if_moved", "_gun_at_wall", "_tuck_in_air"]
 
 ## The states and clips by the library's numbers.
 const STATES: Array[StringName] = [GSPlayerAnimState.IDLE, GSPlayerAnimState.WALK, GSPlayerAnimState.RUN,
@@ -43,12 +43,16 @@ const CLIPS: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_GUN
 	GSHumanoidClips.WALK_GUN, GSHumanoidClips.RUN, GSHumanoidClips.RUN_GUN, GSHumanoidClips.CROUCH,
 	GSHumanoidClips.CROUCH_WALK, GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND, GSHumanoidClips.DEATH,
 	GSHumanoidClips.CRAWL, GSHumanoidClips.SIT, GSHumanoidClips.DRIVE, GSHumanoidClips.CLIMB, GSHumanoidClips.SWIM,
-	GSHumanoidClips.SPRINT, GSHumanoidClips.SLIDE, GSHumanoidClips.ZOMBIE_IDLE, GSHumanoidClips.ZOMBIE_WALK]
+	GSHumanoidClips.SPRINT, GSHumanoidClips.SLIDE, GSHumanoidClips.ZOMBIE_IDLE, GSHumanoidClips.ZOMBIE_WALK, GSHumanoidClips.AIR_TUCK]
 
 
 ## Whether the loaded library has the class and its batched step.
 static func available() -> bool:
 	return ClassDB.class_exists(MIND_CLASS) and ClassDB.class_has_method(BATCH_CLASS, &"mind")
+
+
+## Whether the loaded mind also picks the clips of a body off the floor ([method GSHumanoidFigure._tuck_in_air]); an older one leaves them to the script.
+static var tucks := available() and ClassDB.class_get_integer_constant(MIND_CLASS, &"API") >= 2
 
 
 ## [param figure]'s native mind, or null for the script: also when its script overrides one of [constant HOOKS]. The base is

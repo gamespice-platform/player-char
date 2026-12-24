@@ -72,8 +72,8 @@ func _want(named: StringName, rate: float) -> Array:  # perf-lint: allow untyped
 
 
 ## A body crouched in the air is drawn crouched: a crouch-jump pulls the feet up to the crouched hull, so the upright air clip
-## stood a head above the hull and its hit zones. Its legs fold back ([constant GSHumanoidClips.AIR_TUCK]): the floor's crouch read as a
-## seat on nothing. A wall run whose game found no wall falls. Run on what the script or the native mind chose, so both draw the same.
+## stood a head above it. Its legs fold back ([constant GSHumanoidClips.AIR_TUCK]); a wall run with no wall falls ([member GSHumanoidNativeMind.tucks]).
+# native-twin: GSSimFigureMind.step
 func _tuck_in_air() -> void:
 	if _st_wanted[0] in STRIDE_CLIPS and "wall_running" in _motion and bool(_motion["wall_running"]) and "wall" in _motion and (_motion["wall"] as Plane).normal == Vector3.ZERO:
 		if state == GSPlayerAnimState.JUMP:
