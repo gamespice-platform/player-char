@@ -291,6 +291,14 @@ static func poser_of(root: Node, skinned: Node) -> Node:
 func _cap_limb_spin() -> void:
 	if age < LIMB_SPIN_FREE_SECONDS:
 		return
+	if _poser != null and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"cap_spins"):
+		_poser.cap_spins(LIMB_SPIN_CEILING)
+	else:
+		_cap_limb_spin_script()
+
+
+# native-twin: GSSimRagdollPose.cap_spins
+func _cap_limb_spin_script() -> void:
 	for i in range(1, _parts.size()):
 		var body := _parts[i].body as RigidBody3D
 		if body != null and body.angular_velocity.length_squared() > LIMB_SPIN_CEILING * LIMB_SPIN_CEILING:

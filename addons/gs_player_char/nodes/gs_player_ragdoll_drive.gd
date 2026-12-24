@@ -22,12 +22,15 @@ const DRIVE_LAND_FADE := 0.15
 
 var _clip: Animation = null
 var _driven: Array[Driven] = []
+var _driven_to: Object = null
+var _drives_native := false
 var _drive_left: float = 1.0
 
 
 ## Reads the clip's poses for every joint. A body with no skeleton or no clip has none and stays limp.
 func _build_clip_drive() -> void:
 	_driven.clear()
+	_driven_to = null
 	if not clip_drive or _clip == null or _skel == null or rules.drive_strength <= 0.0 or rules.drive_time <= 0.0:
 		return
 	var torso := _part(Role.TORSO)
@@ -109,8 +112,46 @@ func _drive_to_clip(delta: float) -> void:
 	var hold := (1.0 - smoothstep(DRIVE_FULL, 1.0, age / rules.drive_time)) * _drive_left
 	if hold <= 0.0:
 		_driven.clear()
+		_driven_to = null
 		return
 	var grip := 1.0 - exp(-delta * rules.drive_strength * hold / DRIVE_GRIP)
+	if _poser != null and _driven_to != _poser:
+		_hand_driven()
+	if _poser != null and _drives_native:
+		_poser.drive(age, grip)
+	else:
+		_drive_joints_script(grip)
+
+
+## Gives the poser [member _driven], once for each poser.
+func _hand_driven() -> void:
+	_driven_to = _poser
+	_drives_native = ClassDB.class_has_method(NATIVE_POSE_CLASS, &"drive")
+	if not _drives_native:
+		return
+	var parents: Array[RigidBody3D] = []
+	var children: Array[RigidBody3D] = []
+	var hinges := PackedVector3Array()
+	var pivots := PackedVector3Array()
+	var centres := PackedVector3Array()
+	var shares := PackedFloat64Array()
+	var counts := PackedInt32Array()
+	var turns := PackedFloat32Array()
+	for joint in _driven:
+		parents.append(joint.parent)
+		children.append(joint.child)
+		hinges.append(joint.hinge)
+		pivots.append(joint.pivot)
+		centres.append(joint.centre)
+		shares.append(joint.share)
+		counts.append(joint.poses.size())
+		for turn in joint.poses:
+			turns.append_array(PackedFloat32Array([turn.x, turn.y, turn.z, turn.w]))  # perf-lint: allow alloc once a body
+	_drives_native = _poser.drives(parents, children, hinges, pivots, centres, shares, counts, turns)
+
+
+# native-twin: GSSimRagdollPose.drive
+func _drive_joints_script(grip: float) -> void:
 	var at := age / DRIVE_STEP
 	var index := int(at)
 	for joint in _driven:

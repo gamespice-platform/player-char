@@ -8,6 +8,8 @@ extends "gs_player_ragdoll_limbs.gd"
 static var waist := false
 ## False leaves the cone joints' stops to the physics engine alone (the baseline a suite compares with).
 static var cone_brake := false
+## False lets a wall that holds one part back pull it off the body (the baseline a suite compares with).
+static var keep_joined := true
 
 ## The hips' share of the trunk's mass.
 const HIPS_SHARE := 0.6
@@ -22,6 +24,107 @@ const CONE_START := 0.85
 ## axes, so an arm 5 degrees past its 95 reads as twice past: at the stock 0.3 one step threw it back at 25 rad/s.
 const CONE_BIAS := 0.1
 static var cone_bias := CONE_BIAS
+
+
+## How far a joint may open, metres: the engine's joints give a little under a hard landing, a neck does not stretch.
+const JOINT_GIVE := 0.04
+## Half a limb's thickness, metres: how near a face its middle may be brought.
+const PART_HALF := 0.08
+
+var _links: Array[Link] = []
+var _tied_to: Object = null
+var _ties_native := false
+
+
+## Notes every joint from [param torso] outwards, so putting one part back never opens a joint already closed.
+func _link_parts(torso: Part) -> void:
+	_links.clear()
+	_tied_to = null
+	var held: Array[Node3D] = [torso.body]
+	var at := 0
+	while at < held.size():
+		var upper := held[at]
+		at += 1
+		for part in _parts:
+			if part.joint == null or held.has(part.body) or part.joint.get_node(part.joint.node_a) != upper:
+				continue
+			var place := part.pivot if part.pivot != Vector3.INF else part.body.global_transform * part.joint_local.origin
+			var link := Link.new()
+			link.parent = upper as RigidBody3D
+			link.child = part.body as RigidBody3D
+			link.in_parent = upper.global_transform.affine_inverse() * place
+			link.in_child = part.body.global_transform.affine_inverse() * place
+			_links.append(link)
+			held.append(part.body)
+
+
+## Whether bringing a part at [param at] back by [param pull] puts it in a wall the trunk is in front of too.
+func _pulled_into_wall(at: Vector3, pull: Vector3) -> bool:
+	if rules == null or not rules.hold_walls or not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state  # perf-lint: allow singleton_lookup only when a joint is torn open
+	var ahead := at - pull - pull.normalized() * PART_HALF
+	return not GSPlayerRagdoll.crossing(space, at, ahead, rules.collision_mask).is_empty() \
+		and GSPlayerRagdoll.crossing(space, _links[0].parent.global_position, at, rules.collision_mask).is_empty()
+
+
+## Brings parts back to the ones they hang from, twice over (a trunk moved for one limb leaves the others
+## behind): a wall check moves one part alone, and drew a neck metres long. True if any moved.
+func _keep_joined() -> bool:
+	if not keep_joined:
+		return false
+	if _poser != null and _tied_to != _poser:
+		_tie_native()
+	if _poser != null and _ties_native:
+		var walls := rules != null and rules.hold_walls and is_inside_tree()
+		return _poser.keep_joined(walls, rules.collision_mask if rules != null else 0)
+	return _keep_joined_script()
+
+
+## Gives the poser [member _links], once for each poser and again when they are remade.
+func _tie_native() -> void:
+	_tied_to = _poser
+	_ties_native = ClassDB.class_has_method(NATIVE_POSE_CLASS, &"links")
+	if not _ties_native:
+		return
+	var parents: Array[RigidBody3D] = []
+	var children: Array[RigidBody3D] = []
+	var in_parent := PackedVector3Array()
+	var in_child := PackedVector3Array()
+	for link in _links:
+		parents.append(link.parent)
+		children.append(link.child)
+		in_parent.append(link.in_parent)
+		in_child.append(link.in_child)
+	_ties_native = _poser.links(parents, children, in_parent, in_child)
+
+
+# native-twin: GSSimRagdollPose.keep_joined
+func _keep_joined_script() -> bool:
+	var moved := false
+	for link in _links + _links:
+		var parent := link.parent
+		var child := link.child
+		var arm := child.global_basis * link.in_child
+		var socket := parent.global_basis * link.in_parent
+		var apart := child.global_position + arm - parent.global_position - socket
+		var gap := apart.length()
+		if gap <= JOINT_GIVE or not is_finite(gap):
+			continue
+		var out := apart / gap
+		var pull := out * (gap - JOINT_GIVE)
+		if _pulled_into_wall(child.global_position, pull):
+			# The trunk sees this part, so the upper one is the part that is through the wall.
+			parent.global_position += pull
+			moved = true
+			continue
+		child.global_position -= pull
+		var leaving := (child.linear_velocity + child.angular_velocity.cross(arm)
+			- parent.linear_velocity - parent.angular_velocity.cross(socket)).dot(out)
+		if leaving > 0.0:
+			child.linear_velocity -= out * leaving
+		moved = true
+	return moved
 
 
 ## Gives the pelvis, and the bones above it, their own part: what is below the first spine bone.
@@ -186,6 +289,8 @@ func _finish_joints(torso: Part) -> void:
 		elif part != torso:
 			var parent := _parent_of(part, torso)
 			_join(parent, part, torso_centre if parent == torso else _part_centre(parent))
+
+	_link_parts(torso)
 
 	# No part of one body collides with another: blocks that overlap at a shoulder would
 	# otherwise push apart on the first step, which is the exploding-ragdoll bug.

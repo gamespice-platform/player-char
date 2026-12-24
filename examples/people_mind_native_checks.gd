@@ -22,6 +22,37 @@ func run() -> void:
 		return
 	await _pair(false, there)
 	await _pair(true, there)
+	await _hops(there)
+
+
+## Running hops with one tick on the floor between jumps: neither mind may leave the air state there (the run clip showed
+## once a hop), and both land once the floor is stayed on.
+func _hops(there: bool) -> void:
+	var was := GSHumanoidNativeMind.native
+	var world := Node3D.new()
+	suite.add_child(world)
+	var pair: Array[GSHumanoidFigure] = []
+	for native: bool in [false, true]:
+		GSHumanoidNativeMind.native = native
+		pair.append(Motion.figure(world))
+	GSHumanoidNativeMind.native = was
+	var grounded := 0
+	var differ := 0
+	for i in 90:
+		await suite.get_tree().process_frame
+		var on_floor := i < 5 or i % 20 == 5 or i >= 60
+		var vertical := 0.0 if on_floor else (3.0 if i % 20 < 14 else -3.0)
+		for f in pair:
+			f.set_motion({"on_floor": on_floor, "vertical": vertical, "speed": 5.0, "velocity": Vector3(0.0, vertical, -5.0)})
+			f.animate(5.0, DELTA)
+		differ += int(pair[0].state != pair[1].state or pair[0].clip != pair[1].clip)
+		if i >= 15 and i < 60:
+			grounded += int(not pair[0].state in [GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL])
+	var landed := pair[0].state == GSPlayerAnimState.RUN and pair[1].state == GSPlayerAnimState.RUN
+	suite._check((pair[1]._mind != null) == there and grounded == 0 and differ == 0 and landed,
+		"hops: %d ticks out of the air state, %d differ between the minds, landed %s" % [grounded, differ, landed])
+	world.queue_free()
+	await suite.get_tree().process_frame
 
 
 ## A script-decided and a native-decided figure through the shared motion and [method _events], [param batched] or not.
