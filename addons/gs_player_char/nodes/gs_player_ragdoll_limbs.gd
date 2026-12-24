@@ -30,7 +30,7 @@ const LOWER_OF: Dictionary[int, int] = {
 }
 ## A skinned body's parts, each after the one it hangs from.
 const SKINNED_ROLES: Array[int] = [
-	Role.TORSO, Role.HEAD, Role.ARM_L, Role.FOREARM_L, Role.ARM_R, Role.FOREARM_R,
+	Role.TORSO, Role.HIPS, Role.HEAD, Role.ARM_L, Role.FOREARM_L, Role.ARM_R, Role.FOREARM_R,
 	Role.LEG_L, Role.SHIN_L, Role.LEG_R, Role.SHIN_R,
 ]
 const LOWER_WORDS: Array[String] = ["lowerarm", "forearm", "hand", "wrist", "lowerleg", "shin", "calf", "foot", "toe"]

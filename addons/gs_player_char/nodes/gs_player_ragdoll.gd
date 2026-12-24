@@ -1,5 +1,5 @@
 class_name GSPlayerRagdoll
-extends "gs_player_ragdoll_limbs.gd"
+extends "gs_player_ragdoll_joints.gd"
 
 ## One dead body: the figure's meshes copied onto rigid bodies joined at hips, shoulders and neck,
 ## pushed per the death, settling and fading. Parts are named head, torso, arm, leg (left/right);
@@ -154,26 +154,6 @@ func _build_jointed(groups: Dictionary) -> void:
 	_finish_joints(torso)
 
 
-## The parts joined to [param torso], and kept from colliding with each other.
-func _finish_joints(torso: Part) -> void:
-	if torso == null:
-		return
-
-	var torso_centre := _part_centre(torso)
-	for part in _parts:
-		var upper := _part(UPPER_OF[part.role]) if UPPER_OF.has(part.role) else null
-		if upper != null and part.pivot != Vector3.INF:
-			_join_hinge(upper, part, GSPlayerRagdollMath.unit(-_skel_base.basis.z, Vector3.FORWARD))
-		elif part != torso:
-			_join(torso, part, torso_centre)
-
-	# No part of one body collides with another: blocks that overlap at a shoulder would
-	# otherwise push apart on the first step, which is the exploding-ragdoll bug.
-	for i in range(_parts.size()):
-		for j in range(i + 1, _parts.size()):
-			(_parts[i].body as RigidBody3D).add_collision_exception_with(_parts[j].body)
-
-
 ## One piece holding every mesh: STIFF as a rigid body, TOPPLE as a plain node.
 func _build_one(meshes: Array[MeshInstance3D], figure: Node3D, physical: bool) -> void:
 	var frame := Transform3D(GSPlayerRagdollMath.ortho(figure.global_basis), figure.global_position)
@@ -285,86 +265,6 @@ func _copy_meshes(part: Part, meshes: Array[MeshInstance3D], frame: Transform3D)
 	return bounds
 
 
-## The point a limb hangs from: the end of its long axis nearest [param torso_centre], or for a
-## block (a head) the face nearest it.
-func _pivot_of(part: Part, torso_centre: Vector3) -> Vector3:
-	var body := part.body
-	var half := part.size * 0.5
-	var centre := body.global_transform * part.local_centre
-	var axes := [body.global_basis.x, body.global_basis.y, body.global_basis.z]
-	var longest := 0
-	for i in range(1, 3):
-		if half[i] > half[longest]:
-			longest = i
-	var sorted := [half.x, half.y, half.z]
-	sorted.sort()
-	var elongated: bool = float(sorted[2]) > float(sorted[1]) * 1.4
-
-	if elongated:
-		var a: Vector3 = centre + axes[longest] * half[longest]
-		var b: Vector3 = centre - axes[longest] * half[longest]
-		return a if a.distance_squared_to(torso_centre) < b.distance_squared_to(torso_centre) else b
-
-	var toward := (torso_centre - centre)
-	var best := 0
-	var best_dot := -INF
-	for i in range(3):
-		var d := absf(toward.dot(axes[i])) / maxf(half[i], 0.01)
-		if d > best_dot:
-			best_dot = d
-			best = i
-	var sign_of := signf(toward.dot(axes[best]))
-	return centre + axes[best] * half[best] * (sign_of if sign_of != 0.0 else -1.0)
-
-
-func _part_centre(part: Part) -> Vector3:
-	return part.body.global_transform * part.local_centre
-
-
-func _join(torso: Part, part: Part, torso_centre: Vector3) -> void:
-	var pivot := _pivot_of(part, torso_centre) if part.pivot == Vector3.INF else part.pivot
-	var along := (_part_centre(part) - pivot)
-	along = along.normalized() if along.length_squared() > 0.0001 else Vector3.DOWN
-
-	# The twist axis is the joint's X: down the limb, away from the torso.
-	var up_hint := Vector3.UP if absf(along.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
-	var z := along.cross(up_hint).normalized()
-	var y := z.cross(along).normalized()
-
-	part.joint_local = part.body.global_transform.affine_inverse() * Transform3D(Basis(along, y, z), pivot)
-	_make_joint(torso, part, reaction.looseness)
-
-
-## Builds [param part]'s joint to the torso where the part is now, at [param looseness], placed
-## from the part's own frame ([member Part.joint_local]) so a rebuilt joint is where the limb is.
-func _make_joint(torso: Part, part: Part, looseness: float) -> void:
-	if part.joint != null:
-		# Freed now, not queued: two joints on one pair for a frame would both be solved.
-		remove_child(part.joint)
-		part.joint.free()
-		part.joint = null
-	var joint := ConeTwistJoint3D.new()
-	joint.name = "Joint%s" % String(Role.keys()[part.role]).to_pascal_case()
-	add_child(joint)
-	var held := _turn_to_swing_centre(torso, part)
-	joint.global_transform = part.body.global_transform * part.joint_local
-	_set_looseness_of(joint, part.role, looseness)
-	joint.node_a = joint.get_path_to(torso.body)
-	joint.node_b = joint.get_path_to(part.body)
-	part.body.global_transform = held
-	part.body.force_update_transform()
-	part.joint = joint
-
-
-static func _set_looseness_of(joint: ConeTwistJoint3D, role: int, looseness: float) -> void:
-	var swing := deg_to_rad(float(SWING_DEG.get(role, 45.0)) * looseness)
-	var twist := deg_to_rad(float(TWIST_DEG.get(role, 20.0)) * looseness)
-	joint.set_param(ConeTwistJoint3D.PARAM_SWING_SPAN, maxf(swing, 0.01))
-	joint.set_param(ConeTwistJoint3D.PARAM_TWIST_SPAN, maxf(twist, 0.01))
-	joint.set_param(ConeTwistJoint3D.PARAM_SOFTNESS, 0.9)
-	joint.set_param(ConeTwistJoint3D.PARAM_RELAXATION, 1.0)
-
-
 # One path for rigid and skinned figures: a skinned part carries bones, posed to its part after
 # every step ([method _pose_bones]), so every reaction tuned on block figures falls the same
 # way. A PhysicalBoneSimulator3D would be a second ragdoll with its own joints; docs/ragdolls.md.
@@ -429,6 +329,7 @@ func _copy_skeleton(skinned: Array[MeshInstance3D]) -> void:
 			_bone_roles[i] = _bone_roles[parent] if parent >= 0 else Role.TORSO
 	_bone_order = PackedInt32Array(order)
 	_split_limbs()
+	_split_waist()
 
 
 ## A bone's transform in the world, from the copied skeleton's pose.
@@ -496,6 +397,7 @@ func _build_jointed_skeletal(mesh_groups: Dictionary) -> void:
 	var found := _skeletal_points()
 	var points: Dictionary = found["points"]
 	_fold_limbs(points)
+	_fold_waist(points)
 	mesh_groups = _split_meshes(mesh_groups, points)
 	var share_total := 0.0
 	for role: int in points:
@@ -504,7 +406,7 @@ func _build_jointed_skeletal(mesh_groups: Dictionary) -> void:
 	var forward := GSPlayerRagdollMath.unit(-_skel_base.basis.z, Vector3.FORWARD)
 
 	var torso: Part = null
-	for role in SKINNED_ROLES:
+	for role in SKINNED_ROLES:  # the waist and hips before what hangs off them
 		if not points.has(role):
 			continue
 		var bones: Array = []
@@ -513,7 +415,7 @@ func _build_jointed_skeletal(mesh_groups: Dictionary) -> void:
 				bones.append(i)
 		var centre := GSPlayerRagdollMath.mean(points[role], torso_at)
 		var frame: Transform3D
-		if role == Role.TORSO:
+		if role == Role.TORSO or role == Role.HIPS:
 			var anchor: int = found["anchors"][role]
 			frame = Transform3D(GSPlayerRagdollMath.ortho(_bone_world(anchor).basis), centre)
 		else:
@@ -525,10 +427,12 @@ func _build_jointed_skeletal(mesh_groups: Dictionary) -> void:
 		if mesh_groups.has(role):
 			var _b := _copy_meshes(part, mesh_groups[role], frame)
 		_carry_bones(part, bones, found, true)
-		if role != Role.TORSO:
+		if role == Role.HIPS:
+			part.pivot = _waist_point()
+		elif role != Role.TORSO:
 			part.pivot = frame.origin
 		if bend and (role == Role.LEG_L or role == Role.LEG_R) and torso != null:
-			_centre_hip(part, torso, frame.origin - torso_at, forward)
+			_centre_hip(part, _parent_of(part, torso), frame.origin - torso_at, forward)
 		if role == Role.TORSO:
 			torso = part
 	# Meshes riding on roles the skeleton has no part for go on the torso.
@@ -709,6 +613,8 @@ func _drive(forward: Vector3, velocity: Vector3) -> void:
 		var tumble := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * reaction.spin * 0.35 * wild
 		var flip := Vector3.UP.cross(fall_dir).normalized() * reaction.spin * k * wild
 		body.angular_velocity += (tip + tumble + flip) * torque
+		if _part(Role.HIPS) != null:
+			(_part(Role.HIPS).body as RigidBody3D).angular_velocity += (tip * 0.5 + tumble + flip) * torque
 
 
 ## Starts a face plant: every part rotates as one rigid body about the point under the toes.
@@ -840,6 +746,7 @@ func advance(delta: float) -> void:
 			_watch_motion(delta)
 		_hold_reach()
 		_brake_bends(delta)
+		_brake_cones(delta)
 		_cap_limb_spin()
 	if not was_settled and _stepping != 1:
 		_pose_bones()

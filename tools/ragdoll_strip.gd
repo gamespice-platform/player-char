@@ -1,7 +1,7 @@
 extends SceneTree
 
-## A death filmed from the side, the top lines as it falls now and the rest as it fell before API level 130 (limbs whole, drawn on the physics tick, no speed from
-## the clip). A sheet per reaction in out/ragdoll_<reaction>.png, a cell every EVERY rendered frames. Rendered, so not headless: tools/ragdoll_strip_shot.sh
+## A death filmed from the side, the top lines as it falls now and the rest as it fell before API level 134 (the trunk one part, cone joints
+## held by the engine alone). A sheet per reaction in out/ragdoll_<reaction>.png, a cell every EVERY rendered frames. Rendered, so not headless: tools/ragdoll_strip_shot.sh
 
 const REACTIONS: Array[StringName] = [&"limp", &"crumple", &"headshot_launch", &"face_plant"]
 const CELL := Vector2i(300, 240)
@@ -35,14 +35,14 @@ func _run() -> void:
 
 
 func _film(reaction: StringName, now: bool, sheet: Image, row: int) -> void:
-	GSPlayerRagdoll.bend = now
-	GSPlayerRagdoll.smooth = now
+	GSPlayerRagdoll.waist = now
+	GSPlayerRagdoll.cone_brake = now
 	var yard := GSPlayerRagdolls.new()
 	_world.add_child(yard)
 	var person := GSHumanoidFigure.new()
 	var holder := Node3D.new()
 	_world.add_child(holder)
-	(holder if now else _world).add_child(person)
+	holder.add_child(person)
 	person.build(GSHumanoidLook.stock(5), 1.8)
 	for i in 24:
 		person.animate(RUN_SPEED, 1.0 / 60.0)

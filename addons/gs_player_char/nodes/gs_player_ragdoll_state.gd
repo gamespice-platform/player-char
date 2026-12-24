@@ -25,7 +25,7 @@ signal sound(id: StringName, position: Vector3, strength: float)
 ## Every part has stopped and been frozen.
 signal settled_now
 
-enum Role { TORSO, HEAD, ARM_L, ARM_R, LEG_L, LEG_R, OTHER, FOREARM_L, FOREARM_R, SHIN_L, SHIN_R }
+enum Role { TORSO, HEAD, ARM_L, ARM_R, LEG_L, LEG_R, OTHER, FOREARM_L, FOREARM_R, SHIN_L, SHIN_R, HIPS }
 
 ## Share of the body's mass each part carries; renormalised over the parts a figure has.
 const MASS_SHARE := {
@@ -37,10 +37,10 @@ const MASS_SHARE := {
 ## A shoulder swings far and a neck does not; a hip in between. Cone limits are symmetric.
 ## Knees and elbows are hinges of their own (gs_player_ragdoll_limbs.gd).
 const SWING_DEG := {
-	Role.HEAD: 40.0, Role.ARM_L: 95.0, Role.ARM_R: 95.0, Role.LEG_L: 60.0, Role.LEG_R: 60.0,
+	Role.HIPS: 45.0, Role.HEAD: 40.0, Role.ARM_L: 95.0, Role.ARM_R: 95.0, Role.LEG_L: 60.0, Role.LEG_R: 60.0,
 }
 const TWIST_DEG := {
-	Role.HEAD: 35.0, Role.ARM_L: 40.0, Role.ARM_R: 40.0, Role.LEG_L: 15.0, Role.LEG_R: 15.0,
+	Role.HIPS: 25.0, Role.HEAD: 35.0, Role.ARM_L: 40.0, Role.ARM_R: 40.0, Role.LEG_L: 15.0, Role.LEG_R: 15.0,
 }
 
 ## The part a body was built as: one rigid body (or, for TOPPLE, one node) and its role.
@@ -51,6 +51,7 @@ class Part:
 	var role: int = Role.OTHER
 	var body: Node3D = null
 	var joint: Joint3D = null
+	var cone: Cone = null
 	var copies: Array[MeshInstance3D] = []
 	## Each copy's transform as built, for the fade to shrink from.
 	var copy_rest: Array[Transform3D] = []
@@ -81,6 +82,29 @@ class Bend:
 	func angle() -> float:
 		var turned := (upper.global_basis.inverse() * lower.global_basis * rest).get_rotation_quaternion()
 		return start + wrapf(2.0 * atan2(Vector3(turned.x, turned.y, turned.z).dot(axis), turned.w), -PI, PI)
+
+## One cone joint as its brake sees it: the centre of the swing in the parent's frame, the part's own long axis, and
+## the pose twist is counted from. Angles are radians.
+class Cone:
+	extends RefCounted
+	var parent: RigidBody3D
+	var child: RigidBody3D
+	var axis: Vector3
+	var along: Vector3
+	var rest: Basis
+	var swing: float
+	var twist: float
+
+	func swing_angle() -> float:
+		return (parent.global_basis * axis).angle_to(child.global_basis * along)
+
+	## The world axis a positive turn about swings the part further out; ZERO at the centre.
+	func swing_axis() -> Vector3:
+		return (parent.global_basis * axis).cross(child.global_basis * along).normalized()
+
+	func twist_angle() -> float:
+		var turned := (parent.global_basis.orthonormalized().inverse() * child.global_basis.orthonormalized() * rest).get_rotation_quaternion()
+		return wrapf(2.0 * atan2(Vector3(turned.x, turned.y, turned.z).dot(axis), turned.w), -PI, PI)
 
 var rules: GSPlayerRagdollRules = null
 var reaction: GSPlayerDeathReaction = null

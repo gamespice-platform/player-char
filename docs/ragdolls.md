@@ -106,13 +106,17 @@ A figure drawn by a skeleton (the family's people, game-zombie-zone's zombies) f
 
 **Drawn between physics steps.** The parts move once a physics tick; `gs_player_ragdoll_smooth.gd` draws the bones and any rigid mesh between the last two steps on every frame, and stops when the body settles. `GSPlayerRagdoll.smooth = false` turns it off. It draws one tick behind the parts, so read a part, not a bone, for where the body is.
 
+**A waist (off by default).** With `GSPlayerRagdoll.waist = true` a skinned trunk is two parts, chest and hips (`gs_player_ragdoll_joints.gd`): the pelvis and what hangs from it, the legs included, is joined to the chest where the spine leaves it, so the trunk bends. That makes eleven parts and ten joints; a skeleton with no hips or pelvis bone below a chest one keeps a whole trunk. It is off because no waist limit measured over `ragdoll_limb_checks`' 240 falls passed: tight (swing 30) leaves knees bent backwards, wide (swing 60) leaves 24 thighs folded past 100 degrees (12 allowed) and a 25 rad/s twitch (24 allowed).
+
+**A brake on the cones (off by default, `GSPlayerRagdoll.cone_brake`: with the waist off it left a 36.9 rad/s twitch in the limb checks, 24 allowed).** A cone joint, like a hinge, pushes back only once a step has ended outside it, so a hard landing swung parts far past their limits. Before each step `_brake_cones` takes off the speed that would carry a part past 0.9 of its swing or twist, and turns one already out back at no more than 5 rad/s. `GSPlayerRagdoll.cone_brake = true` turns it on.
+
 ## Looking at one
 
 No assertion says whether a fall looks right. A frame sequence does (`tools/people_sheet.gd --ragdoll` draws a skinned one with each reaction, the camera following the body): build a figure, `spawn` it with each reaction, and save frames at 0, 0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.5, 2.5 and 4 seconds under `xvfb-run` (not `--headless`, which renders nothing), then look at them as a contact sheet. Every tuning number in the stock reactions came from doing that.
 
 ## What it does not do
 
-No knees or elbows on a block figure: each limb is one mesh, so it bends at the hip and shoulder only. No hands, feet or waist of their own on any figure.
+No knees or elbows on a block figure: each limb is one mesh, so it bends at the hip and shoulder only. No hands or feet of their own on any figure, and no waist on a block one.
 A face plant's spin is topped up (to 1.6 rad/s, for at most a second) until the plank is past its tipping angle: at 20 m/s2 gravity a box flush on the floor loses the single shove to contact and stood back up; `_keep_tipping` in `gs_player_ragdoll.gd`, covered by the ragdoll selftest's gravity-20 sweep.
 
 A plank that stops on its feet before it lies down (still for `PLANK_STALL_SECONDS`, upright past the landing test) is leaning on something, a table edge at hip height or a wall, and lets go there: it becomes the jointed body as it would on landing and slumps off the edge. Pushing harder cannot fix that case (its weight is already past the toes), and freezing it left a dead body standing at 30 degrees against furniture at table height on game-murder-mystery's CI. The same sweep drops eight people onto a table edge.
