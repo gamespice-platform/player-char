@@ -8,7 +8,7 @@ const CHANNEL := "player.humanoid"
 ## the look's. A swatch shared by two parts is split by `tools/split_people_atlas.py`. Forearm and
 ## finger swatches are listed too, or they keep their painted brown beside a pale skin.
 const WEARS := {
-	&"matt": {"skin": ["7c4e26", "5f311e"], "hair": ["312515"], "top": ["af6c1c", "99a38b", "b5b999", "af8d68", "a0601c"], "bottom": ["4e694b"]},
+	&"matt": {"skin": ["7c4e26", "5f311e"], "hair": ["312515"], "top": ["af6c1c", "99a38b", "b5b999", "af8d68", "a0601c"], "bottom": ["4e694b", "466469", "bf7c2c"]},
 	&"lis": {"skin": ["c09264", "4c3a21"], "hair": ["225385"], "top": ["bd8e30"], "bottom": ["466469", "b5b999"]},
 	&"sam": {"skin": ["7c4e26"], "hair": ["4c3a21"], "top": ["504c43", "b2b2b2", "923c12"], "bottom": ["333333"]},
 	&"shaun": {"skin": ["c09264", "4c3a21"], "hair": ["923c12"], "top": ["5f4009", "b5b999", "4e694b", "a58a3b", "c0c0c0", "5a4a30"], "bottom": ["466469", "5a8a5a", "b59a4b"]},
@@ -60,7 +60,8 @@ void fragment() {
 ## gear (not skin) moved toward the look's top colour by [member team_tint] at the same brightness.
 const TEAM_SHADER := """
 shader_type spatial;
-render_mode cull_back, specular_disabled;
+// Two sided as [constant SHADER] is: a kit body's seam pinholes show no background.
+render_mode cull_disabled, specular_disabled;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float amount = 0.0;

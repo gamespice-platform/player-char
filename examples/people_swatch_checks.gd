@@ -9,6 +9,8 @@ const FEATURES: Array[String] = ["141414", "2a2927", "2a2929", "ac741d"]
 const CLOTHED: Array[String] = ["UpperArm", "Shoulder", "Hips"]
 ## The nearest to the middle (bind-pose metres) a forearm's skin may start: nearer is the elbow, under a rolled sleeve.
 const ELBOW := 0.55
+## The boot leather, which reaches up the leg and stays as painted.
+const BOOTS: Array[String] = ["2a2927", "2a2929"]
 
 var suite: Node
 
@@ -29,6 +31,7 @@ func run() -> void:
 		var unlisted := {}
 		var clothed := {}
 		var elbow := {}
+		var trousers := {}
 		var root := GSHumanoidAssets.load_model(GSHumanoidAssets.body_path(id)).instantiate()
 		for found: Node in root.find_children("*", "MeshInstance3D", true, false):
 			var instance := found as MeshInstance3D
@@ -53,6 +56,8 @@ func run() -> void:
 						mini(int(uvs[i].y * atlas.get_height()), atlas.get_height() - 1)).to_html(false)
 					if bone.begins_with("Head") and not listed.has(colour) and not FEATURES.has(colour):
 						unlisted[colour] = true
+					if id == &"matt" and (bone.begins_with("UpperLeg") or bone.begins_with("Hips")) and not listed.has(colour) and not BOOTS.has(colour):
+						trousers[colour] = true
 					if not (wears["skin"] as Array).has(colour):
 						continue
 					for part: String in CLOTHED:
@@ -68,3 +73,6 @@ func run() -> void:
 			"%s: drawn two sided, so the kit's pinholes show no background" % id)
 		suite._check(clothed.is_empty(), "%s: no skin on the shoulders or the hips (%s)" % [id, clothed.keys()])
 		suite._check(elbow.is_empty(), "%s: no skin at the elbow (%s)" % [id, elbow.keys()])
+		if id == &"matt":
+			suite._check(trousers.is_empty(), "matt: no paint of its own on the hips and thighs (%s)" % [trousers.keys()])
+	suite._check(GSHumanoidAssets.TEAM_SHADER.contains("cull_disabled"), "a registered body is drawn two sided")
