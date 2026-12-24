@@ -8,6 +8,9 @@ extends RefCounted
 const KNEE_LINE := 0.1
 ## Room over the pass's own opening limit, for reading the knee back out of the written keys.
 const OPENING_SLACK := 1.05
+## The share of its width the narrow body's hips keep, and the least its run's ankles may stand off the middle, as a share of the hips' height.
+const NARROW := 0.15
+const LANE := 0.135
 
 var suite: Node
 
@@ -74,4 +77,36 @@ func run() -> void:
 		suite._check(float(after["opening"]) <= GSHumanoidStand.GAIT_KNEE_OPENING * OPENING_SLACK,
 			"%s: no knee snaps open into a landing (%.0f degrees a second to %.0f, limit %.0f)" \
 			% [clip, before["opening"], after["opening"], GSHumanoidStand.GAIT_KNEE_OPENING * OPENING_SLACK])
+	if sk != null and source != null and source.has_animation(GSHumanoidClips.RUN_GUN):
+		_lane(source, sk)
 	g.queue_free()
+
+
+## A body with narrow hips runs with a boot to each side: built through [method GSHumanoidClips.retarget] on the stock rig with its thighs drawn together.
+func _lane(source: AnimationLibrary, sk: Skeleton3D) -> void:
+	suite._section("a narrow-hipped body's run keeps two legs seen from the front")
+	var from := {}
+	for bone in sk.get_bone_count():
+		from[sk.get_bone_name(bone)] = sk.get_bone_rest(bone)
+	for side: String in [".L", ".R"]:
+		var thigh := sk.find_bone("UpperLeg" + side)
+		var rest := sk.get_bone_rest(thigh)
+		var parent := sk.get_bone_global_rest(sk.get_bone_parent(thigh))
+		var at := parent * rest.origin
+		at.x *= NARROW
+		rest.origin = parent.affine_inverse() * at
+		sk.set_bone_rest(thigh, rest)
+	var library := AnimationLibrary.new()
+	library.add_animation(GSHumanoidClips.RUN_GUN, source.get_animation(GSHumanoidClips.RUN_GUN).duplicate(true))
+	var built := GSHumanoidClips.retarget(library, from, sk, 1.0).get_animation(GSHumanoidClips.RUN_GUN)
+	var legs := GSHumanoidStand.leg_bones(sk)
+	var hip := sk.get_bone_global_rest(legs[0][0]).origin
+	var times := GSHumanoidStand.key_times(built)
+	var lanes := [0.0, 0.0]
+	for time: float in times:
+		var g := GSHumanoidStand._globals(GSHumanoidStand._locals(built, time, sk), sk)
+		for i in 2:
+			var ankle: Vector3 = (g[legs[i][1]] as Transform3D) * (legs[i][2] as Vector3)
+			lanes[i] += ankle.x * signf(sk.get_bone_global_rest(legs[i][0]).origin.x) / times.size()
+	var narrowest := minf(lanes[0], lanes[1]) / hip.y
+	suite._check(narrowest >= LANE - 0.003, "each ankle runs %.3f of the hips' height or more off the middle (%.3f, hips %.3f)" % [LANE, narrowest, absf(hip.x) / hip.y])

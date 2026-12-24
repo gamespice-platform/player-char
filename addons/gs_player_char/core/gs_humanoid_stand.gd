@@ -336,6 +336,47 @@ static func square_knees(library: AnimationLibrary, skeleton: Skeleton3D, clips:
 		_write_poses(animation, prefix, skeleton, leg_tracks(legs), times, poses)
 
 
+## The least a run keeps each ankle from the body's middle line, on average over the clip, as a share of the hips' rest height. A rig with narrow hips
+## (FC military: 0.19 of that height apart, where swat's are 0.25) ran with one boot hiding the other, so from the front it had one leg.
+const RUN_LANE := 0.135
+
+
+## [param library]'s [param clip] (in place) with each ankle moved out to [constant RUN_LANE] where its mean over the clip is nearer the middle: one shift per leg for
+## every key, so the stride keeps its shape. Wide-hipped bodies are left alone. Registered bodies' runs only; once per body, on the clip build.
+static func keep_run_lane(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
+	if library == null or skeleton == null or not library.has_animation(clip):
+		return
+	var legs := leg_bones(skeleton)
+	var animation := library.get_animation(clip)
+	var times := key_times(animation)
+	if legs.is_empty() or times.is_empty():
+		return
+	var hip_l: Vector3 = skeleton.get_bone_global_rest((legs[0] as Array)[0]).origin
+	var hip_r: Vector3 = skeleton.get_bone_global_rest((legs[1] as Array)[0]).origin
+	var middle := (hip_l.x + hip_r.x) * 0.5
+	var sides: PackedFloat32Array = [signf(hip_l.x - middle), signf(hip_r.x - middle)]
+	var shifts: PackedFloat32Array = [0.0, 0.0]
+	var frames: Array = []
+	for time: float in times:
+		var g := _globals(_locals(animation, time, skeleton), skeleton)
+		frames.append(g)
+		for i in 2:
+			var leg: Array = legs[i]
+			var ankle: Vector3 = (g[leg[1]] as Transform3D) * (leg[2] as Vector3)
+			shifts[i] += (ankle.x - middle) * sides[i] / times.size()
+	for i in 2:
+		shifts[i] = maxf(0.0, hip_l.y * RUN_LANE - shifts[i]) * sides[i]
+	if shifts[0] == 0.0 and shifts[1] == 0.0:
+		return
+	var poses: Array = []
+	for g: Array in frames:
+		for i in 2:
+			var leg: Array = legs[i]
+			put_ankle(g, skeleton, leg, (g[leg[1]] as Transform3D) * (leg[2] as Vector3) + Vector3.RIGHT * shifts[i])
+		poses.append(_back_to_locals(g, skeleton))
+	_write_poses(animation, _skeleton_prefix(animation), skeleton, leg_tracks(legs), times, poses)
+
+
 ## Both legs as [thigh, knee, the shin's end in the knee's frame, foot, pole target (-1 without one)]; empty when a bone is missing.
 static func leg_bones(skeleton: Skeleton3D) -> Array:
 	var legs: Array = []

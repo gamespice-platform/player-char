@@ -207,6 +207,8 @@ static func retarget(library: AnimationLibrary, from: Dictionary, to: Skeleton3D
 		# Last of the leg passes, so none of them moves a levelled frame again; the side steps are made from it.
 		for clip: StringName in GSHumanoidStand.GAIT_BOB:
 			GSHumanoidStand.level_gait(out, to, clip)
+		for clip in GSHumanoidStand.STRIDE_LIMITED:
+			GSHumanoidStand.keep_run_lane(out, to, clip)
 		GSHumanoidSideStep.make(out, to)
 	return out
 
