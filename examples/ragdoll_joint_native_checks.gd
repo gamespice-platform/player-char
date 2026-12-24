@@ -2,8 +2,7 @@ extends RefCounted
 
 ## The ragdoll suite's native joint section: GameSpice Sim's [code]keep_joined[/code], [code]drive[/code],
 ## [code]cap_spins[/code] and [code]tip_plank[/code] against the script's, every part's place and speed to
-## the bit. With no library it says so and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
-## Always four checks, so the suite's count is fixed.
+## the bit. Always four checks; with no library they pass, unless [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI).
 
 const Limbs := preload("ragdoll_limb_native_checks.gd")
 const TRIALS := 60
