@@ -16,6 +16,9 @@ const SPRINT_MAX_LEAN := 15.0
 ## off (FC real match, military and swat: a front-split lunge); the stride is drawn shorter about the pelvis, foot and leg together, and the stride table
 ## then plays it faster, so the cadence rises and the feet still do not skate. A real sprinter lands about a third of a leg ahead. Registered bodies only (the clip build's stand-up above 0).
 const SPRINT_REACH := 0.32
+## The same limit for the runs ([constant GSHumanoidClips.RUN], [constant GSHumanoidClips.RUN_GUN]). At the sprint's 0.32 the gun run a full-speed bot plays had a
+## shorter stride than its walk and stepped over five times a second to keep its feet still on the ground: the "pacey" run.
+const RUN_REACH := 0.38
 ## A foot within this much of a leg of the clip's lowest foot is planted (stance), not swinging.
 const SPRINT_STANCE := 0.08
 ## The most a sprinting foot may pitch from its rest pose (degrees); the clip's trailing foot folds flat behind the shin (a twisted ankle on FC's military and swat bodies).
@@ -93,7 +96,7 @@ static func upright_sprint(library: AnimationLibrary, skeleton: Skeleton3D) -> v
 
 
 ## [param library]'s [param clip] (in place; sprint by default, gun run and run too, [constant STRIDE_LIMITED]) with its stride drawn shorter: every key's feet pulled toward the pelvis along the stride
-## (fore and back only, no sideways splay) by one factor, so the stance foot plants within [constant SPRINT_REACH] of a leg, each leg re-bent with the knee squared over it (`_bend_leg` square). The IK foot
+## (fore and back only, no sideways splay) by one factor, so the stance foot plants within [constant SPRINT_REACH] of a leg ([constant RUN_REACH] for a run), each leg re-bent with the knee squared over it (`_bend_leg` square). The IK foot
 ## controls move (the boot is skinned to them) and the shin follows. The kit's long stride otherwise splits the legs and sits the hips down (a run squat). Once per body, on the clip build.
 static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName = GSHumanoidClips.SPRINT) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
@@ -142,7 +145,8 @@ static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, 
 			if foot.y <= lowest + SPRINT_STANCE * leg_len:
 				far = maxf(far, absf(foot.z - pelvis))
 	# A stride already short enough is still bent again: its knees are squared over its feet.
-	var shrink := minf(1.0, SPRINT_REACH * leg_len / maxf(far, 0.001))
+	var reach := SPRINT_REACH if clip == GSHumanoidClips.SPRINT else RUN_REACH
+	var shrink := minf(1.0, reach * leg_len / maxf(far, 0.001))
 	var poses: Array = []
 	for g: Array in frames:
 		var pelvis: float = ((g[legs[0][0]] as Transform3D).origin.z + (g[legs[1][0]] as Transform3D).origin.z) * 0.5

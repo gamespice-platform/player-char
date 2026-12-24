@@ -114,6 +114,8 @@ const MIN_SPRINT_HEAD := 0.9
 const MAX_SUPPORT_OFF := 0.08
 ## The feet's spread along the stride at 5.7 m/s, over a leg's length: Fatal Contact's fc_military ran a front split at 2 legs.
 const MAX_RUN_STRIDE := 1.1
+## And the least, at FC's settings: held to the sprint's 0.32 the gun run stepped more than five times a second (GSHumanoidStand.RUN_REACH).
+const MIN_RUN_STRIDE := 0.82
 ## The knees' sideways distance over the hips' width at 5.7 m/s: a squat with splayed knees was 1.2 and up (1.9 the military) in the real match; the bend now squares them (1.00).
 const MAX_RUN_KNEES := 1.15
 ## FC's gun run (5.7 m/s, not sprinting) leans into the rifle: its head over the lowest foot may sit lower than the sprint's, never a squat's 0.5 to 0.7.
@@ -150,6 +152,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 	var off := 0.0
 	var flex := 0.0
 	var stride := 0.0
+	var run_stride := 0.0
 	var under := 0.0
 	var splay := 0.0
 	var ankle := 0.0
@@ -198,6 +201,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 				knees = maxf(knees, gait[4])
 				clips[str(g.clip)] = true
 				if run_pass == 2:
+					run_stride = maxf(run_stride, gait[1])
 					continue
 				# The thigh swing, the planted foot and the boot are the sprint's limits; the gun run has its own stance knee check.
 				flex = maxf(flex, gait[0])
@@ -218,6 +222,7 @@ func _check_sprint(look: GSHumanoidLook) -> void:
 	suite._check(under <= MAX_SPRINT_UNDER, "a registered body's sprint plants its stance foot under the pelvis (%.2f of a leg off, cap %.2f)" % [under, MAX_SPRINT_UNDER])
 	suite._check(splay <= MAX_SPRINT_SPLAY, "a registered body's sprinting legs never splay sideways (feet %.2f of a leg apart, cap %.2f)" % [splay, MAX_SPRINT_SPLAY])
 	suite._check(stride <= MAX_RUN_STRIDE, "a registered body's run at 5.7 m/s never splits its legs (feet %.2f of a leg apart along the stride, cap %.2f; clips %s)" % [stride, MAX_RUN_STRIDE, clips.keys()])
+	suite._check(run_stride >= MIN_RUN_STRIDE, "a registered body's gun run takes a stride, not quick short steps (feet %.2f of a leg apart along it, least %.2f)" % [run_stride, MIN_RUN_STRIDE])
 	suite._check(knees <= MAX_RUN_KNEES, "a registered body's run keeps its knees over its feet, not splayed out (knees %.2f of the hips' width apart, cap %.2f)" % [knees, MAX_RUN_KNEES])
 	suite._check(ankle <= MAX_SPRINT_ANKLE, "a registered body's sprinting boot never folds flat behind the shin (%.1f degrees off its rest pose, cap %.0f)" % [ankle, MAX_SPRINT_ANKLE])
 	suite._check(off < MAX_SUPPORT_OFF, "a registered body's support hand stays on the rifle's fore-end walking and sprinting (worst %.3f m off, cap %.2f)" % [off, MAX_SUPPORT_OFF])
