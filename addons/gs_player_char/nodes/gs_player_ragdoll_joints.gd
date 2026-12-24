@@ -18,6 +18,10 @@ const CONE_HOLD := 0.9
 ## A leg's cone is centred no further than this share of its span from the pose the leg died in: an engine that
 ## starts a joint outside its cone closes the whole gap in one step.
 const CONE_START := 0.85
+## How much of the way back into its cone the engine turns a part in one step. The engine adds the swing about both
+## axes, so an arm 5 degrees past its 95 reads as twice past: at the stock 0.3 one step threw it back at 25 rad/s.
+const CONE_BIAS := 0.1
+static var cone_bias := CONE_BIAS
 
 
 ## Gives the pelvis, and the bones above it, their own part: what is below the first spine bone.
@@ -215,6 +219,7 @@ func _make_joint(torso: Part, part: Part, looseness: float) -> void:
 	part.body.global_transform = held
 	part.body.force_update_transform()
 	part.joint = joint
+	_weigh_down(part)
 
 
 static func _set_looseness_of(joint: ConeTwistJoint3D, role: int, looseness: float) -> void:
@@ -223,4 +228,5 @@ static func _set_looseness_of(joint: ConeTwistJoint3D, role: int, looseness: flo
 	joint.set_param(ConeTwistJoint3D.PARAM_SWING_SPAN, maxf(swing, 0.01))
 	joint.set_param(ConeTwistJoint3D.PARAM_TWIST_SPAN, maxf(twist, 0.01))
 	joint.set_param(ConeTwistJoint3D.PARAM_SOFTNESS, 0.9)
+	joint.set_param(ConeTwistJoint3D.PARAM_BIAS, cone_bias)
 	joint.set_param(ConeTwistJoint3D.PARAM_RELAXATION, 1.0)

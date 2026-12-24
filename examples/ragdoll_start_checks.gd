@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The ragdoll suite's first steps of a fall: a leg caught mid-stride, and a face plant's stiff start. Each check has
-## the old behaviour beside it (GSPlayerRagdoll.start_inside, .plank_let_go_up), and that must fail what the new passes.
+## the old behaviour beside it (GSPlayerRagdoll.start_inside with .cone_bias, .plank_let_go_up), and that must fail what the new passes.
 
 const DEATHS := 12
 ## The first steps after the build: half a second.
@@ -10,6 +10,8 @@ const STEPS := 30
 const NECK_PULL := 0.12
 ## The fastest the trunk turns in the first step, radians a second: the shot's own tip is under 4.
 const KICK := 12.0
+## The engine's own cone bias, which the joints had when a leg could start outside.
+const OLD_BIAS := 0.3
 ## The upright a face plant was held to before.
 const OLD_LET_GO := 0.64
 
@@ -45,8 +47,10 @@ func run() -> void:
 func _strides() -> void:
 	suite._section("a leg caught mid-stride does not throw the body")
 	GSPlayerRagdoll.start_inside = false
+	GSPlayerRagdoll.cone_bias = OLD_BIAS
 	var old := await _fall()
 	GSPlayerRagdoll.start_inside = true
+	GSPlayerRagdoll.cone_bias = GSPlayerRagdoll.CONE_BIAS
 	var now := await _fall()
 	print("  legs born outside their cone %d of %d (%d before); trunk's first step %.1f rad/s (%.1f); neck pulled at most %.2f m (%.2f), %d of %d deaths (%d)" % [
 		now.outside, DEATHS * 2, old.outside, now.kick, old.kick, now.neck, old.neck, now.pulled, DEATHS, old.pulled])

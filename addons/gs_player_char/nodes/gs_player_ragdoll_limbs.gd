@@ -48,8 +48,8 @@ const ELBOW_DEG := 145.0
 const STRAIGHT_GIVE_DEG := 4.0
 ## The brake holds a limb this short of straight, so what a step adds after it still ends near straight.
 const BRAKE_SHORT_DEG := 8.0
-## How much harder a lower limb is to turn than its box: a thin forearm spins too fast for a physics step.
-const LOWER_INERTIA := 2.0
+## How much harder a limb is to turn than its box: a thin arm that lands spins too fast for a physics step.
+const LIMB_INERTIA := 4.0
 ## A lower limb turning less than this in a step is left to the hinge's own stop, in radians.
 const BRAKE_FROM := 0.05
 ## How much of the way back to its stop a limb already past it is turned in one step.
@@ -220,8 +220,13 @@ func _join_hinge(upper: Part, lower: Part, forward: Vector3) -> void:
 	bend_of.most = maxf(most, now + give)
 	_bends.append(bend_of)
 	if brake:
-		var sides := lower.size * lower.size
-		bend_of.lower.inertia = Vector3(sides.y + sides.z, sides.x + sides.z, sides.x + sides.y) * bend_of.lower.mass / 12.0 * LOWER_INERTIA
+		_weigh_down(lower)
+
+
+static func _weigh_down(part: Part) -> void:
+	var body := part.body as RigidBody3D
+	var sides := part.size * part.size
+	body.inertia = Vector3(sides.y + sides.z, sides.x + sides.z, sides.x + sides.y) * body.mass / 12.0 * LIMB_INERTIA
 
 
 ## Slows a lower limb that would turn past its stop within the next step. The engine's hinge pushes back
@@ -365,41 +370,47 @@ func lowest_point() -> float:
 
 
 ## Collision is one-sided: a wall that faces away stops no contact, and the centre rays of _hold_walls see
-## only a part whose middle crossed. This looks along each part's long axis to both ends and pushes the part
-## back where one reaches through such a face. A face looking at the part is left to the physics engine.
+## only a part whose middle crossed. This looks along each part's long axis to both ends, and across the head, which
+## is as wide as it is long, and pushes the part back where one reaches through such a face.
 func _hold_reach() -> void:
 	if not reach or rules == null or not rules.hold_walls or not is_inside_tree():
 		return
 	var space := get_world_3d().direct_space_state
 	for i in _parts.size():
 		var part := _parts[i]
-		var body := part.body as RigidBody3D
-		if body == null:
+		if not part.body is RigidBody3D:
 			continue
-		var half := Vector3.ZERO
-		var axis := part.size.max_axis_index()
-		half[axis] = part.size[axis] * 0.5
-		for end: Vector3 in [half, -half]:
-			var centre := body.global_transform * part.local_centre
-			var tip := body.global_transform * (part.local_centre + end)
-			var ray := PhysicsRayQueryParameters3D.create(centre, tip, rules.collision_mask)
-			if not space.intersect_ray(ray).is_empty():
-				continue
-			ray = PhysicsRayQueryParameters3D.create(tip, centre, rules.collision_mask)
-			var hit := space.intersect_ray(ray)
-			# Which side of a face is this body's: the side its trunk is on. A part
-			# with a wall between it and the trunk is `_hold_walls`' to bring back.
-			var trunk := _parts[0 if i > 0 else mini(1, _parts.size() - 1)]
-			if hit.is_empty() or trunk.body == null or _walled_off(space,
-					trunk.body.global_transform * trunk.local_centre, centre):
-				continue
-			var normal: Vector3 = hit.normal
-			if normal.dot(centre - tip) < 0.0:
-				normal = -normal
-			body.global_position += normal * (((hit.position as Vector3) - tip).dot(normal) + 0.01)
-			var into := body.linear_velocity.dot(normal)
-			if into < 0.0:
-				body.linear_velocity -= normal * into
+		var longest := part.size.max_axis_index()
+		for axis in 3:
+			if axis == longest or part.role == Role.HEAD:
+				var half := Vector3.ZERO
+				half[axis] = part.size[axis] * 0.5
+				_hold_end(space, i, half)
+				_hold_end(space, i, -half)
+
+
+## Pushes part [param i] back when [param end], from its middle, is through a face that looks away from it. A face
+## looking at the part is left to the physics engine. The way in is cast first: in the open it is the only ray.
+func _hold_end(space: PhysicsDirectSpaceState3D, i: int, end: Vector3) -> void:
+	var part := _parts[i]
+	var body := part.body as RigidBody3D
+	var centre := body.global_transform * part.local_centre
+	var tip := body.global_transform * (part.local_centre + end)
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(tip, centre, rules.collision_mask))
+	if hit.is_empty() or not space.intersect_ray(PhysicsRayQueryParameters3D.create(centre, tip, rules.collision_mask)).is_empty():
+		return
+	# Which side of a face is this body's: the side its trunk is on. A part
+	# with a wall between it and the trunk is `_hold_walls`' to bring back.
+	var trunk := _parts[0 if i > 0 else mini(1, _parts.size() - 1)]
+	if trunk.body == null or _walled_off(space, trunk.body.global_transform * trunk.local_centre, centre):
+		return
+	var normal: Vector3 = hit.normal
+	if normal.dot(centre - tip) < 0.0:
+		normal = -normal
+	body.global_position += normal * (((hit.position as Vector3) - tip).dot(normal) + 0.01)
+	var into := body.linear_velocity.dot(normal)
+	if into < 0.0:
+		body.linear_velocity -= normal * into
 
 
 func _walled_off(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
