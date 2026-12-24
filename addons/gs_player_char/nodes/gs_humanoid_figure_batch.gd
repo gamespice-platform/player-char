@@ -133,6 +133,7 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 			var f: GSHumanoidFigure = figures[int(told[i])]
 			if f._step_slot < 0:
 				f._step_join(steps)
+				f._bound_mind = null
 		told = steps.run(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, watchers)
 	var lifts := 3 + int(told[0]) * 5
 	var details := lifts + int(told[1])
@@ -145,6 +146,7 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 	var calls: Array = []  # perf-lint: allow all one flat call list a frame
 	var values := PackedFloat64Array()
 	var carried := batch != null and GSHumanoidNativeCarry.available()
+	var by_slot := carried and GSHumanoidNativeSteps.minds()
 	for i in range(3, lifts, 5):
 		var f: GSHumanoidFigure = figures[int(told[i])]
 		f._speed = told[i + 2]
@@ -157,6 +159,13 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 		f._st_seen = told[i + 3] != 0.0 or f._anim == null
 		f._st_far = told[i + 4] if f._anim != null else 0.0
 		f._count_action(f._st_delta)
+		if by_slot:
+			f._mind_bind(steps)
+			values.append(f._step_slot)
+			values.append(f._st_delta)
+			values.append(f._st_speed)
+			values.append(f._mind_told())
+			continue
 		calls.append(f._mind)
 		calls.append(f._motion)
 		calls.append(f.global_transform if f.is_inside_tree() else f.transform)
@@ -165,16 +174,20 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 		values.append(f._st_delta)
 		values.append(f._st_speed)
 		values.append(f._mind_told())
-	if calls.is_empty():
+	if values.is_empty():
 		return
 	var stride := 4 if carried else 3
 	var width := GSHumanoidNativeMind.Out.COUNT + (GSHumanoidNativeCarry.EASES if carried else 0)
-	var minds: PackedFloat64Array = batch.call(&"mind_carry" if carried else &"mind", calls, values)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	var minds: PackedFloat64Array
+	if by_slot:
+		minds = steps.call(&"minds", values)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	else:
+		minds = batch.call(&"mind_carry" if carried else &"mind", calls, values)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var row := 0
 	for i in range(3, lifts, 5):
 		var f: GSHumanoidFigure = figures[int(told[i])]
 		if f._mind != null:
-			var at: Transform3D = calls[row * stride + 2]
+			var at: Transform3D = calls[row * stride + 2] if not by_slot else (f.global_transform if f.is_inside_tree() else f.transform)
 			_start(f, f._mind_done(minds, row * width, at.basis), batch, live)
 			row += 1
 

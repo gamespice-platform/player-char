@@ -16,6 +16,7 @@ static var _asked := false
 static var _revision := -1
 static var _binds := -1
 static var _plans := -1
+static var _minds := -1
 
 ## What a planned lower does without calling: a figure whose class overrides one keeps its floor plan in script.
 const PLAN_HOOKS: PackedStringArray = ["_floor_plan", "_drop_flight", "_model_transform", "_lower_native", "_on_a_floor"]
@@ -46,6 +47,14 @@ static func plans() -> bool:
 	if _plans < 0:
 		_plans = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"lower_plan") else 0
 	return native and _plans == 1
+
+
+## Whether the list also steps the minds of its figures by slot (`bind_mind`, `minds`), with their carries; an older library
+## is handed mind, motion and transform every step.
+static func minds() -> bool:
+	if _minds < 0:
+		_minds = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"minds") else 0
+	return native and _minds == 1
 
 
 ## Tells the list how the model of the figure in [param slot] was built ([param base]), for its floor plan; false when the

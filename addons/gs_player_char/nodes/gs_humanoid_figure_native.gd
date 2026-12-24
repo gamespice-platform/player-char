@@ -2,6 +2,23 @@ extends "gs_humanoid_figure_state.gd"
 
 ## [GSHumanoidFigure]'s native-clip playback calls, split out to keep each file small.
 
+## What the native list was last told this figure decides with ([method _mind_bind]).
+var _bound_mind: RefCounted = null
+var _bound_carry: RefCounted = null
+var _bound_motion: Dictionary = {}
+
+
+## Hands [param steps] the figure's mind, its carry's clocks and its motion, when one of them is another object than last time.
+func _mind_bind(steps: RefCounted) -> void:
+	var state: RefCounted = carry._state
+	if _bound_mind == _mind and _bound_carry == state and is_same(_bound_motion, _motion):
+		return
+	_bound_mind = _mind
+	_bound_carry = state
+	_bound_motion = _motion
+	steps.call(&"bind_mind", _step_slot, _mind, state, _motion)  # perf-lint: allow dynamic_call only when one of them is another object
+
+
 ## Plays the clips in GameSpice Sim when it can ([GSHumanoidNativeClips]), leaving the mixer inactive.
 func _start_native_clips() -> void:
 	_clips = GSHumanoidNativeClips.player_for(_anim, _skeleton)
