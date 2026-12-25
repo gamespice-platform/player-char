@@ -46,13 +46,15 @@ const CLIPS: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_GUN
 	GSHumanoidClips.SPRINT, GSHumanoidClips.SLIDE, GSHumanoidClips.ZOMBIE_IDLE, GSHumanoidClips.ZOMBIE_WALK, GSHumanoidClips.AIR_TUCK]
 
 
-## Whether the loaded library has the class and its batched step.
+## Whether the loaded library has the class and its batched step, and decides as the script does: below `API` 3 it lacks the
+## hold over the touch between two hops ([method GSPlayerAnimState._hop_touch]), so the figure decides in script.
 static func available() -> bool:
-	return ClassDB.class_exists(MIND_CLASS) and ClassDB.class_has_method(BATCH_CLASS, &"mind")
+	return ClassDB.class_exists(MIND_CLASS) and ClassDB.class_has_method(BATCH_CLASS, &"mind") \
+		and ClassDB.class_get_integer_constant(MIND_CLASS, &"API") >= 3
 
 
-## Whether the loaded mind also picks the clips of a body off the floor ([method GSHumanoidFigure._tuck_in_air]); an older one leaves them to the script.
-static var tucks := available() and ClassDB.class_get_integer_constant(MIND_CLASS, &"API") >= 2
+## Whether the loaded mind also picks the clips of a body off the floor ([method GSHumanoidFigure._tuck_in_air]): every [method available] one does.
+static var tucks := available()
 
 
 ## [param figure]'s native mind, or null for the script: also when its script overrides one of [constant HOOKS]. The base is
