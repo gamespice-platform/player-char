@@ -94,19 +94,20 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.kick_climb = 9.0
 		"sniper", "marksman", "dmr":
 			c.id = &"sniper"
-			c.ready_grip = Vector3(0.09, 0.84, -0.08)
+			# Out, down and forward of the chest: nearer, a long scope's eyepiece went into a big head.
+			c.ready_grip = Vector3(0.11, 0.79, -0.10)
 			c.ready_turn = Vector3(-2.0, 8.0, 0.0)
 			c.sprint_grip = Vector3(0.13, 0.77, -0.28)
 			c.sprint_turn = Vector3(0.0, 14.0, -4.0)
-			c.aim_grip = Vector3(0.08, 0.83, -0.02)
+			c.aim_grip = Vector3(0.11, 0.78, -0.04)
 			c.support = Vector3(0.0, -0.03, -0.34)
 			c.kick = 0.07
 			c.kick_climb = 5.0
 			c.bolt = 0.9
 			c.crouch_lift = 30.0
 		"heavy", "minigun", "launcher":
-			# A launcher is its own class with the heavy numbers (API 112), so a game can shoulder it in
-			# class_styles while a minigun stays at the hip; before 112 it read as "heavy".
+			# A launcher is its own class (API 112), the heavy numbers but for where the gun is held, so a game
+			# can shoulder it in class_styles while a minigun stays at the hip; before 112 it read as "heavy".
 			c.id = &"launcher" if String(kind).to_lower() == "launcher" else &"heavy"
 			c.ready_grip = Vector3(0.10, 1.06, -0.04)
 			c.ready_turn = Vector3(-4.0, 4.0, 0.0)
@@ -120,6 +121,11 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			# A heavy is reloaded low, where it is carried.
 			c.reload_grip = Vector3(0.12, 0.76, -0.28)
 			c.reload_turn = Vector3(-2.0, 15.0, 35.0)
+			if c.id == &"launcher":
+				# A tube as long as the body, at the minigun's chest height, ran through the head: it rides
+				# outboard and under the chin.
+				c.ready_grip = Vector3(0.20, 0.78, -0.12)
+				c.aim_grip = Vector3(0.19, 0.82, -0.12)
 		"pistol", "handgun", "revolver":
 			c.id = &"pistol"
 			c.ready_grip = Vector3(0.06, 0.76, -0.30)
