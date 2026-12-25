@@ -17,6 +17,11 @@ static var reach := true
 ## False lets a leg start outside its cone (the baseline a suite compares with): the engine closes the whole gap in one
 ## step, which spun the trunk at 55 rad/s and threw the head off its neck.
 static var start_inside := true
+## How much of a part's depth in the floor the engine takes back each step. A dying body's shins and feet start a few
+## centimetres under it, and the engine's own share shoved them out at up to 50 rad/s in the first tenth of a second.
+## 0 leaves that to the engine (the baseline a suite compares with). Read as the parts are built, and not used for a
+## body killed off the ground: it starts clear of the floor, and eased, its head was turned harder as it landed.
+static var contact_ease := 0.1
 
 const FRICTION := 0.9
 ## Where a skinned hip's swing cone is centred: this far forward of straight down the spine.

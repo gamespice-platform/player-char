@@ -227,12 +227,15 @@ func _new_body(role: int, frame: Transform3D, part_mass: float) -> Part:
 
 
 ## Gives [param part]'s body its box: [param bounds] in its own frame.
+# hot-script: builds shape nodes, once per part of a body as it dies, never per tick or frame
 func _give_box(part: Part, bounds: AABB) -> void:
 	var body := part.body
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	# Never thinner than 8 cm: a flat shape tunnels into a floor even with CCD on.
 	box.size = Vector3(maxf(bounds.size.x, 0.08), maxf(bounds.size.y, 0.08), maxf(bounds.size.z, 0.08))
+	if contact_ease > 0.0 and not _in_flight:
+		box.custom_solver_bias = contact_ease
 	shape.shape = box
 	shape.position = bounds.get_center()
 	body.add_child(shape)

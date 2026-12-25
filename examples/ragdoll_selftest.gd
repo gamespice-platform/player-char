@@ -4,8 +4,8 @@ extends Node
 ## death that travels, and real ragdolls falling onto a floor (headless).
 ## Run: godot --headless --path . res://examples/ragdoll_selftest.tscn
 
-const SECTIONS := 34
-const CHECKS := 218
+const SECTIONS := 35
+const CHECKS := 221
 
 var _passed := 0
 var _failed := 0
@@ -39,6 +39,7 @@ func _run() -> void:
 	await preload("ragdoll_seed_checks.gd").new(self).run()
 	await preload("ragdoll_air_checks.gd").new(self).run()
 	await preload("ragdoll_stretch_checks.gd").new(self).run()
+	await preload("ragdoll_ease_checks.gd").new(self).run()
 	await GSRagdollPoseNativeChecks.new(self).run()
 	await preload("ragdoll_limb_native_checks.gd").new(self).run()
 	await preload("ragdoll_joint_native_checks.gd").new(self).run()
