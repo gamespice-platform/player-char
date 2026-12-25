@@ -215,8 +215,8 @@ func _lies_down() -> void:
 			arms += int(is_equal_approx(friction, GSPlayerRagdoll.arm_friction))
 		else:
 			gripping += int(is_equal_approx(friction, GSPlayerRagdoll.FRICTION))
-	suite._check(arms == 4 and gripping == 6 and GSPlayerRagdoll.arm_friction < GSPlayerRagdoll.FRICTION * 0.5,
-		"four arm parts slide and the other six grip (%d, %d)" % [arms, gripping])
+	suite._check(arms == 4 and gripping == 7 and GSPlayerRagdoll.arm_friction < GSPlayerRagdoll.FRICTION * 0.5,
+		"four arm parts slide and the other seven grip (%d, %d)" % [arms, gripping])
 	var people := 240
 	var now := await _held_up(people, -48.0)
 	var folded := _folded

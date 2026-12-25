@@ -6,8 +6,16 @@ extends "gs_player_ragdoll_native.gd"
 
 ## False draws a body only where its last physics step left it (the baseline a suite compares with).
 static var smooth := true
+## False holds a body still for a step when it dies and when a face plant goes limp (the baseline a suite
+## compares with): there was no step to draw within yet.
+static var seeded := true
+## A body is drawn this many steps ahead of its interpolation as it dies, so it leaves the pose it was
+## killed in at once, and loses the lead over LEAD_STEPS steps.
+const LEAD := 1.0
+const LEAD_STEPS := 8.0
 static var _native_between_known := -1
 static var _native_copies_known := -1
+static var _native_seed_known := -1
 
 # The native poser holding both transforms of every part itself (then the arrays below stay empty), or
 # null while this script keeps them.
@@ -20,10 +28,20 @@ var _step_to: Array[Transform3D] = []
 # Stand-ins for the parts, placed between steps, which a second native poser reads.
 var _stand_ins: Array[Node3D] = []
 var _between: Object = null
+# Physics steps noted since the body died; the lead runs out over them.
+var _steps_noted := 0
 
 
 func _process(_delta: float) -> void:
-	draw_between(Engine.get_physics_interpolation_fraction())
+	draw_between(_led(Engine.get_physics_interpolation_fraction()))
+
+
+## [param fraction] with the lead added: [constant LEAD] steps at death, none after LEAD_STEPS.
+# hot-script: one sum a body a frame, handed to the library's pose_between; a call for it would cost more
+func _led(fraction: float) -> float:
+	if not seeded:
+		return fraction
+	return fraction + maxf(0.0, LEAD * (1.0 - (_steps_noted - 1 + fraction) / LEAD_STEPS))
 
 
 ## Whether the library's poser keeps the last step and draws within it; an older one only poses.
@@ -33,7 +51,7 @@ static func native_between_available() -> bool:
 	return _native_between_known == 1
 
 
-## Draws the body at [param fraction] (0 to 1) of the way through its last physics step.
+## Draws the body at [param fraction] of the way through its last physics step; past 1 it goes on as it moved.
 # hot-script: chooses the library (GSSimRagdollPose.pose_between, copies_between) or the script of an older one
 func draw_between(fraction: float) -> void:
 	var count := _parts.size()
@@ -112,26 +130,71 @@ func _note_step() -> void:
 		return
 	if not is_processing():
 		set_process(true)
+	_steps_noted += 1
 	if _keeper != null:
 		_keeper.note_between()
 		return
-	var count := _parts.size()
-	if _step_to.size() != count:
-		_forget_steps()
-		if _skel != null and _poser != null and native_between_available():
-			_keeper = _poser
-			_keeper_copies = _hand_copies()
+	if _step_to.size() != _parts.size():
+		_start_steps()
+		if not seeded:
+			return
+		if _keeper != null:
 			_keeper.note_between()
 			return
-		for part in _parts:
-			_step_from.append(part.body.global_transform)
-			_step_to.append(part.body.global_transform)
-		return
-	for p in count:
+	for p in _parts.size():
 		var now := _parts[p].body.global_transform
 		_step_from[p] = _step_to[p]
 		if now.is_finite():
 			_step_to[p] = now
+
+
+## Gives new parts a last step to be drawn within: [param carried] by the one piece they were, or where their own
+## speed had them one and two steps ago. Unseeded, both ends are where they are.
+# hot-script: runs once, when a body starts falling or a face plant goes limp
+func _start_steps(carried: Array[Transform3D] = []) -> void:
+	_forget_steps()
+	var delta := 1.0 / Engine.physics_ticks_per_second if seeded else 0.0
+	for part in _parts:
+		var now := part.body.global_transform
+		_step_from.append(carried[0] * now if not carried.is_empty() else _step_back(part, 2.0 * delta))
+		_step_to.append(carried[1] * now if not carried.is_empty() else _step_back(part, delta))
+	if _skel == null or _poser == null or not native_between_available():
+		return
+	if _native_seed_known < 0:
+		_native_seed_known = 1 if ClassDB.class_has_method(NATIVE_POSE_CLASS, &"seed_between") else 0
+	if seeded and _native_seed_known == 0:
+		return  # An older library: the script keeps the steps, and its poser draws them through stand-ins.
+	_keeper = _poser
+	_keeper_copies = _hand_copies()
+	if seeded:
+		_keeper.seed_between(_step_from, _step_to)
+	else:
+		_keeper.note_between()
+	_step_from.clear()
+	_step_to.clear()
+
+
+## What takes the one piece from where it is back to each end of its last step; empty before its first.
+func _carried_steps() -> Array[Transform3D]:
+	if not seeded or (_keeper == null and _step_to.size() != 1):
+		return []
+	var back := _parts[0].body.global_transform.affine_inverse()
+	return [_part_between(0, 0.0) * back, _part_between(0, 1.0) * back]
+
+
+## Where [param part] was [param seconds] ago at the speed it has now.
+# hot-script: runs once a part, when a body starts falling
+func _step_back(part: Part, seconds: float) -> Transform3D:
+	var now := part.body.global_transform
+	var body := part.body as RigidBody3D
+	if body == null or seconds <= 0.0:
+		return now
+	var centre := now * part.local_centre
+	var turn := body.angular_velocity * -seconds
+	var basis := now.basis
+	if turn.length_squared() > 0.0:
+		basis = Basis(turn.normalized(), turn.length()) * basis
+	return Transform3D(basis, centre - body.linear_velocity * seconds - basis * part.local_centre)
 
 
 ## Gives [member _keeper] the rigid meshes and where each hangs on its part; false when the library cannot move them.

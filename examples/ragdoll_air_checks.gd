@@ -40,8 +40,11 @@ func _flight() -> void:
 	suite._section("a body killed in the air goes over loose, and does not land on its feet")
 	var limp := _batch(&"limp", 3.0, 220.0)
 	var launched := _batch(&"headshot_launch", 3.0, 225.0)
+	# The old fall had a stiff trunk: with a waist it lands about 8 of 24 shin first, inside the limits.
 	GSPlayerRagdoll.air_loose = false
+	GSPlayerRagdoll.waist = false
 	var before := _batch(&"limp", 3.0, 230.0)
+	GSPlayerRagdoll.waist = true
 	GSPlayerRagdoll.air_loose = true
 	var folded := _batch(&"crumple", 1.5, 235.0)
 	var standing := _batch(&"crumple", 0.0, 240.0)
@@ -94,7 +97,7 @@ func _lost_limb() -> void:
 	var broken := _fallen(true)
 	var skeleton := broken.skeleton_copy()
 	var lost := broken._lost.keys()
-	suite._check(whole._lost.is_empty() and whole.part_count() == 10, "a whole body has every part (%d)" % whole.part_count())
+	suite._check(whole._lost.is_empty() and whole.part_count() == 11, "a whole body has every part (%d)" % whole.part_count())
 	suite._check(not lost.is_empty() and broken.part_count() < whole.part_count(),
 		"the limb's parts are not built (%d parts, %d bones gone)" % [broken.part_count(), lost.size()])
 	var least := INF

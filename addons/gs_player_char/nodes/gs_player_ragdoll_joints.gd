@@ -3,11 +3,10 @@ extends "gs_player_ragdoll_limbs.gd"
 ## [GSPlayerRagdoll]'s waist and cone joints. A skinned body is two parts at the middle, chest and hips, so
 ## the trunk bends; each cone joint is braked before a step carries a part past it.
 
-## True splits a skinned body's trunk into chest and hips. Off: at every limit measured, a
-## bending waist left more knees bent backwards or thighs folded than ragdoll_limb_checks allows.
-static var waist := false
+## True splits a skinned body's trunk into chest and hips, so it bends; false is the stiff trunk a suite compares with.
+static var waist := true
 ## False leaves the cone joints' stops to the physics engine alone (the baseline a suite compares with).
-static var cone_brake := false
+static var cone_brake := true
 ## False lets a wall that holds one part back pull it off the body (the baseline a suite compares with).
 static var keep_joined := true
 
@@ -228,7 +227,7 @@ func _brake_cones(delta: float) -> void:
 func _brake_cones_script(delta: float) -> void:
 	for part in _parts:
 		var cone := part.cone
-		if cone == null or part.joint == null:
+		if cone == null or part.joint == null or part.role == Role.HIPS:
 			continue
 		var spin := cone.child.angular_velocity
 		var rel := spin - cone.parent.angular_velocity

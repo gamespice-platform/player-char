@@ -861,6 +861,7 @@ func _land(at: Vector3, strength: float) -> void:
 
 
 ## Turns the one rigid piece into the jointed body where it lies, moving as it moved.
+# hot-script: runs once a body, when a face plant lets go
 func _become_jointed() -> void:
 	if _parts.size() != 1 or not is_inside_tree():
 		return
@@ -872,6 +873,7 @@ func _become_jointed() -> void:
 	var groups := GSRagdollScan.group(old.copies, func(copy: MeshInstance3D) -> int: return int(copy.get_meta(&"gs_role", Role.OTHER)))
 	if not groups.has(Role.TORSO) and _skel == null:
 		return
+	var carried := _carried_steps()
 	_parts.clear()
 	_drop_poser()
 	_build_jointed(groups)
@@ -879,6 +881,8 @@ func _become_jointed() -> void:
 		var body := part.body as RigidBody3D
 		body.linear_velocity = v + w.cross(_part_centre(part) - com)
 		body.angular_velocity = w
+	if seeded:
+		_start_steps(carried)
 	remove_child(old_body)
 	old_body.free()
 

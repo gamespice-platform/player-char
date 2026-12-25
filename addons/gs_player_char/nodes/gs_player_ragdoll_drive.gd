@@ -44,8 +44,12 @@ func _build_clip_drive() -> void:
 		if part == torso:
 			continue
 		var upper := _part(UPPER_OF[part.role]) if UPPER_OF.has(part.role) else _parent_of(part, torso)
-		var bone := _drive_bone(part)
-		if upper == null or bone < 0 or not (part.body is RigidBody3D) or not (upper.body is RigidBody3D):
+		var lower := part
+		if part.role == Role.HIPS:  # its joint hangs from the chest, but the chest's bones hang from the pelvis
+			upper = part
+			lower = torso
+		var bone := _drive_bone(lower)
+		if upper == null or bone < 0 or not (lower.body is RigidBody3D) or not (upper.body is RigidBody3D):
 			continue
 		var chain := PackedInt32Array()
 		var above := bone
@@ -56,17 +60,18 @@ func _build_clip_drive() -> void:
 			continue
 		var joint := Driven.new()
 		joint.parent = upper.body as RigidBody3D
-		joint.child = part.body as RigidBody3D
-		joint.pivot = part.joint_local.origin if part.pivot == Vector3.INF else part.body.global_transform.affine_inverse() * part.pivot
-		joint.centre = part.local_centre
+		joint.child = lower.body as RigidBody3D
+		var pivot := part.body.global_transform * part.joint_local.origin if part.pivot == Vector3.INF else part.pivot
+		joint.pivot = joint.child.global_transform.affine_inverse() * pivot
+		joint.centre = lower.local_centre
 		for bend_of in _bends:
 			if bend_of.lower == joint.child:
 				joint.hinge = bend_of.axis
-		var mine := joint.child.mass * part.size.length_squared()
+		var mine := joint.child.mass * lower.size.length_squared()
 		var theirs := joint.parent.mass * upper.size.length_squared()
 		joint.share = theirs / maxf(mine + theirs, 0.0001)
 		var before := _drive_turn(upper, above)
-		var after := _drive_turn(part, bone).inverse()
+		var after := _drive_turn(lower, bone).inverse()
 		for i in ceili(rules.drive_time / DRIVE_STEP) + 1:
 			var at := minf(reaction.clip_from + i * DRIVE_STEP * reaction.clip_rate, _clip.length)
 			var turn := Quaternion.IDENTITY

@@ -27,7 +27,7 @@ func run() -> void:
 	var driven := await _fall(true)
 	print("  joints from the clip's pose at %d steps: %.0f degrees driven, %.0f limp; fastest limb %.1f and %.1f rad/s" % [
 		LOOK_AT, driven.off, limp.off, driven.fastest, limp.fastest])
-	suite._check(driven.joints == DEATHS * 9, "every joint of a skinned body is driven (%d of %d)" % [driven.joints, DEATHS * 9])
+	suite._check(driven.joints == DEATHS * 10, "every joint of a skinned body is driven (%d of %d)" % [driven.joints, DEATHS * 10])
 	suite._check(driven.off < limp.off * 0.7, "the body takes the clip's pose (%.0f degrees off, limp %.0f)" % [driven.off, limp.off])
 	suite._check(driven.fastest < TWITCH, "and nothing twitches (%.1f rad/s)" % driven.fastest)
 	suite._check(driven.held == 0, "the hold is gone once its time is up (%d still held)" % driven.held)

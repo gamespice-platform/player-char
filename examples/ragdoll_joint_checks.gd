@@ -51,6 +51,8 @@ class Fall:
 
 
 func _fall(waist: bool, brake: bool) -> Fall:
+	var waist_was := GSPlayerRagdoll.waist
+	var brake_was := GSPlayerRagdoll.cone_brake
 	GSPlayerRagdoll.waist = waist
 	GSPlayerRagdoll.cone_brake = brake
 	var seen := Fall.new()
@@ -87,6 +89,6 @@ func _fall(waist: bool, brake: bool) -> Fall:
 		seen.bent += 1 if bend >= SEEN_BEND else 0
 		seen.most_bend = maxf(seen.most_bend, bend)
 	yard.clear()
-	GSPlayerRagdoll.waist = false
-	GSPlayerRagdoll.cone_brake = false
+	GSPlayerRagdoll.waist = waist_was
+	GSPlayerRagdoll.cone_brake = brake_was
 	return seen

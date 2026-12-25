@@ -127,7 +127,7 @@ func _hand_cones() -> bool:
 	var spans := PackedFloat64Array()
 	for part in _parts:
 		var cone := part.cone
-		if cone == null or part.joint == null:
+		if cone == null or part.joint == null or part.role == Role.HIPS:
 			continue
 		parents.append(cone.parent)
 		children.append(cone.child)

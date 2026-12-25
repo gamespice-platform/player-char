@@ -1,7 +1,7 @@
 extends SceneTree
 
-## A death filmed from the side, the top lines as it falls now and the rest as it fell before API level 135 (limp from the first step, no
-## death clip). A sheet per reaction in out/ragdoll_<reaction>.png, a cell every EVERY rendered frames. Rendered, so not headless: tools/ragdoll_strip_shot.sh
+## A death filmed from the side, the top lines as it falls now and the rest as it fell before API level 169 (a stiff trunk,
+## joints past their cones, held still for the first step). A sheet per reaction in out/ragdoll_<reaction>.png, a cell every EVERY rendered frames. Rendered, so not headless: tools/ragdoll_strip_shot.sh
 
 const REACTIONS: Array[StringName] = [&"limp", &"crumple", &"headshot_launch", &"face_plant"]
 const CELL := Vector2i(300, 240)
@@ -35,7 +35,9 @@ func _run() -> void:
 
 
 func _film(reaction: StringName, now: bool, sheet: Image, row: int) -> void:
-	GSPlayerRagdoll.clip_drive = now
+	GSPlayerRagdoll.waist = now
+	GSPlayerRagdoll.cone_brake = now
+	GSPlayerRagdoll.seeded = now
 	var yard := GSPlayerRagdolls.new()
 	_world.add_child(yard)
 	var person := GSHumanoidFigure.new()
@@ -90,5 +92,5 @@ func _stage() -> void:
 	_world.add_child(floor_body)
 	var camera := Camera3D.new()
 	_world.add_child(camera)
-	camera.fov = 32
-	camera.look_at_from_position(Vector3(4.6, 1.5, 0.4), Vector3(0, 0.6, 0.4))
+	camera.fov = 36
+	camera.look_at_from_position(Vector3(5.2, 1.6, -0.7), Vector3(0, 0.6, -0.7))
