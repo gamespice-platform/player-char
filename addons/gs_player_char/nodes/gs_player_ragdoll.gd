@@ -637,9 +637,11 @@ func _advance_topple(delta: float) -> void:
 		settled_now.emit()
 
 
+# hot-script: a span round advance, whose step and pose are native
 func _physics_process(delta: float) -> void:
+	var since := GSFrameCost.now()
 	advance(delta)
-
+	GSFrameCost.add(&"ragdoll", since)
 
 
 ## Ages the body by [param delta]: the topple, the land check, settling and the fade. Public so
@@ -678,12 +680,12 @@ func advance(delta: float) -> void:
 		var squeeze := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(left, 0.01)), Vector3.ZERO)
 		var about := Transform3D(Basis.IDENTITY, _fade_pivot) * squeeze * Transform3D(Basis.IDENTITY, -_fade_pivot)
 		for part in _parts:
-			var to_local := part.body.global_transform.affine_inverse()
+			var shrink := part.body.global_transform.affine_inverse() * about * part.body.global_transform
 			for i in range(part.copies.size()):
 				var copy := part.copies[i]
 				copy.transparency = 1.0 - left
 				if i < part.copy_rest.size():
-					copy.transform = to_local * about * part.body.global_transform * part.copy_rest[i]
+					copy.transform = shrink * part.copy_rest[i]
 		if _skel != null:
 			# The bones are posed in the skeleton's own space, so shrinking the skeleton's node
 			# about the point shrinks the skinned body with everything else.
