@@ -3,6 +3,9 @@ extends RefCounted
 
 ## Small pure helpers for building a ragdoll from a skeleton's points.
 
+# Reused by [method crossing], so a cast allocates no query.
+static var _ray := PhysicsRayQueryParameters3D.new()
+
 
 ## The average of [param list], or [param fallback] when it is empty.
 static func mean(list: Array, fallback: Vector3) -> Vector3:
@@ -69,3 +72,19 @@ static func trimmed_bounds(xs: Array[float], ys: Array[float], zs: Array[float],
 	var lo := Vector3(quantile(xs, cut), quantile(ys, cut_y), quantile(zs, cut))
 	var hi := Vector3(quantile(xs, 1.0 - cut), quantile(ys, 1.0 - cut_y), quantile(zs, 1.0 - cut))
 	return AABB(lo, hi - lo)
+
+
+## What lies between [param a] and [param b], found from either end (see [method GSPlayerRagdoll.crossing]).
+## It is here so [GSPlayerRagdoll]'s base scripts need not name the class built on them, which would make
+## Godot compile the whole chain twice.
+# hot-script: only two engine ray casts, no arithmetic of its own to port
+static func crossing(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, mask: int) -> Dictionary:  # perf-lint: allow untyped_array intersect_ray returns an untyped Dictionary
+	_ray.from = a
+	_ray.to = b
+	_ray.collision_mask = mask
+	var hit := space.intersect_ray(_ray)
+	if hit.is_empty():
+		_ray.from = b
+		_ray.to = a
+		hit = space.intersect_ray(_ray)
+	return hit

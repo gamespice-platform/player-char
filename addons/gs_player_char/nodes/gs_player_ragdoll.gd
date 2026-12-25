@@ -710,10 +710,7 @@ func _hold_together() -> void:
 ## triangles and a ray that meets the back of one reports nothing, so one cast misses a wall
 ## crossed the wrong way.
 static func crossing(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, mask: int) -> Dictionary:
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, mask))
-	if hit.is_empty():
-		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(b, a, mask))
-	return hit
+	return GSPlayerRagdollMath.crossing(space, a, b, mask)
 
 
 ## Puts back any part that got through world collision since the last tick: map collision is one-sided triangles, so a part starting behind a face or crossing one at death speed is not pushed out.

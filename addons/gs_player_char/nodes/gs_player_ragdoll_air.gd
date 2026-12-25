@@ -45,7 +45,7 @@ func _note_flight(feet: Vector3) -> void:
 		return
 	var thrown := rules.exaggerate and reaction.pose == GSPlayerDeathReaction.Pose.LAUNCH and reaction.launch_up > 0.0
 	var space := get_world_3d().direct_space_state  # perf-lint: allow singleton_lookup once per death, never per frame
-	var under := GSPlayerRagdoll.crossing(space, feet + Vector3.UP * 0.4, feet + Vector3.DOWN * AIR_DEEP, rules.collision_mask)
+	var under := GSPlayerRagdollMath.crossing(space, feet + Vector3.UP * 0.4, feet + Vector3.DOWN * AIR_DEEP, rules.collision_mask)
 	_air_drop = AIR_DEEP if under.is_empty() else maxf(feet.y - (under.position as Vector3).y, 0.0)
 	_in_flight = thrown or _air_drop > AIR_REACH
 	_limb_weight = air_weight if _in_flight else 1.0

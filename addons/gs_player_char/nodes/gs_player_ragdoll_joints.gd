@@ -63,8 +63,8 @@ func _pulled_into_wall(at: Vector3, pull: Vector3) -> bool:
 		return false
 	var space := get_world_3d().direct_space_state  # perf-lint: allow singleton_lookup only when a joint is torn open
 	var ahead := at - pull - pull.normalized() * PART_HALF
-	return not GSPlayerRagdoll.crossing(space, at, ahead, rules.collision_mask).is_empty() \
-		and GSPlayerRagdoll.crossing(space, _links[0].parent.global_position, at, rules.collision_mask).is_empty()
+	return not GSPlayerRagdollMath.crossing(space, at, ahead, rules.collision_mask).is_empty() \
+		and GSPlayerRagdollMath.crossing(space, _links[0].parent.global_position, at, rules.collision_mask).is_empty()
 
 
 ## Brings parts back to the ones they hang from, trunk outwards: a wall check moves one part alone, and drew

@@ -480,7 +480,7 @@ addons/gs_player_char/nodes/gs_player_ragdoll.gd::_top_of::hot_gdscript	9
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_watch_motion::hot_gdscript	16
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::advance::hot_gdscript	40
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::centre::hot_gdscript	4
-addons/gs_player_char/nodes/gs_player_ragdoll.gd::crossing::hot_gdscript	4
+addons/gs_player_char/nodes/gs_player_ragdoll.gd::crossing::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::expire::hot_gdscript	10
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::freeze_all::hot_gdscript	7
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::group_by_role::hot_gdscript	1

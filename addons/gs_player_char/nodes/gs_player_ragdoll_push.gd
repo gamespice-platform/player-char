@@ -22,7 +22,7 @@ func _step_out_of_walls() -> void:
 		for corner in 8:
 			var signs := Vector3(1 if corner & 1 else -1, 1 if corner & 2 else -1, 1 if corner & 4 else -1)
 			var at := centre + basis * (part.size * 0.5 * signs)
-			var hit := GSPlayerRagdoll.crossing(space, from, at, body.collision_mask)
+			var hit := GSPlayerRagdollMath.crossing(space, from, at, body.collision_mask)
 			# A floor or a ceiling is the tick's to hold, not a wall.
 			if hit.is_empty() or absf((hit.normal as Vector3).y) > 0.5:
 				continue
