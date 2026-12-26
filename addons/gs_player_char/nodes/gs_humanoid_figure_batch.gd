@@ -116,9 +116,9 @@ static func _open(figures: Array, speeds: PackedFloat64Array, deltas: PackedFloa
 		_start(f, f._step_due(), batch, live)
 
 
-## [method _open] with the counting done in GameSpice Sim ([GSHumanoidNativeSteps]): script runs only for the figures due,
-## those whose floor is looked for (a ray) and those given another body.
-static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
+# hot-script: the ids of the one or two cameras watching, which the library takes
+## The cameras figures are drawn for, by instance id, after giving [param steps] tuning that changed since the last call.
+static func _watchers(steps: RefCounted) -> PackedInt64Array:
 	if GSHumanoidNativeSteps.stale(GSHumanoidFigure.tuning_revision):
 		steps.tune(GSHumanoidFigure.shadow_range, GSHumanoidFigure.draw_range, GSHumanoidFigure.lift_range,
 				GSHumanoidFigure.anim_near_range, GSHumanoidFigure.anim_far_range, GSHumanoidFigure.offscreen_step,
@@ -127,6 +127,13 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 	for camera: Variant in GSHumanoidFrames.watchers:
 		if is_instance_valid(camera):
 			watchers.append((camera as Camera3D).get_instance_id())
+	return watchers
+
+
+## [method _open] with the counting done in GameSpice Sim ([GSHumanoidNativeSteps]): script runs only for the figures due,
+## those whose floor is looked for (a ray) and those given another body.
+static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
+	var watchers := _watchers(steps)
 	var told: PackedFloat64Array = steps.run(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, watchers)
 	if told[0] < 0.0:
 		for i in range(1, told.size()):
@@ -147,8 +154,12 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 	var values := PackedFloat64Array()
 	var carried := batch != null and GSHumanoidNativeCarry.available()
 	var by_slot := carried and GSHumanoidNativeSteps.minds()
+	var whole := by_slot and GSHumanoidNativeSteps.frames()
+	var framed: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a call
+	var frame_rows := PackedFloat64Array()
 	for i in range(3, lifts, 5):
 		var f: GSHumanoidFigure = figures[int(told[i])]
+		f._frame_done = false
 		f._speed = told[i + 2]
 		f._st_speed = told[i + 2]
 		f._frame_tf_on = true
@@ -161,6 +172,8 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 		f._count_action(f._st_delta)
 		if by_slot:
 			f._mind_bind(steps)
+			if whole and GSHumanoidFigureFrame.take(steps, f, framed, frame_rows):
+				continue
 			values.append(f._step_slot)
 			values.append(f._st_delta)
 			values.append(f._st_speed)
@@ -174,6 +187,7 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 		values.append(f._st_delta)
 		values.append(f._st_speed)
 		values.append(f._mind_told())
+	GSHumanoidFigureFrame.run(steps, framed, frame_rows, batch, live)
 	if values.is_empty():
 		return
 	var stride := 4 if carried else 3
@@ -186,7 +200,7 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 	var row := 0
 	for i in range(3, lifts, 5):
 		var f: GSHumanoidFigure = figures[int(told[i])]
-		if f._mind != null:
+		if f._mind != null and not f._frame_done:
 			var at: Transform3D = calls[row * stride + 2] if not by_slot else (f.global_transform if f.is_inside_tree() else f.transform)
 			_start(f, f._mind_done(minds, row * width, at.basis), batch, live)
 			row += 1

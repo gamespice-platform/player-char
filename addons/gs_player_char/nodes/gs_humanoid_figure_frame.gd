@@ -1,0 +1,246 @@
+class_name GSHumanoidFigureFrame
+extends RefCounted
+## A settled figure's whole step (mind, clip, overlay, sway, arms and legs) as one row of `GSSimFigureSteps.frames`: armed after a
+## step the script took, then drawn there until something the row does not carry changes. A figure that is not [method plain],
+## or whose script overrides one of the hooks [member GSHumanoidFigureRig._frame_hooks] lists, keeps the staged passes.
+
+const ROW := 17
+const OUT := 28
+## The first of the mind's answers, the clip's matched rate, the rig's answer and the lower's, in a figure's answer.
+const MIND := 1
+const RATE := 16
+const RIG := 17
+const TWIST := 23
+const YAW := 24
+const PLAN := 25
+const DROP := 26
+const TURNED := 27
+const DONE := 2.0
+const MINDED := 1.0
+const STATES: Array[StringName] = [GSPlayerAnimState.IDLE, GSPlayerAnimState.WALK, GSPlayerAnimState.RUN,
+	GSPlayerAnimState.CROUCH_IDLE, GSPlayerAnimState.CROUCH_WALK]
+
+
+## Whether nothing the row leaves out is going on: an action, a strike, a blend, a wall, a move pose, a crawl.
+static func plain(f: GSHumanoidFigure) -> bool:
+	if not f._frame_hooks or f.hold != GSHumanoidFigure.Hold.GUN or f.downed or f.seated or f.driving or f.propped:
+		return false
+	if not f.state in STATES or f._action_full != &"" or f.action != &"" or f.overlay != &"" or f._ease.left > 0.0:
+		return false
+	if f._anim == null or f._clips == null or f._rig == null or f._skeleton == null or f._overlay_n == null or f.secondary._native == null:
+		return false
+	if f.wall_run.weight > 0.0 or f.move_pose.kind != &"" or f._own.mode != GSHumanoidOwnView.THIRD or f._own.hide_head:
+		return false
+	if f._crawl.weight != 0.0 or not f._crawl.at.is_empty() or f._lower_tune:
+		return false
+	return _arms_plain(f) and _told(f)
+
+
+## Whether the carry and the arms do nothing but hold the gun.
+static func _arms_plain(f: GSHumanoidFigure) -> bool:
+	var c := f.carry
+	if c.scripted or c.wall_pull > 0.0 or c.swap > 0.0 or c.reload > 0.0:
+		return false
+	var a := f.arms
+	return not (a.active() or a.fist > 0.0 or a.release_at < 1.0 or a.charge >= 0.0 or a._hold_left > 0.0)
+
+
+## Whether the slot keeps all the staged passes would tell it.
+static func _told(f: GSHumanoidFigure) -> bool:
+	if not f._holds or not f._plans_natively() or not GSHumanoidNativeSteps.tells() or not GSHumanoidNativeMind.tucks \
+			or not GSHumanoidNativeClips.steps():
+		return false
+	if not f._is_told(f._st_seen and f._st_far <= GSHumanoidFigure.ANIM_FAR):
+		return false
+	return f._told_wrap or not f.support_point.is_finite()
+
+
+# hot-script: once each time a figure settles into a clip, not per frame
+## Arms [param f] from the script's own last step, when the clip it plays is the one its mind asked for.
+static func arm(steps: RefCounted, f: GSHumanoidFigure) -> void:
+	var base := GSHumanoidSideStep.base(f.clip)
+	var which := GSHumanoidNativeMind.CLIPS.find(base)
+	if which < 0 or f._st_wanted.is_empty() or f.clip != f._st_wanted[0]:
+		return
+	var side := 0.0
+	if base != f.clip:
+		side = 1.0 if GSHumanoidSideStep.LEFT[base] == f.clip else -1.0
+	var sides := 0
+	if f._anim.has_animation(GSHumanoidSideStep.LEFT.get(base, &"")):
+		sides |= 1
+	if f._anim.has_animation(GSHumanoidSideStep.RIGHT.get(base, &"")):
+		sides |= 2
+	var held: Animation = null
+	if not String(f.clip).ends_with("_gun"):
+		held = f._idle_gun
+		if held == null or not f._overlay_tracks.has(held):
+			return
+	elif f._overlay_wrote:
+		return
+	var sway := f.secondary
+	if not sway._tuned:
+		sway._tune()
+	var animation := f._anim.get_animation(f.clip)
+	if not sway._keyed.has(animation):
+		sway._keyed[animation] = GSHumanoidSecondary._keyed_of(f._skeleton, f._model, animation)
+	var bones: PackedInt32Array = sway._keyed[animation]
+	var stride := f.state in GSHumanoidFigure.STRIDE_STATES and f.clip in GSHumanoidFigure.STRIDE_CLIPS
+	var table: PackedFloat32Array = f._stride_for(f.clip) if stride else f._no_table
+	var up := f._st_up
+	var turn := deg_to_rad(GSHumanoidFigure.SWING_POP_DEG)
+	var plan := 1 | (2 if stride else 0) | (4 if f.is_inside_tree() else 0) \
+			| (32 if f.run_flight_floor_m > 0.0 and f.state == GSPlayerAnimState.RUN else 0)
+	var numbers := PackedFloat64Array([GSHumanoidNativeMind.STATES.find(f.state), which, side, sides,
+		GSHumanoidFigure.ANIM_NEAR, GSHumanoidFigure.ANIM_FAR, GSHumanoidFigure.SUPPORT_RANGE, f.stride_max_rate, f.stride_rate_span,
+		deg_to_rad(f.limb_turn_rate) if f.limb_turn_rate > 0.0 else 0.0, f._leg_turns.get(f.clip, 0.0),
+		deg_to_rad(f.arm_turn_rate) if f.arm_turn_rate > 0.0 else -1.0,
+		-1.0 if f._overlay_loop else turn / GSHumanoidFigure.SWING_POP_SPAN, turn / 4.0, f._overlay_gain, up.x, up.y, up.z, plan])
+	f._frame_source = held != null
+	f._frame_up = up
+	f._frame_clips = f._clips
+	f._frame_rates = _rates(f)
+	f._frame_span = f.stride_rate_span
+	f._frame_armed = steps.call(&"frame_arm", f._step_slot, f._clips, f.clip, table, f._overlay_n,
+			held.get_instance_id() if held != null else 0, sway._native, bones, numbers)
+
+
+static func _rates(f: GSHumanoidFigure) -> Vector4:
+	return Vector4(f.limb_turn_rate, f.arm_turn_rate, f.run_flight_floor_m, f.stride_max_rate)
+
+
+## Whether an armed figure's step may go there this frame; one that may not is let go.
+static func ready(steps: RefCounted, f: GSHumanoidFigure) -> bool:
+	if f._frame_clips == f._clips and f._frame_span == f.stride_rate_span and f._frame_rates == _rates(f) \
+			and f.secondary._tuned and plain(f) and f._skeleton_up().is_equal_approx(f._frame_up):
+		return true
+	f._frame_armed = false
+	steps.call(&"frame_drop", f._step_slot)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	return false
+
+
+## Adds this frame's numbers for [param f], its mind bound and its step's delta, speed and distance already set.
+static func row(f: GSHumanoidFigure, rows: PackedFloat64Array) -> void:
+	f._set_clip_detail(f._st_far > GSHumanoidFigure.ANIM_FAR)
+	var before := f.floor_lift
+	f._lift_body()
+	var grip := f.carry.support_grip
+	var local := f._support_local
+	var flags := (1 if f._st_seen else 0) | (2 if f.carry.explicit else 0) | (4 if f.support_point.is_finite() else 0) \
+			| (8 if f._on_floor_before else 0) | (16 if f._landing else 0)
+	rows.append(f._step_slot)
+	rows.append(f._st_delta)
+	rows.append(f._st_speed)
+	rows.append(f._mind_told())
+	rows.append(f._st_far)
+	rows.append(flags)
+	rows.append(f.aim_pitch)
+	rows.append(grip.x)
+	rows.append(grip.y)
+	rows.append(grip.z)
+	rows.append(local.x)
+	rows.append(local.y)
+	rows.append(local.z)
+	rows.append(f.floor_lift)
+	rows.append(before)
+	rows.append(f._flight_drop)
+	rows.append(f.legs.side_yaw)
+
+
+## Puts [param f] on the frame's native list, armed by the step it last ended if it has settled since; false leaves it to the staged passes.
+static func take(steps: RefCounted, f: GSHumanoidFigure, framed: Array[GSHumanoidFigure], rows: PackedFloat64Array) -> bool:
+	if not f._frame_armed and plain(f):
+		arm(steps, f)
+	if not f._frame_armed or not ready(steps, f):
+		return false
+	row(f, rows)
+	framed.append(f)
+	return true
+
+
+## Leaves on [param f] what the staged passes would have, from its answer at [param b] of [param out].
+static func done(f: GSHumanoidFigure, out: PackedFloat64Array, b: int) -> void:
+	var m := b + MIND
+	var bits := int(out[m + GSHumanoidNativeMind.Out.BITS])
+	f.crouch_amount = out[m + GSHumanoidNativeMind.Out.CROUCH]
+	f._fold = out[m + GSHumanoidNativeMind.Out.FOLD]
+	f._sprint = out[m + GSHumanoidNativeMind.Out.SPRINT]
+	f._climb = out[m + GSHumanoidNativeMind.Out.CLIMB]
+	f._support_weight = out[m + GSHumanoidNativeMind.Out.SUPPORT]
+	f._sprint_clip = bits & GSHumanoidNativeMind.OUT_SPRINT_CLIP != 0
+	if bits & GSHumanoidNativeCarry.OUT_STEPPED != 0:
+		f.carry.stepped(f._st_delta, out, m + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
+	else:
+		f.carry.step(f._st_delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
+	f._tell_sprint()
+	f.arms.fist_to = 0.0
+	if bits & GSHumanoidNativeMind.OUT_PUMPING != 0:
+		f.arms.step(f._st_delta, true, f._speed, f._stride_fraction())
+	var legs := f.legs
+	f._st_facing = (f.global_transform if f.is_inside_tree() else f.transform).basis
+	legs.travel = out[m + GSHumanoidNativeMind.Out.TWIST]
+	legs.along_speed = out[m + GSHumanoidNativeMind.Out.ALONG]
+	legs.backward = bits & GSHumanoidNativeMind.OUT_BACKWARD != 0
+	var rate := out[m + GSHumanoidNativeMind.Out.RATE]
+	f._st_wanted[0] = f.clip
+	f._st_wanted[1] = rate
+	f._clip_seeded = true
+	f._stride_done(rate if is_nan(out[b + RATE]) else out[b + RATE])
+	f._overlay_weight = 0.0
+	f._overlay_wrote = f._frame_source
+	f._st_up = f._frame_up
+	legs.twist = out[b + TWIST]
+	legs.side_yaw = out[b + YAW]
+	var _fused := legs.fused_twist(f._frame_up)
+	f._st_held = out[b + RIG + 5] > 0.0
+	f._rig_done(out, b + RIG)
+	_lowered(f, out, b)
+	if f._worn != null:
+		f._worn_step()
+	f._frame_tf_on = false
+	f._frame_tf_ok = false
+
+
+## The lower's part of [method done].
+static func _lowered(f: GSHumanoidFigure, out: PackedFloat64Array, b: int) -> void:
+	f._air_legs = false
+	f.legs.wall_weight = 0.0
+	if f._st_delta > 0.0:
+		f._on_floor_before = true
+	f._lower_args[12] = 1.0 if f._st_seen and f._limit_args[9] > 0.0 else 0.0
+	var answer := int(out[b + PLAN])
+	f._st_plan = maxi(answer, 0) & 7
+	if answer >= 0:
+		f._landing = answer & 16 != 0
+	if f._st_plan & 3 == 2:
+		f._landing = f._landing and answer & 8 != 0
+	f._flight_drop = out[b + DROP]
+	if out[b + TURNED] != 0.0:
+		f._regrip()
+	if f._lower_args[12] <= 0.0:
+		f._feet_follow()
+
+
+## Steps [param framed] through their [param rows]; the ones the list handed back go on in the staged passes.
+static func run(steps: RefCounted, framed: Array[GSHumanoidFigure], rows: PackedFloat64Array, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
+	if framed.is_empty():
+		return
+	var out: PackedFloat64Array = steps.call(&"frames", rows, GSHumanoidNativeClips.threads)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	var b := 0
+	for f in framed:
+		f._frame_done = true
+		if out[b] == DONE:
+			done(f, out, b)
+		else:
+			_back(steps, f, out, b, batch, live)
+		b += OUT
+
+
+# hot-script: only the frame a figure leaves its settled step
+static func _back(steps: RefCounted, f: GSHumanoidFigure, out: PackedFloat64Array, b: int, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
+	f._frame_armed = false
+	var facing := (f.global_transform if f.is_inside_tree() else f.transform).basis
+	if out[b] == MINDED:
+		GSHumanoidFigureBatch._start(f, f._mind_done(out, b + MIND, facing), batch, live)
+		return
+	var minds: PackedFloat64Array = steps.call(&"minds", PackedFloat64Array([f._step_slot, f._st_delta, f._st_speed, f._mind_told()]))
+	GSHumanoidFigureBatch._start(f, f._mind_done(minds, 0, facing), batch, live)

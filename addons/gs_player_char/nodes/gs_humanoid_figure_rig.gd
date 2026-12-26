@@ -8,6 +8,11 @@ const HOLD_HOOKS: PackedStringArray = ["_aim_plan", "_clip_plan", "_carry_args",
 	"_stride_for", "_rig_grip", "_support_node_at", "_handed", "_handed_local", "_to_figure", "_queue_rig", "_bind_rig", "_is_told",
 	"_queue_told", "_tell_hold", "_put_rig"]
 
+## What a settled figure's one native step replaces: a script with its own version of one keeps the staged passes.
+const FRAME_HOOKS: PackedStringArray = ["_step_go", "_step_restore", "_step_clip", "_step_upper", "_step_lower", "_step_close",
+	"_mind_done", "_apply_overlays", "_overlay_native", "_apply_secondary", "_apply_upper", "_regrip", "_feet_follow", "_stride_args",
+	"_stride_for", "_matched_rate", "_play", "_want", "_lift_body", "_rig_done", "_tuck_in_air", "_apply_swim", "_step_move_pose"]
+
 ## What the rig is bound to and what it was told last.
 var _rig_skeleton: Skeleton3D = null
 var _rig_carry: GSHumanoidCarryPose = null
@@ -22,6 +27,16 @@ var _rig_row := PackedFloat64Array()
 var _holds := _rig != null and GSHumanoidNativeSteps.holds() \
 		and not GSHumanoidNativeSupport.overridden(self, HOLD_HOOKS, "figure hold")
 var _mood_frame := -1
+## [GSHumanoidFigureFrame]'s: whether the list holds this figure's settled step, whether it took this frame's, the clip the mind
+## asked for last and what the step was armed from.
+var _frame_hooks := not GSHumanoidNativeSupport.overridden(self, FRAME_HOOKS, "figure frame")
+var _frame_armed := false
+var _frame_done := false
+var _frame_source := false
+var _frame_up := Vector3.UP
+var _frame_clips: RefCounted = null
+var _frame_rates := Vector4.ZERO
+var _frame_span := 0.0
 var _told_slot := -1
 var _told_arm := false
 var _told_hand := false
@@ -41,6 +56,7 @@ var _told_origin := Vector3.ZERO
 func _step_join(steps: RefCounted) -> void:
 	super(steps)
 	_told_slot = -1
+	_frame_armed = false
 
 
 ## The slot steps this figure's mind this frame, so the arms read its answers there.
