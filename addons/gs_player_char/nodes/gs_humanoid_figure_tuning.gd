@@ -77,12 +77,15 @@ static var skeleton_self_process: bool = false
 ## and a knee held back from the tuck leaves the foot control most of a shin off its leg. With a GameSpice Sim build that lacks it ([method GSHumanoidNativeLegs.frees_air_stride])
 ## the whole limit, arms too, is off in the air. A game binds a cvar to it.
 static var air_legs_free: bool = true
+const FigureTicks := preload("gs_humanoid_figure_ticks.gd")
+
 ## Past [member lift_range] from the camera, or out of its view, a figure stands on the floor under it only on the
 ## frames its clip steps, not on every frame between (one floor ray each). 0: every frame at every distance.
 static var lift_range: float = 0.0:
 	set(value):
 		if _range_ok("lift_range", value):
 			lift_range = value
+			FigureTicks.lift_range = value
 			tuning_revision += 1
 ## The animation LOD a client uses, defaulting to the constants above and read live (a game binds its cvars to them). Within [member anim_near_range] of the camera a figure is posed every frame, then every second to
 ## [member anim_far_range] and every fourth beyond (0: no limit, that band reaches every distance).

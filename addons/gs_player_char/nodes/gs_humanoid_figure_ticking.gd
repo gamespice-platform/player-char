@@ -14,7 +14,6 @@ static var central_tick := false:
 		if ticks != null:
 			ticks.ask_all = not value
 
-const FigureTicks := preload("gs_humanoid_figure_ticks.gd")
 const TICKS_META := &"gs_player_char_figure_ticks"
 
 ## Whether this figure should tick (see [method set_ticking]), whether the ticker holds it, the process frame it last

@@ -474,6 +474,8 @@ var _lift_at := Vector3.INF:
 ## This figure's slot in the ticker's native list (`GSSimFigureTicks`), which holds a copy of [member _lift_at]; -1 off it.
 var _tick_slot := -1
 var _tick_native: RefCounted = null
+## What the ticker's list answers without calling ([method _tick_follow]).
+const TICK_HOOKS: PackedStringArray = ["_tick", "_central_step", "_lifts_between_steps"]
 ## This figure's slot in the batch's native list ([GSHumanoidNativeSteps]), which then holds its step counters: the
 ## fields with a getter on it read and write them there. -1 until its first batch.
 var _step_slot := -1
@@ -742,6 +744,7 @@ func _model_transform() -> Transform3D:
 
 
 ## Puts this figure on the native list [param steps] with its counters as they are.
+# hot-script: once as the figure joins the batch's native list, not per frame
 func _step_join(steps: RefCounted) -> void:
 	var counters := PackedFloat64Array([_frame, anim_step, _owed, float(_drawn), _step_distance, float(_step_seen),  # perf-lint: allow alloc once per figure
 			_detail, _grip_age, float(_grip_stale)])
@@ -749,6 +752,17 @@ func _step_join(steps: RefCounted) -> void:
 	_step_native = steps
 	_step_native.set_at_eye(_step_slot, at_eye)
 	_step_tell()
+	_tick_follow()
+
+
+## Tells the ticker's list where this figure is on the batch's, so it is not called on a frame it would not look for its
+## floor ([method _lifts_between_steps]). Not when its script decides that itself: it is then called whenever it moved.
+# hot-script: once as the figure joins a native list, not per frame
+func _tick_follow() -> void:
+	if _tick_slot >= 0 and _step_slot >= 0 and _tick_native.has_method(&"follow"):  # perf-lint: allow dynamic_call an older library lacks it; once as the figure joins
+		if GSHumanoidNativeSupport.overridden(self, TICK_HOOKS, "floor between steps"):
+			return
+		_tick_native.follow(_tick_slot, _step_native, _step_slot)
 
 
 ## Tells the native list which body this figure draws, after it was built or cleared.

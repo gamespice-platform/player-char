@@ -73,6 +73,8 @@ func _run_lift(native: bool) -> void:
 	await suite.get_tree().process_frame
 	await suite.get_tree().process_frame
 	suite._check(f.floor_lift == 0.0, "moved off the step it stands down (%.3f)" % f.floor_lift)
+	await _run_far(native, f)
+	await _run_own_floor(native)
 	var ticks: Node = GSHumanoidFigure.figure_ticks()
 	f.free()
 	await suite.get_tree().process_frame
@@ -80,6 +82,66 @@ func _run_lift(native: bool) -> void:
 	suite._check(ticks.count() == 0, "a freed figure leaves the list (%d left)" % ticks.count())
 	step.free()
 	GSHumanoidFigure.central_tick = was
+
+
+## A figure whose own script decides when it looks for its floor.
+class OwnFloor extends GSHumanoidFigure:
+	var asked := 0
+
+	func _lifts_between_steps() -> bool:
+		asked += 1
+		return true
+
+
+## A subclass's `_lifts_between_steps` is asked however far its figure is, with the list following the batch's too.
+func _run_own_floor(native: bool) -> void:
+	var was := GSHumanoidFigure.lift_range
+	var f := OwnFloor.new()
+	suite.add_child(f)
+	f.build(GSHumanoidLook.stock(8), 1.8)
+	f.global_position = Vector3(520.0, 0.0, 0.0)
+	await suite.get_tree().process_frame
+	GSHumanoidFigureBatch.animate_all([f], PackedFloat64Array([0.0]), PackedFloat64Array([0.016]))
+	f._step_seen = false
+	f._step_distance = 100.0
+	GSHumanoidFigure.lift_range = 22.0
+	await suite.get_tree().process_frame
+	var before := f.asked
+	f.global_position.x += 0.25
+	await suite.get_tree().process_frame
+	await suite.get_tree().process_frame
+	suite._check(f.asked > before and f._lift_at == f.global_position,
+		"a subclass's own _lifts_between_steps still decides (native %s)" % native)
+	GSHumanoidFigure.lift_range = was
+	f.free()
+
+
+## A batched figure past `lift_range` that moves is not called with a list that follows the batch's, and is again, and
+## lifted, once the range takes it in or it runs every frame. Without the list it is called every frame.
+func _run_far(native: bool, f: GSHumanoidFigure) -> void:
+	var was := GSHumanoidFigure.lift_range
+	var follows := native and GSHumanoidNativeSteps.shared() != null \
+			and ClassDB.class_has_method(FigureTicks.NATIVE_CLASS, &"due_between")
+	if native and not follows:
+		suite._line("  the loaded GameSpice Sim has no GSSimFigureTicks.due_between: a far figure is called")
+	GSHumanoidFigureBatch.animate_all([f], PackedFloat64Array([0.0]), PackedFloat64Array([0.016]))
+	f._step_seen = false
+	f._step_distance = 100.0
+	GSHumanoidFigure.lift_range = 22.0
+	await suite.get_tree().process_frame
+	var called := f._ticked_frame
+	for i in 3:
+		f.global_position.x += 0.25
+		await suite.get_tree().process_frame
+	await suite.get_tree().process_frame
+	suite._check((f._ticked_frame == called) == follows,
+		"moved while far and unseen, the figure is %s" % ("not called" if follows else "called"))
+	suite._check(f._lift_at != f.global_position, "and has not looked for its floor")
+	GSHumanoidFigure.lift_range = 0.0
+	await suite.get_tree().process_frame
+	await suite.get_tree().process_frame
+	suite._check(f._ticked_frame != called and f._lift_at == f.global_position, "with no range it looks for its floor again")
+	GSHumanoidFigure.lift_range = was
 
 
 func _run_ticker(native: bool) -> void:

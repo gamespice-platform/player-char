@@ -8,18 +8,23 @@ const NATIVE_CLASS := &"GSSimFigureTicks"
 
 ## Ask GameSpice Sim when it is loaded; read when the ticker is made. Off calls every figure, the fallback.
 static var native := true
+## `GSHumanoidFigure.lift_range`, told by its setter: naming the class here would be a cyclic reference.
+static var lift_range := 0.0
 
 ## Call every figure this frame, due or not: the switch went off and each one has to leave.
 var ask_all := false
 ## By slot with the native list (null: a free slot), else packed.
 var _figures: Array = []
 var _native: RefCounted = null
+## Whether the list also leaves out figures too far or unseen to look for their floor; an older library calls them.
+var _between := false
 var _count := 0
 
 
 func _init() -> void:
 	if native and ClassDB.class_exists(NATIVE_CLASS):
 		_native = ClassDB.instantiate(NATIVE_CLASS)
+		_between = _native.has_method(&"due_between")
 
 
 func join(figure: Node) -> void:
@@ -35,6 +40,7 @@ func join(figure: Node) -> void:
 	figure._tick_slot = slot
 	figure._tick_native = _native
 	_native.settle(slot, figure._lift_at)
+	figure._tick_follow()
 
 
 ## How many figures are on the list (one told to stop ticking stays on it). For a suite.
@@ -62,9 +68,16 @@ func _process(delta: float) -> void:
 	_count = kept
 
 
+## The slots to call this frame.
+# native-twin: GSSimFigureTicks.due_between
+func _due() -> PackedInt32Array:
+	if ask_all:
+		return PackedInt32Array(range(_figures.size()))
+	return _native.due_between(lift_range) if _between else _native.due()
+
+
 func _process_native(frame: int, delta: float) -> void:
-	var due: PackedInt32Array = PackedInt32Array(range(_figures.size())) if ask_all else _native.due()
-	for slot in due:
+	for slot in _due():
 		var figure: Variant = _figures[slot]
 		if is_instance_valid(figure):
 			if figure._central_step(frame, delta):
