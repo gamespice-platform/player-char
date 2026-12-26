@@ -12,6 +12,8 @@ var rules: GSPlayerBreakRules = null
 var _pieces: Array[RigidBody3D] = []
 var _age: float = 0.0
 var _sizes: Array[Vector3] = []
+# GameSpice Sim's fade of the pieces (GSSimRagdollFade), made at the first faded tick; null without it.
+var _fade: Object = null
 
 
 ## Breaks [param body] apart under [param world]. Returns the node holding the pieces, or
@@ -430,10 +432,30 @@ func advance(delta: float) -> void:
 		queue_free()
 		return
 
+	_shrink(left)
+
+
+# hot-script: chooses the library (GSSimRagdollFade.shrink, one call for every piece) or the script fallback
+func _shrink(left: float) -> void:
+	if _fade == null and ClassDB.class_exists(&"GSSimRagdollFade") and GSPlayerRagdoll.native_pose:
+		_plan_fade()
+
+	if _fade != null:
+		_fade.shrink(left)
+		return
+
 	for i in range(_pieces.size()):
 		var piece := _pieces[i]
 		if is_instance_valid(piece) and piece.get_child_count() > 0:
 			(piece.get_child(0) as Node3D).scale = _sizes[i] * left
+
+
+# hot-script: runs once, at the pieces' first faded tick
+func _plan_fade() -> void:
+	var pieces: Array[Node3D]
+	pieces.assign(_pieces)
+	_fade = ClassDB.instantiate(&"GSSimRagdollFade")
+	_fade.pieces(pieces, PackedVector3Array(_sizes))
 
 
 func describe() -> Dictionary:

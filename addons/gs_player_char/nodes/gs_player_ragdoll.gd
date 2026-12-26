@@ -1,5 +1,5 @@
 class_name GSPlayerRagdoll
-extends "gs_player_ragdoll_push.gd"
+extends "gs_player_ragdoll_pass.gd"
 
 ## One dead body: the figure's meshes copied onto rigid bodies joined at hips, shoulders and neck,
 ## pushed per the death, settling and fading. Parts are named head, torso, arm, leg (left/right);
@@ -650,6 +650,7 @@ func advance(delta: float) -> void:
 	age += delta
 
 	var was_settled := settled
+	var passes := 0
 	if style == GSPlayerRagdollRules.Style.TOPPLE:
 		_advance_topple(delta)
 	elif not settled:
@@ -661,11 +662,14 @@ func advance(delta: float) -> void:
 		else:
 			_hold_walls()
 			_watch_motion(delta)
-		_hold_together()
-		_drive_to_clip(delta)
-		_brake_bends(delta)
-		_brake_cones(delta)
-		_cap_limb_spin()
+		if _stepping == 1:
+			passes = _after_step_native(delta)
+		if passes == 0:
+			_hold_together()
+			_drive_to_clip(delta)
+			_brake_bends(delta)
+			_brake_cones(delta)
+			_cap_limb_spin()
 	if not was_settled and _stepping != 1:
 		_pose_bones()
 
@@ -679,22 +683,29 @@ func advance(delta: float) -> void:
 		# One shrink about one floor point, so the parts close in together, not each about its middle.
 		var squeeze := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(left, 0.01)), Vector3.ZERO)
 		var about := Transform3D(Basis.IDENTITY, _fade_pivot) * squeeze * Transform3D(Basis.IDENTITY, -_fade_pivot)
-		for part in _parts:
-			var shrink := part.body.global_transform.affine_inverse() * about * part.body.global_transform
-			for i in range(part.copies.size()):
-				var copy := part.copies[i]
-				copy.transparency = 1.0 - left
-				if i < part.copy_rest.size():
-					copy.transform = shrink * part.copy_rest[i]
-		if _skel != null:
-			# The bones are posed in the skeleton's own space, so shrinking the skeleton's node
-			# about the point shrinks the skinned body with everything else.
-			_skel.global_transform = about * _skel_base
-			for copy in _skinned:
-				copy.transparency = 1.0 - left
+		if not _fade_native(left, about):
+			_fade_script(left, about)
 		if left <= 0.0:
 			queue_free()
-	_note_step()
+	if passes != 2:
+		_note_step()
+
+
+# native-twin: GSSimRagdollFade.fade
+func _fade_script(left: float, about: Transform3D) -> void:
+	for part in _parts:
+		var shrink := part.body.global_transform.affine_inverse() * about * part.body.global_transform
+		for i in range(part.copies.size()):
+			var copy := part.copies[i]
+			copy.transparency = 1.0 - left
+			if i < part.copy_rest.size():
+				copy.transform = shrink * part.copy_rest[i]
+	if _skel != null:
+		# The bones are posed in the skeleton's own space, so shrinking the skeleton's node
+		# about the point shrinks the skinned body with everything else.
+		_skel.global_transform = about * _skel_base
+		for copy in _skinned:
+			copy.transparency = 1.0 - left
 
 
 ## The wall checks, then the joints, which are tied last over whatever the walls moved; posed

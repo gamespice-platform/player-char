@@ -110,22 +110,30 @@ static func _drive_turn(part: Part, bone: int) -> Quaternion:
 
 ## Turns each joint toward the clip's pose. What a child gains its parent gives back, so the fall keeps its momentum.
 func _drive_to_clip(delta: float) -> void:
-	if _driven.is_empty():
+	var grip := _drive_grip(delta)
+	if grip < 0.0:
 		return
-	if landed:
-		_drive_left -= delta / DRIVE_LAND_FADE
-	var hold := (1.0 - smoothstep(DRIVE_FULL, 1.0, age / rules.drive_time)) * _drive_left
-	if hold <= 0.0:
-		_driven.clear()
-		_driven_to = null
-		return
-	var grip := 1.0 - exp(-delta * rules.drive_strength * hold / DRIVE_GRIP)
 	if _poser != null and _driven_to != _poser:
 		_hand_driven()
 	if _poser != null and _drives_native:
 		_poser.drive(age, grip)
 	else:
 		_drive_joints_script(grip)
+
+
+## This tick's share of the way to the clip's pose, moving the drive's fade on; below 0 when nothing is driven.
+# hot-script: a few sums a body a tick, handed to GSSimRagdollPose.drive or after_step
+func _drive_grip(delta: float) -> float:
+	if _driven.is_empty():
+		return -1.0
+	if landed:
+		_drive_left -= delta / DRIVE_LAND_FADE
+	var hold := (1.0 - smoothstep(DRIVE_FULL, 1.0, age / rules.drive_time)) * _drive_left
+	if hold <= 0.0:
+		_driven.clear()
+		_driven_to = null
+		return -1.0
+	return 1.0 - exp(-delta * rules.drive_strength * hold / DRIVE_GRIP)
 
 
 ## Gives the poser [member _driven], once for each poser.

@@ -63,6 +63,19 @@ func run() -> void:
 			_compare_copies(body, copies)
 	suite._check(allowed or not drawn or (copies[0] >= TRIALS and copies[1] == 0),
 		"a rigid mesh is drawn between steps the same (%d moved, %d differ)" % copies)
+	var fused := [0, 0]
+	var faded := [0, 0]
+	var whole := native and ClassDB.class_has_method(GSPlayerRagdoll.NATIVE_POSE_CLASS, &"after_step")
+	if whole:
+		for trial in TRIALS:
+			for body in bodies:
+				_compare_passes(body, fused)
+		for body in bodies:
+			_compare_fade(body, faded)
+	suite._check(allowed or not whole or (fused[0] >= TRIALS and fused[1] == 0),
+		"a tick's passes in one call leave the parts as one each does (%d moved, %d differ)" % fused)
+	suite._check(allowed or not whole or (faded[0] > 0 and faded[1] == 0),
+		"a body fades in one call as it does in script (%d meshes, %d differ)" % faded)
 	yard.queue_free()
 	wall.queue_free()
 
@@ -85,6 +98,56 @@ func _compare(body: GSPlayerRagdoll, tally: Array, disturb: Callable, by_script:
 		tally[0] += int(var_to_bytes(script[i]) != var_to_bytes(given[i]))
 		tally[1] += int(var_to_bytes(script[i]) != var_to_bytes(native[i]))
 	_restore(body, start)
+
+
+## [method _compare] for the whole of a tick's passes, one call against one each, from the same turn and drive.
+func _compare_passes(body: GSPlayerRagdoll, tally: Array) -> void:
+	var was := [0, 0.0]
+	var by_script := func() -> void:
+		was[0] = body._reach_turn
+		was[1] = body._drive_left
+		body._hold_together()
+		body._drive_to_clip(STEP)
+		body._brake_bends(STEP)
+		body._brake_cones(STEP)
+		body._cap_limb_spin()
+	var by_native := func() -> void:
+		body._reach_turn = was[0]
+		body._drive_left = was[1]
+		# Not run counts as a difference.
+		tally[1] += int(body._after_step_native(STEP) == 0)
+	_compare(body, tally, _throw_at_wall, by_script, by_native)
+
+
+## Fades [param body] half away both ways and counts the meshes, and those the two left differently.
+func _compare_fade(body: GSPlayerRagdoll, tally: Array) -> void:
+	var about := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.4), _any(1.0))
+	body._fade = null
+	if not body._fade_native(0.4, about):
+		tally[1] += 1
+		return
+	var native := _faded(body)
+	for part in body._parts:
+		for i in part.copy_rest.size():
+			part.copies[i].transform = part.copy_rest[i]
+			part.copies[i].transparency = 0.0
+	body._fade_script(0.4, about)
+	var script := _faded(body)
+	for i in script.size():
+		tally[0] += 1
+		tally[1] += int(var_to_bytes(script[i]) != var_to_bytes(native[i]))
+
+
+static func _faded(body: GSPlayerRagdoll) -> Array:
+	var out := []
+	for part in body._parts:
+		for copy in part.copies:
+			out.append([copy.transform, copy.transparency])
+	if body._skel != null:
+		out.append(body._skel.global_transform)
+		for copy in body._skinned:
+			out.append(copy.transparency)
+	return out
 
 
 ## Hangs meshes on two of [param body]'s parts, moves the parts one noted step and draws them by both at several
