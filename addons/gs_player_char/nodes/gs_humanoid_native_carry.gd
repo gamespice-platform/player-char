@@ -12,6 +12,7 @@ const POSE_CLASS := &"GSSimFigurePose"
 ## Step natively. Read when a carry is made: one already made keeps the side it started on.
 static var native := true
 static var _known := -1
+static var _walls := -1
 
 ## `flags`' bits.
 const RAISED := 1
@@ -37,6 +38,18 @@ static func available() -> bool:
 				and ClassDB.class_has_method(POSE_CLASS, &"set_carry_state")
 		_known = 1 if all else 0
 	return _known == 1
+
+
+## Whether the native state draws the gun back from a wall (`wall`); an older library leaves a walled gun to the script's arm.
+static func walls() -> bool:
+	if _walls < 0:
+		_walls = 1 if ClassDB.class_has_method(STATE_CLASS, &"wall") else 0
+	return _walls == 1
+
+
+## Whether a wall pulls [param carry]'s gun back that its native state cannot draw.
+static func walled(carry: GSHumanoidCarryPose) -> bool:
+	return carry.wall_pull > 0.0 and (carry._state == null or not walls())
 
 
 ## One carry's native state, or null for the script.

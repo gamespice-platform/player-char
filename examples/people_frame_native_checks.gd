@@ -85,7 +85,9 @@ func _script(f: GSHumanoidFigure, i: int, n: int, k: int) -> void:
 	if k % 2 == 0:
 		f.set_support_grip(f.global_transform * GRIP)
 	f.carry.reloading = i >= 290 and i < 330
-	if i == 20 or i == 350:
+	f.carry.wall_pull = maxf(0.0, sin((i - 60) * 0.05) * 0.3) if (i >= 60 and i < 122) or (i >= 400 and i < 462) else 0.0
+	f.carry.switching = i >= 180 and i < 184
+	if i in [20, 45, 52, 140, 310, 350, 420]:
 		f.flinch()
 	if i == 262:
 		f.play_action(&"wave", true)

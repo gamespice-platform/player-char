@@ -120,19 +120,19 @@ var switching := false:
 			switching = value
 			_tell_flags()
 
-## How far a wall in front pulls the gun back along its barrel this frame, in metres of the figure's frame (0 for no
-## wall): the gun hand draws in so the muzzle stops at the wall instead of passing into it. The game measures the wall
-## (a ray from the shoulder along the barrel) and sets it each tick; drawn by the script arm while above 0.
-var wall_pull := 0.0
-
+## How far a wall in front pulls the gun back along its barrel, in metres of the figure's frame (0 for no wall), so the muzzle stops at the wall. The game measures it (a ray from the shoulder along the barrel) and sets it each tick.
+var wall_pull := 0.0:
+	set(value):
+		if value != wall_pull:
+			wall_pull = value
+			if _state != null and GSHumanoidNativeCarry.walls():
+				_state.call(&"wall", value)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 ## How far [member wall_pull] draws the gun hand back, as a share of the figure's size; the rest raises the muzzle.
 const WALL_DRAW := 0.15
-## Degrees the muzzle rises for each metre of [member wall_pull] past [constant WALL_DRAW], up to [constant WALL_TILT_MAX].
-const WALL_TILT_PER_M := 150.0
-const WALL_TILT_MAX := 60.0
+const WALL_TILT_PER_M := 150.0  ## Degrees the muzzle rises for each metre of [member wall_pull] past [constant WALL_DRAW].
+const WALL_TILT_MAX := 60.0  ## The most it rises.
 
-## Where the other hand goes this frame, in skeleton space; INF for nowhere. The last finite one is kept for
-## [method free_hand], which lowers the hand from there.
+## Where the other hand goes this frame, in skeleton space; INF for nowhere. The last finite one is kept for [method free_hand], which lowers the hand from there.
 var support_grip := Vector3.INF:
 	set(value):
 		support_grip = value
@@ -357,7 +357,7 @@ func _count_fingers(delta: float) -> void:
 func apply(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure: Transform3D, animation: Animation,
 		phase: float, pitch: float, size: float, sprint: float, speed: float, under: float, native: RefCounted = null) -> void:
 	var drawn := false
-	if native != null and wall_pull <= 0.0 and not scripted:
+	if native != null and not scripted and not GSHumanoidNativeCarry.walled(self):
 		var args := native_args(native, skeleton, model, anim, to_figure, animation, phase, pitch, size, sprint, speed, under)
 		if not args.is_empty():
 			support_grip = native.call(&"carry", skeleton, args[0], args[1], to_figure, args[2])

@@ -21,11 +21,13 @@ const STATES: Array[StringName] = [GSPlayerAnimState.IDLE, GSPlayerAnimState.WAL
 	GSPlayerAnimState.CROUCH_IDLE, GSPlayerAnimState.CROUCH_WALK]
 
 
-## Whether nothing the row leaves out is going on: an action, a strike, a blend, a wall, a move pose, a crawl.
+## Whether nothing the row leaves out is going on: an action, a strike, a blend, a move pose, a crawl.
 static func plain(f: GSHumanoidFigure) -> bool:
 	if not f._frame_hooks or f.hold != GSHumanoidFigure.Hold.GUN or f.downed or f.seated or f.driving or f.propped:
 		return false
-	if not f.state in STATES or f._action_full != &"" or f.action != &"" or f.overlay != &"" or f._ease.left > 0.0:
+	if not f.state in STATES or f._action_full != &"" or f.action != &"" or f._ease.left > 0.0:
+		return false
+	if f.overlay != &"" and (f.overlay != GSHumanoidClips.HIT or f._overlay_loop or not GSHumanoidNativeSteps.overs()):
 		return false
 	if f._anim == null or f._clips == null or f._rig == null or f._skeleton == null or f._overlay_n == null or f.secondary._native == null:
 		return false
@@ -36,13 +38,15 @@ static func plain(f: GSHumanoidFigure) -> bool:
 	return _arms_plain(f) and _told(f)
 
 
-## Whether the carry and the arms do nothing but hold the gun.
+## Whether the carry and the arms do nothing but hold the gun: reloading or at a wall too, but not once a switch has let the fore-end go.
 static func _arms_plain(f: GSHumanoidFigure) -> bool:
 	var c := f.carry
-	if c.scripted or c.wall_pull > 0.0 or c.swap > 0.0 or c.reload > 0.0:
+	if c.scripted or GSHumanoidNativeCarry.walled(c):
+		return false
+	if c.swap >= GSHumanoidCarryPose.FREE_FROM and c.explicit and c.style != null and c.style.two_handed:
 		return false
 	var a := f.arms
-	return not (a.active() or a.fist > 0.0 or a.release_at < 1.0 or a.charge >= 0.0 or a._hold_left > 0.0)
+	return not (a.release_at < 1.0 or a.charge >= 0.0 or a._hold_left > 0.0)
 
 
 ## Whether the slot keeps all the staged passes would tell it.
@@ -75,8 +79,6 @@ static func arm(steps: RefCounted, f: GSHumanoidFigure) -> void:
 		held = f._idle_gun
 		if held == null or not f._overlay_tracks.has(held):
 			return
-	elif f._overlay_wrote:
-		return
 	var sway := f.secondary
 	if not sway._tuned:
 		sway._tune()
@@ -96,6 +98,7 @@ static func arm(steps: RefCounted, f: GSHumanoidFigure) -> void:
 		deg_to_rad(f.arm_turn_rate) if f.arm_turn_rate > 0.0 else -1.0,
 		-1.0 if f._overlay_loop else turn / GSHumanoidFigure.SWING_POP_SPAN, turn / 4.0, f._overlay_gain, up.x, up.y, up.z, plan])
 	f._frame_source = held != null
+	f._frame_gain = f._overlay_gain
 	f._frame_up = up
 	f._frame_clips = f._clips
 	f._frame_rates = _rates(f)
@@ -111,13 +114,29 @@ static func _rates(f: GSHumanoidFigure) -> Vector4:
 ## Whether an armed figure's step may go there this frame; one that may not is let go.
 static func ready(steps: RefCounted, f: GSHumanoidFigure) -> bool:
 	if f._frame_clips == f._clips and f._frame_span == f.stride_rate_span and f._frame_rates == _rates(f) \
-			and f.secondary._tuned and plain(f) and f._skeleton_up().is_equal_approx(f._frame_up):
+			and f._frame_gain == f._overlay_gain and f.secondary._tuned and plain(f) and f._skeleton_up().is_equal_approx(f._frame_up):
 		if f.support_point.is_finite():
 			f._tell_wrap(f._st_seen and f._st_far <= GSHumanoidFigure.ANIM_FAR)
 		return true
 	f._frame_armed = false
 	steps.call(&"frame_drop", f._step_slot)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	return false
+
+
+## Tells an armed figure's step what goes over its arms: a flinch at this step's time, else rests what the last one wrote.
+static func _over(steps: RefCounted, f: GSHumanoidFigure) -> void:
+	f._frame_over = false
+	if f.overlay != &"":
+		var hit := f._anim.get_animation(f.overlay)
+		var t := f._overlay_time + f._st_delta * f._overlay_rate
+		if hit != null and t < hit.length:
+			var weight := minf(1.0, t / f._overlay_blend) * minf(1.0, (hit.length - t) / GSHumanoidFigure.BLEND_OUT)
+			if not f._overlay_tracks.has(hit):
+				f._overlay_n.call(&"tracks", hit, f._overlay_pairs(hit))  # perf-lint: allow dynamic_call once per clip, kept until the clips are cleared
+			f._frame_over = steps.call(&"frame_over", f._step_slot, hit.get_instance_id(), t, clampf(weight, 0.0, 1.0), f._overlay_gain)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	if f._overlay_wrote and not f._frame_over and not f._frame_source:
+		f._overlay_wrote = false
+		f._overlay_n.call(&"rest")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## Adds this frame's numbers for [param f], its mind bound and its step's delta, speed and distance already set.
@@ -154,6 +173,10 @@ static func take(steps: RefCounted, f: GSHumanoidFigure, framed: Array[GSHumanoi
 		arm(steps, f)
 	if not f._frame_armed or not ready(steps, f):
 		return false
+	if f.overlay != &"" or f._overlay_wrote:
+		_over(steps, f)
+	else:
+		f._frame_over = false
 	row(f, rows)
 	framed.append(f)
 	return true
@@ -175,8 +198,7 @@ static func done(f: GSHumanoidFigure, out: PackedFloat64Array, b: int) -> void:
 		f.carry.step(f._st_delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
 	f._tell_sprint()
 	f.arms.fist_to = 0.0
-	if bits & GSHumanoidNativeMind.OUT_PUMPING != 0:
-		f.arms.step(f._st_delta, true, f._speed, f._stride_fraction())
+	f.arms.step(f._st_delta, bits & GSHumanoidNativeMind.OUT_PUMPING != 0, f._speed, f._stride_fraction())
 	var legs := f.legs
 	f._st_facing = (f.global_transform if f.is_inside_tree() else f.transform).basis
 	legs.travel = out[m + GSHumanoidNativeMind.Out.TWIST]
@@ -188,7 +210,11 @@ static func done(f: GSHumanoidFigure, out: PackedFloat64Array, b: int) -> void:
 	f._clip_seeded = true
 	f._stride_done(rate if is_nan(out[b + RATE]) else out[b + RATE])
 	f._overlay_weight = 0.0
-	f._overlay_wrote = f._frame_source
+	f._overlay_wrote = f._frame_source or f._frame_over
+	if f.overlay != &"":
+		f._overlay_time += f._st_delta * f._overlay_rate
+		if not f._frame_over:
+			f.overlay = &""
 	f._st_up = f._frame_up
 	legs.twist = out[b + TWIST]
 	legs.side_yaw = out[b + YAW]

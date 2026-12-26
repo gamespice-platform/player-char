@@ -691,6 +691,8 @@ var _model_origin: Vector3 = Vector3.ZERO
 # The skeleton's frame under the model, and each leg's drawn ankle at rest in the figure's frame (the lowest it is drawn).
 var _skel_to_model: Transform3D = Transform3D.IDENTITY
 ## [method _to_figure] held for the rest of one [method animate] (cleared when the model moves).
+var _frame_gain := 1.0
+var _frame_over := false
 var _frame_tf := Transform3D.IDENTITY
 var _frame_tf_on := false
 var _frame_tf_ok := false

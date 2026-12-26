@@ -78,6 +78,7 @@ static func minds() -> bool:
 ## Whether a settled figure's whole step may run there in one call ([GSHumanoidFigureFrame]); can be switched off apart.
 static var whole := true
 static var _frames := -1
+static var _overs := -1
 
 
 ## Whether the list takes a settled figure's whole step (`frames`); an older library is called pass by pass.
@@ -85,6 +86,13 @@ static func frames() -> bool:
 	if _frames < 0:
 		_frames = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"frames") else 0
 	return native and whole and _frames == 1
+
+
+## Whether a whole step can play a flinch over the arms (`frame_over`).
+static func overs() -> bool:
+	if _overs < 0:
+		_overs = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"frame_over") else 0
+	return _overs == 1
 
 
 ## Tells the list how the model of the figure in [param slot] was built ([param base]), for its floor plan; false when the
