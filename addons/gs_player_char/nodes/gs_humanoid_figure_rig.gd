@@ -151,12 +151,17 @@ func _queue_told(seen: bool, far: float, up: Vector3) -> void:
 		now |= GSHumanoidNativeRig.NOW_EXPLICIT
 	if support_point.is_finite():
 		now |= GSHumanoidNativeRig.NOW_GIVEN
-		if not _told_wrap and _told_arm and seen and far <= ANIM_FAR and not downed and carry.weight > 0.001 and carry.style != null \
-				and carry.style.two_handed:
-			_told_wrap = true
-			_wrap.tell(_hold_n, _skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP)
+		_tell_wrap(seen and far <= ANIM_FAR)
 	GSHumanoidNativeRig.queue_told(self, _step_native, _step_slot, now, aim_pitch, legs.twist, up, _overlay_weight, _speed,
 			carry.support_grip, _support_local)
+
+
+## Hands the slot's support hand its measured fingers, once a clip, for a drawn two-handed carry the game gave a grip.
+func _tell_wrap(near: bool) -> void:
+	if _told_wrap or not near or not _told_arm or downed or carry.style == null or not carry.style.two_handed:
+		return
+	_told_wrap = true
+	_wrap.tell(_hold_n, _skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP)
 
 
 ## Leaves the slot what the arms are made from, as this frame drew them.

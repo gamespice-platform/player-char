@@ -50,9 +50,9 @@ static func _told(f: GSHumanoidFigure) -> bool:
 	if not f._holds or not f._plans_natively() or not GSHumanoidNativeSteps.tells() or not GSHumanoidNativeMind.tucks \
 			or not GSHumanoidNativeClips.steps():
 		return false
-	if not f._is_told(f._st_seen and f._st_far <= GSHumanoidFigure.ANIM_FAR):
-		return false
-	return f._told_wrap or not f.support_point.is_finite()
+	# The step's own mind may raise the carry's weight, so a near gun's arm must be told even while the weight is still nothing.
+	var near := f._st_seen and f._st_far <= GSHumanoidFigure.ANIM_FAR
+	return f._is_told(near) and (f._told_arm or not near)
 
 
 # hot-script: once each time a figure settles into a clip, not per frame
@@ -112,6 +112,8 @@ static func _rates(f: GSHumanoidFigure) -> Vector4:
 static func ready(steps: RefCounted, f: GSHumanoidFigure) -> bool:
 	if f._frame_clips == f._clips and f._frame_span == f.stride_rate_span and f._frame_rates == _rates(f) \
 			and f.secondary._tuned and plain(f) and f._skeleton_up().is_equal_approx(f._frame_up):
+		if f.support_point.is_finite():
+			f._tell_wrap(f._st_seen and f._st_far <= GSHumanoidFigure.ANIM_FAR)
 		return true
 	f._frame_armed = false
 	steps.call(&"frame_drop", f._step_slot)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
