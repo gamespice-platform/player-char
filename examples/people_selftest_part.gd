@@ -37,12 +37,34 @@ func _test_break() -> void:
 	_check(again != null, "the same seed takes a limb again")
 	f.mend()
 	_check(_small_bones(skel) == whole, "a respawn puts every bone back")
+	_check_told_parts(f, world, rules)
 	rules.mode = GSPlayerBreakRules.Mode.EXPLODE
 	var all := GSPlayerBodyBreak.break_apart(f, world, rules, f.global_position, Vector3.FORWARD, 7, true, true)
 	_check(all != null and all.piece_count() == 5, "explode: both arms, both legs and the head (%d)" % (all.piece_count() if all != null else -1))
 	_check_bake_keeps_surfaces(world)
 	world.queue_free()
 	await get_tree().process_frame
+
+
+## The server said which parts: those and no others, for every seed. The seed used to take an arm for a headshot.
+func _check_told_parts(f: GSHumanoidFigure, world: Node3D, rules: GSPlayerBreakRules) -> void:
+	var skel := f.skeleton()
+	for role: int in GSPlayerBodyBreak.PART_OF_ROLE:
+		var part: int = GSPlayerBodyBreak.PART_OF_ROLE[role]
+		var right := 0
+		for p_seed in 8:
+			var made := GSPlayerBodyBreak.break_apart(f, world, rules, Vector3.ZERO, Vector3.FORWARD, p_seed, true, false, part)
+			var off := 0
+			for other: int in GSPlayerBodyBreak.PART_OF_ROLE:
+				var bones := GSPlayerBodyBreak.bones_of_role(skel, other)
+				for bone in bones:
+					if skel.get_bone_pose_scale(bone).x < 0.01:
+						off |= int(GSPlayerBodyBreak.PART_OF_ROLE[other])
+			right += int(made != null and made.piece_count() == 1 and off == part)
+			f.mend()
+		_check(right == 8, "told part %d, that part alone comes off, whatever the seed (%d of 8)" % [part, right])
+	_check(GSPlayerBodyBreak.break_apart(f, world, rules, Vector3.ZERO, Vector3.FORWARD, 1, true, true, 0) == null,
+		"told none, a critical takes nothing")
 
 
 ## A baked limb keeps every source surface's vertex colours and material. A team body's shader dyes by vertex colour;

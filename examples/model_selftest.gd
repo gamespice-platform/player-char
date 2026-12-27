@@ -4,7 +4,7 @@ extends Node
 ## godot --headless --path . res://examples/model_selftest.tscn
 
 const SECTIONS := 8
-const CHECKS := 108
+const CHECKS := 109
 
 var _passed := 0
 var _failed := 0
@@ -120,6 +120,8 @@ func _test_body_break() -> void:
 			gone_b.append(String(mount.name))
 	_check(gone_a == gone_b and gone_a.size() == 2, "the same seed takes the same limbs off (%s)" % ", ".join(gone_a))
 
+	_check_told_part(world)
+
 	rules.mode = GSPlayerBreakRules.Mode.EXPLODE
 	rules.criticals_only = false
 	var whole := _break_body()
@@ -135,10 +137,8 @@ func _test_body_break() -> void:
 	rules.mode = GSPlayerBreakRules.Mode.NONE
 	var untouched := _break_body()
 	world.add_child(untouched)
-	_check(
-		GSPlayerBodyBreak.break_apart(untouched, world, rules, Vector3.ZERO, Vector3.FORWARD, 1) == null,
-		"mode NONE breaks nothing"
-	)
+	_check(GSPlayerBodyBreak.break_apart(untouched, world, rules, Vector3.ZERO, Vector3.FORWARD, 1) == null,
+		"mode NONE breaks nothing")
 
 	_check_first_person_body(world)
 
@@ -149,6 +149,18 @@ func _test_body_break() -> void:
 
 	world.queue_free()
 	await get_tree().process_frame
+
+
+## A server that names the part gets that part, whatever the seed.
+func _check_told_part(world: Node3D) -> void:
+	var told := _break_body()
+	world.add_child(told)
+	var _head := GSPlayerBodyBreak.break_apart(told, world, GSPlayerBreakRules.new(), Vector3.ZERO, Vector3.FORWARD, 99, true, false, 1)
+	var gone: Array[String] = []
+	for mount in told.get_node("Rig").get_children():
+		if not (mount.get_child(0) as Node3D).visible:
+			gone.append(String(mount.name))
+	_check(gone == ["Head"], "told the head, only the head comes off (%s)" % ", ".join(gone))
 
 
 ## First person: the head stops drawing but keeps its shadow; the body moves back; restore undoes both.

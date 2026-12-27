@@ -7,6 +7,12 @@ extends Node3D
 
 const CHANNEL := "player.break"
 
+## The bit of each part in [member GSPlayerDeath.parts], as GameSpice Sim's `GSSimSever` answers them.
+const PART_OF_ROLE := {
+	GSPlayerRagdoll.Role.HEAD: 1, GSPlayerRagdoll.Role.ARM_L: 2, GSPlayerRagdoll.Role.ARM_R: 4,
+	GSPlayerRagdoll.Role.LEG_L: 8, GSPlayerRagdoll.Role.LEG_R: 16,
+}
+
 var rules: GSPlayerBreakRules = null
 
 var _pieces: Array[RigidBody3D] = []
@@ -19,6 +25,9 @@ var _fade: Object = null
 ## Breaks [param body] apart under [param world]. Returns the node holding the pieces, or
 ## null when the rules say this death breaks nothing. [param p_seed] should derive from the
 ## death (victim id and tick) so every viewer agrees.
+##
+## [param parts] is what the server said comes off ([member GSPlayerDeath.parts]): exactly those, 0 for nothing,
+## whatever [param critical] and the seed say. -1, a game that decides no parts, has the seed pick.
 static func break_apart(
 	body: Node3D,
 	world: Node,
@@ -27,12 +36,13 @@ static func break_apart(
 	direction: Vector3,
 	p_seed: int,
 	lethal: bool = true,
-	critical: bool = true
+	critical: bool = true,
+	parts: int = -1
 ) -> GSPlayerBodyBreak:
 	if body == null or world == null or p_rules == null:
 		return null
 
-	if not p_rules.breaks(lethal, critical):
+	if parts == 0 or not p_rules.breaks(lethal, critical or parts > 0):
 		return null
 
 	var meshes := visible_meshes(body)
@@ -45,12 +55,14 @@ static func break_apart(
 	rng.seed = p_seed
 
 	if not skinned.is_empty():
-		return _break_skinned(body, world, p_rules, skinned, direction, rng)
+		return _break_skinned(body, world, p_rules, skinned, direction, rng, parts)
 
 	var chosen: Array[MeshInstance3D] = []
 
 	if p_rules.mode == GSPlayerBreakRules.Mode.EXPLODE:
 		chosen = meshes
+	elif parts > 0:
+		chosen = _meshes_of_parts(body, meshes, parts)
 	else:
 		var limbs := limbs_of(body, meshes, p_rules.limb_names)
 		# Shuffled with the seeded stream, never with shuffle(): Array.shuffle uses the
@@ -94,13 +106,16 @@ static func break_apart(
 ## Baked, not copied: a skinned mesh copied without its skeleton draws its bind pose.
 static func _break_skinned(
 	body: Node3D, world: Node, p_rules: GSPlayerBreakRules, skinned: Array[MeshInstance3D],
-	direction: Vector3, rng: RandomNumberGenerator
+	direction: Vector3, rng: RandomNumberGenerator, parts: int = -1
 ) -> GSPlayerBodyBreak:
 	var skeleton := skinned[0].get_node(skinned[0].skeleton) as Skeleton3D
 	var R := GSPlayerRagdoll.Role
 	var named := {R.HEAD: "head", R.ARM_L: "arm", R.ARM_R: "arm", R.LEG_L: "leg", R.LEG_R: "leg"}
 	var roles: Array[int] = []
-	for role: int in [R.HEAD, R.ARM_L, R.ARM_R, R.LEG_L, R.LEG_R]:
+	var told := parts > 0 and p_rules.mode != GSPlayerBreakRules.Mode.EXPLODE
+	for role: int in PART_OF_ROLE:
+		if told and parts & int(PART_OF_ROLE[role]) == 0:
+			continue
 		if p_rules.limb_names.has(named[role]) and not bones_of_role(skeleton, role).is_empty():
 			roles.append(role)
 	for i in range(roles.size() - 1, 0, -1):
@@ -108,7 +123,7 @@ static func _break_skinned(
 		var swap := roles[i]
 		roles[i] = roles[j]
 		roles[j] = swap
-	var count := roles.size() if p_rules.mode == GSPlayerBreakRules.Mode.EXPLODE else mini(p_rules.limbs, roles.size())
+	var count := roles.size() if told or p_rules.mode == GSPlayerBreakRules.Mode.EXPLODE else mini(p_rules.limbs, roles.size())
 	if count == 0:
 		return null
 
@@ -133,6 +148,21 @@ static func _break_skinned(
 
 	GSLog.debug(CHANNEL, "skinned body broke", {"pieces": made.piece_count()})
 	return made
+
+
+## The rigid meshes of [param parts]: a mesh is the part its own name says, or its nearest ancestor's that names one.
+# hot-script: once a death that takes a part off, over a figure's few rigid meshes
+static func _meshes_of_parts(body: Node, meshes: Array[MeshInstance3D], parts: int) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []  # perf-lint: allow alloc once a death
+	for mesh in meshes:
+		var node: Node = mesh
+		var part := 0
+		while node != null and node != body and part == 0:
+			part = int(PART_OF_ROLE.get(GSPlayerRagdoll.role_of_name(node.name), 0))
+			node = node.get_parent()
+		if parts & part != 0:
+			out.append(mesh)
+	return out
 
 
 ## Every bone of [param role] on [param skeleton] (by [method GSPlayerRagdoll.role_of_name]) and

@@ -24,6 +24,16 @@ enum Mode {
 ## On by default: a body that comes apart on every death stops meaning anything.
 @export var criticals_only: bool = true
 
+## The least weapon power (its [code]params.death_power[/code], 0 to 1, less its falloff) that takes a part off,
+## for a game whose server decides the parts with GameSpice Sim's [code]GSSimSever[/code]. A weapon without one never does.
+@export_range(0.0, 1.0, 0.05) var min_power: float = 0.6
+
+## The damage at which a blast counts as full power; 0 judges a blast by its weapon's power alone.
+@export_range(0.0, 1000.0, 5.0) var blast_damage: float = 100.0
+
+## The share of a shot's pellets that must meet ONE part to carry the weapon's whole power; fewer carry less.
+@export_range(0.0, 1.0, 0.05) var pellet_share: float = 0.5
+
 ## Outward speed of a piece, in m/s, plus the hit's own push along its direction.
 @export_range(0.0, 50.0, 0.5) var force: float = 5.0
 
@@ -72,6 +82,9 @@ func describe() -> Dictionary:
 		"mode": Mode.keys()[mode],
 		"limbs": limbs,
 		"criticals_only": criticals_only,
+		"min_power": min_power,
+		"blast_damage": blast_damage,
+		"pellet_share": pellet_share,
 		"force": force,
 		"lifetime": lifetime,
 	}

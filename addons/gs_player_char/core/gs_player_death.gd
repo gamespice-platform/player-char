@@ -20,6 +20,11 @@ var damage: float = 0.0
 ## Whether the kill was a headshot: the head takes the hit's push.
 var headshot: bool = false
 
+## The parts the kill takes off, as the server decided them from where it landed: head 1, left arm 2, right arm 4,
+## left leg 8, right leg 16. 0 is none; -1 is a game that decides none and lets the seed pick a limb.
+## Not in [method write_to], whose layout other messages embed: a game that decides parts sends them after it.
+var parts: int = -1
+
 
 ## The server's decision for one kill. [param weapon_def] is the killing weapon's definition or null;
 ## [param power] overrides its [code]death_power[/code] when not negative, and [param named] its
@@ -66,6 +71,7 @@ func to_dict() -> Dictionary:
 		"death_dir": direction,
 		"death_damage": damage,
 		"headshot": headshot,
+		"death_parts": parts,
 	}
 
 
@@ -80,6 +86,7 @@ static func from_dict(data: Dictionary) -> GSPlayerDeath:
 	out.direction = (dir as Vector3) if dir is Vector3 else Vector3.ZERO
 	out.damage = float(data.get("death_damage", 0.0))
 	out.headshot = bool(data.get("headshot", false))
+	out.parts = int(data.get("death_parts", -1))
 	return out
 
 
@@ -120,4 +127,5 @@ func describe() -> Dictionary:
 		"direction": direction.snapped(Vector3.ONE * 0.01),
 		"damage": damage,
 		"headshot": headshot,
+		"parts": parts,
 	}
