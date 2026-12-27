@@ -156,7 +156,7 @@ var strafe_hip_deg := 14.0:
 	set(v):
 		strafe_hip_deg = v
 		_tuned = false
-var strafe_lean_deg := 6.0:
+var strafe_lean_deg := 16.0:
 	set(v):
 		strafe_lean_deg = v
 		_tuned = false
