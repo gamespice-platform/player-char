@@ -421,6 +421,8 @@ func _check_landing_slide(pace: float, plant: bool) -> void:
 	add_child(g)
 	g.build(GSHumanoidLook.stock(9), 1.8)
 	g.foot_land_plant = 0.3 if plant else 0.0
+	if not plant:
+		g.stand_step_distance = 0.0
 	var sk := g.skeleton()
 	var m := GSClipMetrics.new()
 	var dt := 1.0 / 60.0

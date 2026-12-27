@@ -173,6 +173,36 @@ const FOOT_LAND_PLANT := 0.3
 const FOOT_STEP_LIFT := 0.16
 
 
+## A standing foot planted this far (m) from where the pose draws it steps to it ([method GSHumanoidLegs.set_stand]); 0: the stand planter off. Drawing only.
+var stand_step_distance: float = GSHumanoidLegs.STAND_DISTANCE:
+	set(value):
+		if _rate_ok("stand_step_distance", value, "0: off"):
+			stand_step_distance = value
+			_tell_stand()
+## The same for the body's heading, degrees: a turn on the spot steps round once it is this far.
+var stand_step_angle: float = GSHumanoidLegs.STAND_ANGLE:
+	set(value):
+		if _rate_ok("stand_step_angle", value, "any angle steps"):
+			stand_step_angle = value
+			_tell_stand()
+## One standing step's length (s) and, below, its height (m).
+var stand_step_seconds: float = GSHumanoidLegs.STAND_SECONDS:
+	set(value):
+		if _rate_ok("stand_step_seconds", value, "at once"):
+			stand_step_seconds = value
+			_tell_stand()
+var stand_step_lift: float = GSHumanoidLegs.STAND_LIFT:
+	set(value):
+		if _rate_ok("stand_step_lift", value, "no lift"):
+			stand_step_lift = value
+			_tell_stand()
+
+
+## Hands the standing planter's settings to the legs; the state layer, which holds them, overrides it.
+func _tell_stand() -> void:
+	pass
+
+
 static func _rate_ok(what: String, value: float, zero := "0: no limit") -> bool:
 	if is_finite(value) and value >= 0.0:
 		return true

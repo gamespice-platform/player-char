@@ -55,6 +55,7 @@ func run() -> void:
 	# A sniper, chosen by the game: the carry gives the other hand the foregrip, and its shots work the bolt.
 	for f: GSHumanoidFigure in [by_script, by_native, by_steps] + batched:
 		f.carry.set_class(&"sniper")
+		f.stand_step_distance = 0.0  # The standing planter is native only.
 	for i in Motion.FRAMES:
 		var motion := Motion.motion(i)
 		for f: GSHumanoidFigure in [by_script, by_native, by_steps] + batched:

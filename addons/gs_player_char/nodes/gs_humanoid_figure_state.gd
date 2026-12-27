@@ -680,7 +680,14 @@ var legs := GSHumanoidLegs.new():
 		legs = value
 		if value != null and GSNativeHooks.overridden(value, GSHumanoidLegs, GSHumanoidNativeLegs.TURN_HOOKS, "figure mind"):
 			_mind = null
+		_tell_stand()
 		_step_bind()
+# hot-script: passes a changed setting on; nothing per frame
+func _tell_stand() -> void:
+	if legs != null:
+		legs.set_stand(stand_step_distance, stand_step_angle, stand_step_seconds, stand_step_lift)
+
+
 var _auto_last: Vector3 = Vector3.INF
 var _auto_since: float = 0.0
 var _auto_seen: Vector3 = Vector3.INF
