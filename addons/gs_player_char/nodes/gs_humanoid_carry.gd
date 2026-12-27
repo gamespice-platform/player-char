@@ -62,7 +62,10 @@ func limit_pitch(pitch: float) -> float:
 
 ## A shot's kick: metres back along the barrel and degrees of muzzle climb, gone in a tenth of a second.
 @export var kick := 0.03
-@export var kick_climb := 4.0
+@export var kick_climb := 8.0
+## Degrees a shot rocks the chest back, the gun shoulder turning with it (0 = the arm alone). GameSpice Sim
+## API 198; an older library moves the arm alone.
+@export_range(0.0, 30.0) var body_kick := 2.0
 
 ## A bolt or lever cycle after a shot, in seconds (0 for none): the gun rolls by [member bolt_roll] degrees and
 ## draws back [member bolt_back] metres while the hand works the action, then settles.
@@ -70,6 +73,12 @@ func limit_pitch(pitch: float) -> float:
 @export var bolt_roll := 14.0
 @export var bolt_back := 0.04
 
+
+## [member kick], [member kick_climb] and [member body_kick] per class. The rifle climbs more than the default 8
+## degrees, which could not be seen a few metres off; its 3 cm push back stays (7 cm jumped a sprint into a shot
+## by 12 degrees in one frame).
+const KICKS := {&"rifle": Vector3(0.03, 13.0, 5.0), &"smg": Vector3(0.04, 6.0, 1.5), &"shotgun": Vector3(0.09, 16.0, 8.0), &"sniper": Vector3(0.11, 10.0, 7.0),
+		&"heavy": Vector3(0.03, 4.0, 1.5), &"launcher": Vector3(0.03, 4.0, 1.5), &"pistol": Vector3(0.05, 14.0, 2.0)}
 
 ## A new carry for [param kind] (one of [constant CLASSES]; "smg", "carbine", "assault" and the like read as
 ## the nearest), or null for a class held in one hand without a stance (melee, thrown). Each call builds its own.
@@ -85,13 +94,10 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.ready_turn = Vector3(-8.0, 16.0, 0.0)
 			c.aim_grip = Vector3(0.08, 0.91, -0.12)
 			c.support = Vector3(0.0, -0.03, -0.22)
-			c.kick = 0.02
 		"shotgun":
 			c.id = &"shotgun"
 			c.ready_grip = Vector3(0.12, 0.85, -0.06)
 			c.aim_grip = Vector3(0.08, 0.91, -0.02)
-			c.kick = 0.06
-			c.kick_climb = 9.0
 		"sniper", "marksman", "dmr":
 			c.id = &"sniper"
 			# Out, down and forward of the chest: nearer, a long scope's eyepiece went into a big head.
@@ -101,8 +107,6 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.sprint_turn = Vector3(0.0, 14.0, -4.0)
 			c.aim_grip = Vector3(0.11, 0.78, -0.04)
 			c.support = Vector3(0.0, -0.03, -0.34)
-			c.kick = 0.07
-			c.kick_climb = 5.0
 			c.bolt = 0.9
 			c.crouch_lift = 30.0
 		"heavy", "minigun", "launcher":
@@ -119,7 +123,6 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.sprint_turn = Vector3(-30.0, 30.0, -15.0)
 			c.support = Vector3(0.0, -0.05, -0.34)
 			c.follow = 0.6
-			c.kick = 0.02
 			# A heavy is reloaded low, where it is carried.
 			c.reload_grip = Vector3(0.12, 0.76, -0.28)
 			c.reload_turn = Vector3(-2.0, 15.0, 35.0)
@@ -139,10 +142,12 @@ static func for_class(kind: StringName) -> GSHumanoidCarry:
 			c.walk_sway = Vector3(0.008, 0.010, 2.0)
 			c.run_sway = Vector3(0.020, 0.018, 4.0)
 			c.follow = 0.4
-			c.kick = 0.02
-			c.kick_climb = 8.0
 		_:
 			return null
+	var k: Vector3 = KICKS.get(c.id, Vector3(c.kick, c.kick_climb, c.body_kick))
+	c.kick = k.x
+	c.kick_climb = k.y
+	c.body_kick = k.z
 	return c
 
 

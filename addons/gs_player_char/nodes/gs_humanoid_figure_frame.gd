@@ -44,7 +44,8 @@ static func _arms_plain(f: GSHumanoidFigure) -> bool:
 	var c := f.carry
 	if c.scripted or GSHumanoidNativeCarry.walled(c):
 		return false
-	if c.swap >= GSHumanoidCarryPose.FREE_FROM and c.explicit and c.style != null and c.style.two_handed:
+	# Asked before the step moves the swap on: a change under way may cross FREE_FROM inside it.
+	if (c.switching or c.swap >= GSHumanoidCarryPose.FREE_FROM) and c.explicit and c.style != null and c.style.two_handed:
 		return false
 	var a := f.arms
 	return not (a.release_at < 1.0 or a.charge >= 0.0 or a._hold_left > 0.0)

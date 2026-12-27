@@ -319,11 +319,13 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 
 
 ## [method _apply_aim], the legs' turn, [method _apply_carry] and [method _apply_support] as one `GSSimFigurePose.upper` call (the same pose); false leaves them to the four steps:
-## without [method GSHumanoidNativeLegs.chains], a native leg or carry, or while a stride ease runs between the aim and the legs.
+## without [method GSHumanoidNativeLegs.chains], a native leg or carry, while a stride ease runs between the aim and the legs,
+## or while a change of weapon has let the fore-end go.
 ## Given a [param batch] list, the call is appended there and [method _upper_done] is left to its caller.
 func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) -> bool:
 	if _skeleton == null or _pose_n == null or _carry_n == null or legs._n == null or _ease.left > 0.0 \
-			or carry.scripted or GSHumanoidNativeCarry.walled(carry) or not GSHumanoidNativeLegs.chains():
+			or carry.scripted or GSHumanoidNativeCarry.walled(carry) or not GSHumanoidNativeLegs.chains() \
+			or (carry.switching or carry.swap >= GSHumanoidCarryPose.FREE_FROM) and carry.explicit and carry.style != null and carry.style.two_handed:
 		return false
 	if _rig != null and batch is Array and _queue_rig(seen, far, up):
 		return true
@@ -342,8 +344,7 @@ func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) ->
 		var held_frame: PackedFloat64Array = held[2] if not held.is_empty() else _no_floats
 		var free := not held_frame.is_empty() and not _game_grip() and held_frame[held_frame.size() - 1] == 0.0
 		if free:
-			weight = carry.free_weight()
-			target = carry.free_hand(_skeleton, to, height / 1.8) if weight > 0.0 else Vector3.INF
+			weight = 0.0  # A hand a change of weapon frees took the four steps above: free_hand reads the posed chest.
 		elif weight > 0.0:
 			target = _support_target()
 			from_carry = 1.0 if not held.is_empty() and not _game_grip() else 0.0

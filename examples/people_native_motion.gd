@@ -14,6 +14,11 @@ static func figure(world: Node3D, hold_arm_roll := true) -> GSHumanoidFigure:
 	world.add_child(f)
 	f.build(GSHumanoidLook.stock(21), 1.8)
 	f.set_hold(GSHumanoidFigure.Hold.GUN)
+	# The chest's rock on a shot is native only ([member GSHumanoidCarry.body_kick]): off where native meets script.
+	for id in GSHumanoidCarry.CLASSES:
+		var still := GSHumanoidCarry.for_class(id)
+		still.body_kick = 0.0
+		f.carry.class_styles[id] = still
 	return f
 
 

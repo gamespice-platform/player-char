@@ -24,6 +24,7 @@ const CHEST_PITCH := 0.22
 ## Seconds to ease the whole carry in or out, a stance (sprint aside, which the figure eases), and the aim.
 const EASE := 0.2
 const STANCE_EASE := 0.35
+const SWAP_DOWN := 0.19  ## Seconds the gun takes down at a weapon change, inside a holster.
 const AIM_IN := 0.2
 const AIM_OUT := 0.3
 ## Seconds the fingers ease from the last frame's pose when the clip underneath changes: a clip keys its finger roots and
@@ -32,8 +33,7 @@ const FINGER_EASE := 0.15
 
 const AIM_HOLD := 1.2  ## Seconds the gun stays shouldered after a shot.
 
-## How far into a change of weapon the other hand lets go of the foregrip and starts down to the thigh
-## ([method free_hand]): at half the swap the 0.7 m drop fit in ten frames and read as a snap.
+## Share of a weapon change at which the other hand leaves the foregrip for the thigh ([method free_hand]); at half, the drop read as a snap.
 const FREE_FROM := 0.3
 
 ## Seconds of the other hand's reload path: foregrip, magazine well, belt, well, foregrip. A longer one holds there, gun rolled.
@@ -307,7 +307,7 @@ func step(delta: float, active: bool) -> void:
 	var up := raised or _fire_hold > 0.0
 	aim = move_toward(aim, 1.0 if up else 0.0, delta / (AIM_IN if up else AIM_OUT))
 	reload = move_toward(reload, 1.0 if reloading else 0.0, delta / STANCE_EASE)
-	swap = move_toward(swap, 1.0 if switching else 0.0, delta / STANCE_EASE)
+	swap = move_toward(swap, 1.0 if switching else 0.0, delta / (SWAP_DOWN if switching else STANCE_EASE))
 	_reload_time = _reload_time + delta if reloading else 0.0
 	if _kick_rising:
 		_kick = move_toward(_kick, 1.0, delta / KICK_RISE)
@@ -609,7 +609,7 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 			turns.append_array([q.x, q.y, q.z, q.w])
 		var s := style
 		native.call(&"carry_style", PackedVector3Array([s.ready_grip, s.sprint_grip, s.aim_grip, _reload_grip(size), s.swap_grip]),
-				turns, PackedFloat64Array([s.follow, s.kick, s.kick_climb, s.bolt, s.bolt_back, s.bolt_roll]),
+				turns, PackedFloat64Array([s.follow, s.kick, s.kick_climb, s.bolt, s.bolt_back, s.bolt_roll] + ([s.body_kick] if ClassDB.class_has_method(GSHumanoidNativeCarry.POSE_CLASS, &"carry_kicks_body") else [])),
 				s.walk_sway, s.run_sway, s.support)
 	var keyed: PackedByteArray = _finger_keys(skeleton, model, animation) if not _fingers.is_empty() else PackedByteArray()
 	var two := 1.0 if style.two_handed and explicit and swap < FREE_FROM else 0.0
@@ -718,7 +718,7 @@ func free_hand(skeleton: Skeleton3D, to_figure: Transform3D, size: float) -> Vec
 		return Vector3.INF
 	var chest := to_figure * GSHumanoidIk.chain_pose(skeleton, _chest_chain)
 	var hang := to_figure.affine_inverse() * (chest.origin + HANG * size)
-	return _last_grip.lerp(hang, smoothstep(FREE_FROM, 1.0, swap)) if _last_grip.is_finite() else hang
+	return _last_grip.lerp(hang, clampf(inverse_lerp(FREE_FROM, 1.0, swap), 0.0, 1.0)) if _last_grip.is_finite() else hang
 
 
 ## The chest and shoulder bones, and the hand's and chest's frames at the held-gun pose, once per body. A body
