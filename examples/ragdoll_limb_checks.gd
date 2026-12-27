@@ -108,7 +108,7 @@ func _between_steps() -> void:
 		GSPlayerRagdoll.smooth = false
 		var without := _moved(body)
 		GSPlayerRagdoll.smooth = true
-		suite._check(with > 0.002 and without == 0.0 and body.is_processing(),
+		suite._check(with > 0.002 and without == 0.0 and (body.is_processing() or GSPlayerRagdoll.yarded),
 			"the head moves within one step, %s pose (%.4f m, %.4f m with it off)" % ["native" if native else "script", with, without])
 		await suite._settle(body, 8.0)
 		for i in 3:

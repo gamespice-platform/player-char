@@ -31,6 +31,8 @@ const EVICT_FADE := 0.3
 
 var _live: Array[GSPlayerRagdoll] = []
 var _props: Array[RigidBody3D] = []
+# The native tick of every body here (GSSimRagdollYard), made with the first; null with an older library.
+var _yard: Node = null
 
 
 ## Four on a machine that simulates physics on its only thread or is a phone; 0 (unlimited,
@@ -85,6 +87,11 @@ func spawn(figure: Node3D, death: GSPlayerDeath, velocity: Vector3 = Vector3.ZER
 
 	var _c := made.sound.connect(_on_sound)
 	_live.append(made)
+	if _yard == null:
+		_yard = GSPlayerRagdoll.open_yard(self)
+	if _yard != null:
+		# Deferred: a death may come from a script the yard's own tick called.
+		_yard.call_deferred(&"add", made)
 	spawned.emit(made)
 	return made
 

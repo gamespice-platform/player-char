@@ -61,6 +61,8 @@ The server's `max_count` and the machine's `local_cap` (`default_local_cap()`: f
 
 A settled body is frozen (`freeze_mode = STATIC`), which is what makes eight bodies on a floor cost nothing; one still moving after `max_sim_time` (wedged, jittering against a wall) is frozen anyway.
 
+With GameSpice Sim, `GSSimRagdollYard` ticks and draws the bodies of a `GSPlayerRagdolls` itself, so a yard-held body's own `_physics_process` and `_process` are off. `set_physics_process(false)` from outside therefore does not hold such a body still: set `GSPlayerRagdoll.yarded = false` first. A subclass that overrides a hook in `YARD_HOOKS` is never held.
+
 ## Not through the floor
 
 - **Continuous collision on every part**: a launched head moves a metre in a frame.
