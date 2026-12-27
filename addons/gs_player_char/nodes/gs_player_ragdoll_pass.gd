@@ -17,13 +17,23 @@ const PASS_BRAKE := 16
 const PASS_CONES := 32
 const PASS_CAP := 64
 const PASS_NOTE := 128
+const YARD_CLASS := &"GSSimRagdollYard"
+## Overriding any of these, or of [constant PASS_HOOKS], keeps a subclass's bodies out of the native yard.
+const YARD_HOOKS: PackedStringArray = ["advance", "_physics_process", "_process", "draw_between", "_led",
+	"_keep_tipping", "_step_native", "_ask_native", "_after_step_native", "_drive_grip", "_fade_native",
+	"_fade_script", "_plan_fade"]
 ## False runs each pass and the fade from script (what a suite compares with).
 static var fused := true
+## False leaves every body to its own script's tick and draw (what a suite compares with); a body the yard
+## holds goes back to its script at the next step.
+static var yarded := true
 static var _pass_known := -1
 static var _fade_known := -1
 
 # Whether this body's script keeps the passes (decided once): -1 not yet, 0 script, 1 native.
 var _fusable := -1
+# Whether the native yard may tick this body (decided once): -1 not yet, 0 no, 1 yes.
+var _yardable := -1
 # This body's native fade, made at its first faded tick; dropped when the parts change.
 var _fade: Object = null
 
@@ -78,7 +88,8 @@ func _after_step_native(delta: float) -> int:
 		_steps_noted += 1
 		noted = 2
 	_poser.after_step(_skel, _skel_base.affine_inverse() if _skel != null else Transform3D.IDENTITY, flags,
-		_reach_turn, rules.collision_mask, delta, age, grip, _limb_ceiling())
+		_reach_turn, rules.collision_mask, delta, age, grip,
+		LIMB_SPIN_CEILING if age >= LIMB_SPIN_FREE_SECONDS else LIMB_SPIN_START_CEILING)
 	return noted
 
 
@@ -87,6 +98,28 @@ func _can_fuse() -> bool:
 	if _pass_known < 0:
 		_pass_known = 1 if native_pose_available() and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"after_step") else 0
 	return _pass_known == 1 and not GSNativeHooks.overridden(self, GSPlayerRagdoll, PASS_HOOKS, "ragdoll step")
+
+
+## The native yard that ticks and draws the bodies under [param parent], made there; null with an older library.
+static func open_yard(parent: Node) -> Node:
+	if not ClassDB.class_exists(YARD_CLASS):
+		return null
+	var yard: Node = ClassDB.instantiate(YARD_CLASS)
+	yard.name = "RagdollYard"
+	yard.call(&"open", GSPlayerRagdoll, GSFrameCost)
+	# Last among the children, so it runs after the bodies' own ticks, and internal: no game lists it as a body.
+	parent.add_child(yard, false, Node.INTERNAL_MODE_BACK)
+	return yard
+
+
+## The yard asks this once a body: whether its script leaves the whole tick and draw alone. A toppling body
+## moves by script.
+func can_yard() -> bool:
+	if _yardable < 0:
+		var own := style != GSPlayerRagdollRules.Style.TOPPLE and _can_fuse() \
+			and not GSNativeHooks.overridden(self, GSPlayerRagdoll, YARD_HOOKS, "ragdoll yard")
+		_yardable = 1 if own else 0
+	return _yardable == 1
 
 
 ## Fades every mesh to [param left], shrunk by [param about], in one call; false when the script must.

@@ -38,10 +38,29 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 	_fit_to_height()
 	_index_bones()
 	_start_native_clips()
+	_measure_arm_base(GSHumanoidCarryPose.ARM_BONES)
+	_measure_arm_base(SUPPORT_BONES)
 
 	_play(GSHumanoidClips.IDLE, 1.0)
 	_advance_clip(0.0)
 	_wear_again()
+
+
+## Hands GameSpice Sim the pose the arm named by [param names] (upper, lower) is solved from: shoulder, upper and lower
+## arm at the held-gun idle. Solved from the clip's pose instead, the upper arm rolled over 100 degrees in a frame when the
+## clip changed.
+# native-twin: GSSimFigurePose.arm_base
+func _measure_arm_base(names: Array[String]) -> void:
+	if not hold_arm_roll or _skeleton == null or _pose_n == null or not _pose_n.has_method(&"arm_base"):  # perf-lint: allow dynamic_call once a body, an older library
+		return
+	var upper := _skeleton.find_bone(names[0])
+	var lower := _skeleton.find_bone(names[1])
+	if upper < 0 or lower < 0 or _skeleton.get_bone_parent(lower) != upper:
+		return
+	_pose_n.call(&"arm_base", upper,  # perf-lint: allow dynamic_call once a body
+			GSHumanoidFrames.held_pose(_skeleton, _anim, _model, _skeleton.get_bone_parent(upper)),
+			GSHumanoidFrames.held_pose(_skeleton, _anim, _model, upper),
+			GSHumanoidFrames.held_pose(_skeleton, _anim, _model, lower))
 
 
 ## The model a rebuild took off, for [method _wear_again].

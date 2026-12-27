@@ -622,8 +622,7 @@ func throw_release() -> void:
 
 ## A hit: the kit's flinch on the upper body, pushed past its authored pose so a third-person view reads it.
 func flinch() -> void:
-	_start_overlay(GSHumanoidClips.HIT, 1.0)
-	_overlay_gain = FLINCH_GAIN
+	if flinch_gain > 0.0: _start_overlay(GSHumanoidClips.HIT, 1.0); _overlay_gain = flinch_gain
 	secondary.hit()
 
 

@@ -9,7 +9,7 @@ const ARM_L: Array[String] = ["UpperArm.L", "LowerArm.L", "Middle1.L"]
 ## Seconds to go fully on or off the wall. 0 flips at once.
 var ease_seconds := 0.3
 ## Degrees the chest bends toward the wall at full weight.
-var lean_deg := 14.0
+var lean_deg := 22.0
 ## How far out the wall-side hand reaches for the wall, in arm lengths; it stops on the wall. 0 leaves the arm to the clip.
 var reach := 0.9
 ## The drawn share on the wall, 0 to 1, after [method step].

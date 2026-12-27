@@ -49,7 +49,11 @@ func run() -> void:
 		person.queue_free()
 	for i in 4:
 		await suite.get_tree().physics_frame
-	# Held still, so what the two answer is compared on the same parts.
+	# Held still, so what the two answer is compared on the same parts. Off the yard first, which takes a step.
+	var yarded := GSPlayerRagdoll.yarded
+	GSPlayerRagdoll.yarded = false
+	for i in 2:
+		await suite.get_tree().physics_frame
 	for body in bodies:
 		body.set_physics_process(false)
 	var tied := [0, 0]
@@ -68,6 +72,7 @@ func run() -> void:
 		"a spinning limb is capped the same (%d parts slowed, %d differ)" % capped)
 	suite._check(allowed or (tipped[0] >= TRIALS / 2 and tipped[1] == 0),
 		"a tipping plank is pushed the same (%d parts pushed, %d differ)" % tipped)
+	GSPlayerRagdoll.yarded = yarded
 	yard.queue_free()
 	wall.queue_free()
 	ground.queue_free()
@@ -88,7 +93,7 @@ func _compare_all(body: GSPlayerRagdoll, tied: Array, driven: Array, capped: Arr
 	# Old enough that the cap is on.
 	var was := body.age
 	body.age = maxf(was, GSPlayerRagdoll.LIMB_SPIN_FREE_SECONDS)
-	_limbs._compare(body, capped, _limbs._bend_out, body._cap_limb_spin_script,
+	_limbs._compare(body, capped, _limbs._bend_out, body._cap_limb_spin_script.bind(GSPlayerRagdoll.LIMB_SPIN_CEILING),
 		func() -> void: body._poser.cap_spins(GSPlayerRagdoll.LIMB_SPIN_CEILING))
 	body.age = was
 	var first := body._parts[0]

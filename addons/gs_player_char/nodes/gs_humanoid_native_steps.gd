@@ -79,6 +79,7 @@ static func minds() -> bool:
 static var whole := true
 static var _frames := -1
 static var _overs := -1
+static var _eases := -1
 
 
 ## Whether the list takes a settled figure's whole step (`frames`); an older library is called pass by pass.
@@ -88,11 +89,31 @@ static func frames() -> bool:
 	return native and whole and _frames == 1
 
 
+## Whether settled figures may be read, stepped and written back there in one call ([method GSHumanoidFigureFrame.crowd]);
+## can be switched off apart.
+static var crowded := true
+static var _crowds := -1
+
+
+## Whether the list steps settled figures off their nodes (`crowd`); an older library is handed a row each.
+static func crowds() -> bool:
+	if _crowds < 0:
+		_crowds = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"crowd") else 0
+	return crowded and _crowds == 1 and frames()
+
+
 ## Whether a whole step can play a flinch over the arms (`frame_over`).
 static func overs() -> bool:
 	if _overs < 0:
 		_overs = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"frame_over") else 0
 	return _overs == 1
+
+
+## Whether the whole step eases a figure out of a clip cut (GameSpice Sim level 169).
+static func eases() -> bool:
+	if _eases < 0:
+		_eases = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"frame_ease") else 0
+	return _eases == 1
 
 
 ## Tells the list how the model of the figure in [param slot] was built ([param base]), for its floor plan; false when the

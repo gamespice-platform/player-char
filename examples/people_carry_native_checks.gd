@@ -56,6 +56,8 @@ func run() -> void:
 	if there:
 		suite._section("a gun's own shove")
 		await _shove()
+		suite._section("an arm holds its roll through a clip change")
+		await _roll()
 	suite._section("a game's own figure scripts take effect with native on")
 	await _overrides()
 
@@ -113,6 +115,39 @@ func _shove() -> void:
 	var left := Motion.gap(pair[0].skeleton(), pair[1].skeleton())
 	suite._check(plain > 0.0 and hard > plain * 1.5, "a harder gun moves the arms %.3f, a plain one %.3f" % [hard, plain])
 	suite._check(left < 0.001, "both settle to the same hold (%.5f apart)" % left)
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
+## Drawn from its held-gun pose ([member GSHumanoidFigure.hold_arm_roll]), a carrying arm never rolls further in a frame
+## than half as far as one solved from the clip's pose.
+func _roll() -> void:
+	var world := Node3D.new()
+	suite.add_child(world)
+	var pair: Array[GSHumanoidFigure] = [Motion.figure(world, false), Motion.figure(world)]
+	for f in pair:
+		f.carry.set_class(&"sniper")
+	var worst := PackedFloat64Array([0.0, 0.0])
+	var last: Array[Quaternion] = []
+	for i in Motion.FRAMES:
+		await suite.get_tree().process_frame
+		var at := 0
+		for f in pair:
+			f.set_motion(Motion.motion(i))
+			f.animate(Motion.speed(i), DELTA)
+			var side := pair.find(f)
+			for bone: String in ["UpperArm.L", "UpperArm.R", "LowerArm.L", "LowerArm.R"]:
+				var q := f.skeleton().get_bone_pose_rotation(f.skeleton().find_bone(bone))
+				if i == 0:
+					last.append(q)
+				else:
+					var turn := last[at].inverse() * q
+					worst[side] = maxf(worst[side], absf(wrapf(2.0 * atan2(turn.y, turn.w), -PI, PI)))
+					last[at] = q
+				at += 1
+	var held := rad_to_deg(worst[1])
+	var posed := rad_to_deg(worst[0])
+	suite._check(held < posed * 0.5, "worst arm roll in a frame %.1f degrees held, %.1f solved from the clip" % [held, posed])
 	world.queue_free()
 	await suite.get_tree().process_frame
 

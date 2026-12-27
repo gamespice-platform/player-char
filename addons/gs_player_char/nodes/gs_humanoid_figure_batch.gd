@@ -148,8 +148,7 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 		var f: GSHumanoidFigure = figures[int(told[i])]
 		f._mesh.mesh = f._details[int(told[i + 1])]
 	for i in range(lifts, details):
-		var f: GSHumanoidFigure = figures[int(told[i])]
-		f._lift_body()
+		(figures[int(told[i])] as GSHumanoidFigure)._lift_body()
 	var calls: Array = []  # perf-lint: allow all one flat call list a frame
 	var values := PackedFloat64Array()
 	var carried := batch != null and GSHumanoidNativeCarry.available()
@@ -157,18 +156,19 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 	var whole := by_slot and GSHumanoidNativeSteps.frames()
 	var framed: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a call
 	var frame_rows := PackedFloat64Array()
-	for i in range(3, lifts, 5):
-		var f: GSHumanoidFigure = figures[int(told[i])]
+	var due := GSHumanoidFigureFrame.crowd(steps, figures, told.slice(3, lifts), batch, live) if whole else told.slice(3, lifts)
+	for i in range(0, due.size(), 5):
+		var f: GSHumanoidFigure = figures[int(due[i])]
 		f._frame_done = false
-		f._speed = told[i + 2]
-		f._st_speed = told[i + 2]
+		f._speed = due[i + 2]
+		f._st_speed = due[i + 2]
 		f._frame_tf_on = true
 		if batch == null or f._mind == null:
-			_start(f, f._step_go(told[i + 1], told[i + 3] != 0.0, told[i + 4]), batch, live)
+			_start(f, f._step_go(due[i + 1], due[i + 3] != 0.0, due[i + 4]), batch, live)
 			continue
-		f._st_delta = told[i + 1]
-		f._st_seen = told[i + 3] != 0.0 or f._anim == null
-		f._st_far = told[i + 4] if f._anim != null else 0.0
+		f._st_delta = due[i + 1]
+		f._st_seen = due[i + 3] != 0.0 or f._anim == null
+		f._st_far = due[i + 4] if f._anim != null else 0.0
 		f._count_action(f._st_delta)
 		if by_slot:
 			f._mind_bind(steps)
@@ -198,8 +198,8 @@ static func _open_native(steps: RefCounted, figures: Array, speeds: PackedFloat6
 	else:
 		minds = batch.call(&"mind_carry" if carried else &"mind", calls, values)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var row := 0
-	for i in range(3, lifts, 5):
-		var f: GSHumanoidFigure = figures[int(told[i])]
+	for i in range(0, due.size(), 5):
+		var f: GSHumanoidFigure = figures[int(due[i])]
 		if f._mind != null and not f._frame_done:
 			var at: Transform3D = calls[row * stride + 2] if not by_slot else (f.global_transform if f.is_inside_tree() else f.transform)
 			_start(f, f._mind_done(minds, row * width, at.basis), batch, live)

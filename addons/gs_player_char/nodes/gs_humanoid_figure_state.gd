@@ -54,8 +54,6 @@ enum Hold { NONE, GUN, MELEE }
 
 ## The body whose file carries the clip set; the others play it through [method GSHumanoidClips.retarget].
 const CLIP_BODY := GSHumanoidAssets.CLIP_BODY
-## How far past the clip's pose a flinch turns the upper body (1 is the clip as authored).
-const FLINCH_GAIN := 1.4
 var _overlay_gain := 1.0
 
 ## "head_top", "crest" and "hat" are all the crown mount, from the head bone ([constant HEAD_BONE]).
@@ -101,8 +99,7 @@ var height: float = 1.8:
 ## person to fill it rather than leaving a thin figure in a fat capsule. Set before [method build].
 var girth: float = 1.0
 
-## How much a held weapon is scaled up: the people have chibi hands and a real pistol is lost in a fist.
-## Set before the first weapon is held.
+## How much a held weapon is scaled up: the people have chibi hands and a real pistol is lost in a fist. Set before the first weapon is held.
 var held_scale: float = 1.7
 var from_art: bool = false
 
@@ -113,6 +110,7 @@ var clip: StringName = &"":
 		if value != clip:
 			clip = value
 			_mind_flags = true
+			_tell_stand()  # On a change only: a slide turns the stand planter off.
 
 ## What the hand holds; see [enum Hold].
 var hold: int = Hold.NONE:
@@ -463,14 +461,18 @@ var run_flight_floor_m: float = 0.08:
 var _flight_drop: float = 0.0
 ## The lower ankle's height over the floor as the clip drew it this step, before the drop; INF when not lowering.
 var _flight_gap: float = INF
+## [member _lift_at] itself, which `GSSimFigureSteps.crowd` reads and writes without its setter: it tells the lists itself.
+var _lift_was := Vector3.INF
 ## Where the floor was last looked for; the ticker's native list is told on change.
-var _lift_at := Vector3.INF:
+var _lift_at: Vector3:
+	get:
+		return _lift_was
 	set(value):
-		if _tick_slot >= 0 and value != _lift_at:
+		if _tick_slot >= 0 and value != _lift_was:
 			_tick_native.settle(_tick_slot, value)
-		if _step_slot >= 0 and value != _lift_at:
+		if _step_slot >= 0 and value != _lift_was:
 			_step_native.settle(_step_slot, value)
-		_lift_at = value
+		_lift_was = value
 ## This figure's slot in the ticker's native list (`GSSimFigureTicks`), which holds a copy of [member _lift_at]; -1 off it.
 var _tick_slot := -1
 var _tick_native: RefCounted = null
@@ -676,7 +678,12 @@ var legs := GSHumanoidLegs.new():
 		legs = value
 		if value != null and GSNativeHooks.overridden(value, GSHumanoidLegs, GSHumanoidNativeLegs.TURN_HOOKS, "figure mind"):
 			_mind = null
+		_tell_stand()
 		_step_bind()
+# hot-script: hook passes a changed setting or clip to the legs; nothing per frame. Off in a slide: planted feet folded its legs back.
+func _tell_stand() -> void:
+	if legs != null:
+		legs.set_stand(0.0 if clip == GSHumanoidClips.SLIDE else stand_step_distance, stand_step_angle, stand_step_seconds, stand_step_lift)
 var _auto_last: Vector3 = Vector3.INF
 var _auto_since: float = 0.0
 var _auto_seen: Vector3 = Vector3.INF
@@ -725,7 +732,7 @@ func _apply_swim(delta: float) -> void:
 	if _swim_pitch == 0.0 and _prop_pitch == 0.0 and _own_back == 0.0 and not propped \
 			and _own.mode == GSHumanoidOwnView.THIRD and state != GSPlayerAnimState.SWIM:
 		return
-	var wanted := SWIM_LEAN if state == GSPlayerAnimState.SWIM and not downed else 0.0
+	var wanted := SWIM_LEAN * lerpf(0.18, 1.0, smoothstep(0.2, 1.5, _speed)) if state == GSPlayerAnimState.SWIM and not downed else 0.0  # Upright treading.
 	var before := _swim_pitch + _prop_pitch + _own_back
 	_swim_pitch = move_toward(_swim_pitch, wanted, delta * 3.0)
 	_prop_pitch = move_toward(_prop_pitch, -PROP_LEAN if downed and propped else 0.0, delta * 3.0)

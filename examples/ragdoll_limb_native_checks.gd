@@ -38,7 +38,11 @@ func run() -> void:
 		person.queue_free()
 	for i in 20:
 		await suite.get_tree().physics_frame
-	# Held still, so what the two answer is compared on the same parts.
+	# Held still, so what the two answer is compared on the same parts. Off the yard first, which takes a step.
+	var yarded := GSPlayerRagdoll.yarded
+	GSPlayerRagdoll.yarded = false
+	for i in 2:
+		await suite.get_tree().physics_frame
 	for body in bodies:
 		body.set_physics_process(false)
 	var reach := [0, 0]
@@ -76,6 +80,7 @@ func run() -> void:
 		"a tick's passes in one call leave the parts as one each does (%d moved, %d differ)" % fused)
 	suite._check(allowed or not whole or (faded[0] > 0 and faded[1] == 0),
 		"a body fades in one call as it does in script (%d meshes, %d differ)" % faded)
+	GSPlayerRagdoll.yarded = yarded
 	yard.queue_free()
 	wall.queue_free()
 

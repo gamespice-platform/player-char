@@ -257,7 +257,7 @@ func _init() -> void:
 
 
 ## Hands the tuned members to the native state, in its order.
-# hot-script: runs only after a tunable changes; two calls fill the native state, no per-frame work
+# native-twin: GSSimSecondary.tune
 func _tune() -> void:
 	_tuned = true
 	_native.tune(PackedFloat64Array([

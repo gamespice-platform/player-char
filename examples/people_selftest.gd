@@ -4,8 +4,8 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 73
-const CHECKS := 769
+const SECTIONS := 74
+const CHECKS := 772
 
 
 func _ready() -> void:
@@ -423,6 +423,8 @@ func _check_landing_slide(pace: float, plant: bool) -> void:
 	add_child(g)
 	g.build(GSHumanoidLook.stock(9), 1.8)
 	g.foot_land_plant = 0.3 if plant else 0.0
+	if not plant:
+		g.stand_step_distance = 0.0
 	var sk := g.skeleton()
 	var m := GSClipMetrics.new()
 	var dt := 1.0 / 60.0

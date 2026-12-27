@@ -507,9 +507,31 @@ func _step_restore(batch: Variant) -> void:
 func _step_close() -> void:
 	if _own.mode == GSHumanoidOwnView.LEGS:
 		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
-	_own.apply(_skeleton, _mesh)
+	_step_traverse_and_own()
 	if _worn != null:
 		_worn_step()
+
+
+## Metres between the ladder rungs the climb pose steps by; 0 leaves the climb to the clip.
+var ladder_rung := 0.3
+## Metres in front of the figure the rungs are.
+var ladder_reach := 0.34
+var _traverse: RefCounted
+var _traverse_weight := 0.0
+
+
+## The swim and ladder poses with the gun on the back (native, gs-sim; no pose without it), then the own view over them.
+# native-twin: GSSimTraverse.step
+func _step_traverse_and_own() -> void:
+	var swim := state == GSPlayerAnimState.SWIM
+	var climb := state == GSPlayerAnimState.CLIMB and ladder_rung > 0.0
+	if _traverse == null and (swim or climb) and ClassDB.class_exists(&"GSSimTraverse"):
+		_traverse = ClassDB.instantiate(&"GSSimTraverse") as RefCounted
+	if _traverse != null and (_traverse_weight > 0.0 or swim or climb):
+		var off := downed or seated or driving or state == GSPlayerAnimState.DEAD or _own.mode != GSHumanoidOwnView.THIRD
+		_traverse_weight = _traverse.call(&"step", _skeleton, _hand, _to_figure(), off, swim, climb, _st_delta, _speed,  # perf-lint: allow dynamic_call the native pose is reached by name only
+				float(_motion.get("vertical", 0.0)), global_position.y, ladder_rung, ladder_reach)  # perf-lint: allow dynamic_call
+	_own.apply(_skeleton, _mesh)
 
 
 ## The worn model in this step's pose. Its own player sees the kit's body in first person: that one can lose its head.

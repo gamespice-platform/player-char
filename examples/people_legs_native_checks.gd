@@ -34,11 +34,11 @@ func run() -> void:
 	suite.add_child(world)
 	var was := GSHumanoidNativeLegs.native
 	GSHumanoidNativeLegs.native = false
-	var by_script := Motion.figure(world)
+	var by_script := Motion.figure(world, false)  # The scripts solve an arm from the clip's pose.
 	GSHumanoidNativeLegs.native = true
-	var by_native := Motion.figure(world)
-	var by_steps := Motion.figure(world)
-	var batched: Array[GSHumanoidFigure] = [Motion.figure(world), Motion.figure(world)]
+	var by_native := Motion.figure(world, false)
+	var by_steps := Motion.figure(world, false)
+	var batched: Array[GSHumanoidFigure] = [Motion.figure(world, false), Motion.figure(world, false)]
 	GSHumanoidNativeLegs.native = was
 	var on_native: bool = by_native.legs._n != null and by_native._turn_limit._n != null
 	var worst := 0.0
@@ -55,6 +55,7 @@ func run() -> void:
 	# A sniper, chosen by the game: the carry gives the other hand the foregrip, and its shots work the bolt.
 	for f: GSHumanoidFigure in [by_script, by_native, by_steps] + batched:
 		f.carry.set_class(&"sniper")
+		f.stand_step_distance = 0.0  # The standing planter is native only.
 	for i in Motion.FRAMES:
 		var motion := Motion.motion(i)
 		for f: GSHumanoidFigure in [by_script, by_native, by_steps] + batched:

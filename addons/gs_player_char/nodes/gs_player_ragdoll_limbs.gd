@@ -296,23 +296,19 @@ static func poser_of(root: Node, skinned: Node) -> Node:
 
 ## A floor or a joint can spin a light limb several turns a second in one tick, which reads as a twitch.
 func _cap_limb_spin() -> void:
+	var ceiling := LIMB_SPIN_CEILING if age >= LIMB_SPIN_FREE_SECONDS else LIMB_SPIN_START_CEILING
 	if _poser != null and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"cap_spins"):
-		_poser.cap_spins(_limb_ceiling())
+		_poser.cap_spins(ceiling)
 	else:
-		_cap_limb_spin_script()
+		_cap_limb_spin_script(ceiling)
 
 
 # native-twin: GSSimRagdollPose.cap_spins
-func _cap_limb_spin_script() -> void:
-	var ceiling := _limb_ceiling()
+func _cap_limb_spin_script(ceiling: float) -> void:
 	for i in range(1, _parts.size()):
 		var body := _parts[i].body as RigidBody3D
 		if body != null and body.angular_velocity.length_squared() > ceiling * ceiling:
 			body.angular_velocity = body.angular_velocity.limit_length(ceiling)
-
-
-func _limb_ceiling() -> float:
-	return LIMB_SPIN_CEILING if age >= LIMB_SPIN_FREE_SECONDS else LIMB_SPIN_START_CEILING
 
 
 ## Adds to each part the speed its animation was moving it at, so a body falls out of its stride

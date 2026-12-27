@@ -76,6 +76,26 @@ var _armed := false
 var _n: RefCounted = GSHumanoidNativeLegs.legs() \
 		if not GSNativeHooks.overridden(self, GSHumanoidLegs, GSHumanoidNativeLegs.HOOKS, "figure legs") else null
 
+## The standing planter's defaults ([method set_stand]): how far (m) and how far round (degrees) the pose moves from a planted foot before it steps, one
+## step's length (s) and height (m).
+const STAND_DISTANCE := 0.08
+const STAND_ANGLE := 35.0
+const STAND_SECONDS := 0.2
+const STAND_LIFT := 0.09
+
+
+func _init() -> void:
+	set_stand(STAND_DISTANCE, STAND_ANGLE, STAND_SECONDS, STAND_LIFT)
+
+
+## A grounded body out of its stride keeps each foot where it stands, heading and all, and steps one at a time once the pose is [param distance] metres
+## or [param angle] degrees from it: a turn on the spot, the stop after a run, a landing. It takes the place of [method step_off] while a distance is set;
+## 0 turns it off. GameSpice Sim's only: the script legs and an older library keep [method step_off].
+# hot-script: hook called when a setting changes, not per frame
+func set_stand(distance: float, angle: float, seconds: float, lift: float) -> void:
+	if _n != null and _n.has_method(&"set_stand"):  # perf-lint: allow dynamic_call only when a setting changes
+		_n.call(&"set_stand", distance, deg_to_rad(angle), seconds, lift)  # perf-lint: allow dynamic_call only when a setting changes
+
 
 ## Reads the ground [param velocity] (world) against [param facing] (the figure's world basis) and eases the travel and the twist.
 func update(facing: Basis, velocity: Vector3, dt: float) -> void:
