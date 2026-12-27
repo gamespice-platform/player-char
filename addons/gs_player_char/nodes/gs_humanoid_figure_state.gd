@@ -54,8 +54,9 @@ enum Hold { NONE, GUN, MELEE }
 
 ## The body whose file carries the clip set; the others play it through [method GSHumanoidClips.retarget].
 const CLIP_BODY := GSHumanoidAssets.CLIP_BODY
-## How far past the clip's pose a flinch turns the upper body (1 is the clip as authored).
-const FLINCH_GAIN := 1.4
+## How far past the clip's pose a flinch turns the upper body (1 is the clip as authored, 0 no flinch clip). The clip
+## is only about 5 degrees at 1, which nobody sees across a room.
+var flinch_gain := 2.0
 var _overlay_gain := 1.0
 
 ## "head_top", "crest" and "hat" are all the crown mount, from the head bone ([constant HEAD_BONE]).

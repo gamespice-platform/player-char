@@ -8,7 +8,7 @@ const WALL_JUMP := &"wall_jump"
 ## Seconds each move is drawn for, ease out included.
 const SECONDS: Dictionary[StringName, float] = {DASH: 0.4, LAUNCH: 0.6, WALL_JUMP: 0.45}
 ## Degrees the chest tips: toward the travel in a dash and a wall jump, back in a launch.
-const LEAN: Dictionary[StringName, float] = {DASH: 16.0, LAUNCH: -10.0, WALL_JUMP: 14.0}
+const LEAN: Dictionary[StringName, float] = {DASH: 22.0, LAUNCH: -10.0, WALL_JUMP: 14.0}
 const EASE_IN := 0.08
 const EASE_OUT := 0.18
 ## A launch or wall jump found on the floor after this long has landed, so its pose eases out.
@@ -74,16 +74,16 @@ func apply(skeleton: Skeleton3D, to_figure: Transform3D, free_right: bool, free_
 	if kind == DASH:
 		# The leg on the side dashed to leads; straight ahead, the left.
 		var lead := ".R" if side > 0.4 else ".L"
-		_leg(skeleton, to_figure, lead, direction * 0.42 + Vector3.DOWN * 0.9)
-		_leg(skeleton, to_figure, ".L" if lead == ".R" else ".R", direction * -0.62 + Vector3.DOWN * 0.72)
+		_leg(skeleton, to_figure, lead, direction * 0.66 + Vector3.DOWN * 0.68)
+		_leg(skeleton, to_figure, ".L" if lead == ".R" else ".R", direction * -0.82 + Vector3.DOWN * 0.55)
 	elif kind == WALL_JUMP:
 		# The leg nearer the wall (away from the travel) is the one that pushed off and trails straight.
 		var push := ".L" if side > 0.0 else ".R"
-		_leg(skeleton, to_figure, push, direction * -0.7 + Vector3.DOWN * 0.68)
-		_leg(skeleton, to_figure, ".L" if push == ".R" else ".R", direction * 0.34 + Vector3.DOWN * 0.45)
+		_leg(skeleton, to_figure, push, direction * -0.85 + Vector3.DOWN * 0.5)
+		_leg(skeleton, to_figure, ".L" if push == ".R" else ".R", direction * 0.55 + Vector3.DOWN * 0.32)
 	else:
-		_leg(skeleton, to_figure, ".L", Vector3(0.0, -0.9, 0.38))
-		_leg(skeleton, to_figure, ".R", Vector3(0.0, -0.68, 0.6))
+		_leg(skeleton, to_figure, ".L", Vector3(0.0, -0.75, 0.55))
+		_leg(skeleton, to_figure, ".R", Vector3(0.0, -0.45, 0.72))
 		if free_right:
 			_arm(skeleton, to_figure, ".R", Vector3(0.45, -0.85, 0.25))
 		if free_left:
