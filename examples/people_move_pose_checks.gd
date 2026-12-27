@@ -12,6 +12,8 @@ func _init(host: Node) -> void:
 
 
 func run() -> void:
+	if not ClassDB.class_exists(&"GSSimMove"):
+		return
 	suite._section("move poses: dash, launch and wall jump drawn, eased out, dropped when downed")
 	var dash: Dictionary = await _run(&"dash", Vector3(0, 0, -9.0), true)
 	suite._check(float(dash["stride"]) > 0.5 and float(dash["lean"]) > 8.0,

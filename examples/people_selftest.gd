@@ -9,6 +9,9 @@ const CHECKS := 772
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 2
 const NATIVE_CHECKS := 7
+## The move poses are drawn by gs-sim's GSSimMove: one more section and its checks only with a library that has it.
+const MOVE_SECTIONS := 1
+const MOVE_CHECKS := 9
 
 
 func _ready() -> void:
@@ -85,6 +88,9 @@ func _run() -> void:
 	var native := GSHumanoidNativeCarry.available()
 	var sections := SECTIONS - (0 if native else NATIVE_SECTIONS)
 	var checks := CHECKS - (0 if native else NATIVE_CHECKS)
+	if not ClassDB.class_exists(&"GSSimMove"):
+		sections -= MOVE_SECTIONS
+		checks -= MOVE_CHECKS
 	if _section_count != sections:
 		_line("ERROR: %d of %d sections ran." % [_section_count, sections])
 		get_tree().quit(1)
