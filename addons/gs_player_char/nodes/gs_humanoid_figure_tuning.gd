@@ -173,6 +173,12 @@ const FOOT_LAND_PLANT := 0.3
 const FOOT_STEP_LIFT := 0.16
 
 
+## How far past the clip's pose a flinch turns the upper body (1 is the clip as authored, 0 no flinch clip). The clip
+## is only about 5 degrees at 1, which nobody sees across a room.
+var flinch_gain := 2.0
+## Solve each arm of the gun carry and support hand from its held-gun pose, so the upper arm's roll holds through a clip change;
+## false solves from the clip's pose. Native pose solve only, read by [method GSHumanoidFigure.build].
+var hold_arm_roll := true
 ## A standing foot planted this far (m) from where the pose draws it steps to it ([method GSHumanoidLegs.set_stand]); 0: the stand planter off. Drawing only.
 var stand_step_distance: float = GSHumanoidLegs.STAND_DISTANCE:
 	set(value):

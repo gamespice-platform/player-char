@@ -91,7 +91,7 @@ func _init() -> void:
 ## A grounded body out of its stride keeps each foot where it stands, heading and all, and steps one at a time once the pose is [param distance] metres
 ## or [param angle] degrees from it: a turn on the spot, the stop after a run, a landing. It takes the place of [method step_off] while a distance is set;
 ## 0 turns it off. GameSpice Sim's only: the script legs and an older library keep [method step_off].
-# hot-script: called when a setting changes, not per frame
+# hot-script: hook called when a setting changes, not per frame
 func set_stand(distance: float, angle: float, seconds: float, lift: float) -> void:
 	if _n != null and _n.has_method(&"set_stand"):  # perf-lint: allow dynamic_call only when a setting changes
 		_n.call(&"set_stand", distance, deg_to_rad(angle), seconds, lift)  # perf-lint: allow dynamic_call only when a setting changes

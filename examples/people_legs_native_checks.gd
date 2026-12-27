@@ -34,8 +34,7 @@ func run() -> void:
 	suite.add_child(world)
 	var was := GSHumanoidNativeLegs.native
 	GSHumanoidNativeLegs.native = false
-	# The scripts solve an arm from the clip's pose, so the figures compared with them do too.
-	var by_script := Motion.figure(world, false)
+	var by_script := Motion.figure(world, false)  # The scripts solve an arm from the clip's pose.
 	GSHumanoidNativeLegs.native = true
 	var by_native := Motion.figure(world, false)
 	var by_steps := Motion.figure(world, false)

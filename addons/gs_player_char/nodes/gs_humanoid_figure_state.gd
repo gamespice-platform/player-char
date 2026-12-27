@@ -54,9 +54,6 @@ enum Hold { NONE, GUN, MELEE }
 
 ## The body whose file carries the clip set; the others play it through [method GSHumanoidClips.retarget].
 const CLIP_BODY := GSHumanoidAssets.CLIP_BODY
-## How far past the clip's pose a flinch turns the upper body (1 is the clip as authored, 0 no flinch clip). The clip
-## is only about 5 degrees at 1, which nobody sees across a room.
-var flinch_gain := 2.0
 var _overlay_gain := 1.0
 
 ## "head_top", "crest" and "hat" are all the crown mount, from the head bone ([constant HEAD_BONE]).
@@ -225,9 +222,6 @@ var strike_turn_rate: float = 1900.0:
 	set(value):
 		if _rate_ok("strike_turn_rate", value, "0: as posed"):
 			strike_turn_rate = value
-## Solve each arm of the gun carry and support hand from its held-gun pose, so the upper arm's roll holds through a clip change;
-## false solves from the clip's pose. Native pose solve only, read by [method GSHumanoidFigure.build].
-var hold_arm_roll := true
 ## Seconds a limb takes to reach its turn rate from rest ([member GSHumanoidTurnLimit.ease]): a bone cut to the rate in one frame is itself a corner, read as a pop where a run's knee reverses at the cap.
 ## A thirtieth of a second lets a turn speed up by half the cap a 60 fps frame (under the 6 degrees a snap is judged from), so a clip cut starts the limb over two frames;
 ## slowing down is free, so it never swings past. 0 is the hard cap. Drawing only.
@@ -686,12 +680,10 @@ var legs := GSHumanoidLegs.new():
 			_mind = null
 		_tell_stand()
 		_step_bind()
-# hot-script: passes a changed setting on; nothing per frame
+# hot-script: hook passes a changed setting to the legs; nothing per frame
 func _tell_stand() -> void:
 	if legs != null:
 		legs.set_stand(stand_step_distance, stand_step_angle, stand_step_seconds, stand_step_lift)
-
-
 var _auto_last: Vector3 = Vector3.INF
 var _auto_since: float = 0.0
 var _auto_seen: Vector3 = Vector3.INF
