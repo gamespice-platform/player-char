@@ -93,8 +93,7 @@ func _run() -> void:
 	if not ClassDB.class_exists(&"GSSimMove"):
 		sections -= MOVE_SECTIONS
 		checks -= MOVE_CHECKS
-	if not ClassDB.class_exists(&"GSSimWallRun"):
-		checks -= WALL_CHECKS
+	checks -= 0 if ClassDB.class_exists(&"GSSimWallRun") else WALL_CHECKS
 	if _section_count != sections:
 		_line("ERROR: %d of %d sections ran." % [_section_count, sections])
 		get_tree().quit(1)

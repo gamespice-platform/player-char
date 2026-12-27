@@ -44,6 +44,7 @@ func _legs_under(side: float) -> void:
 	var ahead := Vector2(INF, -INF)
 	var lean := 0.0
 	var near := INF
+	var split := 0.0
 	var chest := sk.find_bone("Torso")
 	for i in 120:
 		var on := i >= 20
@@ -59,6 +60,8 @@ func _legs_under(side: float) -> void:
 			continue
 		var up := (sk.global_transform.basis * GSHumanoidIk.global_pose(sk, chest).basis.y).normalized()
 		lean += rad_to_deg(atan2(up.x, up.y)) * side / 60.0
+		var thighs := (GSHumanoidIk.global_pose(sk, sk.find_bone("UpperLeg.L")).origin + GSHumanoidIk.global_pose(sk, sk.find_bone("UpperLeg.R")).origin) * 0.5
+		split = maxf(split, thighs.distance_to(GSHumanoidIk.global_pose(sk, sk.find_bone("Hips")).origin))
 		for s: String in ["L", "R"]:
 			var hip := sk.global_transform * GSHumanoidIk.global_pose(sk, sk.find_bone("UpperLeg." + s)).origin
 			var foot := sk.global_transform * GSHumanoidIk.global_pose(sk, sk.find_bone("Foot." + s)).origin
@@ -71,9 +74,9 @@ func _legs_under(side: float) -> void:
 		"wall run (%s wall, body rolled): the feet hang %.2f m under the hips and %.2f m out to the wall, a stride of %.2f m" % [
 			"right" if side > 0.0 else "left", drop, out, ahead.y - ahead.x])
 	if ClassDB.class_exists(&"GSSimWallRun"):
-		suite._check(lean > 5.0 and near > 0.0 and near < 0.12,
-			"wall run (%s wall, body rolled): the chest still leans %.1f deg to the wall and a foot plants on it (ankle %.2f m off)" % [
-				"right" if side > 0.0 else "left", lean, near])
+		suite._check(lean > 5.0 and near > 0.0 and near < 0.12 and split < 0.08,
+			"wall run (%s wall, body rolled): the chest still leans %.1f deg to the wall, a foot plants on it (ankle %.2f m off) and the thighs stay on the pelvis (%.2f m)" % [
+				"right" if side > 0.0 else "left", lean, near, split])
 
 
 ## Runs on the floor, onto [param wall] and off it again (only on the floor for [param side] 0) and checks it against

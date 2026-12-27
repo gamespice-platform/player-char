@@ -11,7 +11,7 @@ var ease_seconds := 0.3
 ## Degrees the chest bends toward the wall at full weight, off the wall's own upright however the body is rolled. 0 is off.
 var lean_deg := 22.0
 ## How far off the wall the hips are drawn, in leg lengths, so the legs reach it bent. 0 leaves the hips to the clip. Needs [code]GSSimWallRun[/code].
-var hips := 0.52
+var hips := 0.66
 ## Degrees the soles are rolled toward the wall at full weight. 0 leaves them to the clip. Needs [code]GSSimWallRun[/code].
 var sole_deg := 50.0
 ## How far out the wall-side hand reaches for the wall, in arm lengths; it stops on the wall. 0 leaves the arm to the clip.
@@ -48,12 +48,16 @@ func step(motion: Dictionary, delta: float, live: bool) -> float:
 
 
 ## Lays the wall run on the pose (native, gs-sim 212). A library without it only bends the chest toward the wall and reaches the wall-side hand out to it when that hand is free ([param free_right], [param free_left]).
-## [param to_figure] is skeleton space to the figure's frame (x right, y up, -z forward).
+## [param to_figure] is skeleton space to the figure's frame (x right, y up, -z forward). Not [param drawn], the pose is only given back.
+## [param later] is the pose laid after this one ([code]release(skeleton)[/code]): it goes back first, or the hips it moved are kept as the clip's.
+## Returns [param grip], the support hand's point in skeleton space, as the leaning chest took it along with the gun (only by the library).
 # native-twin: GSSimWallRun.apply
-func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: Transform3D, free_right: bool, free_left: bool) -> void:
-	if skeleton == null or animation == null or weight <= 0.0 or wall.normal == Vector3.ZERO:
+func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: Transform3D, free_right: bool, free_left: bool, drawn := true, later: RefCounted = null, grip := Vector3.INF) -> Vector3:
+	if later != null:
+		later.release(skeleton)
+	if not drawn or skeleton == null or animation == null or weight <= 0.0 or wall.normal == Vector3.ZERO:
 		release(skeleton)
-		return
+		return grip
 	if _native == null and ClassDB.class_exists(&"GSSimWallRun"):
 		_native = ClassDB.instantiate(&"GSSimWallRun") as RefCounted
 	if _native != null:
@@ -62,24 +66,25 @@ func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: T
 		_native.set(&"sole", sole_deg)
 		_native.set(&"reach", reach)
 		posed = true
-		side = _native.call(&"apply", skeleton, to_figure, wall, weight, side, free_right, free_left)  # perf-lint: allow dynamic_call the native pose is reached by name only
-		return
+		var out: Vector4 = _native.call(&"apply", skeleton, to_figure, wall, weight, side, free_right, free_left, grip)  # perf-lint: allow dynamic_call the native pose is reached by name only
+		side = out.w
+		return Vector3(out.x, out.y, out.z)
 	var to_skel := skeleton.global_transform.affine_inverse()
 	var plane := to_figure * (to_skel * wall)
 	var across := -plane.normal.x
 	if absf(across) > 0.05:
 		side = signf(across)
 	if side == 0.0:
-		return
+		return grip
 	var chest := _bones(skeleton, model, animation, [CHEST_BONE, ARM_R[0]] as Array[String])
 	if not chest.is_empty() and lean_deg != 0.0:
 		_bend(skeleton, chest[0], to_figure, -side * deg_to_rad(lean_deg) * weight)
 	var free := free_right if side > 0.0 else free_left
 	if reach <= 0.0 or not free:
-		return
+		return grip
 	var arm := _bones(skeleton, model, animation, ARM_R if side > 0.0 else ARM_L)
 	if arm.is_empty():
-		return
+		return grip
 	var shoulder := to_figure * GSHumanoidIk.global_pose(skeleton, arm[0]).origin
 	var elbow := to_figure * GSHumanoidIk.global_pose(skeleton, arm[1]).origin
 	var hand := to_figure * GSHumanoidIk.global_pose(skeleton, arm[2]).origin
@@ -92,6 +97,7 @@ func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: T
 	var pole := Vector3(side * 0.2, -1.0, 0.5)
 	var inverse := to_figure.affine_inverse()
 	GSHumanoidIk.two_bone(skeleton, arm, inverse * out, to_figure.basis.inverse() * pole, weight)
+	return grip
 
 
 ## Gives back the bones the last native pose wrote, where nothing has written over them since.
@@ -99,7 +105,12 @@ func release(skeleton: Skeleton3D) -> void:
 	if not posed or skeleton == null:
 		return
 	posed = false
-	_native.call(&"apply", skeleton, Transform3D.IDENTITY, Plane(), 0.0, side, false, false)  # perf-lint: allow dynamic_call
+	_native.call(&"apply", skeleton, Transform3D.IDENTITY, Plane(), 0.0, side, false, false, Vector3.INF)  # perf-lint: allow dynamic_call
+
+
+## Whether [method apply] hands the grip back moved with the gun: the hand can go right back on it.
+func rides_grip() -> bool:
+	return _native != null
 
 
 ## What a test reads: the eased weight, the side and the wall's normal.
