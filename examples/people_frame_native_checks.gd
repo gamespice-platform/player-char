@@ -51,12 +51,15 @@ func run() -> void:
 	var first := ""
 	var stepped := 0
 	var given := 0
+	var eased := 0
 	for i in Motion.FRAMES * 2:
 		await suite.get_tree().process_frame
 		var n := i % Motion.FRAMES
 		camera.rotation.y = sin(i * 0.02) * 2.0 if i >= Motion.FRAMES else 0.0
 		speeds.fill(Motion.speed(n))
+		var easing: Array[bool] = []
 		for k in DEPTHS.size():
+			easing.append(whole[k]._ease.left > 0.0)
 			_script(staged[k], i, n, k)
 			_script(whole[k], i, n, k)
 			_script(crowd[k], i, n, k)
@@ -71,6 +74,9 @@ func run() -> void:
 		by_crowd += GSHumanoidFigureFrame.stepped
 		for k in DEPTHS.size():
 			stepped += int(whole[k]._frame_done)
+			eased += int(whole[k]._frame_done and easing[k])
+			if not _same_ease(staged[k], whole[k], crowd[k]):
+				differ["ease left"] = int(differ.get("ease left", 0)) + 1
 			given += int(whole[k]._frame_done and whole[k].support_point.is_finite())
 			for counter in COUNTERS:
 				if staged[k].get(counter) != whole[k].get(counter):
@@ -90,12 +96,27 @@ func run() -> void:
 	suite._check((native and joined and differ.is_empty() and worst <= ROUNDING) or (not native and not required),
 		"%d frames of %d figures: %d steps went whole (%d with a given grip), worst bone gap %.6f%s, what differed %s%s"
 		% [Motion.FRAMES * 2, DEPTHS.size(), stepped, given, worst, first, differ, "" if native else "; native half skipped, no library"])
+	_check_ease(native, required, eased)
+	_check_crowd(native, required, by_crowd, stepped, crowd_gap, strayed)
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
+func _check_ease(native: bool, required: bool, eased: int) -> void:
+	var eases := native and GSHumanoidNativeSteps.eases()
+	suite._check((eases and eased > 0) or (not eases and not required),
+		"%d of those steps eased out of a clip cut natively%s" % [eased, "" if eases else "; skipped, no library"])
+
+
+func _check_crowd(native: bool, required: bool, by_crowd: int, stepped: int, crowd_gap: float, strayed: Dictionary) -> void:
 	var crowds := native and GSHumanoidNativeSteps.crowds()
 	suite._check((crowds and by_crowd > stepped / 2 and strayed.is_empty() and crowd_gap == 0.0) or (not crowds and not required),
 		"%d of those steps read and written back natively, worst bone gap %.6f, variables that strayed (first frame, figure) %s%s"
 		% [by_crowd, crowd_gap, strayed, "" if crowds else "; skipped, no library"])
-	world.queue_free()
-	await suite.get_tree().process_frame
+
+
+func _same_ease(staged: GSHumanoidFigure, whole: GSHumanoidFigure, crowd: GSHumanoidFigure) -> bool:
+	return absf(staged._ease.left - whole._ease.left) <= ROUNDING and whole._ease.left == crowd._ease.left
 
 
 ## The plain script variables of a figure and of the parts a step writes, by part ("" the figure itself).

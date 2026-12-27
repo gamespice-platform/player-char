@@ -26,7 +26,7 @@ const STATES: Array[StringName] = [GSPlayerAnimState.IDLE, GSPlayerAnimState.WAL
 static func plain(f: GSHumanoidFigure) -> bool:
 	if not f._frame_hooks or f.hold != GSHumanoidFigure.Hold.GUN or f.downed or f.seated or f.driving or f.propped:
 		return false
-	if not f.state in STATES or f._action_full != &"" or f.action != &"" or f._ease.left > 0.0:
+	if not f.state in STATES or f._action_full != &"" or f.action != &"" or (f._ease.left > 0.0 and not _eased(f)):
 		return false
 	if f.overlay != &"" and (f.overlay != GSHumanoidClips.HIT or f._overlay_loop or not GSHumanoidNativeSteps.overs()):
 		return false
@@ -106,9 +106,24 @@ static func arm(steps: RefCounted, f: GSHumanoidFigure) -> void:
 	f._frame_span = f.stride_rate_span
 	f._frame_armed = steps.call(&"frame_arm", f._step_slot, f._clips, f.clip, table, f._overlay_n,
 			held.get_instance_id() if held != null else 0, sway._native, bones, numbers)
-	if f._frame_armed and f._crowd_hooks and GSHumanoidNativeSteps.crowds() and _stock(f):
+	if f._frame_armed:
+		_arm_more(steps, f)
+
+
+# native-twin: GSSimFigureSteps.frame_ease
+## Hands an armed figure's ease to the step, and its parts to the crowd's step when they are the addon's own.
+static func _arm_more(steps: RefCounted, f: GSHumanoidFigure) -> void:
+	if _eased(f):
+		steps.call(&"frame_ease", f._step_slot, f._ease)
+	if f._crowd_hooks and GSHumanoidNativeSteps.crowds() and _stock(f):
 		steps.call(&"frame_crowd", f._step_slot, [f.carry, f.arms, f.legs, f.secondary, f.wall_run, f.move_pose], f.state,
 				f._stride_for(f.clip) if f.clip in GSHumanoidFigure.STRIDE_CLIPS else f._no_table)
+
+
+# hot-script: hook asks whether a game put its own blend in
+## Whether GameSpice Sim writes [param f]'s ease out of a clip cut: a game's own blend is called, never skipped.
+static func _eased(f: GSHumanoidFigure) -> bool:
+	return GSHumanoidNativeSteps.eases() and f._ease.get_script() == GSHumanoidBlend
 
 
 ## Whether [param f]'s carry, arms and legs are the addon's own scripts: a game's own version of one is called, never skipped.
