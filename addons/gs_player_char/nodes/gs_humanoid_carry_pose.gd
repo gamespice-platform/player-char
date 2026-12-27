@@ -30,15 +30,13 @@ const AIM_OUT := 0.3
 ## another leaves them to the hand, so the two draw different fingers and the switch popped them in one frame.
 const FINGER_EASE := 0.15
 
-## Seconds the gun stays shouldered after a shot.
-const AIM_HOLD := 1.2
+const AIM_HOLD := 1.2  ## Seconds the gun stays shouldered after a shot.
 
 ## How far into a change of weapon the other hand lets go of the foregrip and starts down to the thigh
 ## ([method free_hand]): at half the swap the 0.7 m drop fit in ten frames and read as a snap.
 const FREE_FROM := 0.3
 
-## Seconds of the other hand's reload path: off the foregrip to the magazine well, down to the belt, back to the
-## well, back to the foregrip. A longer reload holds at the foregrip with the gun still rolled.
+## Seconds of the other hand's reload path: foregrip, magazine well, belt, well, foregrip. A longer one holds there, gun rolled.
 const RELOAD_PATH := 1.1
 ## A reload holds the gun this far under the body's own shoulder at least, metres on a 1.8 m figure.
 const RELOAD_UNDER_SHOULDER := 0.05
@@ -58,18 +56,15 @@ const GRIP_CLIP := &"ual_idle"
 ## The forearms whose finger segments close round the gun.
 const GRIP_ARMS: Array[String] = ["LowerArm.R", "LowerArm.L"]
 
-## Seconds for a shot's kick to settle.
-const KICK_SECONDS := 0.18
+const KICK_SECONDS := 0.18  ## Seconds for a shot's kick to settle.
 ## The kick's rise to full: a few frames, so a shot never jumps the hand and fingers in one frame (the judge's fire snap).
 const KICK_RISE := 0.05
 
-## The held aim's breathing: seconds a breath takes, and the sway it draws (metres, degrees) at full aim.
-const BREATH_SECONDS := 4.0
+const BREATH_SECONDS := 4.0  ## The held aim's breathing: seconds a breath takes, and the sway it draws (metres, degrees).
 const BREATH_SWAY := 0.004
 const BREATH_TURN := 0.35
 
-## The style drawn, or null for none; until [method set_class] is called a gun is carried as a rifle.
-var style: GSHumanoidCarry = null
+var style: GSHumanoidCarry = null  ## The style drawn, or null for none; until [method set_class] a gun is carried as a rifle.
 ## Whether a game chose the style: only then does the other hand take the foregrip on its own.
 var explicit := false:
 	set(value):
@@ -131,7 +126,6 @@ var wall_pull := 0.0:
 const WALL_DRAW := 0.15
 const WALL_TILT_PER_M := 150.0  ## Degrees the muzzle rises for each metre of [member wall_pull] past [constant WALL_DRAW].
 const WALL_TILT_MAX := 60.0  ## The most it rises.
-
 ## Where the other hand goes this frame, in skeleton space; INF for nowhere. The last finite one is kept for [method free_hand], which lowers the hand from there.
 var support_grip := Vector3.INF:
 	set(value):
@@ -267,6 +261,12 @@ func fired() -> void:
 	_bolt = style.bolt if style != null else 0.0
 	if _state != null:
 		_state.call(&"fired", _bolt)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+
+
+# hot-script: told when the gun in hand changes: a multiplier on the style's kick, degrees of roll, seconds to settle
+func set_kick(strength: float, roll: float, seconds: float) -> void:
+	if _state != null and _state.has_method(&"set_kick"):  # perf-lint: allow dynamic_call an older library has no such method
+		_state.call(&"set_kick", strength, roll, seconds)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## The eases snapped to where they are heading, the next [method step] seeded like a first one: for a figure drawn again

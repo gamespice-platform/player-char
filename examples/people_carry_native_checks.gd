@@ -53,6 +53,9 @@ func run() -> void:
 	suite._check(there or OS.has_environment("CI"), "GSSimCarryState and GSSimFigureBatch.mind_carry are loaded (library %s)" % there)
 	await _pair(false, there)
 	await _pair(true, there)
+	if there:
+		suite._section("a gun's own shove")
+		await _shove()
 	suite._section("a game's own figure scripts take effect with native on")
 	await _overrides()
 
@@ -83,6 +86,33 @@ func _pair(batched: bool, there: bool) -> void:
 		eases += int(_eases(pair[0].carry) != _eases(pair[1].carry))
 	suite._check(sides and gaps == 0 and eases == 0, "%s: %d frames: %d poses and %d eases differ"
 			% ["batched" if batched else "one at a time", Motion.FRAMES * 2, gaps, eases])
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
+## A shot of a gun told to shove hard ([method GSHumanoidCarryPose.set_kick]) moves the figure further than a plain one's, and
+## both are drawn alike again once it has settled.
+func _shove() -> void:
+	var world := Node3D.new()
+	suite.add_child(world)
+	var pair: Array[GSHumanoidFigure] = [Motion.figure(world), Motion.figure(world), Motion.figure(world)]
+	pair[1].carry.set_kick(3.0, 4.0, 0.3)
+	var plain := 0.0
+	var hard := 0.0
+	for i in 160:
+		await suite.get_tree().process_frame
+		if i == 60:
+			pair[0].carry.fired()
+			pair[1].carry.fired()
+		for f in pair:
+			f.carry.raised = true
+			f.set_motion(Motion.motion(0))
+		_batch(pair, 0.0)
+		plain = maxf(plain, Motion.gap(pair[0].skeleton(), pair[2].skeleton()))
+		hard = maxf(hard, Motion.gap(pair[1].skeleton(), pair[2].skeleton()))
+	var left := Motion.gap(pair[0].skeleton(), pair[1].skeleton())
+	suite._check(plain > 0.0 and hard > plain * 1.5, "a harder gun moves the arms %.3f, a plain one %.3f" % [hard, plain])
+	suite._check(left < 0.001, "both settle to the same hold (%.5f apart)" % left)
 	world.queue_free()
 	await suite.get_tree().process_frame
 
