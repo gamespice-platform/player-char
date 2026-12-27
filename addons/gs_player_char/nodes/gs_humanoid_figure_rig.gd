@@ -13,6 +13,10 @@ const FRAME_HOOKS: PackedStringArray = ["_step_go", "_step_restore", "_step_clip
 	"_mind_done", "_apply_overlays", "_overlay_native", "_apply_secondary", "_apply_upper", "_regrip", "_feet_follow", "_stride_args",
 	"_stride_for", "_matched_rate", "_play", "_want", "_lift_body", "_rig_done", "_tuck_in_air", "_apply_swim", "_step_move_pose"]
 
+## What `GSSimFigureSteps.crowd` replaces besides [constant FRAME_HOOKS]; one of these overridden is handed a row each frame.
+const CROWD_HOOKS: PackedStringArray = ["_stride_done", "_tell_sprint", "_mind_told", "_mind_bind", "_worn_step", "_count_action",
+	"_set_clip_detail", "_skeleton_up", "_stride_fraction"]
+
 ## What the rig is bound to and what it was told last.
 var _rig_skeleton: Skeleton3D = null
 var _rig_carry: GSHumanoidCarryPose = null
@@ -30,6 +34,7 @@ var _mood_frame := -1
 ## [GSHumanoidFigureFrame]'s: whether the list holds this figure's settled step, whether it took this frame's, the clip the mind
 ## asked for last and what the step was armed from.
 var _frame_hooks := not GSHumanoidNativeSupport.overridden(self, FRAME_HOOKS, "figure frame")
+var _crowd_hooks := not GSHumanoidNativeSupport.overridden(self, CROWD_HOOKS, "figure crowd")
 var _frame_armed := false
 var _frame_done := false
 var _frame_source := false

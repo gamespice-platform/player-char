@@ -88,6 +88,19 @@ static func frames() -> bool:
 	return native and whole and _frames == 1
 
 
+## Whether settled figures may be read, stepped and written back there in one call ([method GSHumanoidFigureFrame.crowd]);
+## can be switched off apart.
+static var crowded := true
+static var _crowds := -1
+
+
+## Whether the list steps settled figures off their nodes (`crowd`); an older library is handed a row each.
+static func crowds() -> bool:
+	if _crowds < 0:
+		_crowds = 1 if ClassDB.class_exists(STEPS_CLASS) and ClassDB.class_has_method(STEPS_CLASS, &"crowd") else 0
+	return crowded and _crowds == 1 and frames()
+
+
 ## Whether a whole step can play a flinch over the arms (`frame_over`).
 static func overs() -> bool:
 	if _overs < 0:

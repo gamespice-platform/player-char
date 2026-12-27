@@ -1,7 +1,7 @@
 extends RefCounted
 
-## The people suite's whole-frame section: two rows of figures run one motion script through [method GSHumanoidFigureBatch.animate_all], one by the staged
-## native passes, one with settled figures stepped whole ([GSHumanoidFigureFrame]). The script goes in and out of the settled step: a jump, a wall run, a reload,
+## The people suite's whole-frame section: rows of figures run one motion script through [method GSHumanoidFigureBatch.animate_all], one by the staged
+## native passes, one with settled figures stepped whole ([GSHumanoidFigureFrame]). A third has them read and written back in GameSpice Sim too ([method GSHumanoidFigureFrame.crowd]) and must keep every plain variable of the second. The script goes in and out of the settled step: a jump, a wall run, a reload,
 ## a flinch, an action and a camera that looks away. Half the figures hold a gun the game gives a grip point on (a rifle or a pistol). Bone poses may differ by rounding only. No library passes and says so; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead.
 
 const Motion := preload("people_native_motion.gd")
@@ -10,6 +10,9 @@ const COUNTERS: Array[StringName] = [&"_frame", &"anim_step", &"clip", &"state",
 const NUMBERS: Array[StringName] = [&"crouch_amount", &"floor_lift", &"_flight_drop", &"_support_weight", &"_climb", &"_owed"]
 const GRIP := Vector3(0.1, 1.35, 0.45)
 const ROUNDING := 0.0001
+## Variables that name a figure's own place in a list, never the same on two figures.
+const OWN: Array[StringName] = [&"_skeleton_id", &"_step_slot", &"_tick_slot", &"_told_slot"]
+const PLAIN_TYPES: Array[int] = [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING_NAME, TYPE_VECTOR3, TYPE_VECTOR4, TYPE_BASIS]
 
 var suite: Node
 
@@ -21,6 +24,7 @@ func _init(host: Node) -> void:
 func run() -> void:
 	suite._section("a settled figure stepped whole is posed as the staged passes pose it")
 	var was := GSHumanoidNativeSteps.whole
+	var crowded := GSHumanoidNativeSteps.crowded
 	GSHumanoidNativeSteps.whole = true
 	var native := GSHumanoidNativeSteps.shared() != null and GSHumanoidNativeSteps.frames()
 	var required := OS.get_environment("GS_SIM_REQUIRE_NATIVE") == "1"
@@ -32,6 +36,11 @@ func run() -> void:
 	camera.make_current()
 	var staged := _row(world)
 	var whole := _row(world)
+	var crowd := _row(world)
+	var strayed := {}
+	var by_crowd := 0
+	var crowd_gap := 0.0
+	var plain := _plain(whole[0])
 	var deltas := PackedFloat64Array()
 	var speeds := PackedFloat64Array()
 	deltas.resize(DEPTHS.size())
@@ -50,10 +59,16 @@ func run() -> void:
 		for k in DEPTHS.size():
 			_script(staged[k], i, n, k)
 			_script(whole[k], i, n, k)
+			_script(crowd[k], i, n, k)
 		GSHumanoidNativeSteps.whole = false
 		GSHumanoidFigureBatch.animate_all(staged, speeds, deltas)
 		GSHumanoidNativeSteps.whole = true
+		GSHumanoidNativeSteps.crowded = false
 		GSHumanoidFigureBatch.animate_all(whole, speeds, deltas)
+		GSHumanoidNativeSteps.crowded = true
+		GSHumanoidFigureFrame.stepped = 0
+		GSHumanoidFigureBatch.animate_all(crowd, speeds, deltas)
+		by_crowd += GSHumanoidFigureFrame.stepped
 		for k in DEPTHS.size():
 			stepped += int(whole[k]._frame_done)
 			given += int(whole[k]._frame_done and whole[k].support_point.is_finite())
@@ -67,13 +82,45 @@ func run() -> void:
 			if gap > ROUNDING and first == "":
 				first = ", first at frame %d figure %d (%s, whole %s)" % [i, k, whole[k].clip, whole[k]._frame_done]
 			worst = maxf(worst, gap)
+			crowd_gap = maxf(crowd_gap, Motion.gap(whole[k].skeleton(), crowd[k].skeleton()))
+			_strays(plain, whole[k], crowd[k], i, strayed)
 	GSHumanoidNativeSteps.whole = was
+	GSHumanoidNativeSteps.crowded = crowded
 	var joined := stepped > Motion.FRAMES * 2 and given > Motion.FRAMES
 	suite._check((native and joined and differ.is_empty() and worst <= ROUNDING) or (not native and not required),
 		"%d frames of %d figures: %d steps went whole (%d with a given grip), worst bone gap %.6f%s, what differed %s%s"
 		% [Motion.FRAMES * 2, DEPTHS.size(), stepped, given, worst, first, differ, "" if native else "; native half skipped, no library"])
+	var crowds := native and GSHumanoidNativeSteps.crowds()
+	suite._check((crowds and by_crowd > stepped / 2 and strayed.is_empty() and crowd_gap == 0.0) or (not crowds and not required),
+		"%d of those steps read and written back natively, worst bone gap %.6f, variables that strayed (first frame, figure) %s%s"
+		% [by_crowd, crowd_gap, strayed, "" if crowds else "; skipped, no library"])
 	world.queue_free()
 	await suite.get_tree().process_frame
+
+
+## The plain script variables of a figure and of the parts a step writes, by part ("" the figure itself).
+func _plain(f: GSHumanoidFigure) -> Dictionary:
+	var out := {}
+	for part: String in ["", "carry", "arms", "legs"]:
+		var names: Array[StringName] = []
+		var owner: Object = f if part == "" else f.get(part)
+		for property in owner.get_property_list():
+			if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE != 0 and property.type in PLAIN_TYPES and not StringName(property.name) in OWN:
+				names.append(property.name)
+		out[part] = names
+	return out
+
+
+## Adds to [param strayed] each variable of [param plain] that [param b] does not hold exactly as [param a] does.
+func _strays(plain: Dictionary, a: GSHumanoidFigure, b: GSHumanoidFigure, frame: int, strayed: Dictionary) -> void:
+	for part: String in plain:
+		var one: Object = a if part == "" else a.get(part)
+		var two: Object = b if part == "" else b.get(part)
+		for key: StringName in plain[part]:
+			var was: Variant = one.get(key)
+			var now: Variant = two.get(key)
+			if was != now and not (str(was).contains("nan") and str(was) == str(now)) and not strayed.has(part + "." + key):
+				strayed[part + "." + key] = [frame, a.name, was, now]
 
 
 func _script(f: GSHumanoidFigure, i: int, n: int, k: int) -> void:

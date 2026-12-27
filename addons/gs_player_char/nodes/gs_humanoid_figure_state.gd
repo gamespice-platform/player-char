@@ -463,14 +463,18 @@ var run_flight_floor_m: float = 0.08:
 var _flight_drop: float = 0.0
 ## The lower ankle's height over the floor as the clip drew it this step, before the drop; INF when not lowering.
 var _flight_gap: float = INF
+## [member _lift_at] itself, which `GSSimFigureSteps.crowd` reads and writes without its setter: it tells the lists itself.
+var _lift_was := Vector3.INF
 ## Where the floor was last looked for; the ticker's native list is told on change.
-var _lift_at := Vector3.INF:
+var _lift_at: Vector3:
+	get:
+		return _lift_was
 	set(value):
-		if _tick_slot >= 0 and value != _lift_at:
+		if _tick_slot >= 0 and value != _lift_was:
 			_tick_native.settle(_tick_slot, value)
-		if _step_slot >= 0 and value != _lift_at:
+		if _step_slot >= 0 and value != _lift_was:
 			_step_native.settle(_step_slot, value)
-		_lift_at = value
+		_lift_was = value
 ## This figure's slot in the ticker's native list (`GSSimFigureTicks`), which holds a copy of [member _lift_at]; -1 off it.
 var _tick_slot := -1
 var _tick_native: RefCounted = null
