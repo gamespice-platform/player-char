@@ -69,7 +69,7 @@ func step(motion: Dictionary, facing: Basis, delta: float, live: bool) -> float:
 	return weight
 
 
-## Poses [param skeleton] at [member weight] (native, gs-sim 196; no pose without it). [param to_figure] is skeleton space to the figure's frame; a free arm ([param free_right], [param free_left]) is posed too.
+## Poses [param skeleton] at [member weight] (native, gs-sim 197; no pose without it). [param to_figure] is skeleton space to the figure's frame; a free arm ([param free_right], [param free_left]) is posed too.
 # native-twin: GSSimMove.apply
 func apply(skeleton: Skeleton3D, to_figure: Transform3D, free_right: bool, free_left: bool) -> void:
 	if skeleton == null or weight <= 0.0 or kind == &"" or strength <= 0.0:
