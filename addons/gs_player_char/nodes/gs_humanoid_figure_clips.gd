@@ -690,16 +690,13 @@ func _feet_follow() -> void:
 
 ## The arm limit holds the support arm back from the gun: a cut between clips turns the solved arm with the clip's own roll (climb's raised arms, 40 degrees in a frame; sprint, crouch, slide, or the first frame after `resume`),
 ## and held back the hand sits well off the fore-end. So the hand goes back on the grip and the limit turns on from there.
-## In a wall run it returns only as far as the run has eased out (`1 - wall_run.weight`): a snap makes it jump in one frame.
+## In a wall run too: the arms ride the leaning chest, so the grip is where the hand was solved to and nothing jumps.
 func _regrip() -> void:
 	if not _st_seen or _st_far > SUPPORT_RANGE:
 		return
-	var blend := 1.0 - clampf(wall_run.weight, 0.0, 1.0) if _climb <= 0.0 else 1.0
-	if blend <= 0.0 or _reach_weight() <= 0.0 or not _turn_limit.turned():
+	if _reach_weight() <= 0.0 or not _turn_limit.turned():
 		return
-	_regrip_blend = blend
 	_apply_support()
-	_regrip_blend = 1.0
 	_turn_limit.drawn_as(_skeleton)
 
 

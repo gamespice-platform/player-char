@@ -5,13 +5,15 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 75
-const CHECKS := 775
+const CHECKS := 777
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 3
 const NATIVE_CHECKS := 10
 ## The move poses are drawn by gs-sim's GSSimMove: one more section and its checks only with a library that has it.
 const MOVE_SECTIONS := 1
 const MOVE_CHECKS := 9
+## The rolled wall run's lean and foot, posed by gs-sim's GSSimWallRun: these checks only with a library that has it.
+const WALL_CHECKS := 2
 
 
 func _ready() -> void:
@@ -91,6 +93,8 @@ func _run() -> void:
 	if not ClassDB.class_exists(&"GSSimMove"):
 		sections -= MOVE_SECTIONS
 		checks -= MOVE_CHECKS
+	if not ClassDB.class_exists(&"GSSimWallRun"):
+		checks -= WALL_CHECKS
 	if _section_count != sections:
 		_line("ERROR: %d of %d sections ran." % [_section_count, sections])
 		get_tree().quit(1)

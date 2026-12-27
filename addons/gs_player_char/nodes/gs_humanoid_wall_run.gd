@@ -1,5 +1,5 @@
 extends RefCounted
-## A wall run as others see it: how far on the wall the figure is, eased so entry and exit are drawn as a change, not a flip; the upper body bent toward the wall and the wall-side hand reaching to it.
+## A wall run as others see it: how far on the wall the figure is, eased so entry and exit are drawn as a change, not a flip; the hips brought to where the legs reach the wall, the body leaning on it, the soles turned to it and a free wall-side hand on it.
 ## Mirrored by wall side. Drawn only: nothing a game simulates reads these bones. The feet are [method GSHumanoidLegs.on_wall], at [member weight].
 
 const CHEST_BONE := "Torso"
@@ -8,8 +8,12 @@ const ARM_L: Array[String] = ["UpperArm.L", "LowerArm.L", "Middle1.L"]
 
 ## Seconds to go fully on or off the wall. 0 flips at once.
 var ease_seconds := 0.3
-## Degrees the chest bends toward the wall at full weight.
+## Degrees the chest bends toward the wall at full weight, off the wall's own upright however the body is rolled. 0 is off.
 var lean_deg := 22.0
+## How far off the wall the hips are drawn, in leg lengths, so the legs reach it bent. 0 leaves the hips to the clip. Needs [code]GSSimWallRun[/code].
+var hips := 0.52
+## Degrees the soles are rolled toward the wall at full weight. 0 leaves them to the clip. Needs [code]GSSimWallRun[/code].
+var sole_deg := 50.0
 ## How far out the wall-side hand reaches for the wall, in arm lengths; it stops on the wall. 0 leaves the arm to the clip.
 var reach := 0.9
 ## The drawn share on the wall, 0 to 1, after [method step].
@@ -20,6 +24,9 @@ var wall := Plane()
 var side := 0.0
 var _raw := 0.0
 var _keyed := {}
+var _native: RefCounted
+## Whether bones are written that the next [method apply] or [method release] has to give back.
+var posed := false
 
 
 ## Moves [member weight] toward 1 while [param motion] has `wall_running` (and [param live]), else toward 0,
@@ -40,10 +47,22 @@ func step(motion: Dictionary, delta: float, live: bool) -> float:
 	return weight
 
 
-## Bends the chest toward the wall and reaches the wall-side hand out to it when that hand is free ([param free_right], [param free_left]).
+## Lays the wall run on the pose (native, gs-sim 212). A library without it only bends the chest toward the wall and reaches the wall-side hand out to it when that hand is free ([param free_right], [param free_left]).
 ## [param to_figure] is skeleton space to the figure's frame (x right, y up, -z forward).
+# native-twin: GSSimWallRun.apply
 func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: Transform3D, free_right: bool, free_left: bool) -> void:
 	if skeleton == null or animation == null or weight <= 0.0 or wall.normal == Vector3.ZERO:
+		release(skeleton)
+		return
+	if _native == null and ClassDB.class_exists(&"GSSimWallRun"):
+		_native = ClassDB.instantiate(&"GSSimWallRun") as RefCounted
+	if _native != null:
+		_native.set(&"lean", lean_deg)
+		_native.set(&"hips", hips)
+		_native.set(&"sole", sole_deg)
+		_native.set(&"reach", reach)
+		posed = true
+		side = _native.call(&"apply", skeleton, to_figure, wall, weight, side, free_right, free_left)  # perf-lint: allow dynamic_call the native pose is reached by name only
 		return
 	var to_skel := skeleton.global_transform.affine_inverse()
 	var plane := to_figure * (to_skel * wall)
@@ -73,6 +92,14 @@ func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: T
 	var pole := Vector3(side * 0.2, -1.0, 0.5)
 	var inverse := to_figure.affine_inverse()
 	GSHumanoidIk.two_bone(skeleton, arm, inverse * out, to_figure.basis.inverse() * pole, weight)
+
+
+## Gives back the bones the last native pose wrote, where nothing has written over them since.
+func release(skeleton: Skeleton3D) -> void:
+	if not posed or skeleton == null:
+		return
+	posed = false
+	_native.call(&"apply", skeleton, Transform3D.IDENTITY, Plane(), 0.0, side, false, false)  # perf-lint: allow dynamic_call
 
 
 ## What a test reads: the eased weight, the side and the wall's normal.

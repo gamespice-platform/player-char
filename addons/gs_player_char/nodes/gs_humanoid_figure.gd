@@ -274,8 +274,12 @@ func _step_lower(batch: Variant) -> void:
 	# is drawn, not where a clip raced at the matched rate would put it. Held back after the hold, a planted foot skates.
 	var wall_up := _st_facing.y.normalized()
 	var on_wall := wall_run.step(_motion, delta, is_inside_tree())  # Eased, not flipped: a flip pops legs and arm.
+	if wall_run.posed or on_wall > 0.0:
+		move_pose.release(_skeleton)  # The later pose goes back first, or the hips it moved are kept as the clip's.
 	if seen and _st_far <= ANIM_FAR and on_wall > 0.0:
 		wall_run.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), hold == Hold.NONE, hold != Hold.GUN)
+	else:
+		wall_run.release(_skeleton)
 	var moving := _step_move_pose(seen and _st_far <= ANIM_FAR, delta)
 	# Air clips are drawn as posed: their foot controls sit on each leg's end ([method GSHumanoidPoseMath._feet_on_legs]), and a knee held back from the take-off's tuck leaves the shoe half a shin off it.
 	# Not while the wall run is still eased in: its run clip gives way to the fall clip the frame the run ends, and lifting the limit with it
