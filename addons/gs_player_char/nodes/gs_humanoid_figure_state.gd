@@ -99,8 +99,7 @@ var height: float = 1.8:
 ## person to fill it rather than leaving a thin figure in a fat capsule. Set before [method build].
 var girth: float = 1.0
 
-## How much a held weapon is scaled up: the people have chibi hands and a real pistol is lost in a fist.
-## Set before the first weapon is held.
+## How much a held weapon is scaled up: the people have chibi hands and a real pistol is lost in a fist. Set before the first weapon is held.
 var held_scale: float = 1.7
 var from_art: bool = false
 
@@ -111,6 +110,7 @@ var clip: StringName = &"":
 		if value != clip:
 			clip = value
 			_mind_flags = true
+			_tell_stand()  # On a change only: a slide turns the stand planter off.
 
 ## What the hand holds; see [enum Hold].
 var hold: int = Hold.NONE:
@@ -680,10 +680,10 @@ var legs := GSHumanoidLegs.new():
 			_mind = null
 		_tell_stand()
 		_step_bind()
-# hot-script: hook passes a changed setting to the legs; nothing per frame
+# hot-script: hook passes a changed setting or clip to the legs; nothing per frame. Off in a slide: planted feet folded its legs back.
 func _tell_stand() -> void:
 	if legs != null:
-		legs.set_stand(stand_step_distance, stand_step_angle, stand_step_seconds, stand_step_lift)
+		legs.set_stand(0.0 if clip == GSHumanoidClips.SLIDE else stand_step_distance, stand_step_angle, stand_step_seconds, stand_step_lift)
 var _auto_last: Vector3 = Vector3.INF
 var _auto_since: float = 0.0
 var _auto_seen: Vector3 = Vector3.INF
