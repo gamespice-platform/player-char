@@ -8,8 +8,9 @@ const FRAMES := 240
 const BENCH_FRAMES := 600
 
 
-static func figure(world: Node3D) -> GSHumanoidFigure:
+static func figure(world: Node3D, hold_arm_roll := true) -> GSHumanoidFigure:
 	var f := GSHumanoidFigure.new()
+	f.hold_arm_roll = hold_arm_roll
 	world.add_child(f)
 	f.build(GSHumanoidLook.stock(21), 1.8)
 	f.set_hold(GSHumanoidFigure.Hold.GUN)

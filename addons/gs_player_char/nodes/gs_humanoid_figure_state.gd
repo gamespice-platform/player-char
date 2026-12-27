@@ -224,6 +224,9 @@ var strike_turn_rate: float = 1900.0:
 	set(value):
 		if _rate_ok("strike_turn_rate", value, "0: as posed"):
 			strike_turn_rate = value
+## Solve each arm of the gun carry and support hand from its held-gun pose, so the upper arm's roll holds through a clip change;
+## false solves from the clip's pose. Native pose solve only, read by [method GSHumanoidFigure.build].
+var hold_arm_roll := true
 ## Seconds a limb takes to reach its turn rate from rest ([member GSHumanoidTurnLimit.ease]): a bone cut to the rate in one frame is itself a corner, read as a pop where a run's knee reverses at the cap.
 ## A thirtieth of a second lets a turn speed up by half the cap a 60 fps frame (under the 6 degrees a snap is judged from), so a clip cut starts the limb over two frames;
 ## slowing down is free, so it never swings past. 0 is the hard cap. Drawing only.
