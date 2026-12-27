@@ -1,20 +1,21 @@
 extends RefCounted
-## A dash, a launch and a wall jump as others see them: a short pose of the legs and chest (and the free arms in a launch) laid over the clip, eased in and out.
-## Drawn only, and the chest lean is kept small so the head stays near the hit zones, which do not move.
+## A dash, a launch and a wall jump as others see them: a short pose of the hips, chest, legs and free arms laid over the clip, eased in and out.
+## Drawn only, and the body's tip is kept small so the head stays near the hit zones, which do not move.
 
 const DASH := &"dash"
 const LAUNCH := &"launch"
 const WALL_JUMP := &"wall_jump"
 ## Seconds each move is drawn for, ease out included.
 const SECONDS: Dictionary[StringName, float] = {DASH: 0.4, LAUNCH: 0.6, WALL_JUMP: 0.45}
-## Degrees the chest tips: toward the travel in a dash and a wall jump, back in a launch.
-const LEAN: Dictionary[StringName, float] = {DASH: 22.0, LAUNCH: -10.0, WALL_JUMP: 14.0}
+## The moves in the order [code]GSSimMove[/code] numbers them.
+const KINDS: Array[StringName] = [DASH, LAUNCH, WALL_JUMP]
 const EASE_IN := 0.08
 const EASE_OUT := 0.18
 ## A launch or wall jump found on the floor after this long has landed, so its pose eases out.
 const LAND_AFTER := 0.15
-const CHEST_BONE := "Torso"
 
+## Scales how far the body tips and drops in a move; 0 draws none.
+var strength := 1.0
 ## The move being drawn, or empty.
 var kind := &""
 ## The drawn share, 0 to 1, after [method step].
@@ -23,6 +24,9 @@ var weight := 0.0
 var direction := Vector3.ZERO
 var _time := 0.0
 var _left := 0.0
+var _native: RefCounted
+## Whether bones are written that the next [method apply] has to give back.
+var posed := false
 
 
 ## Starts [param named] ([constant DASH], [constant LAUNCH] or [constant WALL_JUMP]) from where the body is posed now. False for any other name.
@@ -65,72 +69,23 @@ func step(motion: Dictionary, facing: Basis, delta: float, live: bool) -> float:
 	return weight
 
 
-## Poses [param skeleton] at [member weight]. [param to_figure] is skeleton space to the figure's frame; a free arm ([param free_right], [param free_left]) is posed too.
+## Poses [param skeleton] at [member weight] (native, gs-sim 196; no pose without it). [param to_figure] is skeleton space to the figure's frame; a free arm ([param free_right], [param free_left]) is posed too.
+# native-twin: GSSimMove.apply
 func apply(skeleton: Skeleton3D, to_figure: Transform3D, free_right: bool, free_left: bool) -> void:
-	if skeleton == null or weight <= 0.0 or kind == &"":
+	if skeleton == null or weight <= 0.0 or kind == &"" or strength <= 0.0:
+		release(skeleton)
 		return
-	_lean(skeleton, to_figure)
-	var side := direction.x
-	if kind == DASH:
-		# The leg on the side dashed to leads; straight ahead, the left.
-		var lead := ".R" if side > 0.4 else ".L"
-		_leg(skeleton, to_figure, lead, direction * 0.66 + Vector3.DOWN * 0.68)
-		_leg(skeleton, to_figure, ".L" if lead == ".R" else ".R", direction * -0.82 + Vector3.DOWN * 0.55)
-	elif kind == WALL_JUMP:
-		# The leg nearer the wall (away from the travel) is the one that pushed off and trails straight.
-		var push := ".L" if side > 0.0 else ".R"
-		_leg(skeleton, to_figure, push, direction * -0.85 + Vector3.DOWN * 0.5)
-		_leg(skeleton, to_figure, ".L" if push == ".R" else ".R", direction * 0.55 + Vector3.DOWN * 0.32)
-	else:
-		_leg(skeleton, to_figure, ".L", Vector3(0.0, -0.75, 0.55))
-		_leg(skeleton, to_figure, ".R", Vector3(0.0, -0.45, 0.72))
-		if free_right:
-			_arm(skeleton, to_figure, ".R", Vector3(0.45, -0.85, 0.25))
-		if free_left:
-			_arm(skeleton, to_figure, ".L", Vector3(-0.45, -0.85, 0.25))
+	if _native == null:
+		if not ClassDB.class_exists(&"GSSimMove"):
+			return
+		_native = ClassDB.instantiate(&"GSSimMove") as RefCounted
+	posed = true
+	_native.call(&"apply", skeleton, to_figure, KINDS.find(kind), _time, weight, direction, strength, free_right, free_left)  # perf-lint: allow dynamic_call the native pose is reached by name only
 
 
-func _lean(skeleton: Skeleton3D, to_figure: Transform3D) -> void:
-	var chest := skeleton.find_bone(CHEST_BONE)
-	var angle := deg_to_rad(LEAN[kind]) * weight
-	var toward := direction if kind != LAUNCH else Vector3.FORWARD
-	if chest < 0 or angle == 0.0:
+## Gives back the bones the last pose wrote, where nothing has written over them since.
+func release(skeleton: Skeleton3D) -> void:
+	if not posed or skeleton == null:
 		return
-	var parent := skeleton.get_bone_parent(chest)
-	var to_fig := to_figure.basis.get_rotation_quaternion()
-	var turn := to_fig.inverse() * Quaternion(Vector3.UP.cross(toward).normalized(), angle) * to_fig
-	var parent_q := GSHumanoidIk.chain_rotation(skeleton, parent) if parent >= 0 else Quaternion.IDENTITY
-	var global_q := parent_q * skeleton.get_bone_pose_rotation(chest)
-	skeleton.set_bone_pose_rotation(chest, (parent_q.inverse() * turn * global_q).normalized())
-
-
-## Sends one ankle to [param reach] leg lengths from its hip (figure frame), the knee forward.
-func _leg(skeleton: Skeleton3D, to_figure: Transform3D, side: String, reach: Vector3) -> void:
-	var thigh := skeleton.find_bone("UpperLeg" + side)
-	var knee := skeleton.find_bone("LowerLeg" + side)
-	var foot := skeleton.find_bone("Foot" + side)
-	if thigh < 0 or knee < 0 or foot < 0:
-		return
-	# The foot is a control off the root: the ankle is where it rests on the shin.
-	var rest := skeleton.get_bone_global_rest(knee)
-	var end := rest.affine_inverse() * skeleton.get_bone_global_rest(foot).origin
-	var length := rest.origin.distance_to(skeleton.get_bone_global_rest(thigh).origin) + end.length()
-	var hip := GSHumanoidIk.global_pose(skeleton, thigh).origin
-	var into := to_figure.basis.inverse()
-	var target := hip + (into * reach).normalized() * length * minf(reach.length(), 0.99)
-	var _at := GSHumanoidIk.two_bone_to(skeleton, thigh, knee, end, target, (into * Vector3.FORWARD).normalized(), weight)
-
-
-## Points one free arm along [param along] (figure frame), nearly straight.
-func _arm(skeleton: Skeleton3D, to_figure: Transform3D, side: String, along: Vector3) -> void:
-	var upper := skeleton.find_bone("UpperArm" + side)
-	var lower := skeleton.find_bone("LowerArm" + side)
-	var hand := skeleton.find_bone("Middle1" + side)
-	if upper < 0 or lower < 0 or hand < 0:
-		return
-	var shoulder := GSHumanoidIk.global_pose(skeleton, upper).origin
-	var elbow := GSHumanoidIk.global_pose(skeleton, lower).origin
-	var length := shoulder.distance_to(elbow) + elbow.distance_to(GSHumanoidIk.global_pose(skeleton, hand).origin)
-	var into := to_figure.basis.inverse()
-	GSHumanoidIk.two_bone(skeleton, [upper, lower, hand] as Array[int], shoulder + (into * along).normalized() * length * 0.94,
-		(into * Vector3.BACK).normalized(), weight)
+	posed = false
+	_native.call(&"apply", skeleton, Transform3D.IDENTITY, 0, 0.0, 0.0, Vector3.ZERO, 0.0, false, false)  # perf-lint: allow dynamic_call

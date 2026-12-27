@@ -355,6 +355,6 @@ func _step_move_pose(drawn: bool, delta: float) -> float:
 	var live := not (downed or seated or driving) and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB \
 			and _skeleton != null and is_inside_tree()
 	var moving := move_pose.step(_motion, global_basis, delta, live)
-	if drawn and moving > 0.0:
+	if drawn and (moving > 0.0 or move_pose.posed):
 		move_pose.apply(_skeleton, _to_figure(), hold == Hold.NONE, hold == Hold.NONE)
 	return moving
