@@ -71,15 +71,14 @@ func _after_step_native(delta: float) -> int:
 		flags |= PASS_DRIVE
 	if flags & PASS_REACH:
 		_reach_turn = 1 - _reach_turn
-	if age >= LIMB_SPIN_FREE_SECONDS:
-		flags |= PASS_CAP
+	flags |= PASS_CAP
 	var noted := 1
 	if not settled and _keeper != null and _keeper == _poser and is_processing():
 		flags |= PASS_NOTE
 		_steps_noted += 1
 		noted = 2
 	_poser.after_step(_skel, _skel_base.affine_inverse() if _skel != null else Transform3D.IDENTITY, flags,
-		_reach_turn, rules.collision_mask, delta, age, grip, LIMB_SPIN_CEILING)
+		_reach_turn, rules.collision_mask, delta, age, grip, _limb_ceiling())
 	return noted
 
 

@@ -162,6 +162,7 @@ func _held_up(people: int, at: float) -> Vector2i:
 		suite._world.add_child(runner)
 		runner.position = Vector3(i % 20 * 8.0 - 76.0, 0, at + floorf(i / 20.0) * 8.0)
 		runner.build(GSHumanoidLook.stock(i % 7), 1.8)
+		runner.secondary.variation_seed = i + 1
 		runner.rotation.y = i * 0.7
 		runner.set_hold(GSHumanoidFigure.Hold.GUN)
 		runner.aim([0.0, 0.3, -0.4][i % 3])

@@ -10,6 +10,7 @@ const CHECKS := 223
 var _passed := 0
 var _failed := 0
 var _section_count := 0
+var _people := 0
 var _world: Node3D = null
 
 
@@ -448,6 +449,8 @@ func _person(at: Vector3) -> GSHumanoidFigure:
 	_world.add_child(person)
 	person.global_position = at
 	person.build(GSHumanoidLook.stock(5), 1.8)
+	_people += 1
+	person.secondary.variation_seed = _people  # not the instance id: every run drops the same bodies
 	person.animate(0.0, 0.2)
 	return person
 
