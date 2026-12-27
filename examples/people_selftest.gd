@@ -6,6 +6,9 @@ extends "res://examples/people_selftest_part.gd"
 
 const SECTIONS := 74
 const CHECKS := 768
+## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
+const NATIVE_SECTIONS := 2
+const NATIVE_CHECKS := 3
 
 
 func _ready() -> void:
@@ -77,12 +80,15 @@ func _run() -> void:
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])
-	if _section_count != SECTIONS:
-		_line("ERROR: %d of %d sections ran." % [_section_count, SECTIONS])
+	var native := GSHumanoidNativeCarry.available()
+	var sections := SECTIONS - (0 if native else NATIVE_SECTIONS)
+	var checks := CHECKS - (0 if native else NATIVE_CHECKS)
+	if _section_count != sections:
+		_line("ERROR: %d of %d sections ran." % [_section_count, sections])
 		get_tree().quit(1)
 		return
-	if _passed + _failed != CHECKS:
-		_line("ERROR: %d checks ran, %d expected. A section aborted part-way." % [_passed + _failed, CHECKS])
+	if _passed + _failed != checks:
+		_line("ERROR: %d checks ran, %d expected. A section aborted part-way." % [_passed + _failed, checks])
 		get_tree().quit(1)
 		return
 	get_tree().quit(1 if _failed > 0 else 0)
