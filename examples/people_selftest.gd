@@ -5,11 +5,13 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 73
-const CHECKS := 765
+const CHECKS := 769
 
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
+	# Most sections compare two figures or native with script, to the bit: the shaping is checked by the secondary ones.
+	GSHumanoidSecondary.shaped = false
 	_run()
 
 

@@ -2,10 +2,11 @@ extends RefCounted
 
 ## [GSHumanoidSecondary], the upper body's secondary motion: breath at rest, a lean into acceleration and a lag in a turn,
 ## a fold on landing and on crouching, a shrug on a hit, no jitter from a steppy network velocity, out while dead, and
-## never a leg bone (the legs, their floor IK and turn limit draw the same with it on and off).
+## never a leg bone (the legs, their floor IK and turn limit draw the same with it on and off). With GameSpice Sim, also the
+## shaping: pelvis with the stride, chest steadied under a gun, head on the aim and no two figures alike.
 
 const DT := 1.0 / 60.0
-const LEGS: Array[String] = ["Hips", "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"]
+const LEGS: Array[String] = ["UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"]
 var suite: Node
 
 
@@ -17,6 +18,7 @@ func run() -> void:
 	suite._section("secondary motion: breath, lean, lag, fold, shrug, no jitter, legs untouched")
 	_pure()
 	await _on_a_figure()
+	await _shaping()
 
 
 ## The springs alone, stepped at 60 Hz.
@@ -98,6 +100,8 @@ func _on_a_figure() -> void:
 	var on := _figure()
 	var off := _figure()
 	off.secondary.amount = 0.0
+	# The counter-turn alone: the steadied chest is checked in _shaping.
+	on.secondary.chest_steady = 0.0
 	var off2 := _figure()
 	off2.secondary.amount = 0.0
 	var base := 0.0
@@ -149,12 +153,71 @@ func _on_a_figure() -> void:
 	suite._check(lo < -0.15 and hi > 0.15, "a run's stride is read off the thighs and swings both ways (%.2f to %.2f)" % [lo, hi])
 	suite._check(agree > 0.0 and chest_swing > 1.5 and chest_swing < on.secondary.stride_counter_deg * 1.2,
 		"the chest turns against the stride: left leg forward, right shoulder forward (%.1f degrees at most)" % chest_swing)
-	suite._check(legs_same, "the hips, legs and feet are drawn the same with it on and off (%.4f degrees at most, %.4f between two alike)" % [worst_leg, base])
+	suite._check(legs_same, "the legs and feet are drawn the same with it on and off (%.4f degrees at most, %.4f between two alike)" % [worst_leg, base])
 	suite._check(on.describe().has("secondary") and off.secondary.weight > 0.9, "the figure describes it, and amount 0 is what turns it off")
 	on.free()
 	off.free()
 	off2.free()
 	await suite.get_tree().process_frame
+
+
+## A run drawn with the shaping and with the layer off, and two figures with the shaping.
+func _shaping() -> void:
+	var on := _figure()
+	GSHumanoidSecondary.shaped = true
+	var twin := _figure()
+	var loose := _figure()
+	loose.secondary.chest_steady = 0.0
+	var off := _figure()
+	off.secondary.amount = 0.0
+	if not on.secondary._shapes:
+		for f: GSHumanoidFigure in [on, twin, loose, off]:
+			f.free()
+		GSHumanoidSecondary.shaped = false
+		return
+	on.secondary.variation_seed = 11
+	twin.secondary.variation_seed = 12
+	loose.secondary.variation_seed = 11
+	var hips: Array[Quaternion] = []
+	var chest := Vector2.ZERO
+	var chest_loose := Vector2.ZERO
+	var head := 0.0
+	var head_off := 0.0
+	var apart := 0.0
+	var motion := {"on_floor": true, "velocity": Vector3(0, 0, -6.0)}
+	for i in 150:
+		for f: GSHumanoidFigure in [on, twin, loose, off]:
+			f.set_motion(motion)
+			f.animate(6.0, DT)
+		if i < 60:
+			continue
+		hips.append(_rot(on, "Hips"))
+		var a := _yaw_of(on, "Torso")
+		var b := _yaw_of(loose, "Torso")
+		chest = Vector2(minf(chest.x, a), maxf(chest.y, a))
+		chest_loose = Vector2(minf(chest_loose.x, b), maxf(chest_loose.y, b))
+		head = maxf(head, absf(_yaw_of(on, "Head")))
+		head_off = maxf(head_off, absf(_yaw_of(off, "Head")))
+		apart = maxf(apart, rad_to_deg(_rot(on, "Head").angle_to(_rot(twin, "Head"))))
+	suite._check(_spread(hips) > 4.0, "the pelvis turns with the stride at a run (%.1f degrees)" % _spread(hips))
+	suite._check(chest.y - chest.x < (chest_loose.y - chest_loose.x) * 0.8,
+		"a held gun's chest swings less (%.1f degrees, %.1f without)" % [chest.y - chest.x, chest_loose.y - chest_loose.x])
+	suite._check(head < maxf(head_off * 0.5, 3.0), "the head stays on the aim (%.1f degrees off at most, %.1f without)" % [head, head_off])
+	suite._check(apart > 0.5, "two figures running alike are not the same (%.1f degrees)" % apart)
+	for f: GSHumanoidFigure in [on, twin, loose, off]:
+		f.free()
+	GSHumanoidSecondary.shaped = false
+	await suite.get_tree().process_frame
+
+
+## [param bone]'s turn from rest about the figure's up, degrees.
+static func _yaw_of(f: GSHumanoidFigure, bone: String) -> float:
+	var sk := f.skeleton()
+	var i := sk.find_bone(bone)
+	var into := (f.global_basis.inverse() * sk.global_basis).get_rotation_quaternion()
+	var since := GSHumanoidIk.chain_rotation(sk, i) * sk.get_bone_global_rest(i).basis.get_rotation_quaternion().inverse()
+	var fwd := (into * since * into.inverse()) * Vector3.FORWARD
+	return rad_to_deg(atan2(-fwd.x, -fwd.z))
 
 
 func _figure() -> GSHumanoidFigure:

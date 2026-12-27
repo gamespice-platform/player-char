@@ -3,6 +3,7 @@ extends RefCounted
 
 ## A person's secondary motion, laid over clip and overlays before aim and carry (so a held gun rides it): breathing, weight shift, lean into acceleration and turn lag, fold on landing or crouch, gun-stance twist, head follow, hit shrug. Turns only waist, chest, neck, head and shoulders
 ## (never a leg bone), and only bones the clip keys (an unkeyed bone keeps last frame's pose and the turn would add up). Every term is a spring or slow sine over filtered input, so steppy network velocity draws no jitter. [member amount] 0 turns it off; both upper paths read the pose it writes.
+## The members from [member hip_twist_deg] down shape the whole upper body (pelvis, strafe, head on the aim, a steady chest under a gun, overlap, per-figure variation); they are GameSpice Sim's alone, so without it none of them draws. 0 turns each off.
 ## With GameSpice Sim's [code]GSSimSecondary[/code] the springs, filters, clock and bone turns live there (tuned members handed over on change, state members read back); without it, or with [member native] off, the script below does both.
 
 ## The bones turned, in this order (parents before children).
@@ -25,6 +26,9 @@ const NATIVE_CLASS := &"GSSimSecondary"
 
 ## Keep the motion and turn the bones in GameSpice Sim when it is loaded; off keeps the script. Read when one is made.
 static var native := true
+## Send the shaping members to GameSpice Sim; off leaves every figure the layer the script draws (a game without it, or a
+## check comparing the two). Read when a figure is tuned.
+static var shaped := true
 static var _native_known := -1
 
 ## The native state, null on the script path.
@@ -132,6 +136,58 @@ var hit_shrug_deg := 7.0:
 		hit_shrug_deg = v
 		_tuned = false
 
+## Degrees the pelvis turns with the leading leg at a run (the chest turns the other way), and rolls onto the standing leg.
+var hip_twist_deg := 7.0:
+	set(v):
+		hip_twist_deg = v
+		_tuned = false
+var hip_roll_deg := 3.0:
+	set(v):
+		hip_roll_deg = v
+		_tuned = false
+## Metres the pelvis shifts over the standing leg (and side to side with the weight shift at rest). Only a rig whose legs
+## do not hang from its Hips bone moves its pelvis at all.
+var hip_sway_m := 0.025:
+	set(v):
+		hip_sway_m = v
+		_tuned = false
+## Degrees a strafe turns the pelvis toward the way it travels, the chest staying on the aim, and leans the body into it.
+var strafe_hip_deg := 14.0:
+	set(v):
+		strafe_hip_deg = v
+		_tuned = false
+var strafe_lean_deg := 6.0:
+	set(v):
+		strafe_lean_deg = v
+		_tuned = false
+## 0..1 of the head's turn off the facing (from the clip and this layer) taken back, so the eyes stay on the aim.
+var head_aim := 0.9:
+	set(v):
+		head_aim = v
+		_tuned = false
+## 0..1 of the clip's own chest swing taken back while a gun is held, so the gun is not waved about.
+var chest_steady := 0.65:
+	set(v):
+		chest_steady = v
+		_tuned = false
+## 0..1: chest and head on their own springs, starting after the pelvis and settling after it.
+var overlap := 1.0:
+	set(v):
+		overlap = v
+		_tuned = false
+## 0..1: how far [member variation_seed] bends this figure's breathing and shift periods, amplitudes, timing and posture.
+var variation := 1.0:
+	set(v):
+		variation = v
+		_tuned = false
+## What makes this figure's own variation; a game may set it to something stable, such as the player's id.
+var variation_seed := 0:
+	set(v):
+		variation_seed = v
+		_tuned = false
+## Whether the native library takes the shaping values (an older one does not).
+var _shapes := false
+
 ## The springs: lean forward, lean right, turn lag, fold, shrug; each a value and a rate.
 var lean := 0.0:
 	get:
@@ -196,15 +252,22 @@ func _init() -> void:
 		_native_known = 1 if ClassDB.class_exists(NATIVE_CLASS) else 0
 	if _native_known == 1:
 		_native = ClassDB.instantiate(NATIVE_CLASS)
+		_shapes = _native.has_method(&"shape")
+		variation_seed = posmod(_native.get_instance_id(), 1000003)
 
 
 ## Hands the tuned members to the native state, in its order.
+# hot-script: runs only after a tunable changes; two calls fill the native state, no per-frame work
 func _tune() -> void:
 	_tuned = true
 	_native.tune(PackedFloat64Array([
 		amount, breath_seconds, breath_deg, shift_seconds, shift_deg, lean_per_accel, lean_per_speed,
 		lean_max_deg, side_per_accel, turn_lag_deg, turn_lag_max_deg, head_lead, land_per_mps, land_max_deg,
 		crouch_fold_deg, aim_twist_deg, head_aim_share, head_level, stride_counter_deg, stride_full_speed, hit_shrug_deg]))
+	if _shapes and shaped:
+		_native.shape(PackedFloat64Array([
+			variation, variation_seed, hip_twist_deg, hip_sway_m, hip_roll_deg, strafe_hip_deg, strafe_lean_deg,
+			head_aim, chest_steady, overlap]))
 
 
 ## Advances it by [param delta]: [param velocity] the world velocity (y the vertical speed), [param facing] the figure's
