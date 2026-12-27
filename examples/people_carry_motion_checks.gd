@@ -82,6 +82,7 @@ func run() -> void:
 	var spread := {}
 	var last: Array[Basis] = [Basis(), Basis()]
 	for f in figures:
+		f.ladder_rung = 0.0  # The clip climb: the ladder pose stows the gun.
 		_settle(f)
 	for k in figures.size():
 		last[k] = _gun(figures[k]).basis.orthonormalized()

@@ -507,8 +507,7 @@ func _step_restore(batch: Variant) -> void:
 func _step_close() -> void:
 	if _own.mode == GSHumanoidOwnView.LEGS:
 		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
-	_step_traverse()
-	_own.apply(_skeleton, _mesh)
+	_step_traverse_and_own()
 	if _worn != null:
 		_worn_step()
 
@@ -521,23 +520,18 @@ var _traverse: RefCounted
 var _traverse_weight := 0.0
 
 
-## The swim and ladder poses, the gun on the back while in either: native (gs-sim), nothing without it.
-func _step_traverse() -> void:
-	var mode := 0
-	if downed or seated or driving or state == GSPlayerAnimState.DEAD or _own.mode != GSHumanoidOwnView.THIRD:
-		mode = -1
-	elif state == GSPlayerAnimState.SWIM:
-		mode = 1
-	elif state == GSPlayerAnimState.CLIMB and ladder_rung > 0.0:
-		mode = 2
-	if mode <= 0 and _traverse_weight <= 0.0:
-		return
-	if _traverse == null:
-		if not ClassDB.class_exists(&"GSSimTraverse"):
-			return
+## The swim and ladder poses with the gun on the back (native, gs-sim; no pose without it), then the own view over them.
+# native-twin: GSSimTraverse.step
+func _step_traverse_and_own() -> void:
+	var swim := state == GSPlayerAnimState.SWIM
+	var climb := state == GSPlayerAnimState.CLIMB and ladder_rung > 0.0
+	if _traverse == null and (swim or climb) and ClassDB.class_exists(&"GSSimTraverse"):
 		_traverse = ClassDB.instantiate(&"GSSimTraverse") as RefCounted
-	_traverse_weight = _traverse.call(&"step", _skeleton, _hand, _to_figure(), mode, _st_delta, _speed,  # perf-lint: allow dynamic_call the native pose is reached by name only
-			float(_motion.get("vertical", 0.0)), global_position.y, ladder_rung, ladder_reach)  # perf-lint: allow dynamic_call
+	if _traverse != null and (_traverse_weight > 0.0 or swim or climb):
+		var off := downed or seated or driving or state == GSPlayerAnimState.DEAD or _own.mode != GSHumanoidOwnView.THIRD
+		_traverse_weight = _traverse.call(&"step", _skeleton, _hand, _to_figure(), off, swim, climb, _st_delta, _speed,  # perf-lint: allow dynamic_call the native pose is reached by name only
+				float(_motion.get("vertical", 0.0)), global_position.y, ladder_rung, ladder_reach)  # perf-lint: allow dynamic_call
+	_own.apply(_skeleton, _mesh)
 
 
 ## The worn model in this step's pose. Its own player sees the kit's body in first person: that one can lose its head.
