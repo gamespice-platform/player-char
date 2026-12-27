@@ -732,7 +732,7 @@ func _apply_swim(delta: float) -> void:
 	if _swim_pitch == 0.0 and _prop_pitch == 0.0 and _own_back == 0.0 and not propped \
 			and _own.mode == GSHumanoidOwnView.THIRD and state != GSPlayerAnimState.SWIM:
 		return
-	var wanted := SWIM_LEAN if state == GSPlayerAnimState.SWIM and not downed else 0.0
+	var wanted := SWIM_LEAN * lerpf(0.18, 1.0, smoothstep(0.2, 1.5, _speed)) if state == GSPlayerAnimState.SWIM and not downed else 0.0  # Upright treading.
 	var before := _swim_pitch + _prop_pitch + _own_back
 	_swim_pitch = move_toward(_swim_pitch, wanted, delta * 3.0)
 	_prop_pitch = move_toward(_prop_pitch, -PROP_LEAN if downed and propped else 0.0, delta * 3.0)

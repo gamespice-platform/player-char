@@ -34,7 +34,7 @@ static func plain(f: GSHumanoidFigure) -> bool:
 		return false
 	if f.wall_run.weight > 0.0 or f.move_pose.kind != &"" or f._own.mode != GSHumanoidOwnView.THIRD or f._own.hide_head:
 		return false
-	if f._crawl.weight != 0.0 or not f._crawl.at.is_empty() or f._lower_tune:
+	if f._traverse_weight > 0.0 or f._crawl.weight != 0.0 or not f._crawl.at.is_empty() or f._lower_tune:
 		return false
 	return _arms_plain(f) and _told(f)
 
