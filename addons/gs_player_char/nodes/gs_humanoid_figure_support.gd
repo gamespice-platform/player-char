@@ -118,7 +118,7 @@ func _fill_hold(bits: int) -> void:
 		if not given:
 			bits |= GSHumanoidNativeSupport.REACH_ON_GRIP | GSHumanoidNativeSupport.SEAT_ON_GRIP
 	if reach_w > 0.0 or seat_w > 0.0 or _wrap_w > 0.0:
-		if _game_grip():
+		if _game_grip() or (carry.swap >= GSHumanoidCarryPose.FREE_FROM and carry.free_weight() > 0.0):
 			_put_hold(0, _support_target())
 		else:
 			bits |= GSHumanoidNativeSupport.AT_GRIP
@@ -258,12 +258,14 @@ func _cup() -> bool:
 ## Where the support hand goes in skeleton space: the gun's drawn fore-end node, else its foregrip as handed over, else the
 ## carry's. The node wins over a stale foregrip: FC parks a thinned bot's gun, and the hand went to the carry's guess.
 func _support_target() -> Vector3:
-	var on_node := _support_on_node()
-	if on_node.is_finite():
-		return on_node
-	if not _handed():
-		return carry.support_grip
-	return _support_local if _support_local.is_finite() else _handed_local()
+	# Past FREE_FROM of a change of weapon the fore-end is let go: the palm rides the carry's free hand, seated less and less.
+	var held := carry.free_hand(_skeleton, _to_figure(), height / 1.8) if carry.swap >= GSHumanoidCarryPose.FREE_FROM and carry.free_weight() > 0.0 else _support_on_node()
+	if not held.is_finite():
+		held = (_support_local if _support_local.is_finite() else _handed_local()) if _handed() else carry.support_grip
+	# That change lowers the hand from where it was, not from the carry's guess (0.22 m off on a rifle).
+	if held.is_finite() and carry.swap < GSHumanoidCarryPose.FREE_FROM:
+		carry._last_grip = held
+	return held
 
 
 ## The handed-over foregrip in skeleton space; the carry's own grip while the skeleton is out of the tree.
@@ -273,11 +275,10 @@ func _handed_local() -> Vector3:
 	return _skeleton.global_transform.affine_inverse() * support_point
 
 
-## [member support_node]'s point when set, drawn, carried two-handed and no reload moves the hand; else INF.
+## [member support_node]'s point when set, drawn, carried two-handed and no reload moves the hand or change of weapon frees it; else INF.
 func _support_on_node() -> Vector3:
-	if support_node == null or carry.reload > 0.0 or carry.style == null or not carry.style.two_handed:
-		return Vector3.INF
-	return _support_node_local()
+	return _support_node_local() if support_node != null and carry.reload <= 0.0 and carry.style != null and carry.style.two_handed \
+		and not (carry.swap >= GSHumanoidCarryPose.FREE_FROM and carry.free_weight() > 0.0) else Vector3.INF
 
 
 ## Whether the game's own grip is held (a fore-end node drawn, or a fresh foregrip), not the carry's guess.
@@ -286,11 +287,11 @@ func _game_grip() -> bool:
 
 
 ## Whether a foregrip handed over is the one to hold. The first frame after [method resume] it was read off the gun as frozen
-## when hidden (a crouch, a slide), so the carry's own grip, solved from this frame's gun hand, is held instead.
+## when hidden (a crouch, a slide), so the carry's own grip, solved from this frame's gun hand, is held instead. A change
+## of weapon past [constant GSHumanoidCarryPose.FREE_FROM] lets it go to [method GSHumanoidCarryPose.free_hand].
 func _handed() -> bool:
-	if _step_slot >= 0:
-		return support_point.is_finite() and _step_native.grip_fresh(_step_slot)
-	return support_point.is_finite() and not _grip_stale and _grip_age <= GRIP_FRESH_STEPS
+	return support_point.is_finite() and not (carry.swap >= GSHumanoidCarryPose.FREE_FROM and carry.free_weight() > 0.0) \
+		and (_step_native.grip_fresh(_step_slot) if _step_slot >= 0 else not _grip_stale and _grip_age <= GRIP_FRESH_STEPS)
 
 
 ## The bones from the root down to the support arm's parent, cached per arm.
