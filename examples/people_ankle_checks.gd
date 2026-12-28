@@ -1,6 +1,6 @@
 extends RefCounted
 ## The suite's ankles: off the ground a shoe stays within what an ankle bends off its shin, and on the shin's end
-## (GSSimLegs.ankle_deg, API 236). Past that the skin between them shears into a spike.
+## (GSSimLegs.ankle_deg, API 237). Past that the skin between them shears into a spike.
 
 const DT := 1.0 / 60.0
 ## A little over the default ankle_deg (42), for the passes that shape the pose after it.
