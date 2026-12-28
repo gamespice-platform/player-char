@@ -6,27 +6,34 @@ extends "gs_humanoid_figure_body.gd"
 const STRIKE_CLASS := &"GSSimFigureStrike"
 
 ## Blows and throws (slash, stab, punch, a knife and a grenade leaving the hand) pose both arms and the chest in
-## GameSpice Sim, stepped there; off, or without the class, the clip's arms and the arm pose's release are drawn.
+## GameSpice Sim, stepped there, and a gun bash its body; off, or without the class, the clip's arms and the arm pose's release are drawn.
 @export var native_strikes := true
+## How far the hips and legs go into a stroke: the weight shifting over planted feet. 0 poses arms and chest only.
+@export var strike_body := 1.0
 ## Whether what is thrown next is a blade (a flick from the ear) rather than a grenade (a long lob).
 var throws_blade := true
 
 var _strike_n: RefCounted
 ## A native stroke is playing: it writes the arms instead of the overlay clip and the arm pose's throw.
 var _struck := false
+## The playing stroke is a gun bash: the body only, the hands stay with the gun.
+var _struck_gun := false
 
 
 ## Starts the native stroke [param which] (a GSSimFigureStrike constant), [param entry] of its first pose drawn already.
 # hot-script: hook a strike, once per use
 func _begin_strike(which: String, entry: float) -> void:
-	if not native_strikes or hold == Hold.GUN or downed or not ClassDB.class_exists(STRIKE_CLASS) \
+	var gun := which == "BASH"
+	if not native_strikes or (hold == Hold.GUN) != gun or downed or not ClassDB.class_exists(STRIKE_CLASS) \
 			or not ClassDB.class_has_integer_constant(STRIKE_CLASS, which):
 		return
 	if _strike_n == null:
 		_strike_n = ClassDB.instantiate(STRIKE_CLASS)
+		_strike_n.set(&"body", strike_body)  # perf-lint: allow dynamic_call once per figure; an older library ignores it
 	_strike_n.call(&"begin", ClassDB.class_get_integer_constant(STRIKE_CLASS, which), entry)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	_struck = true
-	arms.struck = true
+	_struck_gun = gun
+	arms.struck = not gun
 
 
 ## The frame's arm pose (a melee hand or an empty one), and the playing stroke over it: one native call, which only
@@ -38,12 +45,12 @@ func _step_arms(delta: float, drawn: bool) -> void:
 		arms.close_hands(_skeleton, _model, _anim)
 	if not _struck:
 		return
-	if hold == Hold.GUN or downed or _action_full != &"" or state == GSPlayerAnimState.DEAD:
+	if (hold == Hold.GUN) != _struck_gun or downed or _action_full != &"" or state == GSPlayerAnimState.DEAD:
 		_strike_n.call(&"stop")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 		_struck = false
 	else:
 		_struck = bool(_strike_n.call(&"pose", _skeleton if drawn else null, _to_figure(), delta))  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	arms.struck = _struck
+	arms.struck = _struck and not _struck_gun
 
 
 ## Writes the upper body over the locomotion pose: a playing overlay (swing, flinch, gesture),

@@ -621,10 +621,11 @@ func throw_release() -> void:
 	_begin_strike("KNIFE_THROW" if throws_blade else "GRENADE_THROW", arms.release_from)
 
 
-## A strike with the gun in hand: both hands drive it forward and the chest leans in.
+## A strike with the gun in hand: both hands drive it forward and the weight goes in behind it.
 # hot-script: hook a strike, once per swing
 func bash() -> void:
 	carry.bashed()
+	_begin_strike("BASH", 0.0)
 
 
 ## A hit: the kit's flinch on the upper body, pushed past its authored pose so a third-person view reads it.
