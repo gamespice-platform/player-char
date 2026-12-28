@@ -219,17 +219,12 @@ addons/gs_player_char/nodes/gs_humanoid_figure_ticking.gd::_process::hot_gdscrip
 addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd::_process::hot_gdscript	12
 addons/gs_player_char/nodes/gs_humanoid_figure_tuning.gd::_range_ok::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure_tuning.gd::_rate_ok::hot_gdscript	4
-addons/gs_player_char/nodes/gs_humanoid_frames.gd::_half_cone::hot_gdscript	14
-addons/gs_player_char/nodes/gs_humanoid_frames.gd::_in_cone::hot_gdscript	10
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::capsule::hot_gdscript	14
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::crown_local::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::forget_camera::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::hand_frame::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::held_pose::hot_gdscript	19
-addons/gs_player_char/nodes/gs_humanoid_frames.gd::in_view::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::measure::hot_gdscript	3
-addons/gs_player_char/nodes/gs_humanoid_frames.gd::skips::hot_gdscript	1
-addons/gs_player_char/nodes/gs_humanoid_frames.gd::step_for_distance::hot_gdscript	50
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::to_model::hot_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_ik.gd::chain_pose::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_ik.gd::chain_rotation::hot_gdscript	5
@@ -250,9 +245,6 @@ addons/gs_player_char/nodes/gs_humanoid_native_legs.gd::pose::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_native_legs.gd::turn_limit::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::_drop::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::_shadow_of::hot_gdscript	18
-addons/gs_player_char/nodes/gs_humanoid_own_view.gd::_sync_cap::hot_gdscript	34
-addons/gs_player_char/nodes/gs_humanoid_own_view.gd::_sync_layers::hot_gdscript	9
-addons/gs_player_char/nodes/gs_humanoid_own_view.gd::_sync_shadow::hot_gdscript	20
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::apply::hot_gdscript	38
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::back_for::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::effective::hot_gdscript	1
@@ -362,7 +354,6 @@ addons/gs_player_char/nodes/gs_player_ragdoll.gd::_let_go::hot_gdscript	6
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_pose_bones::hot_gdscript	6
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_start_topple::hot_gdscript	24
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_top_of::hot_gdscript	9
-addons/gs_player_char/nodes/gs_player_ragdoll.gd::advance::hot_gdscript	36
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::centre::hot_gdscript	4
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::crossing::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::expire::hot_gdscript	10

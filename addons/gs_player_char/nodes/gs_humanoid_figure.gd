@@ -77,6 +77,7 @@ func recolour(p_look: GSHumanoidLook) -> void:
 		build(p_look, height)
 		return
 	look = p_look
+	_tell_cap()
 	_mesh.material_override = material_for(look)
 
 

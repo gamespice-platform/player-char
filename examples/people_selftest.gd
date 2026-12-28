@@ -5,7 +5,7 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 62
-const CHECKS := 684
+const CHECKS := 681
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 5
 const NATIVE_CHECKS := 16
@@ -522,9 +522,6 @@ func _test_figure_mounts(f: GSHumanoidFigure) -> void:
 		"a weapon hangs from a bone attachment in the hand, made once")
 	_check(f.attachment(&"left_foot") == null, "no other mount")
 	_check(f.anim_step == 1, "with no camera, the clip advances every frame")
-	_check(not GSHumanoidFrames.skips(1, 8, 8, false), "a figure never drawn is drawn at once, not left in the T pose for seven frames")
-	_check(GSHumanoidFrames.skips(1, 8, 8, true) and not GSHumanoidFrames.skips(8, 8, 8, true), "a drawn far figure skips between its steps")
-	_check(not GSHumanoidFrames.skips(1, 1, 8, true) and not GSHumanoidFrames.skips(3, 4, 8, true), "a figure coming nearer is redrawn at once")
 	var walker := GSHumanoidFigure.new()
 	add_child(walker)
 	walker.build(GSHumanoidLook.stock(4), 1.8)

@@ -313,7 +313,14 @@ var first_person: int = GSHumanoidOwnView.THIRD:
 	set(value):
 		first_person = value
 		_own.mode = value
+		_tell_cap()
 		_own.apply(_skeleton, _mesh)
+
+## The disc over the cut waist takes the look's colour there.
+func _tell_cap() -> void:
+	if first_person == GSHumanoidOwnView.LEGS and look != null:
+		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
+
 
 ## False hides your own legs and body in first person (the `cl_legs` setting, see [GSOwnBodySetting]); the shadow stays.
 var own_body_shown: bool = true:

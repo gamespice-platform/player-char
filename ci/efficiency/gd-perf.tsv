@@ -110,7 +110,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::<members>::untyped_arra
 addons/gs_player_char/nodes/gs_humanoid_figure_tuning.gd::_range_ok::string_build	1
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::held_pose::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::held_pose::string_build	1
-addons/gs_player_char/nodes/gs_humanoid_frames.gd::step_for_distance::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_legs.gd::<members>::untyped_array	3
 addons/gs_player_char/nodes/gs_humanoid_legs.gd::ankles::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_legs.gd::apply::dynamic_call	1

@@ -223,13 +223,6 @@ func _worn_step() -> void:
 		_worn.follow(_skeleton)
 
 
-## The figure's own view while it is more than a plain other body: its own legs, no head, or a shadow of its own.
-func _step_own() -> void:
-	if _own.mode == GSHumanoidOwnView.LEGS:
-		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
-	_own.apply(_skeleton, _mesh)
-
-
 func _step_shut() -> void:
 	if _step_slot >= 0:
 		_step_native.shut(_step_slot)
@@ -362,7 +355,7 @@ func _solve_unheld() -> void:
 	_regrip_blend = 1.0
 	downed = false
 	# The player's own first-person body stands collapsed between steps: nothing to solve on.
-	_own.unshrink(_skeleton, true)
+	_own.unshrink(_skeleton)
 	_apply_carry()
 	_apply_support()
 	_own.reshrink(_skeleton)

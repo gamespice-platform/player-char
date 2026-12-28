@@ -234,12 +234,17 @@ func _check_far_skip() -> void:
 			break
 	suite._check(not sk.get_bone_pose_rotation(root).is_equal_approx(root_was), "a turn that changes on a skipped frame is redrawn")
 	# The client's frame-step ranges are read live: no far band is every second frame, no near band every frame.
-	var mesh := g.mesh()
-	var by_default := GSHumanoidFrames.step_for_distance(g, mesh)
+	GSHumanoidFrames.forget_camera()
+	g.animate(0.0, DT)
+	var by_default := g.anim_step
 	GSHumanoidFigure.anim_far_range = 0.0
-	var no_far := GSHumanoidFrames.step_for_distance(g, mesh)
+	GSHumanoidFrames.forget_camera()
+	g.animate(0.0, DT)
+	var no_far := g.anim_step
 	GSHumanoidFigure.anim_near_range = 80.0
-	var near := GSHumanoidFrames.step_for_distance(g, mesh)
+	GSHumanoidFrames.forget_camera()
+	g.animate(0.0, DT)
+	var near := g.anim_step
 	GSHumanoidFigure.anim_near_range = GSHumanoidFigure.ANIM_NEAR
 	GSHumanoidFigure.anim_far_range = GSHumanoidFigure.ANIM_FAR
 	suite._check(by_default == 4 and no_far == 2 and near == 1,
@@ -332,7 +337,9 @@ func _check_offscreen() -> void:
 	var lazy: int = GSHumanoidFigure.LAZY_STEP
 	suite._check(steps == [1, 2, lazy, lazy], "in view near 1, behind the camera 2, hidden and far behind not posed at all (got %s)" % [steps])
 	GSHumanoidFigure.lazy_unseen = false
-	suite._check(GSHumanoidFrames.step_for_distance(g, g.mesh()) == GSHumanoidFigure.UNSEEN_STEP, "with lazy_unseen off, far behind every 8th frame")
+	GSHumanoidFrames.forget_camera()
+	g.animate(0.0, DT)
+	suite._check(g.anim_step == GSHumanoidFigure.UNSEEN_STEP, "with lazy_unseen off, far behind every 8th frame")
 	GSHumanoidFigure.lazy_unseen = true
 	# A second view's camera facing it (a capture's orbit, a picture in picture) counts as seen, at its own distance.
 	var watcher := Camera3D.new()

@@ -17,6 +17,7 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 	if body != &"" and body != look.body:
 		GSLog.warn(CHANNEL, "body unavailable; drawing a stock person instead", {"body": String(look.body), "instead": String(body)})
 		look = GSHumanoidLook.make(body, look.skin, look.hair, look.top, look.bottom)
+	_tell_cap()
 	if body != &"":
 		_model = GSHumanoidAssets.scene(body_path(body)).instantiate() as Node3D
 
