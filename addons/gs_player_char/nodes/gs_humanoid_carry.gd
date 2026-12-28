@@ -57,6 +57,10 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 ## turned 20-28 degrees up about the shoulder stood as a stick over the helmet, the support arm dragged up across the
 ## face (FC judge, fc_military D3): over this the chest still bends with the look and the gun stays at this.
 @export_range(0.0, 90.0) var pitch_up := 0.0
+## The most degrees up the grip follows the look about the shoulder while the gun's own turn follows all of it: the
+## hands stay off the face and the muzzle still points where the body aims (0 = off). GameSpice Sim API 224 only, and
+## [member pitch_up] caps both, so a game sets one of the two.
+@export_range(0.0, 90.0) var grip_pitch_up := 0.0
 
 
 ## [param pitch] (radians, up positive) held at [member pitch_up] going up.
