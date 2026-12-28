@@ -53,6 +53,18 @@ func run() -> void:
 	suite._check(broken != null and broken.piece_count() > 0 and broken.piece_count() <= skinned.size(),
 			"a game's limb_names still pick what comes off with native on")
 	suite._check(painted, "and its own material still draws the piece")
+	for mesh in skinned:
+		mesh.material_override = null
+	var open := GSPlayerBodyBreak.break_apart(figure, world, rules, Vector3.ZERO, Vector3.FORWARD, 5, true, true)
+	var lids := 0
+	if open != null:
+		for mesh in GSPlayerBodyBreak.visible_meshes(open):
+			for surface in mesh.mesh.get_surface_count():
+				var flesh := mesh.mesh.surface_get_material(surface) as StandardMaterial3D
+				if flesh != null and flesh.albedo_color == rules.cap_color:
+					lids += 1
+	if there:
+		suite._check(lids > 0, "without one, the cut is lidded in the rules' cap colour (%d)" % lids)
 	GSSkinSurfaces.native = was
 	GSSkinSurfaces.forget()
 	world.free()

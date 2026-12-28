@@ -52,7 +52,7 @@ Read the family [CLAUDE.md](../../CLAUDE.md) first; this file is only what is sp
 | `nodes/gs_view_arms_material.gd` | `GSViewArmsMaterial`: the first-person arms' palette swap plus skin and cloth detail, one per look |
 | `core/gs_humanoid_look.gd` | a person as data: body and four colours; `stock(seed)`, `from_site(avatar)`, `with_side` |
 | `core/gs_humanoid_clips.gd` | the family clip names, `retarget`, the made crouch and grounded air clips, `adopt` (real clips over made ones) |
-| `core/gs_humanoid_actions.gd` | the 13 starter emotes, poses and gestures as clips (made, CC0 wave/nod/sit), and `rename_humanoid` for an uploaded clip |
+| `core/gs_humanoid_actions.gd` | the 13 starter emotes, poses and gestures as clips (made, CC0 wave), and `rename_humanoid` for an uploaded clip |
 | `core/gs_humanoid_stand.gd`, `gs_humanoid_side_step.gd` | clip fixes for a registered body: knees and feet squared under the hips; the side steps made from the walk, run and crouch clips (`choose` picks forward, left or right) |
 | `core/gs_foot_plant.gd` | feet held still on the ground over a gait phase, swung in an arc to the next step; bend the leg to it with `GSHumanoidIk.two_bone_to` |
 | `nodes/gs_player_figure.gd` | `GSPlayerFigure`: somebody else drawn, the default a game extends only for its extras (a held weapon, blood); top level, posed by its caller |

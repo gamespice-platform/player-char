@@ -136,6 +136,13 @@ var hit_shrug_deg := 7.0:
 		hit_shrug_deg = v
 		_tuned = false
 
+## Degrees a hit snaps the head and neck back at its peak, on top of the shrug; nothing below the neck moves, so a carried gun stays put.
+## 0 is off. Only GameSpice Sim draws it (API 226).
+var hit_head_deg := 20.0:
+	set(v):
+		hit_head_deg = v
+		_tuned = false
+
 ## Degrees the pelvis turns with the leading leg at a run (the chest turns the other way), and rolls onto the standing leg.
 var hip_twist_deg := 7.0:
 	set(v):
@@ -264,6 +271,8 @@ func _tune() -> void:
 		amount, breath_seconds, breath_deg, shift_seconds, shift_deg, lean_per_accel, lean_per_speed,
 		lean_max_deg, side_per_accel, turn_lag_deg, turn_lag_max_deg, head_lead, land_per_mps, land_max_deg,
 		crouch_fold_deg, aim_twist_deg, head_aim_share, head_level, stride_counter_deg, stride_full_speed, hit_shrug_deg]))
+	if _native.has_method(&"head_snap"):
+		_native.head_snap(hit_head_deg)
 	if _shapes and shaped:
 		_native.shape(PackedFloat64Array([
 			variation, variation_seed, hip_twist_deg, hip_sway_m, hip_roll_deg, strafe_hip_deg, strafe_lean_deg,

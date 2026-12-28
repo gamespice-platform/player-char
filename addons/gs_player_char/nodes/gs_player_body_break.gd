@@ -137,7 +137,7 @@ static func _break_skinned(
 	for k in range(count):
 		var bones := bones_of_role(skeleton, roles[k])
 		for mesh in skinned:
-			var baked := bake_bones(mesh, skeleton, bones)
+			var baked := bake_bones(mesh, skeleton, bones, p_rules.cap_color)
 			if baked != null:
 				made._add_piece(baked, centre, along, rng)
 				baked.free()
@@ -193,8 +193,8 @@ static func bones_of_role(skeleton: Skeleton3D, role: int) -> PackedInt32Array:
 
 ## The triangles of [param mesh] that [param bones] move (every corner's strongest bone among
 ## them), baked where they are posed now into a plain mesh in world space. Null when there are
-## none, or the mesh's arrays cannot be read.
-static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: PackedInt32Array) -> MeshInstance3D:
+## none, or the mesh's arrays cannot be read. [param cap] lids the cut in that colour (native only); clear leaves it open.
+static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: PackedInt32Array, cap := Color.TRANSPARENT) -> MeshInstance3D:
 	var skin := mesh.skin
 	if mesh.mesh == null or skin == null:
 		return null
@@ -207,7 +207,7 @@ static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: Packed
 	var to_world := skeleton.global_transform
 	var native := GSSkinSurfaces.native_of(mesh.mesh)
 	if native != null:
-		return _bake_native(native, mesh, skeleton, bind_bone, wanted)
+		return _bake_native(native, mesh, skeleton, bind_bone, wanted, cap)
 	# One baked surface per source surface, with its vertex colours and its own material: a team body's shader dyes by
 	# vertex colour, and a piece without it was dyed whole (the navy cloth limb on the floor, FC judge fc_swat D1).
 	var parts: Array[Array] = []
@@ -279,15 +279,17 @@ static func _bind_bones(skin: Skin, skeleton: Skeleton3D) -> PackedInt32Array:
 
 
 ## [method bake_bones] by the native surfaces [param native] holds; null when no triangle is on the bones.
-static func _bake_native(native: RefCounted, mesh: MeshInstance3D, skeleton: Skeleton3D, bind_bone: PackedInt32Array, wanted: PackedByteArray) -> MeshInstance3D:
+## A game's override paints every surface of a piece, the lid with it: such a body stays hollow.
+static func _bake_native(native: RefCounted, mesh: MeshInstance3D, skeleton: Skeleton3D, bind_bone: PackedInt32Array, wanted: PackedByteArray, cap: Color) -> MeshInstance3D:
 	var skin := mesh.skin
-	var found: Array = native.call(&"bake", skeleton, skin, bind_bone, wanted, skeleton.global_transform)  # perf-lint: allow all the native class is optional; its answer is mixed
+	# A game's override paints every surface of the piece, the lid with it: such a body stays hollow.
+	var found: Array = native.call(&"bake_capped" if cap.a > 0.0 and mesh.material_override == null and native.has_method(&"bake_capped") else &"bake", skeleton, skin, bind_bone, wanted, skeleton.global_transform)  # perf-lint: allow all the native class is optional; its answer is mixed
 	if found.is_empty():
 		return null
 	var middle: Vector3 = found.pop_front()
 	var parts: Array[Array] = []  # perf-lint: allow alloc one list a baked limb, not a frame
 	parts.assign(found)
-	return _make_piece(mesh, parts, middle)
+	return _make_piece(mesh, parts, middle, cap)
 
 
 static func _centre_parts(parts: Array[Array], middle: Vector3) -> void:
@@ -299,8 +301,8 @@ static func _centre_parts(parts: Array[Array], middle: Vector3) -> void:
 
 
 ## The baked surfaces as one piece placed at [param middle]: a piece spins about where it is, not the origin.
-## [param parts] is [source surface, verts about the middle, normals, uvs, colours] per surface.
-static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vector3) -> MeshInstance3D:
+## [param parts] is [source surface, verts about the middle, normals, uvs, colours] per surface; surface -1 is the cut's lid, in [param cap].
+static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vector3, cap := Color.TRANSPARENT) -> MeshInstance3D:
 	var baked := ArrayMesh.new()
 	var piece := MeshInstance3D.new()
 	piece.mesh = baked
@@ -315,8 +317,13 @@ static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vecto
 		if not (part[4] as PackedColorArray).is_empty():
 			arrays_out[Mesh.ARRAY_COLOR] = part[4]
 		baked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_out)
-		if mesh.material_override == null:
-			baked.surface_set_material(baked.get_surface_count() - 1, mesh.get_active_material(int(part[0])))
+		var material: Material = mesh.material_override
+		if int(part[0]) < 0:
+			material = GSPlayerBreakRules.flesh(cap)
+		elif material == null:
+			material = mesh.get_active_material(int(part[0]))
+		if piece.material_override == null:
+			baked.surface_set_material(baked.get_surface_count() - 1, material)
 	# Not in the tree: [method _add_piece] takes its transform as the world one.
 	return piece
 
