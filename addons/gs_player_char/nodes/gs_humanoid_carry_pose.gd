@@ -600,8 +600,7 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 		var grip_pose := PackedFloat32Array()
 		for q in _grip_pose:
 			grip_pose.append_array([q.x, q.y, q.z, q.w])
-		var hand_rest := skeleton.get_bone_rest(_hand_bone).basis.get_rotation_quaternion() if _hand_bone >= 0 \
-				else Quaternion.IDENTITY
+		var hand_rest := skeleton.get_bone_rest(_hand_bone).basis.get_rotation_quaternion() if _hand_bone >= 0 else Quaternion.IDENTITY
 		native.call(&"carry_body", _chest_chain, _shoulder, _hand_frame, _hand_frame_inv, _chest_ref, hand_rest,
 				_fingers, finger_rest, _grip_bones, grip_pose)
 		var turns := PackedFloat32Array()
@@ -611,6 +610,7 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 		native.call(&"carry_style", PackedVector3Array([s.ready_grip, s.sprint_grip, s.aim_grip, _reload_grip(size), s.swap_grip]),
 				turns, PackedFloat64Array([s.follow, s.kick, s.kick_climb, s.bolt, s.bolt_back, s.bolt_roll] + ([s.body_kick] if ClassDB.class_has_method(GSHumanoidNativeCarry.POSE_CLASS, &"carry_kicks_body") else [])),
 				s.walk_sway, s.run_sway, s.support)
+		if s.reload_kind != 0 and native.has_method(&"carry_reload"): native.call(&"carry_reload", s.reload_kind)  # perf-lint: allow dynamic_call optional GameSpice Sim, once per style change
 	var keyed: PackedByteArray = _finger_keys(skeleton, model, animation) if not _fingers.is_empty() else PackedByteArray()
 	var two := 1.0 if style.two_handed and explicit and swap < FREE_FROM else 0.0
 	var packed: Variant = _bones_packed.get(animation)

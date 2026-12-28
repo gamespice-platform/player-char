@@ -29,6 +29,9 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 ## whole reload read from the front as the gun dropped to the thigh, the arms crossed over it and nothing moving.
 @export var reload_grip := Vector3(0.10, 1.12, -0.24)
 @export var reload_turn := Vector3(-8.0, 28.0, 20.0)
+## The reload's choreography (GameSpice Sim API 215): 0 the shared magazine path, 1 magazine and charging handle, 2 shells one at a time, 3 belt box,
+## 4 rocket into a tube. Native only; without it every gun takes path 0.
+@export_range(0, 4) var reload_kind := 0
 
 ## Changing weapon: lowered by the side.
 @export var swap_grip := Vector3(0.22, 0.58, -0.18)
