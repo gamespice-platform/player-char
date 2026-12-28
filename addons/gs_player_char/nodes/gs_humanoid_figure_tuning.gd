@@ -286,7 +286,7 @@ const SPRINT_DROP := 0.6
 
 var _mind_tune := true
 
-## How a figure starts, stops and changes gait, each 0 for off (by speed alone). Needs GameSpice Sim (API 234); without it the figure keeps the plain rule.
+## How a figure starts, stops and changes gait, each 0 for off (by speed alone). Needs GameSpice Sim (API 235); without it the figure keeps the plain rule.
 ## Leaving a stand with at least this acceleration (m/s2) goes straight into the run, or the sprint while the motion says `sprinting`, not through a few frames of walk. Set it between a game's walking and running starts.
 var start_run_accel: float = 0.0:
 	set(value):
