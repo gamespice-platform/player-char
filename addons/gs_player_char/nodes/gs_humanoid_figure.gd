@@ -108,10 +108,10 @@ func set_motion(motion: Dictionary) -> void:
 
 ## Where the player looks, up or down, in radians (up positive; `deg_to_rad` a controller's
 ## `state.pitch`). Drawn on the next [method animate]: waist and chest bend by it, held to
-## [constant AIM_LIMIT].
+## [constant AIM_LIMIT]. A replicated pitch may arrive as 0..TAU: just below level is then almost a full turn, and is read as just below level.
 func aim(pitch_radians: float) -> void:
-	aim_pitch = clampf(pitch_radians, -AIM_LIMIT, AIM_LIMIT) if is_finite(pitch_radians) else 0.0
-	_view_pitch = pitch_radians if is_finite(pitch_radians) else 0.0
+	_view_pitch = wrapf(pitch_radians, -PI, PI) if is_finite(pitch_radians) else 0.0
+	aim_pitch = clampf(_view_pitch, -AIM_LIMIT, AIM_LIMIT)
 
 
 ## How high above the feet the hips are when sitting, in metres at this figure's height: a game

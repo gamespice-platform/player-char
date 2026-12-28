@@ -256,12 +256,16 @@ static func _pose(id: StringName, g: Array, sk: Skeleton3D, t: float, length: fl
 			_bend(g, sk, "Abdomen", deg_to_rad(28.0) * bend)
 			_bend(g, sk, "Torso", deg_to_rad(30.0) * bend)
 			_bend(g, sk, "Neck", deg_to_rad(10.0) * bend)
-		&"arms_crossed":
+			# The arms keep hanging straight down: turned with the back, they stood out behind it.
 			for side: String in [".L", ".R"]:
-				_arm(g, sk, side, Vector3(0.1, -0.9, 0.35), Vector3(-0.95, 0.15, 0.3))
+				_arm(g, sk, side, Vector3(0.16, -1.0, 0.0), Vector3(0.08, -1.0, 0.08), bend)
+		&"arms_crossed":
+			# The elbows ahead of the body, so the forearms lie on the chest rig and not in it, the left one over the right.
+			_arm(g, sk, ".R", Vector3(0.15, -0.76, 0.62), Vector3(-0.97, 0.04, 0.1))
+			_arm(g, sk, ".L", Vector3(0.15, -0.72, 0.68), Vector3(-0.96, 0.16, 0.24))
 		&"hands_on_hips":
 			for side: String in [".L", ".R"]:
-				_arm(g, sk, side, Vector3(0.6, -0.7, -0.15), Vector3(-0.5, -0.6, 0.6))
+				_arm(g, sk, side, Vector3(0.87, -0.43, -0.25), Vector3(-0.7, -0.63, 0.35))
 		&"dance":
 			_dance(g, sk, phase)
 
@@ -277,7 +281,7 @@ static func _build_gesture(id: StringName, g: Array, sk: Skeleton3D, k: float, p
 			# The other arm straight down the side.
 			_arm(g, sk, ".L", Vector3(0.12, -1.0, 0.0), Vector3(0.04, -1.0, 0.05), k)
 		&"salute":
-			_arm(g, sk, ".R", Vector3(0.75, 0.2, 0.1), Vector3(-0.65, 0.75, 0.35))
+			_arm(g, sk, ".R", Vector3(0.83, 0.09, 0.55), Vector3(-0.82, 0.54, 0.22))
 			# The other arm straight down the side.
 			_arm(g, sk, ".L", Vector3(0.12, -1.0, 0.0), Vector3(0.04, -1.0, 0.05))
 		&"shrug":
@@ -309,7 +313,7 @@ static func _build_sit(g: Array, sk: Skeleton3D) -> void:  # perf-lint: allow un
 		return
 	var upper: float = (g[knee].origin - g[thigh].origin).length()
 	var lower: float = (g[foot].origin - g[knee].origin).length()
-	var thigh_dir := Vector3(0.0, 0.5, 0.87).normalized()
+	var thigh_dir := Vector3(0.0, 0.56, 0.83).normalized()
 	var shin_dir := Vector3(0.0, -0.75, 0.66).normalized()
 	# The hip's height over the ankle, standing now and seated then.
 	var stood: float = g[thigh].origin.y - g[foot].origin.y
@@ -319,6 +323,10 @@ static func _build_sit(g: Array, sk: Skeleton3D) -> void:  # perf-lint: allow un
 		ankles[side] = g[sk.find_bone("Foot" + side)].origin.y
 	GSHumanoidClips._move_subtree(g, sk, body, Transform3D(Basis.IDENTITY, Vector3(0.0, seated - stood, 0.0)))
 	for side: String in [".L", ".R"]:
+		# A foot hung off the root stayed: it comes down too first, or the shin is read from the lowered knee to a foot still
+		# at its old height, and is laid pointing up.
+		var hung := sk.find_bone("Foot" + side)
+		GSHumanoidClips._move_subtree(g, sk, hung, Transform3D(Basis.IDENTITY, Vector3(0.0, ankles[side] + seated - stood - g[hung].origin.y, 0.0)))
 		var o := 1.0 if side == ".L" else -1.0
 		GSHumanoidClips._place_leg(g, sk, side, Vector3(0.12 * o, thigh_dir.y, thigh_dir.z), shin_dir, lower)
 		# A foot hung off the root does not move with the body; one under it did, and is put back.
@@ -326,7 +334,7 @@ static func _build_sit(g: Array, sk: Skeleton3D) -> void:  # perf-lint: allow un
 		GSHumanoidClips._move_subtree(g, sk, at, Transform3D(Basis.IDENTITY, Vector3(0.0, ankles[side] - g[at].origin.y, 0.0)))
 	_bend(g, sk, "Abdomen", deg_to_rad(-8.0))
 	for side: String in [".L", ".R"]:
-		_arm(g, sk, side, Vector3(0.25, -0.7, 0.65), Vector3(-0.05, -0.25, 0.95))
+		_arm(g, sk, side, Vector3(0.25, -0.7, 0.65), Vector3(-0.12, 0.0, 0.95))
 
 
 static func _dance(g: Array, sk: Skeleton3D, phase: float) -> void:

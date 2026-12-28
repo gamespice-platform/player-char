@@ -125,7 +125,7 @@ func _clip_plan() -> Variant:
 	var animation := _anim.get_animation(clip)
 	if animation == null:
 		return null
-	var arm := 1 if hold != Hold.NONE else 0
+	var arm := 1 if hold != Hold.NONE and not _slung() else 0
 	var plans: Variant = _aim_plans.get(animation)
 	if plans == null:
 		plans = [null, null]  # perf-lint: allow alloc once an animation

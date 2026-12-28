@@ -104,7 +104,7 @@ func _is_told(near: bool) -> bool:
 		return false
 	if near and carry.weight > 0.001 and (not _told_arm or carry._native_stale or carry._native != _carry_n):
 		return false
-	if _told_hand != (hold != Hold.NONE) or _told_clips != _clips or _told_height != height:
+	if _told_hand != (hold != Hold.NONE and not _slung()) or _told_clips != _clips or _told_height != height:
 		return false
 	if not is_same(_told_node, support_node) or _told_offset != support_node_offset:
 		return false
@@ -143,7 +143,7 @@ func _tell_hold(two: bool) -> void:
 		_told_slot = _step_slot
 	_told_arm = _st_held
 	_told_wrap = false
-	_told_hand = hold != Hold.NONE
+	_told_hand = hold != Hold.NONE and not _slung()
 	_told_style = style
 	_told_clips = _clips
 	_told_node = support_node

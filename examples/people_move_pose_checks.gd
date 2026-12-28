@@ -53,6 +53,11 @@ func _stow() -> void:
 	var stowed := _mount_back(g)
 	suite._check(g.carry.weight < 0.05 and stowed - held > 0.3,
 		"an emote: carry %.2f, the gun %.2f m further back" % [g.carry.weight, stowed - held])
+	var arm := g._skeleton.find_bone("UpperArm.R")
+	var level := await _upper_arm(g, arm, 0.0)
+	var up := await _upper_arm(g, arm, 0.9)
+	suite._check(level.angle_to(up) < 0.1, "looking up through an emote leaves the arm to it (%.2f rad)" % level.angle_to(up))
+	g.aim(0.0)
 	g.stop_action()
 	await _frames(g, 40)
 	suite._check(g.carry.weight > 0.95 and absf(_mount_back(g) - held) < 0.1,
@@ -63,6 +68,16 @@ func _stow() -> void:
 	suite._check(g.carry.weight > 0.95, "emote_stows_gun off: the gun stays in the hands (carry %.2f)" % g.carry.weight)
 	g.queue_free()
 	await suite.get_tree().process_frame
+
+
+## The upper arm in the chest one second into the wave, looking [param pitch] up.
+func _upper_arm(g: GSHumanoidFigure, arm: int, pitch: float) -> Quaternion:
+	g.aim(pitch)
+	g._overlay_time = 1.0
+	g.set_motion({"on_floor": true, "velocity": Vector3.ZERO})
+	g.animate(0.0, DT)
+	await suite.get_tree().process_frame
+	return g._skeleton.get_bone_pose_rotation(arm)
 
 
 func _frames(g: GSHumanoidFigure, count: int) -> void:

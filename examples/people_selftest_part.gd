@@ -14,7 +14,7 @@ const MOVE_SECTIONS := 1
 const MOVE_CHECKS := 9
 ## The gun goes on the back for an emote only with a library that has GSSimTraverse.sling.
 const STOW_SECTIONS := 1
-const STOW_CHECKS := 3
+const STOW_CHECKS := 4
 ## The rolled wall run's lean and foot, posed by gs-sim's GSSimWallRun: these checks only with a library that has it.
 const WALL_CHECKS := 2
 ## A run's legs drawn as their mean pose (GSSimTurnLimit.set_even): only with a library that has it.
