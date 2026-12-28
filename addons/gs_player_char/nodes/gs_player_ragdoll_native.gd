@@ -59,16 +59,16 @@ func _drop_poser() -> void:
 	_poser = null
 
 
-## Runs one native step, arming it first; answers what the script must do (0 nothing, bit 0 a landing).
-func _ask_native(delta: float) -> int:
+## Arms the poser for its steps: the anchor, the walls and what counts as landed, still and stalled.
+func _arm_native() -> void:
 	if _poser == null:
 		_plan_native()
-	if not _armed:
-		_armed = _poser.arm(_skel, _skel_base.affine_inverse(), _anchor, rules.hold_walls, rules.collision_mask,
-			PackedFloat64Array([  # perf-lint: allow alloc once per set of parts
-				rules.settle_speed, rules.settle_time, rules.max_sim_time, reaction.land_speed,
-				PLANK_STALL_SECONDS, PLANK_GIVE_UP_AGE]), _still_for)
-	return _poser.step(delta, age, age - _sim_from, landed, _jointed_on_land)
+	if _poser == null or _armed:
+		return
+	_armed = _poser.arm(_skel, _skel_base.affine_inverse(), _anchor, rules.hold_walls, rules.collision_mask,
+		PackedFloat64Array([  # perf-lint: allow alloc once per set of parts
+			rules.settle_speed, rules.settle_time, rules.max_sim_time, reaction.land_speed,
+			PLANK_STALL_SECONDS, PLANK_GIVE_UP_AGE]), _still_for)
 
 
 ## Gives the native poser each part's ends and each joint's cone, once for each poser and again when a joint

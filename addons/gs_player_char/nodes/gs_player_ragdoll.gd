@@ -525,39 +525,6 @@ func _pose_bones() -> void:
 	_poser.pose(_skel, _skel_base.affine_inverse())
 
 
-## One step of the wall checks, the rest clock and the bones, in one call. The script is asked back only for a landing, a stalled plank or a body at rest, and then poses the bones after it.
-func _step_native(delta: float) -> void:
-	var ask := _ask_native(delta)
-	if ask == 0:
-		return
-	if ask & 1:
-		_land((_parts[0].body as RigidBody3D).global_position, clampf(float(_poser.land_was()) / 4.0, 0.3, 1.0))
-	_still_for = _poser.still_for()
-	_stall_or_settle()
-	_pose_bones()
-
-
-## Keeps a face plant turning until its weight is past the toes: one shove is lost to contact when
-## a box lies flush, so below the tipping angle the spin is topped up. A wall still stops it, and
-## the push gives up after a second.
-func _keep_tipping(delta: float) -> void:
-	if _jointed_on_land and not landed and _parts.size() == 1 and _parts[0].body.global_basis.y.y < plank_let_go_up:
-		_let_go()
-		return
-	if _plank_axis == Vector3.ZERO:
-		return
-	_plank_time += delta
-	var part := _parts[0] if _parts.size() == 1 else null
-	if part == null or landed or _plank_time > PLANK_PUSH_SECONDS:
-		_plank_axis = Vector3.ZERO
-		return
-	if _poser == null:
-		_plan_native()
-	var on: bool = _poser.tip_plank(part.size, part.local_centre, _plank_axis, _plank_pivot)
-	if not on:
-		_plank_axis = Vector3.ZERO
-
-
 func _start_topple(figure: Node3D, forward: Vector3) -> void:
 	var dir := death.direction
 	dir.y = 0.0
@@ -587,16 +554,6 @@ func _start_topple(figure: Node3D, forward: Vector3) -> void:
 		_topple.begin(holder, _topple_pivot, axis)
 
 
-# native-twin: GSSimRagdollTopple.advance
-func _advance_topple(delta: float) -> void:
-	if settled or _topple == null:
-		return
-	if _topple.advance(delta):
-		_land(_topple_pivot, 1.0)
-		settled = true
-		settled_now.emit()
-
-
 # hot-script: a span round advance, whose step and pose are native
 func _physics_process(delta: float) -> void:
 	var since := GSFrameCost.now()
@@ -605,35 +562,17 @@ func _physics_process(delta: float) -> void:
 
 
 ## Ages the body by [param delta]: the topple, the land check, settling and the fade. Public so
-## a suite can step it.
+## a suite can step it. Without GameSpice Sim the body lies as it was made until its time is up.
+# native-twin: GSSimRagdollStep.advance
 func advance(delta: float) -> void:
+	if _stepper == null:
+		_stepper = ClassDB.instantiate(STEP_CLASS)
+	if _stepper != null:
+		_stepper.advance(self, delta)
+		return
 	age += delta
-
-	var passes := 0
-	if style == GSPlayerRagdollRules.Style.TOPPLE:
-		if not settled:
-			_advance_topple(delta)
-			_pose_bones()
-	elif not settled and rules != null and reaction != null and native_step_available():
-		_keep_tipping(delta)
-		_step_native(delta)
-		passes = _after_step_native(delta)
-
-	if not expiring and rules != null and age >= rules.lifetime:
-		expire(rules.fade)
-
-	if expiring:
-		var left := 1.0 - clampf((age - _fade_from) / maxf(_fade_len, 0.01), 0.0, 1.0)
-		# Shrunk as well as faded: the compatibility renderer (every web client) ignores
-		# transparency, and a body solid until it vanishes pops.
-		# One shrink about one floor point, so the parts close in together, not each about its middle.
-		var squeeze := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(left, 0.01)), Vector3.ZERO)
-		var about := Transform3D(Basis.IDENTITY, _fade_pivot) * squeeze * Transform3D(Basis.IDENTITY, -_fade_pivot)
-		_fade_native(left, about)
-		if left <= 0.0:
-			queue_free()
-	if passes != 2:
-		_note_step()
+	if rules != null and age >= rules.lifetime:
+		queue_free()
 
 
 ## What lies between [param a] and [param b], found from either end. Map collision is one-sided
@@ -641,18 +580,6 @@ func advance(delta: float) -> void:
 ## crossed the wrong way.
 static func crossing(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, mask: int) -> Dictionary:
 	return GSPlayerRagdollMath.crossing(space, a, b, mask)
-
-
-func _stall_or_settle() -> void:
-	# A plank stalled before lying down leans on something: let go as on landing, so it slumps off.
-	if _jointed_on_land and not landed and _parts.size() == 1 \
-			and (_still_for >= PLANK_STALL_SECONDS or age >= PLANK_GIVE_UP_AGE) \
-			and absf(_parts[0].body.global_basis.y.dot(Vector3.UP)) > 0.55:
-		_let_go()
-		return
-
-	if _still_for >= rules.settle_time or age - _sim_from >= rules.max_sim_time:
-		freeze_all()
 
 
 ## The plank becomes the jointed body before it has landed: tipped past [constant PLANK_LET_GO_UP], or stalled.

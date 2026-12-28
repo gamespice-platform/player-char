@@ -34,7 +34,7 @@ func run() -> void:
 	var body := _spawn(0, &"limp")
 	var before := _momentum(body)
 	if body._poser != null and body._drives_native:
-		body._poser.drive(body.age, body._drive_grip(1.0 / 60.0))
+		body._poser.drive(body.age, 1.0 - exp(-body.rules.drive_strength / (60.0 * 0.05)))
 	var moved := _momentum(body).distance_to(before)
 	suite._check(moved < 0.01, "the drive adds no momentum of its own (%.4f kg m/s)" % moved)
 	yard.rules.drive_strength = 0.0

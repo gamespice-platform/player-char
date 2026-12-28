@@ -4,7 +4,6 @@ extends Node3D
 
 const CHANNEL := "player.ragdoll"
 const PLANK_MIN_SPIN := 1.6
-const PLANK_PUSH_SECONDS := 1.0
 ## How long a face plant's plank may stand still on its feet before it goes limp where it is.
 const PLANK_STALL_SECONDS := 0.15
 ## A plank still on its feet this long after death lets go whether or not it is still, so a jittering
@@ -13,13 +12,8 @@ const PLANK_GIVE_UP_AGE := 2.5
 ## The plank goes limp once its up axis is this far down (22 degrees): held to 50 it was a statue on its toes for most
 ## of a second, and held to the ground it fell as one, in the pose of the clip it died in.
 const PLANK_LET_GO_UP := 0.93
-## The fastest a limb or the head turns, radians a second; the torso is not held. The joints add to it within a
-## step: at 14 an arm landing on its cone's edge was thrown back at 26.
-const LIMB_SPIN_CEILING := 10.0
-## The looser hold in the free start below: unheld, an arm or head was kicked to 28 by a short drop.
-const LIMB_SPIN_START_CEILING := 18.0
-## A body born overlapping a wall is thrown out of it by these spins: held at the ceiling above from
-## the start, its arm stayed through the wall.
+## How long the spins that throw a new body's limbs are held looser: a body born overlapping a wall is thrown out of
+## it by them, and held from the start its arm stayed through the wall.
 const LIMB_SPIN_FREE_SECONDS := 0.4
 
 ## A body's sound: the reaction's start or land sound, where, and how hard (0 to 1).

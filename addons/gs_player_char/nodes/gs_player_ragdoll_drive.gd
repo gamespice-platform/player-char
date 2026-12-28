@@ -9,12 +9,6 @@ static var clip_drive := true
 
 ## Seconds between the clip poses read when the body is built; the drive eases between them.
 const DRIVE_STEP := 1.0 / 15.0
-## Seconds for the joint's spin to follow what the drive asks, at strength 1.
-const DRIVE_GRIP := 0.05
-## The share of the drive's time it holds in full before it fades.
-const DRIVE_FULL := 0.35
-## Seconds the hold lasts once the body has landed.
-const DRIVE_LAND_FADE := 0.15
 
 var _clip: Animation = null
 var _driven: Array[Driven] = []
@@ -102,21 +96,6 @@ func _drive_bone(part: Part) -> int:
 
 static func _drive_turn(part: Part, bone: int) -> Quaternion:
 	return part.bone_offsets[part.bones.find(bone)].basis.get_rotation_quaternion()
-
-
-## This tick's share of the way to the clip's pose, moving the drive's fade on; below 0 when nothing is driven.
-# hot-script: a few sums a body a tick, handed to GSSimRagdollPose.after_step
-func _drive_grip(delta: float) -> float:
-	if _driven.is_empty():
-		return -1.0
-	if landed:
-		_drive_left -= delta / DRIVE_LAND_FADE
-	var hold := (1.0 - smoothstep(DRIVE_FULL, 1.0, age / rules.drive_time)) * _drive_left
-	if hold <= 0.0:
-		_driven.clear()
-		_driven_to = null
-		return -1.0
-	return 1.0 - exp(-delta * rules.drive_strength * hold / DRIVE_GRIP)
 
 
 ## Gives the poser [member _driven], once for each poser.

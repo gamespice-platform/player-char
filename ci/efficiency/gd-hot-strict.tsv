@@ -118,7 +118,6 @@ addons/gs_player_char/nodes/gs_player_ragdoll.gd::_become_jointed::unported_gdsc
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_give_box::unported_gdscript	11
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_physics_process::unported_gdscript	3
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_skeletal_points::unported_gdscript	46
-addons/gs_player_char/nodes/gs_player_ragdoll_drive.gd::_drive_grip::unported_gdscript	10
 addons/gs_player_char/nodes/gs_player_ragdoll_drive.gd::_hand_driven::unported_gdscript	23
 addons/gs_player_char/nodes/gs_player_ragdoll_joints.gd::_part_centre::unported_gdscript	1
 addons/gs_player_char/nodes/gs_player_ragdoll_joints.gd::_tie_native::unported_gdscript	14
@@ -127,7 +126,6 @@ addons/gs_player_char/nodes/gs_player_ragdoll_limbs.gd::_part::unported_gdscript
 addons/gs_player_char/nodes/gs_player_ragdoll_limbs.gd::is_leg::unported_gdscript	1
 addons/gs_player_char/nodes/gs_player_ragdoll_limbs.gd::lowest_point::unported_gdscript	22
 addons/gs_player_char/nodes/gs_player_ragdoll_math.gd::crossing::unported_gdscript	9
-addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::_ask_native::unported_gdscript	8
 addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::_hand_cones::unported_gdscript	18
 addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::_hand_reaches::unported_gdscript	8
 addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::_is_wide::unported_gdscript	3
@@ -137,8 +135,6 @@ addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::_offer_limbs::unported_
 addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::_plan_native::unported_gdscript	4
 addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::_restart_rest::unported_gdscript	3
 addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::native_step_available::unported_gdscript	3
-addons/gs_player_char/nodes/gs_player_ragdoll_pass.gd::_after_step_native::unported_gdscript	48
-addons/gs_player_char/nodes/gs_player_ragdoll_pass.gd::_fade_native::unported_gdscript	8
 addons/gs_player_char/nodes/gs_player_ragdoll_pass.gd::_plan_fade::unported_gdscript	5
 addons/gs_player_char/nodes/gs_player_ragdoll_push.gd::_step_out_of_walls::unported_gdscript	30
 addons/gs_player_char/nodes/gs_player_ragdoll_smooth.gd::_carried_steps::unported_gdscript	4
