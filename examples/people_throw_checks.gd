@@ -46,7 +46,7 @@ func run() -> void:
 	suite._check(thrown[2].z < thrown[0].z - 0.6 * length, "the release whips the hand out ahead of the shoulder (%s)" % thrown[2])
 	_frames(f, 0.0, 60)
 	var after := _arm(f, "R")
-	suite._check(not f.arms.active() and after[2].distance_to(rest[2]) < 0.05,
+	suite._check(f.arms.wind <= 0.0 and f.arms.release_at >= 1.0 and after[2].distance_to(rest[2]) < 0.05,
 		"and the arm is back to the clip's after it (%.3f m)" % after[2].distance_to(rest[2]))
 
 	f.set_motion({"sprinting": true, "on_floor": true, "velocity": Vector3(0, 0, -7)})

@@ -3,12 +3,7 @@ class_name GSHumanoidIk
 extends RefCounted
 
 
-## Two-bone IK turning [param bones] (upper, lower, end) to reach [param target] (skeleton space) with the elbow toward [param pole_dir], blended by [param weight].
-static func two_bone(skeleton: Skeleton3D, bones: Array[int], target: Vector3, pole_dir: Vector3, weight: float) -> void:
-	two_bone_under(skeleton, bones, global_pose(skeleton, skeleton.get_bone_parent(bones[0])), target, pole_dir, weight)
-
-
-## [method two_bone] with the upper bone's parent's skeleton-space pose given, for a caller that already has it.
+## Two-bone IK turning [param bones] (upper, lower, end) to reach [param target] (skeleton space) with the elbow toward [param pole_dir], blended by [param weight]; the upper bone's parent's skeleton-space pose given, so it is walked once.
 static func two_bone_under(skeleton: Skeleton3D, bones: Array[int], upper_global_parent: Transform3D, target: Vector3,
 		pole_dir: Vector3, weight: float) -> void:
 	# One walk down the chain: each pose is its parent's times its own local pose, the same products

@@ -79,10 +79,6 @@ addons/gs_player_char/nodes/gs_humanoid_aim.gd::plan::alloc	2
 addons/gs_player_char/nodes/gs_humanoid_aim.gd::plan::string_build	1
 addons/gs_player_char/nodes/gs_humanoid_aim.gd::plan::untyped_array	2
 addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd::<members>::untyped_array	1
-addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd::_measure::untyped_array	1
-addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd::_release_pose::alloc	3
-addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd::_release_pose::untyped_array	3
-addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd::apply::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_blend.gd::<members>::untyped_array	2
 addons/gs_player_char/nodes/gs_humanoid_blend.gd::begin::untyped_array	1

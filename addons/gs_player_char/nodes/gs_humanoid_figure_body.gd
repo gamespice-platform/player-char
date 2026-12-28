@@ -342,14 +342,3 @@ func resume() -> void:
 ## the next [method set_motion]'s `velocity`, eased out on its own. Call it once, on the event. False for any other name.
 func play_move(named: StringName) -> bool:
 	return move_pose.play(named)
-
-
-## The move pose's weight after this step, its pose drawn when [param drawn]. It belongs to a body on its own feet: not downed, seated,
-## driving, swimming or climbing ([method GSHumanoidFigure.set_motion]'s `alive` is the pose's own to read).
-func _step_move_pose(drawn: bool, delta: float) -> float:
-	var live := not (downed or seated or driving) and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB \
-			and _skeleton != null and is_inside_tree()
-	var moving := move_pose.step(_motion, global_basis, delta, live)
-	if drawn and (moving > 0.0 or move_pose.posed):
-		move_pose.apply(_skeleton, _to_figure(), hold == Hold.NONE, hold == Hold.NONE)
-	return moving

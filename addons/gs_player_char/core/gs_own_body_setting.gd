@@ -20,12 +20,14 @@ static func def() -> Variant:
 
 
 ## Puts the setting's value on [param target]: a [GSHumanoidFigure] or a [GSPlayerFirstPersonBody] (anything with `own_body_shown`). [param settings] is a GSSettingsManager or anything with `get_bool(key, fallback)`.
+# hot-script: hook runs when the setting or the build changes, not per frame
 static func apply(target: Object, settings: Object) -> void:
 	if target != null:
 		target.set("own_body_shown", settings == null or bool(settings.call("get_bool", KEY, DEFAULT)))
 
 
 ## Keeps [param target] on the setting as it changes; call once after it is built. Applies at once even when [param settings] has no `changed` signal; calling again for the same pair does not connect twice.
+# hot-script: hook runs when the setting or the build changes, not per frame
 static func follow(target: Object, settings: Object) -> void:
 	apply(target, settings)
 	if target == null or settings == null or not settings.has_signal("changed"):
