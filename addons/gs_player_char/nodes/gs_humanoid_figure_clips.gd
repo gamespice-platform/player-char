@@ -224,34 +224,12 @@ func stop_action() -> void:
 	action = &""
 
 
-func _step_close() -> void:
-	if _own.mode == GSHumanoidOwnView.LEGS:
-		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
-	_step_traverse_and_own()
-	if _worn != null:
-		_worn_step()
-
-
 ## Metres between the ladder rungs the climb pose steps by; 0 leaves the climb to the clip.
 var ladder_rung := 0.3
 ## Metres in front of the figure the rungs are.
 var ladder_reach := 0.34
 var _traverse: RefCounted
 var _traverse_weight := 0.0
-
-
-## The swim and ladder poses with the gun on the back (native, gs-sim; no pose without it), then the own view over them.
-# native-twin: GSSimTraverse.step
-func _step_traverse_and_own() -> void:
-	var swim := state == GSPlayerAnimState.SWIM
-	var climb := state == GSPlayerAnimState.CLIMB and ladder_rung > 0.0
-	if _traverse == null and (swim or climb) and ClassDB.class_exists(&"GSSimTraverse"):
-		_traverse = ClassDB.instantiate(&"GSSimTraverse") as RefCounted
-	if _traverse != null and (_traverse_weight > 0.0 or swim or climb):
-		var off := downed or seated or driving or state == GSPlayerAnimState.DEAD or _own.mode != GSHumanoidOwnView.THIRD
-		_traverse_weight = _traverse.call(&"step", _skeleton, _hand, _to_figure(), off, swim, climb, _st_delta, _speed,  # perf-lint: allow dynamic_call the native pose is reached by name only
-				float(_motion.get("vertical", 0.0)), global_position.y, ladder_rung, ladder_reach)  # perf-lint: allow dynamic_call
-	_own.apply(_skeleton, _mesh)
 
 
 ## The worn model in this step's pose. Its own player sees the kit's body in first person: that one can lose its head.
@@ -265,6 +243,13 @@ func _worn_step() -> void:
 		_worn.follow(_skeleton)
 
 
+## The figure's own view while it is more than a plain other body: its own legs, no head, or a shadow of its own.
+func _step_own() -> void:
+	if _own.mode == GSHumanoidOwnView.LEGS:
+		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
+	_own.apply(_skeleton, _mesh)
+
+
 func _step_shut() -> void:
 	if _step_slot >= 0:
 		_step_native.shut(_step_slot)
@@ -273,15 +258,6 @@ func _step_shut() -> void:
 		_grip_age += 1
 	_frame_tf_on = false
 	_frame_tf_ok = false
-
-
-## [method _lower_native]'s call answered: whether the feet's hold still holds. The call pulled the feet in itself when told to.
-func _lower_done(holding: bool) -> void:
-	if _st_plan & 3 == 2:
-		_landing = _landing and holding
-	_regrip()
-	if _lower_args[12] <= 0.0:
-		_feet_follow()
 
 
 ## Whether it stands on a floor: not in the air, on a wall, a ladder, a seat or the ground, nor in a move pose.
@@ -315,50 +291,6 @@ func _lift_body() -> void:
 		_frame_tf_ok = false
 
 
-## What `GSSimFigureSteps.lower_plan` takes after [member _lower_args]: the floor plan's state, in its order.
-func _plan_row(seen: bool, delta: float, lift_before: float) -> void:
-	var p := _plan_args
-	p[0] = _plan_bits(seen, delta)
-	p[1] = lift_before
-	p[2] = height
-	p[3] = run_flight_floor_m
-	p[4] = _flight_drop
-	p[5] = foot_hold_reach
-	p[6] = FOOT_HOLD_SETTLE
-	p[7] = FOOT_STEP_LIFT
-	p[8] = foot_land_plant
-	p[9] = foot_step_off
-
-
-## The plan's six bits, and this step's floor kept for the next one's.
-func _plan_bits(seen: bool, delta: float) -> int:
-	var on_floor := _on_a_floor()
-	var bits := ((1 if seen and on_floor else 0) | (2 if state in STRIDE_STATES and clip in STRIDE_CLIPS else 0)
-			| (4 if is_inside_tree() else 0) | (8 if _on_floor_before else 0) | (16 if _landing else 0)
-			| (32 if seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else 0))
-	if delta > 0.0:
-		_on_floor_before = on_floor
-	return bits
-
-
-## Leaves the short row `GSSimFigureSteps.lower_told` takes for a body off the walls; the settings behind it go over only after one
-## changed. False (an older library): [method _plan_row] fills the long one.
-func _told_row(seen: bool, delta: float, lift_before: float, rate: float, arm_rate: float) -> bool:
-	if _lower_tune and not _tell_limits():
-		return false
-	var t := _told_args
-	t[0] = _plan_bits(seen, delta) | (64 if seen else 0) | (128 if _air_legs else 0)
-	t[1] = delta
-	t[2] = floor_lift
-	t[3] = lift_before
-	t[4] = _flight_drop
-	t[5] = rate
-	t[6] = arm_rate
-	# Read by [method _lower_done]: the native lower already drew the shoes on the legs, so the script must not again.
-	_lower_args[12] = 1.0 if seen and _limit_args[9] > 0.0 else 0.0
-	return true
-
-
 # hot-script: runs only on the frame after a setting changed
 ## Hands the body's floor settings to the native list. False: the list refused them.
 func _tell_limits() -> bool:
@@ -377,26 +309,6 @@ func _tell_limits() -> bool:
 		return false
 	_lower_tune = false
 	return true
-
-
-## A planned lower answered: the plan's bits, 8 while the feet's hold holds and 16 while a landing goes on (below 0:
-## nothing was posed), and how far the body is drawn lowered.
-func _plan_done(answer: int, drop: float) -> void:
-	_st_plan = maxi(answer, 0) & 7
-	if answer >= 0:
-		_landing = answer & 16 != 0
-	if drop != _flight_drop:
-		_flight_drop = drop
-		_frame_tf_ok = false
-	_lower_done(answer >= 0 and answer & 8 != 0)
-
-
-## The shoes on the legs as the step left them drawn, on both lower paths ([method GSHumanoidLegs.feet_on_legs]). Not
-## under a wall run: its feet are on the wall by design, and pulling them in popped a shin 12.3 degrees as the run eased
-## off (people_selftest "wall run (right wall)", limit 12).
-func _feet_follow() -> void:
-	if _st_seen and wall_run.weight <= 0.0:
-		legs.feet_on_legs(_skeleton)
 
 
 ## The arm limit holds the support arm back from the gun: a cut between clips turns the solved arm with the clip's own roll (climb's raised arms, 40 degrees in a frame; sprint, crouch, slide, or the first frame after `resume`),

@@ -94,13 +94,8 @@ addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::native_args::alloc	5
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::native_args::dynamic_call	2
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::native_args::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_bone_mount::string_build	1
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::_lower_native::alloc	1
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::_lower_native::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::set_motion::untyped_array	1
-addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd::_lower::alloc	2
-addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd::_lower::dynamic_call	1
-addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd::_lower::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd::_upper::alloc	2
 addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd::_upper::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd::_upper::untyped_array	1

@@ -58,19 +58,7 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 	if live.is_empty():
 		return
 	_upper(batch, live)
-	_lower(live)
-	_close(live)
-
-
-## Ends every figure's step, the native counters of all in one call.
-static func _close(live: Array[GSHumanoidFigure]) -> void:
-	var slots := PackedInt32Array()
-	for f in live:
-		f._step_close()
-		slots.append(f._step_slot)
-		f._frame_tf_on = false
-		f._frame_tf_ok = false
-	GSHumanoidNativeSteps.shared().shut_all(slots)
+	steps.lower_all(live, GSHumanoidNativeMind.STATES)
 
 
 # hot-script: the ids of the one or two cameras watching, which the library takes
@@ -99,32 +87,3 @@ static func _upper(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
 	for f in live:
 		f._step_upper()
 	GSHumanoidNativeRig.flush(batch)
-
-
-static func _lower(live: Array[GSHumanoidFigure]) -> void:
-	var steps := GSHumanoidNativeSteps.shared()
-	var planned: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a frame
-	var plan_slots := PackedInt32Array()
-	var plan_rows := PackedFloat64Array()
-	var told: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a frame
-	var told_slots := PackedInt32Array()
-	var told_rows := PackedFloat64Array()
-	for f in live:
-		f._step_lower()
-		if f._lower_short:
-			told.append(f)
-			told_slots.append(f._step_slot)
-			told_rows.append_array(f._told_args)
-		else:
-			planned.append(f)
-			plan_slots.append(f._step_slot)
-			plan_rows.append_array(f._lower_args)
-			plan_rows.append_array(f._plan_args)
-	if not planned.is_empty():
-		var answers: PackedFloat64Array = steps.lower_plan(plan_slots, plan_rows)
-		for i in planned.size():
-			planned[i]._plan_done(int(answers[i * 2]), answers[i * 2 + 1])
-	if not told.is_empty():
-		var answers: PackedFloat64Array = steps.lower_told(told_slots, told_rows)
-		for i in told.size():
-			told[i]._plan_done(int(answers[i * 2]), answers[i * 2 + 1])

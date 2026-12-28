@@ -466,8 +466,6 @@ var _step_slot := -1
 var _step_native: RefCounted = null
 ## Whether the native list poses this figure's restore and lower by its slot ([method _step_bind]).
 var _step_bound := false
-## Whether the last [method _lower_native] row is the short one ([method GSHumanoidFigureClips._told_row]).
-var _lower_short := false
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true
 var _landing := false
@@ -625,12 +623,7 @@ var _cut_bones: Dictionary[String, int] = {}
 var _ease := GSHumanoidBlend.new()
 ## This step's body is off the floor and its legs drawn as posed ([member air_legs_free]).
 var _air_legs := false
-## [method _lower_native]'s arguments, and what a planned lower takes after them, kept so a step allocates nothing.
-var _told_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0])
-## The settings behind that row, in `GSSimFigureSteps.limits_body` order.
 var _limit_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-var _plan_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-var _lower_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _turn_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.BONES, LIMB_TURN_EASE)
 ## The legs' clip pose held to [member limb_turn_rate] before the foot hold reads it (see [method animate]).
 var _stride_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.LEG_BONES, LIMB_TURN_EASE)

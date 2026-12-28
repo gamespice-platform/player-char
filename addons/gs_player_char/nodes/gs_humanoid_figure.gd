@@ -128,43 +128,6 @@ func _step_upper() -> void:
 			_apply_support()
 
 
-## The arms, swim and crawl, then the row of the legs' native step ([method _lower_native]).
-func _step_lower() -> void:
-	var seen := _st_seen
-	var delta := _st_delta
-	if seen and _st_far <= ANIM_FAR and hold != Hold.GUN:
-		arms.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure())
-		arms.close_hands(_skeleton, _model, _anim)
-	_apply_swim(delta)
-	_apply_crawl_feet(_st_speed, delta)  # After the body's tilt: a plant is a world point.
-	# Then the legs' own pose turns no faster than they are drawn before the foot hold reads it: the hold then pins a foot where it
-	# is drawn, not where a clip raced at the matched rate would put it. Held back after the hold, a planted foot skates.
-	var wall_up := _st_facing.y.normalized()
-	var on_wall := wall_run.step(_motion, delta, is_inside_tree())  # Eased, not flipped: a flip pops legs and arm.
-	if seen and _st_far <= ANIM_FAR and on_wall > 0.0:
-		wall_run.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure(), hold == Hold.NONE, hold != Hold.GUN)
-	var moving := _step_move_pose(seen and _st_far <= ANIM_FAR, delta)
-	# Air clips are drawn as posed: their foot controls sit on each leg's end ([method GSHumanoidPoseMath._feet_on_legs]), and a knee held back from the take-off's tuck leaves the shoe half a shin off it.
-	# Not while the wall run is still eased in: its run clip gives way to the fall clip the frame the run ends, and lifting the limit with it
-	# draws the arms as posed, the support hand jumping far across in one frame.
-	# A reshaped run's planted leg sweeps as fast as the ground goes by: held under that it is dragged along ([method GSHumanoidRunStride.leg_turn]).
-	var rate := maxf(deg_to_rad(limb_turn_rate), _leg_turns.get(clip, 0.0) * _st_speed) if limb_turn_rate > 0.0 and seen and moving <= 0.0 and (on_wall > 0.0 or not clip in AIR_CLIPS) else 0.0
-	# Off the floor the legs are drawn as posed even while the stride's clip still plays (a take-off's first frames): see
-	# [member air_legs_free]: neither the stride limit nor the turn limit holds them.
-	_air_legs = moving > 0.0 or air_legs_free and seen and on_wall <= 0.0 and not (downed or seated or driving) \
-			and "on_floor" in _motion and not bool(_motion["on_floor"]) \
-			and not ("wall_running" in _motion and bool(_motion["wall_running"])) \
-			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB
-	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
-	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
-	var arm_rate := deg_to_rad(strike_turn_rate) if striking else (deg_to_rad(arm_turn_rate) if arm_turn_rate > 0.0 and seen else -1.0)
-	_lower_native(seen, delta, on_wall, wall_up, rate, arm_rate)
-
-
-## Clips drawn without the limb turn limit.
-const AIR_CLIPS: Array[StringName] = [GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND, GSHumanoidClips.AIR_TUCK]
-
-
 ## The physics space the wall probe casts into, taken once on entering the tree (a cold path) so the 8 Hz probe does no lookup.
 func _enter_tree() -> void:
 	_wall_space = get_world_3d().direct_space_state
@@ -176,46 +139,6 @@ func _exit_tree() -> void:
 	_wall_space = null
 	if _mind != null:
 		_mind.call(&"set_space", null)
-
-
-## Leaves the row `GSSimFigureSteps` takes for the legs after the upper body (wall, stride limit, floor, turn limit, resettle): the short
-## [member _told_args] off the walls ([member _lower_short]), else [member _lower_args] with the plan's.
-func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: float, arm_rate: float) -> void:
-	legs.wall_weight = clampf(weight, 0.0, 1.0)
-	_st_plan = 0
-	var lift_before := floor_lift
-	if legs.wall_weight <= 0.0 and wall_run.weight <= 0.0:
-		_lift_body()
-		_lower_short = _told_row(seen, delta, lift_before, rate, arm_rate)
-		if _lower_short:
-			return
-	_lower_short = false
-	# The wall in skeleton space before the body is lifted.
-	var wall: Plane = legs._n.feet_wall(_skeleton, wall_run.wall) if legs.wall_weight > 0.0 and legs._n != null else wall_run.wall
-	var on := legs.wall_weight > 0.0 and wall.normal != Vector3.ZERO
-	var to_skel := _skeleton.global_transform.affine_inverse() if on else Transform3D.IDENTITY
-	_lift_body()
-	var wall_at := to_skel * wall
-	var up_at := (to_skel.basis * up).normalized()
-	var a := _lower_args
-	a[0] = legs.wall_weight if on else 0.0
-	a[1] = rate
-	a[2] = delta
-	# 3, 4, 6 and 7 are the floor plan's own, written by the native step from the row behind this one.
-	a[5] = FOOT_HOLD_HEIGHT
-	a[8] = FOOT_HOLD_RELEASE
-	a[9] = floor_lift
-	a[10] = arm_rate
-	a[11] = 1.0 if _air_legs else 0.0
-	a[12] = 1.0 if seen and wall_run.weight <= 0.0 else 0.0
-	a[13] = wall_at.normal.x
-	a[14] = wall_at.normal.y
-	a[15] = wall_at.normal.z
-	a[16] = wall_at.d
-	a[17] = up_at.x
-	a[18] = up_at.y
-	a[19] = up_at.z
-	_plan_row(seen, delta, lift_before)
 
 
 ## Everything else about how the player moves, as [method GSPlayerAnimState.advance] reads it, plus `downed`,
