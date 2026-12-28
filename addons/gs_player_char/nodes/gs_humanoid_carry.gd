@@ -63,10 +63,10 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 @export_range(0.0, 90.0) var grip_pitch_up := 0.0
 ## How much of the aim stance a look up or down brings, all of it from 35 degrees up or 60 down (0 = off): a gun held low
 ## turns only half the look, so its muzzle stays near level under a tilted head. A sprint keeps the gun down.
-## GameSpice Sim API 242 only.
+## GameSpice Sim API 264 only.
 @export_range(0.0, 1.0) var look_raise := 0.0
 ## How much of the aim stance a shot not down the sights brings (1 = all of it, 0 = fired from the ready): the sights can
-## stand at the eye while a hip shot stays under it. GameSpice Sim API 242 only.
+## stand at the eye while a hip shot stays under it. GameSpice Sim API 264 only.
 @export_range(0.0, 1.0) var shot_raise := 1.0
 
 
