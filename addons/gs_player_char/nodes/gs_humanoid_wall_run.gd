@@ -12,10 +12,6 @@ var hips := 0.66
 var sole_deg := 50.0
 ## How far out the wall-side hand reaches for the wall, in arm lengths; it stops on the wall. 0 leaves the arm to the clip.
 var reach := 0.9
-## How far off the wall the hips and thighs are carried to, in leg lengths; 0 leaves it.
-var hips := 0.66
-## Degrees each sole turns to the wall; 0 leaves the feet to the clip.
-var sole_deg := 50.0
 ## Whether bones are written that the next frame has to give back, and whether the gun is moved with them. gs-sim writes both.
 var posed := false
 var rides_grip := false
