@@ -124,6 +124,7 @@ func validate() -> GSResult:
 
 
 ## The number this definition's [member directions] enum stands for.
+# hot-script: hook only when the row, frame or facing changes
 func direction_count() -> int:
 	match directions:
 		0: return 1
@@ -136,6 +137,7 @@ func direction_count() -> int:
 ## Which cell in the sheet, given a row, a direction and a frame.
 ## Clamped, not wrapped: a frame past the end of a row is a content error, and wrapping draws the
 ## start of the animation mid-way, which reads as a stutter instead of a mistake.
+# hot-script: hook only when the row, frame or facing changes
 func frame_index(row: int, direction: int, frame: int) -> int:
 	var d := direction_count()
 	var effective_row := clampi(row * d + direction, 0, maxi(0, rows - 1))
@@ -144,6 +146,7 @@ func frame_index(row: int, direction: int, frame: int) -> int:
 
 
 ## The pixel rectangle of a cell.
+# hot-script: hook only when the row, frame or facing changes
 func frame_rect(index: int) -> Rect2i:
 	var safe := clampi(index, 0, maxi(0, columns * rows - 1))
 	return Rect2i(
@@ -153,6 +156,7 @@ func frame_rect(index: int) -> Rect2i:
 
 
 ## The offset from the node's origin to the frame's top-left, given the anchor.
+# hot-script: hook only when the row, frame or facing changes
 func draw_offset() -> Vector2:
 	return -Vector2(frame_size) * anchor * float(pixel_scale)
 

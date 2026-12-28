@@ -102,6 +102,7 @@ static func pass_on(source: Skeleton3D, skeleton: Skeleton3D, covers: Array[Mesh
 	return true
 
 
+# hot-script: hook a live corpse copy only passes the frame on to follow()
 func _process(_delta: float) -> void:
 	if live:
 		follow(get_parent() as Skeleton3D)
@@ -110,6 +111,7 @@ func _process(_delta: float) -> void:
 
 
 ## Takes the pose of [param skeleton] (the one it was made for, or a copy).
+# native-twin: GSSimWornPose.follow
 func follow(skeleton: Skeleton3D) -> void:
 	if skeleton == null:
 		return

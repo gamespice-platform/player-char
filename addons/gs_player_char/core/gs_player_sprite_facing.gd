@@ -19,6 +19,7 @@ class Facing extends RefCounted:
 
 
 ## Resolves an angle to a row offset and a flip.
+# hot-script: hook only when the row, frame or facing changes
 static func resolve(angle: float, count: int, mirror: bool = true, first: int = 0) -> Facing:
 	if count <= 1:
 		return Facing.new(0, false)
@@ -68,6 +69,7 @@ static func drawn_directions(count: int, mirror: bool) -> int:
 ## An angle from a movement vector, or a fallback when it is not moving.
 ## A zero velocity has no angle, so the previous facing is passed through rather than
 ## snapping to a default.
+# hot-script: hook only when the row, frame or facing changes
 static func angle_of(velocity: Vector2, previous: float) -> float:
 	if velocity.length_squared() < 0.0001:
 		return previous

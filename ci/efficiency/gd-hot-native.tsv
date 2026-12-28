@@ -139,8 +139,6 @@ addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::free_weight::hot_gdscript
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::native_args::hot_gdscript	61
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::resume::hot_gdscript	10
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::step::hot_gdscript	31
-addons/gs_player_char/nodes/gs_humanoid_crawl.gd::_leg_ids::hot_gdscript	14
-addons/gs_player_char/nodes/gs_humanoid_crawl.gd::step::hot_gdscript	62
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_bone_mount::hot_gdscript	12
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_crown_mount::hot_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_pick_detail::hot_gdscript	7
@@ -188,7 +186,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure_body.gd::wears_model::hot_gdscrip
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_aim_plan::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_aim::hot_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_carry::hot_gdscript	6
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_crawl_feet::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_upper::hot_gdscript	54
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_carry_args::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_carry_pitch::hot_gdscript	3

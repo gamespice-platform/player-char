@@ -106,6 +106,7 @@ func attachment_names() -> Array[StringName]:
 
 
 ## Which row of the sheet — which state — is being drawn.
+# hot-script: hook only when the row, frame or facing changes
 func set_row(row: int) -> void:
 	if row == _row:
 		return
@@ -115,6 +116,7 @@ func set_row(row: int) -> void:
 
 
 ## Which column — which frame of the animation.
+# hot-script: hook only when the row, frame or facing changes
 func set_frame(frame: int) -> void:
 	if frame == _frame:
 		return
@@ -126,6 +128,7 @@ func set_frame(frame: int) -> void:
 ## Which way the character is pointing, in radians.
 ## Takes an angle so callers never need to know how the sheet was cut; the mirror flag from
 ## [method GSPlayerSpriteFacing.resolve] is applied here.
+# hot-script: hook only when the row, frame or facing changes
 func set_facing_angle(angle: float) -> void:
 	if _def == null:
 		return
@@ -223,6 +226,7 @@ func _apply_frame() -> void:
 		_set_region(_layers[key] as Sprite2D, rect, flip, offset)
 
 
+# hot-script: hook only when the row, frame or facing changes
 func _set_region(sprite: Sprite2D, rect: Rect2i, flip: bool, offset: Vector2) -> void:
 	sprite.region_rect = Rect2(rect)
 	sprite.flip_h = flip

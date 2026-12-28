@@ -303,13 +303,6 @@ func _skeleton_up() -> Vector3:
 	return (_to_figure().basis.inverse() * Vector3.UP).normalized()
 
 
-func _apply_crawl_feet(speed: float, dt: float) -> void:
-	if not downed and _crawl.weight == 0.0 and _crawl.at.is_empty():
-		return
-	var id := StringName(downed_clips.get(&"crawl", GSHumanoidClips.CRAWL))
-	_crawl.step(self, _skeleton, downed and not propped and clip == id and _current_clip() == id, speed, dt)
-
-
 # hot-script: a few compares and one sign flip on a row GSSimPoseBlend already made
 ## [param row] with its bone count negated when a gun was held but its hold was not solved: the body was off every camera or far, or
 ## is the player's own, with no gun model to reach for. [method _apply_record] solves the hold when it draws the row.
