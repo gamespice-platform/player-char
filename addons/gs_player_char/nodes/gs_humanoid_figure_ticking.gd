@@ -1,8 +1,8 @@
 extends "gs_humanoid_figure_rig.gd"
 
 ## [GSHumanoidFigure]'s ticking, split out to keep each file small: whether a figure runs its own `_process` or is one
-## of the figures [code]gs_humanoid_figure_ticks.gd[/code] runs in one loop. The frame itself is [method _tick], which
-## [GSHumanoidFigure] defines.
+## of the figures [code]gs_humanoid_figure_ticks.gd[/code] runs in one loop. The frame itself is GameSpice Sim's
+## (`GSSimFigureTicks`): without the library an [member GSHumanoidFigure.auto_animate] body does not animate.
 
 ## One ticker node runs every figure's frame (follow-the-floor lift between steps, [member auto_animate] measure and pose) instead of each figure's `_process`. Off by default; a game maps its own cvar onto it.
 ## Same steps and order within a figure, later in the frame than its place in the tree (after whatever posed it). A game that stops a figure's frame calls [method set_ticking], which works either way;
@@ -42,6 +42,8 @@ func is_central() -> bool:
 
 
 func _ready() -> void:
+	if FigureTicks.batch == null:
+		FigureTicks.batch = load("res://addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd")
 	# Always: between calls to [method GSHumanoidFigure.animate] (a far body's skipped frames) the drawn origin still
 	# moves, and the lift follows it.
 	set_process(true)
@@ -49,14 +51,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_ticked_frame = Engine.get_process_frames()
-	_tick(delta)
+	if _own_frame != null:
+		_own_frame.step(self, delta, lift_range, FigureTicks.batch)
 	if central_tick and not _own_tick and not Engine.is_editor_hint():
 		_join_central()
-
-
-## The frame: [GSHumanoidFigure] defines it.
-func _tick(_delta: float) -> void:
-	pass
 
 
 ## Hands this figure to the tree's ticker and stops its own `_process`. A later `set_process(true)` brings it back
@@ -70,19 +68,6 @@ func _join_central() -> void:
 	if not _central:
 		_central = true
 		ticks.join(self)
-
-
-## The ticker's call, once a frame: false drops this figure from its list.
-func _central_step(frame: int, delta: float) -> bool:
-	if not central_tick or not _central:
-		_central = false
-		set_process(_tick_wanted)
-		return false
-	if not _tick_wanted or _ticked_frame == frame or not is_inside_tree() or not can_process():
-		return true
-	_ticked_frame = frame
-	_tick(delta)
-	return true
 
 
 ## The tree's ticker, made and parented at the end of the root on first use.

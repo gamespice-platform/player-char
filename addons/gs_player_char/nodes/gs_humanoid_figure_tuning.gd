@@ -29,21 +29,6 @@ const LAZY_OWED_MAX := 0.5
 ## and the feet are not kept out of the floor. With no camera (a server, a suite) every layer is drawn.
 const SUPPORT_RANGE := ANIM_NEAR
 
-## Seconds an [member auto_animate] body may stand still between moves before it counts as stopped: longer than a
-## physics tick or a snapshot gap, short enough that a stop shows at once.
-const AUTO_HOLD := 0.1
-
-## Shortest span [member auto_animate] measures a speed over: several ticks, so the frames that fall between a stepped
-## body's moves (two or three a tick at a few hundred frames a second) shake the measure by a few percent, not a third.
-const AUTO_WINDOW := 0.05
-
-## Longest an [member auto_animate] body keeps one pose while it stands between steps (its idle still breathes).
-const AUTO_POSE_GAP := 1.0 / 60.0
-
-## The share of [constant AUTO_POSE_GAP] a still body's pending time must reach to be posed: a 60 Hz frame a hair short of 1/60 (a recorded or
-## vsynced frame is rarely exact) would otherwise be skipped and the next posed over two frames, a stall then a double step in every few frames.
-const AUTO_POSE_DUE := 0.9
-
 ## Below 1, the mesh switches to its simpler levels sooner; a person is small on screen past a few metres.
 const LOD_BIAS := 0.4
 

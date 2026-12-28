@@ -5,58 +5,6 @@ extends "gs_humanoid_figure_overlays.gd"
 ## [GSHumanoidClips] from how it moves, holding a weapon, and handing its skeleton to [GSPlayerRagdoll] on death.
 ## Client side only. The upper body is written over the locomotion pose after the clip (LOD rates in docs/people.md).
 
-## The frame, from the figure's own `_process` or the tree's ticker ([member central_tick]).
-func _tick(delta: float) -> void:
-	if not auto_animate or delta <= 0.0:
-		if global_position != _lift_at and _lifts_between_steps():
-			_lift_body()
-		return
-	# Measured over at least AUTO_WINDOW, not frame to frame: a body carried in physics ticks or snapshots stands still on the frames between, and a per-frame measure flips the clip
-	# (and pays its crossfade and stride match) several times a tick. A stop shows after AUTO_HOLD seconds without a move.
-	var at := global_position
-	var stepped := at != _auto_seen
-	_auto_since += delta
-	_auto_still += delta
-	_auto_pending += delta
-	if _auto_last == Vector3.INF:
-		_auto_last = at
-		_auto_seen = at
-		_auto_since = 0.0
-		_auto_still = 0.0
-		_auto_velocity = Vector3.ZERO
-	elif stepped:
-		_auto_seen = at
-		_auto_still = 0.0
-		if _auto_since >= AUTO_WINDOW:
-			_auto_velocity = (at - _auto_last) / _auto_since
-			_auto_last = at
-			_auto_since = 0.0
-	elif _auto_still > AUTO_HOLD:
-		_auto_velocity = Vector3.ZERO
-		_auto_last = at
-		_auto_since = 0.0
-	# Posed when the body steps, so each drawn place has its own pose and none is drawn twice; a body standing
-	# between steps keeps the last pose (the skeleton untouched, so the engine skips the skin too) for at most
-	# AUTO_POSE_GAP. A body moved every frame is posed every frame.
-	if not stepped and _auto_pending < AUTO_POSE_GAP * AUTO_POSE_DUE:
-		return
-	var step := _auto_pending
-	_auto_pending = 0.0
-	var moved := _auto_velocity
-	# Written into the figure's own copy, never the caller's set_motion Dictionary; copied once per
-	# set_motion instead of per frame.
-	if not is_same(_motion, _auto_motion):
-		_auto_motion.clear()
-		_auto_motion.merge(_motion)
-		_motion = _auto_motion
-	_motion["vertical"] = moved.y
-	_motion["on_floor"] = absf(moved.y) < 1.5
-	var ground := Vector2(moved.x, moved.z).length()
-	if auto_smooth_time > 0.0:
-		ground = lerpf(_speed, ground, 1.0 - exp(-step / auto_smooth_time))
-	animate(ground, step)
-
-
 # The registered body's mesh for a camera [param distance] away.
 func _pick_detail(distance: float) -> void:
 	var level := 0

@@ -135,7 +135,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure.gd::_bone_mount::hot_gdscript	12
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_crown_mount::hot_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_pick_detail::hot_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::_stands_free::hot_gdscript	1
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::_tick::hot_gdscript	41
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::add_action_scene::hot_gdscript	13
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::aim::hot_gdscript	2
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::animate::hot_gdscript	7
@@ -194,13 +193,11 @@ addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::clip_in_air::hot_gdscri
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::stop_action::hot_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_figure_overlays.gd::_overlay_pairs::hot_gdscript	11
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::_apply_swim::hot_gdscript	15
-addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::_lifts_between_steps::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::_model_transform::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::_step_bind::hot_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::_step_tell::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::_tell_sprint::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::set_run_speeds::hot_gdscript	3
-addons/gs_player_char/nodes/gs_humanoid_figure_ticking.gd::_central_step::hot_gdscript	9
 addons/gs_player_char/nodes/gs_humanoid_figure_ticking.gd::_figure_ticks::hot_gdscript	13
 addons/gs_player_char/nodes/gs_humanoid_figure_ticking.gd::_join_central::hot_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_figure_ticking.gd::_process::hot_gdscript	4

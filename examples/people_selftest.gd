@@ -5,7 +5,7 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 62
-const CHECKS := 681
+const CHECKS := 680
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 5
 const NATIVE_CHECKS := 16
@@ -526,7 +526,7 @@ func _test_figure_mounts(f: GSHumanoidFigure) -> void:
 	add_child(walker)
 	walker.build(GSHumanoidLook.stock(4), 1.8)
 	walker.auto_animate = true
-	# Long enough for the speed measure to fill its window (GSHumanoidFigureState.AUTO_WINDOW) and the smoothing to settle, however fast frames come.
+	# Long enough for the speed measure to fill its window and the smoothing to settle, however fast frames come.
 	var carried := 0.0
 	while carried < 0.5:
 		var dt := get_process_delta_time()

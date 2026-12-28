@@ -243,25 +243,8 @@ func _on_a_floor() -> bool:
 ## Stands the drawn body on the floor its origin is drawn inside ([member floor_mask]). Whatever the clip: a body interpolated across a riser is often drawn mid-hop (its drawn state is in the air) while its sim stands on the tread.
 ## Raised at once, never eased: an eased rise is a body sunk into the step it just climbed. Not seated, swimming, climbing or dead.
 func _lift_body() -> void:
-	var at := global_position if is_inside_tree() else Vector3.INF
-	if _model == null:
-		_lift_at = at
-		return
-	var allowed := _skeleton != null and not (seated or driving) and not state in NO_LIFT_STATES
-	# Unmoved, with the same mask, reach and state: the floor under it is the one already found (the world is
-	# taken as still under a still body, as between drawn frames), so no ray is cast again.
-	if at == _lift_at and at.is_finite() and allowed == _lift_allowed and floor_mask == _lift_mask \
-			and floor_reach == _lift_reach:
-		return
-	_lift_at = at
-	_lift_allowed = allowed
-	_lift_mask = floor_mask
-	_lift_reach = floor_reach
-	var lift: float = legs._n.floor_lift(self, floor_mask, floor_reach) if allowed and legs._n != null else 0.0
-	if lift != floor_lift:
-		floor_lift = lift
-		_model.transform = _model_transform()
-		_frame_tf_ok = false
+	if _own_frame != null:
+		_own_frame.stand(self)
 
 
 # hot-script: runs only on the frame after a setting changed

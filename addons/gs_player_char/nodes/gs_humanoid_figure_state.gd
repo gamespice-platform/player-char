@@ -257,7 +257,6 @@ const STRIDE_STATES: Array[StringName] = [GSPlayerAnimState.WALK, GSPlayerAnimSt
 const RUN_FLIGHT_DROP_MPS := 3.0
 ## The most [member run_flight_floor_m] lowers a running body, metres at 1.8 m: a little off the glide, never a squat.
 const RUN_FLIGHT_DROP_MAX_M := 0.04
-const NO_LIFT_STATES: Array[StringName] = [GSPlayerAnimState.SWIM, GSPlayerAnimState.CLIMB, GSPlayerAnimState.DEAD]
 const OFF_FLOOR_STATES: Array[StringName] = [GSPlayerAnimState.SWIM, GSPlayerAnimState.CLIMB, GSPlayerAnimState.DEAD,
 	GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL]
 
@@ -664,6 +663,9 @@ var _frame_over := false
 var _frame_tf := Transform3D.IDENTITY
 var _frame_tf_on := false
 var _frame_tf_ok := false
+
+## Runs the frame of a figure on its own `_process`: one shared instance, or null without GameSpice Sim.
+static var _own_frame: RefCounted = ClassDB.instantiate(&"GSSimFigureTicks") if ClassDB.class_exists(&"GSSimFigureTicks") else null
 # One step's values handed between [method GSHumanoidFigure.animate]'s stages.
 var _st_speed := 0.0
 var _st_delta := 0.0
@@ -722,7 +724,7 @@ func _step_join(steps: RefCounted) -> void:
 
 
 ## Tells the ticker's list where this figure is on the batch's, so it is not called on a frame it would not look for its
-## floor ([method _lifts_between_steps]).
+## floor (past [member lift_range]).
 # hot-script: once as the figure joins a native list, not per frame
 func _tick_follow() -> void:
 	if _tick_slot >= 0 and _step_slot >= 0:
@@ -747,9 +749,3 @@ func _step_bind() -> void:
 			_skeleton, _model, _skel_to_model, _floor_ankles)
 	if _step_bound:
 		GSHumanoidNativeSteps.stands(_step_slot, Transform3D(_model_basis, _model_origin))
-
-
-## Whether the body follows the floor on a frame its clip does not step: always near and in view; past [member lift_range]
-## or out of view it waits for the next step (a few dozen pixels a frame or two above a stair's riser is not seen).
-func _lifts_between_steps() -> bool:
-	return lift_range <= 0.0 or (_step_seen and _step_distance <= lift_range)
