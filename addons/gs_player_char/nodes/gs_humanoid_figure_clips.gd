@@ -5,27 +5,6 @@ extends "gs_humanoid_figure_support.gd"
 ## The arms in one native call ([GSHumanoidNativeRig]).
 var _rig: RefCounted = GSHumanoidNativeRig.make()
 
-## [member _st_wanted] set to [param named] at [param rate]: the clip choice builds no array per step.
-func _want(named: StringName, rate: float) -> Array:  # perf-lint: allow untyped_array [name, rate] pair, the shape the clip choice returns
-	_st_wanted[0] = named
-	_st_wanted[1] = rate
-	return _st_wanted
-
-
-## A body crouched in the air is drawn crouched: a crouch-jump pulls the feet up to the crouched hull, so the upright air clip
-## stood a head above it. Its legs fold back ([constant GSHumanoidClips.AIR_TUCK]); a wall run with no wall falls.
-func _tuck_in_air() -> void:
-	if _st_wanted[0] in STRIDE_CLIPS and "wall_running" in _motion and bool(_motion["wall_running"]) and "wall" in _motion and (_motion["wall"] as Plane).normal == Vector3.ZERO:
-		if state == GSPlayerAnimState.JUMP:
-			_want(GSHumanoidClips.JUMP, 1.0)
-		elif state == GSPlayerAnimState.FALL:
-			_want(GSHumanoidClips.FALL, 1.0)
-		elif state == GSPlayerAnimState.LAND:
-			_want(GSHumanoidClips.LAND, 1.4)
-	if clip_in_air(_st_wanted[0]) and "crouched" in _motion and bool(_motion["crouched"]):
-		_want(GSHumanoidClips.AIR_TUCK if _anim != null and _anim.has_animation(GSHumanoidClips.AIR_TUCK) else GSHumanoidClips.CROUCH, 1.0)
-
-
 ## Whether [param named] is a clip of a body off the floor or just landed.
 static func clip_in_air(named: StringName) -> bool:
 	return named == GSHumanoidClips.JUMP or named == GSHumanoidClips.FALL or named == GSHumanoidClips.LAND
@@ -250,15 +229,6 @@ func _apply_carry() -> void:
 	carry.defer_ease = true
 	carry.apply(_skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(), _carry_pitch(),
 		height / 1.8, _carry_sprint(), _speed, _overlay_weight, _carry_n)
-
-
-## Ends a full-body upload that plays once when its clip is over: the clip itself would hold its last frame.
-func _count_action(delta: float) -> void:
-	if _action_left == INF:
-		return
-	_action_left -= delta
-	if _action_left <= 0.0:
-		stop_action()
 
 
 ## Ends the playing action, easing out.

@@ -47,13 +47,6 @@ func set_stand(distance: float, angle: float, seconds: float, lift: float) -> vo
 		_n.call(&"set_stand", distance, deg_to_rad(angle), seconds, lift)  # perf-lint: allow dynamic_call only when a setting changes
 
 
-## Steps to [param to] ([member side]) and hands the feet their share of the travel over [constant GSHumanoidSideStep.SECONDS].
-func step_to(to: float, dt: float) -> void:
-	side = to
-	side_yaw = move_toward(side_yaw, to * GSHumanoidSideStep.YAW, GSHumanoidSideStep.YAW * maxf(dt, 0.0) / GSHumanoidSideStep.SECONDS)
-	twist = travel - side_yaw
-
-
 ## Puts back what [method apply] wrote, before the clip is advanced: a bone no track keys would keep it and add up.
 # native-twin: GSSimLegs.restore
 func restore(skeleton: Skeleton3D) -> void:

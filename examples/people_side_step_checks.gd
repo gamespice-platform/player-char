@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Level 131's side steps ([GSHumanoidSideStep]): a registered body's strides made again to each side, chosen past [constant GSHumanoidSideStep.ENTER] of
+## Level 131's side steps ([GSHumanoidSideStep]): a registered body's strides made again to each side, chosen past [method GSHumanoidSideStep.make] of
 ## travel, the hips giving back what the feet turn. Reports through the suite's `_section` and `_check`.
 
 const ID := &"side_step_body"

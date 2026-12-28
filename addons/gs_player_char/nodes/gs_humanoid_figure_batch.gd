@@ -54,7 +54,7 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 	if batch == null or steps == null:
 		return
 	var live: Array[GSHumanoidFigure] = []
-	_open(steps, figures, speeds, deltas, n, batch, live)
+	_open(steps, figures, speeds, deltas, n, live)
 	if live.is_empty():
 		return
 	_restore(live)
@@ -97,63 +97,12 @@ static func _watchers(steps: RefCounted) -> PackedInt64Array:
 	return watchers
 
 
-## Counts every figure's entries in GameSpice Sim and starts the step of those due, into [param live]: script runs only for
-## those, for the ones whose floor is looked for (a ray) and for the ones given another body.
-static func _open(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists
-	var watchers := _watchers(steps)
-	var told: PackedFloat64Array = steps.run(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, watchers)
-	if told[0] < 0.0:
-		for i in range(1, told.size()):
-			var f: GSHumanoidFigure = figures[int(told[i])]
-			if f._step_slot < 0:
-				f._step_join(steps)
-				f._bound_mind = null
-		told = steps.run(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, watchers)
-	var lifts := 3 + int(told[0]) * 5
-	var details := lifts + int(told[1])
-	for i in range(details, told.size(), 2):
-		var f: GSHumanoidFigure = figures[int(told[i])]
-		f._mesh.mesh = f._details[int(told[i + 1])]
-	for i in range(lifts, details):
-		(figures[int(told[i])] as GSHumanoidFigure)._lift_body()
-	var values := PackedFloat64Array()
-	var framed: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a call
-	var frame_rows := PackedFloat64Array()
-	var due := GSHumanoidFigureFrame.crowd(steps, figures, told.slice(3, lifts), batch, live)
-	for i in range(0, due.size(), 5):
-		var f: GSHumanoidFigure = figures[int(due[i])]
-		f._frame_done = false
-		f._speed = due[i + 2]
-		f._st_speed = due[i + 2]
-		f._frame_tf_on = true
-		f._st_delta = due[i + 1]
-		f._st_seen = due[i + 3] != 0.0 or f._anim == null
-		f._st_far = due[i + 4] if f._anim != null else 0.0
-		f._count_action(f._st_delta)
-		f._mind_bind(steps)
-		if GSHumanoidFigureFrame.take(steps, f, framed, frame_rows):
-			continue
-		values.append(f._step_slot)
-		values.append(f._st_delta)
-		values.append(f._st_speed)
-		values.append(f._mind_told())
-	GSHumanoidFigureFrame.run(steps, framed, frame_rows, batch, live)
-	if values.is_empty():
-		return
-	var width := GSHumanoidNativeMind.Out.COUNT + GSHumanoidNativeCarry.EASES
-	var minds: PackedFloat64Array = steps.call(&"minds", values)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	var row := 0
-	for i in range(0, due.size(), 5):
-		var f: GSHumanoidFigure = figures[int(due[i])]
-		if f._frame_done:
-			continue
-		var facing := f.global_transform.basis if f.is_inside_tree() else f.transform.basis
-		if f._mind_done(minds, row * width, facing):
-			f._own.unshrink(f._skeleton, true)
-			live.append(f)
-		else:
-			f._step_shut()
-		row += 1
+# native-twin: GSSimFigureSteps.open
+## Counts every figure's entries and starts the step of those due, into [param live], in GameSpice Sim: script runs only for a
+## figure whose action ended, whose grip changed or that may have settled ([method GSHumanoidFigureFrame.settle]).
+static func _open(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
+	live.assign(steps.open(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, _watchers(steps), GSHumanoidFigureFrame,
+			GSHumanoidClips.HIT, GSHumanoidFigure.BLEND_OUT, GSHumanoidNativeClips.threads, GSHumanoidNativeMind.STATES))
 
 
 ## Every figure's clip step in one `GSSimClipBatch` call (stepped on [member GSHumanoidNativeClips.threads] threads, the

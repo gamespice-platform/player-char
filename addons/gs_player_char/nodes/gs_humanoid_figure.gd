@@ -105,55 +105,6 @@ func animate(speed: float, delta: float) -> void:
 
 # The stages [GSHumanoidFigureBatch] runs, one native call a stage for all figures; the `_st_` fields carry over.
 
-## What the native mind decided, from entry [param i] of [param out], read back for
-## the stages that pose the figure ([param facing] is the figure's own), and the carry and arms eased by it.
-func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
-	var bits := int(out[i + GSHumanoidNativeMind.Out.BITS])
-	state = GSHumanoidNativeMind.STATES[int(out[i])]
-	crouch_amount = out[i + GSHumanoidNativeMind.Out.CROUCH]
-	_fold = out[i + GSHumanoidNativeMind.Out.FOLD]
-	_sprint = out[i + GSHumanoidNativeMind.Out.SPRINT]
-	_climb = out[i + GSHumanoidNativeMind.Out.CLIMB]
-	_support_weight = out[i + GSHumanoidNativeMind.Out.SUPPORT]
-	_sprint_clip = bits & GSHumanoidNativeMind.OUT_SPRINT_CLIP != 0
-	if bits & GSHumanoidNativeMind.OUT_STOP != 0:
-		stop_action()
-	if bits & GSHumanoidNativeCarry.OUT_STEPPED != 0:
-		carry.stepped(out, i + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
-	else:
-		carry.step(_st_delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
-	_tell_sprint()
-	var standing := bits & GSHumanoidNativeMind.OUT_STANDING != 0
-	arms.fist_to = 1.0 if hold == Hold.MELEE and standing else 0.0
-	if not standing:
-		arms.charge = -1.0
-	arms.step(_st_delta, bits & GSHumanoidNativeMind.OUT_PUMPING != 0, _speed, _stride_fraction() if _anim != null else -1.0)
-	if _anim == null:
-		return false
-	_st_facing = facing
-	legs.travel = out[i + GSHumanoidNativeMind.Out.TWIST]
-	legs.along_speed = out[i + GSHumanoidNativeMind.Out.ALONG]
-	legs.backward = bits & GSHumanoidNativeMind.OUT_BACKWARD != 0
-	var which := int(out[i + GSHumanoidNativeMind.Out.CLIP])
-	var named: StringName
-	if which >= 0:
-		named = GSHumanoidNativeMind.CLIPS[which]
-	elif which == GSHumanoidNativeMind.CLIP_ACTION:
-		named = _action_full
-	else:
-		named = downed_clips[&"propped" if which == GSHumanoidNativeMind.CLIP_PROPPED else &"crawl"]
-	_st_wanted = _want(named, out[i + GSHumanoidNativeMind.Out.RATE])
-	if which < 0:
-		_tuck_in_air()
-	GSHumanoidSideStep.choose(legs, _st_wanted, _anim, _st_delta)
-	if overlay != &"":
-		_overlay_time += _st_delta * _overlay_rate
-		if _overlay_stopping:
-			_stop_time += _st_delta
-	_st_up = _skeleton_up()
-	return true
-
-
 ## The clip and its rate, queued on [param group] for one `GSSimClipBatch` call ([method _clip_done]).
 func _step_clip(group: Array) -> void:  # perf-lint: allow untyped_array the batch's flat call list
 	_play(_st_wanted[0], _st_wanted[1])

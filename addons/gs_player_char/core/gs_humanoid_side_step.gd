@@ -22,9 +22,6 @@ const BASE := {
 }
 ## How far from the hips' own forward a side clip's feet travel, radians.
 const YAW := deg_to_rad(45.0)
-## The side clip plays past this much travel off the facing, and until it is back under [constant EXIT] (radians).
-const ENTER := deg_to_rad(50.0)
-const EXIT := deg_to_rad(35.0)
 ## Seconds the hips and the crossfade take between a stride and its side step, together, so the feet's own direction holds.
 const SECONDS := 0.15
 
@@ -44,21 +41,6 @@ static func along(clip: StringName) -> Transform3D:
 	if not BASE.has(clip):
 		return Transform3D.IDENTITY
 	return Transform3D(Basis(Vector3.UP, -YAW if LEFT[BASE[clip]] == clip else YAW), Vector3.ZERO)
-
-
-## Picks the side step for this step: [param wanted]'s clip (its first entry, in place) becomes the side clip when [param legs] travel far enough off the
-## facing and [param animations] has it, and the hips give back what the feet now do.
-static func choose(legs: GSHumanoidLegs, wanted: Array, animations: AnimationPlayer, dt: float) -> void:
-	var off := absf(legs.travel)
-	var side := signf(legs.travel)
-	var to: StringName = &""
-	if off >= (EXIT if legs.side == side else ENTER):
-		to = (LEFT if side > 0.0 else RIGHT).get(wanted[0], &"")
-	if to != &"" and animations != null and animations.has_animation(to):
-		wanted[0] = to
-		legs.step_to(side, dt)
-	else:
-		legs.step_to(0.0, dt)
 
 
 ## Adds both side steps of every stride clip [param library] has. Knees bend forward over the feet; hips and everything above stay.

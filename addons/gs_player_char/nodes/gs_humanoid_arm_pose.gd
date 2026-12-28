@@ -81,32 +81,6 @@ func release() -> void:
 	_hold_left = 0.0
 
 
-## One frame: [param running] is a sprint with nothing in the hands that needs both of them.
-func step(delta: float, running: bool, speed: float, stride: float) -> void:
-	if not is_finite(delta) or delta <= 0.0:
-		return
-	fist = move_toward(fist, clampf(fist_to, 0.0, 1.0), delta / FIST_SECONDS)
-	ready = move_toward(ready, clampf(fist_to, 0.0, 1.0) if ready_pose else 0.0, delta / RUN_SECONDS)
-	var winding := is_finite(charge) and charge >= 0.0
-	if winding:
-		wind = move_toward(wind, 1.0, delta / WIND_IN)
-		cocked = lerpf(cocked, clampf(charge, 0.0, 1.0), 1.0 - exp(-18.0 * delta))
-		_hold_left = WIND_HOLD
-	elif _hold_left > 0.0:
-		_hold_left -= delta
-	else:
-		wind = move_toward(wind, 0.0, delta / WIND_OUT)
-		if wind <= 0.0:
-			cocked = 0.0
-	if release_at < 1.0:
-		release_at = minf(1.0, release_at + delta / RELEASE_SECONDS)
-	run = move_toward(run, 1.0 if running else 0.0, delta / RUN_SECONDS)
-	if stride >= 0.0:
-		run_phase = stride
-	else:
-		run_phase = fposmod(run_phase + delta * maxf(speed, 0.0) / RUN_STRIDE, 1.0)
-
-
 ## Whether anything is drawn this frame.
 func active() -> bool:
 	return wind > 0.0 or release_at < 1.0 or run > 0.0 or ready > 0.0

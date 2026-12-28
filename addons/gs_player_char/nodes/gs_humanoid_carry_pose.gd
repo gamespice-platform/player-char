@@ -208,27 +208,24 @@ func resume() -> void:
 		_ease.call(&"reset")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
-## Eases the blends by [param delta]; [param active] says whether the carry is drawn at all. Every frame, LOD or not.
+# hot-script: called by GameSpice Sim only on a frame that finds the arm carrying with no style picked, or before its clocks exist
+## Eases the blends by [param delta]; [param active] says whether the carry is drawn at all.
 func step(delta: float, active: bool) -> void:
 	if active and style == null and not explicit:
 		_set_style(class_styles.get(&"rifle", GSHumanoidCarry.for_class(&"rifle")))
-	if _state != null:
-		var told: PackedFloat64Array = _state.call(&"step", delta, active)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		stepped(told, 0 if not told.is_empty() else -1)
-
-
-## [member _state] stepped (here, or for the whole crowd in one call): the eases it changed are at [param at] in
-## [param out], weight, aim, reload and swap, or -1 when none did. It has stepped the native finger ease too.
-func stepped(out: PackedFloat64Array, at: int) -> void:
-	if at >= 0:
-		# Not told back to the state they came from.
-		var state := _state
-		_state = null
-		weight = out[at]
-		aim = out[at + 1]
-		reload = out[at + 2]
-		swap = out[at + 3]
-		_state = state
+	if _state == null:
+		return
+	var told: PackedFloat64Array = _state.call(&"step", delta, active)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	if told.is_empty():
+		return
+	# Not told back to the state they came from.
+	var state := _state
+	_state = null
+	weight = told[0]
+	aim = told[1]
+	reload = told[2]
+	swap = told[3]
+	_state = state
 
 
 ## The style's reload grip, lowered for a body whose shoulder sits under it: the grips are drawn for a 1.8 m

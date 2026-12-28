@@ -47,12 +47,6 @@ func _step_join(steps: RefCounted) -> void:
 	_frame_armed = false
 
 
-## The slot steps this figure's mind this frame, so the arms read its answers there.
-func _mind_bind(steps: RefCounted) -> void:
-	super(steps)
-	_mood_frame = Engine.get_process_frames()
-
-
 ## This frame's arms as one row for the figure's rig, drawn with every other figure's by [method GSHumanoidNativeRig.flush]; false
 ## for a frame it does not draw: a free hand, or a carry whose finger ease is not made yet.
 func _queue_rig(seen: bool, far: float, up: Vector3) -> bool:
