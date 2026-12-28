@@ -274,7 +274,7 @@ func _tune() -> void:
 
 ## Hands the native state the carry state whose elbows swing with the stride, null for none.
 func elbows_of(carry: RefCounted) -> void:
-	if _native != null:
+	if _native != null and _native.has_method(&"elbows_of"):
 		_native.elbows_of(carry)
 
 
