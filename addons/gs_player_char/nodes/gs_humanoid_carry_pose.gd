@@ -177,6 +177,8 @@ var _native_stale := true
 ## The animation the fingers were last drawn for, their pose then, and the seconds left of the ease from it.
 var _finger_anim: Animation = null
 var _finger_last: Array[Quaternion] = []
+## Seconds a gun bash ([method bashed]) takes; 0 for none.
+var bash_seconds := 0.5
 ## When true, [method apply] leaves the finger, arm and spine ease to [method ease_due].
 var defer_ease := false
 ## What [method apply] left for [method ease_due]: 0 nothing, 1 the undrawn ease, 2 the drawn one.
@@ -261,6 +263,12 @@ func fired() -> void:
 	_bolt = style.bolt if style != null else 0.0
 	if _state != null:
 		_state.call(&"fired", _bolt)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+
+
+# hot-script: a gun bash, once per strike; played by GameSpice Sim's carry, nothing without it
+func bashed() -> void:
+	if _state != null and _state.has_method(&"bashed"):  # perf-lint: allow dynamic_call an older library has no such method
+		_state.call(&"bashed", bash_seconds)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 # hot-script: told when the gun in hand changes: a multiplier on the style's kick, degrees of roll, seconds to settle

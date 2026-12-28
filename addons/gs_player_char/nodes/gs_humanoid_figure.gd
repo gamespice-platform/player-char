@@ -620,6 +620,11 @@ func throw_release() -> void:
 	arms.release()
 
 
+## A strike with the gun in hand: both hands drive it forward and the chest leans in.
+func bash() -> void:
+	carry.bashed()
+
+
 ## A hit: the kit's flinch on the upper body, pushed past its authored pose so a third-person view reads it.
 func flinch() -> void:
 	if flinch_gain > 0.0: _start_overlay(GSHumanoidClips.HIT, 1.0); _overlay_gain = flinch_gain
