@@ -36,60 +36,34 @@ var _action: StringName = &""
 var _action_clip: GSPlayerAnimClip = null
 var _action_elapsed: float = 0.0
 var _facing: float = 0.0
+var _native: Variant = ClassDB.instantiate(&"GSSimAnimDrive") if ClassDB.class_exists(&"GSSimAnimDrive") else null
 
 
 func _ready() -> void:
 	if states == null:
-		states = GSPlayerAnimState.new()
+		_make_states()
 
 	super()
 
 
+# native-twin: GSSimAnimDrive.frame
 func _process(delta: float) -> void:
-	if not auto_drive or not is_active():
-		return
-
-	drive(_motion_from_body(), delta)
+	if _native != null:
+		_native.frame(self, delta)
 
 
 ## One frame. [param motion] is whatever the caller knows; see [GSPlayerAnimState].
 ##
-## Returns the clip that is playing, which a caller can ignore.
+## Returns the clip that is playing, which a caller can ignore. Needs GameSpice Sim.
+# native-twin: GSSimAnimDrive.drive
 func drive(motion: Dictionary, delta: float) -> GSPlayerAnimClip:
-	if anim_set == null:
-		return null
-
-	if states == null:
-		states = GSPlayerAnimState.new()
-
-	var before := states.state()
-	var after := states.advance(motion, delta)
-
-	if after != before:
-		state_changed.emit(before, after)
-
-	# A one-shot action plays over the locomotion state rather than instead of it: a
-	# character reloading while running is doing both, and a driver that replaced the
-	# state would stop their legs.
-	if _action != &"":
-		_advance_action(delta)
-
-	var wanted := anim_set.clip(after)
-
-	if wanted != _clip:
-		_clip = wanted
-		_elapsed = 0.0
-
-		for sink in sinks():
-			if sink.is_ready_to_play():
-				sink.play(_clip, 0.0)
-	else:
-		_advance_clip(delta)
-
-	if motion.has("facing"):
-		set_facing(float(motion["facing"]))
-
+	if _native != null:
+		_native.drive(self, motion, delta)
 	return _clip
+
+
+func _make_states() -> void:
+	states = GSPlayerAnimState.new()
 
 
 ## Starts a one-shot: an attack, a reload, a gesture.
@@ -201,84 +175,6 @@ func describe_lines() -> PackedStringArray:
 		out.append_array(sink.describe_lines())
 
 	return out
-
-
-func _advance_clip(delta: float) -> void:
-	if _clip == null:
-		return
-
-	var from := _elapsed
-	_elapsed += delta
-
-	for event in _clip.events_between(from, _elapsed):
-		clip_event.emit(StringName(event), _elapsed)
-
-	for sink in sinks():
-		if sink.is_ready_to_play():
-			sink.advance_to(_clip, _elapsed)
-
-
-func _advance_action(delta: float) -> void:
-	if _action_clip == null:
-		_action = &""
-		return
-
-	var from := _action_elapsed
-	_action_elapsed += delta
-
-	for event in _action_clip.events_between(from, _action_elapsed):
-		clip_event.emit(StringName(event), _action_elapsed)
-
-	for sink in sinks():
-		if sink.is_ready_to_play():
-			sink.advance_to(_action_clip, _action_elapsed)
-
-	if _action_clip.finished_at(_action_elapsed):
-		var was := _action
-		_action = &""
-		_action_clip = null
-		_action_elapsed = 0.0
-		action_finished.emit(was, false)
-
-
-## Reads the motion out of the player's body, for the automatic case.
-## What it cannot work out is left out, not guessed, so [GSPlayerAnimState] defaults apply and a
-## body that is not a [CharacterBody3D] still gets idle and walk.
-func _motion_from_body() -> Dictionary:
-	var motion: Dictionary = {}
-
-	if not is_bound():
-		return motion
-
-	var body := player().body()
-
-	if body is CharacterBody3D:
-		var b3 := body as CharacterBody3D
-		motion["speed"] = Vector2(b3.velocity.x, b3.velocity.z).length()
-		motion["vertical"] = b3.velocity.y
-		motion["on_floor"] = b3.is_on_floor()
-	elif body is CharacterBody2D:
-		var b2 := body as CharacterBody2D
-		motion["speed"] = absf(b2.velocity.x)
-		# Screen Y grows downward, so an upward velocity is negative and has to be
-		# flipped before the state machine — which thinks in world terms — sees it.
-		motion["vertical"] = -b2.velocity.y
-		motion["on_floor"] = b2.is_on_floor()
-		motion["facing"] = _heading_of(b2.velocity)
-
-	var ch := player().component(&"GSPlayerChar")
-
-	if ch != null and ch.has_method("is_crouched"):
-		motion["crouched"] = bool(ch.call("is_crouched"))
-
-	motion["alive"] = player().is_alive() if player().is_bound() else true
-	return motion
-
-
-## The heading of a 2D velocity, keeping the previous one when it is standing still.
-## Asks [GSPlayerSpriteFacing.angle_of] rather than re-answering it.
-func _heading_of(velocity: Vector2) -> float:
-	return GSPlayerSpriteFacing.angle_of(velocity, _facing)
 
 
 func _ids() -> PackedStringArray:
