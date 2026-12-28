@@ -63,6 +63,7 @@ func _follow_legs() -> void:
 		legs._n.set(&"ankle_deg", ankle_deg)  # perf-lint: allow dynamic_call once a body or a changed setting
 	if _traverse != null:
 		_traverse.set(&"ankle_deg", ankle_deg)  # perf-lint: allow dynamic_call once a body or a changed setting
+		_traverse.set(&"sling_back", sling_back)  # perf-lint: allow dynamic_call once a body or a changed setting
 
 
 ## Hands GameSpice Sim the pose the arm named by [param names] (upper, lower) is solved from: shoulder, upper and lower

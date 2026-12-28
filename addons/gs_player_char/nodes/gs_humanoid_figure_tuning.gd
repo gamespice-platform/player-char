@@ -281,6 +281,13 @@ var ankle_deg: float = 42.0:
 		if _rate_ok("ankle_deg", value, "0: as posed"):
 			ankle_deg = value
 			_follow_legs()
+## Metres behind the torso bone the gun hangs on the back through an emote, a climb or a swim (GameSpice Sim level 309): the stock bodies' back.
+## A thinner body takes less, or the gun floats off it; more for one with a pack.
+var sling_back: float = 0.17:
+	set(value):
+		if _rate_ok("sling_back", value, "0: on the bone"):
+			sling_back = value
+			_follow_legs()
 
 ## Hands the standing planter's settings to the legs; the state layer, which holds them, overrides it.
 func _tell_stand() -> void:

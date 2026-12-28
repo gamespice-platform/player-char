@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Contact sheets of the people (every clip at six moments per body, and looks). xvfb-run -a godot --path . --script tools/people_sheet.gd -- [--out=DIR] [--bodies=matt,lis] [--clips=walk,run] [--looks] [--ragdoll] [--break] [--hand] [--aim] [--swim] [--actions] [--upload=FILE.glb:Clip,Clip] [--carry[=CLASS]] [--crowd=N] [--compare[=FILE.res]]
+## Contact sheets of the people (every clip at six moments per body, and looks). xvfb-run -a godot --path . --script tools/people_sheet.gd -- [--out=DIR] [--bodies=matt,lis] [--clips=walk,run] [--actions=dance,clap (each emote, front row and side row)] [--looks] [--ragdoll] [--break] [--hand] [--aim] [--swim] [--actions] [--upload=FILE.glb:Clip,Clip] [--carry[=CLASS]] [--crowd=N] [--compare[=FILE.res]]
 ## [--register=id:path,...] draws a game's bodies too ([method GSHumanoidAssets.register_body]; name them in --bodies); [--top=RRGGBB] sets the clip sheets' top colour (a registered body is dyed towards it); [--upload] draws an uploaded clip on its own rig (top row) and our figure's playback (bottom).
 ## Needs xvfb-run, not --headless (blank frame); add `--rendering-method gl_compatibility` for a browser's view.
 
@@ -17,6 +17,7 @@ var _hand := false
 var _aim := false
 var _swim := false
 var _actions := false
+var _action_strips := PackedStringArray()  # --actions=dance,clap: each of them at MOMENTS moments
 var _upload := ""
 var _crowd := 0
 var _carry := ""
@@ -52,6 +53,8 @@ func _initialize() -> void:
 			_swim = true
 		elif arg == "--actions":
 			_actions = true
+		elif arg.begins_with("--actions="):
+			_action_strips = arg.trim_prefix("--actions=").split(",")
 		elif arg.begins_with("--upload="):
 			_upload = arg.trim_prefix("--upload=")
 		elif arg == "--aim":
@@ -139,6 +142,9 @@ func _run() -> void:
 		await _sheet_aim()
 	elif _swim:
 		await _sheet_swim()
+	elif not _action_strips.is_empty():
+		for body in _bodies:
+			await _sheet_action_strips(StringName(body))
 	elif _actions:
 		await _sheet_actions()
 	elif _upload != "":
@@ -652,6 +658,35 @@ func _sheet_actions() -> void:
 			img.convert(Image.FORMAT_RGBA8)
 			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, CELL), Vector2i(col * CELL.x, row * CELL.y))
 	var path := "%s/actions.png" % _out
+	sheet.save_png(ProjectSettings.globalize_path(path))
+	print("SHEET ", path)
+
+
+## Two rows per action of `--actions=ids` (front, side), MOMENTS columns across its length, on [param body].
+func _sheet_action_strips(body: StringName) -> void:
+	var sheet := Image.create(CELL.x * MOMENTS, CELL.y * 2 * _action_strips.size(), false, Image.FORMAT_RGBA8)
+	var look := GSHumanoidLook.stock(5)
+	look.body = body
+	var f := _figure(look)
+	for row in _action_strips.size():
+		var id := StringName(_action_strips[row])
+		for view in 2:
+			f.stop_action()
+			for i in 12:
+				f.animate(0.0, 0.1)
+			if not f.play_action(id, true):
+				print("MISSING ", id)
+				continue
+			var length := f._anim.get_animation(GSHumanoidActions.clip_name(id)).length
+			_look_from(Vector3(0.4, 1.3, -3.0) if view == 0 else Vector3(3.0, 1.3, 0.0))
+			var at := 0.0
+			for col in MOMENTS:
+				while at < length * float(col + 1) / float(MOMENTS + 1):
+					f.animate(0.0, 1.0 / 60.0)
+					at += 1.0 / 60.0
+				await _blit(sheet, col, row * 2 + view)
+	f.queue_free()
+	var path := "%s/actions_%s.png" % [_out, body]
 	sheet.save_png(ProjectSettings.globalize_path(path))
 	print("SHEET ", path)
 
