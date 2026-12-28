@@ -100,65 +100,12 @@ func frame_delta() -> float:
 
 ## Advances the animation by [param delta] at ground [param speed]. [method pose] calls it; a suite or a contact sheet calls it to step time exactly.
 func animate(speed: float, delta: float) -> void:
-	_frame_tf_on = true  # [method _to_figure] cannot change within a step: read once.
-	if _step_open(speed, delta):
-		_step_restore(null)
-		_step_upper(null)
-		_step_lower(null)
-		_step_close()
-	_step_shut()
+	GSHumanoidFigureBatch.animate_all([self], PackedFloat64Array([speed]), PackedFloat64Array([delta]), 1)
 
 
-# [method animate] in stages for [GSHumanoidFigureBatch] (one native call a stage for all): given a
-# [param batch] list a stage appends its call's arguments, given null it calls; the `_st_` fields carry over.
+# The stages [GSHumanoidFigureBatch] runs, one native call a stage for all figures; the `_st_` fields carry over.
 
-## The step up to its first bone work: the state machine, the clip wanted and the legs' motion; false when nothing is posed.
-func _step_open(speed: float, p_delta: float) -> bool:
-	return _step_count(speed, p_delta) and _step_due()
-
-
-## One step counted against [member anim_step]: false when it is a skipped one, else its time is owed to [method _step_due].
-func _step_count(speed: float, delta: float) -> bool:
-	_speed = speed
-	_st_speed = speed
-	if _anim != null and _skip_frame(delta):
-		return false
-	_owed += delta
-	return true
-
-
-func _step_due() -> bool:
-	var delta := _owed
-	_owed = 0.0
-	return _own.unshrink(_skeleton, _step_go(delta, _step_seen, _step_distance))
-
-
-## [method _step_due] over [param delta] seconds, seen or not from [param far] metres.
-func _step_go(delta: float, seen: bool, far: float) -> bool:
-	_st_delta = delta
-	_st_seen = seen or _anim == null
-	_st_far = far if _anim != null else 0.0
-	_count_action(delta)
-	if _mind != null:
-		var at := global_transform if is_inside_tree() else transform
-		return _mind_done(_mind.call(&"step", _motion, at, delta, _st_speed, _mind_told()), 0, at.basis)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	_step_state(delta, _st_speed)
-	if _anim == null:
-		return false
-	_st_facing = global_basis if is_inside_tree() else basis
-	legs.update(_st_facing, _motion.get("velocity", Vector3.ZERO), delta)  # perf-lint: allow dynamic_call a Dictionary read
-	_st_wanted = _clip_for(state, _st_speed)
-	_tuck_in_air()
-	GSHumanoidSideStep.choose(legs, _st_wanted, _anim, delta)
-	if overlay != &"":
-		_overlay_time += delta * _overlay_rate
-		if _overlay_stopping:
-			_stop_time += delta
-	_st_up = _skeleton_up()
-	return true
-
-
-## [method _step_go]'s other half with the native mind: what it decided, from entry [param i] of [param out], read back for
+## What the native mind decided, from entry [param i] of [param out], read back for
 ## the stages that pose the figure ([param facing] is the figure's own), and the carry and arms eased by it.
 func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	var bits := int(out[i + GSHumanoidNativeMind.Out.BITS])
@@ -172,7 +119,7 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	if bits & GSHumanoidNativeMind.OUT_STOP != 0:
 		stop_action()
 	if bits & GSHumanoidNativeCarry.OUT_STEPPED != 0:
-		carry.stepped(_st_delta, out, i + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
+		carry.stepped(out, i + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
 	else:
 		carry.step(_st_delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
 	_tell_sprint()
@@ -196,7 +143,7 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	else:
 		named = downed_clips[&"propped" if which == GSHumanoidNativeMind.CLIP_PROPPED else &"crawl"]
 	_st_wanted = _want(named, out[i + GSHumanoidNativeMind.Out.RATE])
-	if which < 0 or not GSHumanoidNativeMind.tucks:
+	if which < 0:
 		_tuck_in_air()
 	GSHumanoidSideStep.choose(legs, _st_wanted, _anim, _st_delta)
 	if overlay != &"":
@@ -207,28 +154,17 @@ func _mind_done(out: PackedFloat64Array, i: int, facing: Basis) -> bool:
 	return true
 
 
-## The clip and its rate, stepped now or, given a [param group] list, queued for one `GSSimClipBatch` call ([method _clip_done]).
-func _step_clip(group: Variant) -> void:
-	_st_clipped = true
+## The clip and its rate, queued on [param group] for one `GSSimClipBatch` call ([method _clip_done]).
+func _step_clip(group: Array) -> void:  # perf-lint: allow untyped_array the batch's flat call list
 	_play(_st_wanted[0], _st_wanted[1])
 	if _action_from >= 0.0 and clip == _action_full:
 		_seek_clip(_action_from)
 		_action_from = -1.0
-	var speed := legs.along_speed if _motion.has("velocity") else _st_speed
-	if _clips != null and GSHumanoidNativeClips.steps():
-		_set_clip_detail(_st_far > ANIM_FAR)
-		if group != null:
-			var args := _stride_args(speed, _st_delta)  # perf-lint: allow alloc the native call's argument row
-			var calls: Array = group  # perf-lint: allow untyped_array the batch's flat call list
-			calls.append_array([_clips, clip, args[0], args[1], args[2], args[3], args[4], args[5]])  # perf-lint: allow alloc the native call row
-			return
-		_stride_step(speed, _st_delta)
-	else:
-		var matched := _matched_rate(speed, _st_delta)
-		if not is_nan(matched):
-			_set_clip_rate(matched)
-		_set_clip_detail(_st_far > ANIM_FAR)
-		_advance_clip(_st_delta)
+	if _clips == null:
+		return
+	_set_clip_detail(_st_far > ANIM_FAR)
+	var args := _stride_args(legs.along_speed if _motion.has("velocity") else _st_speed, _st_delta)  # perf-lint: allow alloc the native call's argument row
+	group.append_array([_clips, clip, args[0], args[1], args[2], args[3], args[4], args[5]])  # perf-lint: allow alloc the native call row
 
 
 ## The matched rate [param matched] that `GSSimClipBatch` returned for this figure's queued clip step.
@@ -236,15 +172,13 @@ func _clip_done(matched: float) -> void:
 	_stride_done(matched)
 
 
-## The overlays, then the upper body: [method _apply_upper], else the aim, legs, carry and support one by one.
-func _step_upper(batch: Variant) -> void:
+## The overlays, then the upper body as one native row ([method _apply_upper]). While a cut is still eased out, or a change of weapon
+## has let the fore-end go, the four native steps run one by one, since each reads the pose the one before it left.
+func _step_upper() -> void:
 	var delta := _st_delta
-	if not _st_clipped:
-		_step_clip(null)
-	_st_clipped = false
 	_apply_overlays()
 	_apply_secondary(delta)
-	if _apply_upper(_st_seen, _st_far, _st_up, batch):
+	if _apply_upper(_st_seen, _st_far, _st_up):
 		return
 	if _st_seen:
 		_apply_aim()
@@ -261,8 +195,8 @@ func _step_upper(batch: Variant) -> void:
 			_apply_support()
 
 
-## The arms, swim and crawl, then the legs after the upper body: [method _lower_native], else wall, floor, turn limit and resettle.
-func _step_lower(batch: Variant) -> void:
+## The arms, swim and crawl, then the row of the legs' native step ([method _lower_native]).
+func _step_lower() -> void:
 	var seen := _st_seen
 	var delta := _st_delta
 	if seen and _st_far <= ANIM_FAR and hold != Hold.GUN:
@@ -283,109 +217,19 @@ func _step_lower(batch: Variant) -> void:
 	# A reshaped run's planted leg sweeps as fast as the ground goes by: held under that it is dragged along ([method GSHumanoidRunStride.leg_turn]).
 	var rate := maxf(deg_to_rad(limb_turn_rate), _leg_turns.get(clip, 0.0) * _st_speed) if limb_turn_rate > 0.0 and seen and moving <= 0.0 and (on_wall > 0.0 or not clip in AIR_CLIPS) else 0.0
 	# Off the floor the legs are drawn as posed even while the stride's clip still plays (a take-off's first frames): see
-	# [member air_legs_free]: neither the stride limit nor the turn limit holds them. On a library whose fused lower cannot free
-	# both ([method GSHumanoidNativeLegs.frees_air_stride]) the whole limit is off, fused or not, so both native paths pose alike.
+	# [member air_legs_free]: neither the stride limit nor the turn limit holds them.
 	_air_legs = moving > 0.0 or air_legs_free and seen and on_wall <= 0.0 and not (downed or seated or driving) \
 			and "on_floor" in _motion and not bool(_motion["on_floor"]) \
 			and not ("wall_running" in _motion and bool(_motion["wall_running"])) \
 			and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB
-	# The script path too with the library there: it frees legs only through [method GSHumanoidNativeLegs.frees_legs], so on an older
-	# library it held back what the native figure drew free (people parity check 0.2 apart at a take-off).
-	if _air_legs and (_turn_limit._n != null or GSHumanoidNativeLegs.available()) and not GSHumanoidNativeLegs.frees_air_stride():
-		rate = 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
 	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
 	var arm_rate := deg_to_rad(strike_turn_rate) if striking else (deg_to_rad(arm_turn_rate) if arm_turn_rate > 0.0 and seen else -1.0)
-	_lower_planned = batch is Array and _plans_natively()
-	# Read off the clip's pose before either path below steps the legs, so both lower the body alike; a planned lower reads it itself.
-	_flight_gap = legs.lowest_ankle(_skeleton, _model.transform * _skel_to_model, _floor_ankles) + _flight_drop - floor_lift \
-			if not _lower_planned and seen and run_flight_floor_m > 0.0 and state == GSPlayerAnimState.RUN else INF
-	if _lower_native(seen, delta, on_wall, wall_up, rate, arm_rate, batch):
-		return
-	# A stride limit held in the air kept the knee back from the take-off's tuck: the FC shoe 0.68 shins off its leg.
-	legs.on_wall_then_step(_skeleton, GSHumanoidLegs.feet_wall(_skeleton, wall_run.wall) if on_wall > 0.0 else wall_run.wall, wall_up, on_wall, _stride_limit, 0.0 if _air_legs else rate, delta)
-	var planted := _apply_floor(seen, delta)
-	# A foot stepping off its hold is the floor IK's: its leg is not held back from it (the native lower decides the same).
-	_turn_limit.free_legs = _floor_did == 2 or _air_legs
-	_turn_limit.step(_skeleton, rate, delta, arm_rate)
-	# A leg held back can carry its ankle under the floor again; the lift only lifts. A held foot stays where drawn down to.
-	if planted and _turn_limit.turned():
-		legs.resettle(_skeleton, global_transform * _model.transform * _skel_to_model)
-		legs.on_floor(_skeleton, _model.transform * _skel_to_model, _floor_ankles, floor_lift)
-		# The next step turns from the lifted legs, the pose drawn, not from the step's.
-		_turn_limit.drawn_as(_skeleton)
-	_regrip()
-	_feet_follow()
+	_lower_native(seen, delta, on_wall, wall_up, rate, arm_rate)
 
 
 ## Clips drawn without the limb turn limit.
 const AIR_CLIPS: Array[StringName] = [GSHumanoidClips.JUMP, GSHumanoidClips.FALL, GSHumanoidClips.LAND, GSHumanoidClips.AIR_TUCK]
-
-
-## Counts this frame against [member anim_step] and, when it is not a drawn one, carries its time and returns true.
-func _skip_frame(p_delta: float) -> bool:
-	# The figure is drawn less often far from the camera or out of view. A skipped frame only carries its time: state, carry, legs
-	# and clip are worked out on the next drawn one over all of it, and no bone is written (a write redoes global poses and skin).
-	_frame += 1
-	var was_step := anim_step
-	if at_eye:
-		anim_step = 1
-		GSHumanoidFrames.last_distance = 0.0
-		GSHumanoidFrames.last_seen = is_visible_in_tree()
-	else:
-		anim_step = GSHumanoidFrames.step_for_distance(self, _mesh)
-	_step_distance = GSHumanoidFrames.last_distance
-	_step_seen = GSHumanoidFrames.last_seen
-	if not _details.is_empty():
-		_pick_detail(GSHumanoidFrames.last_distance)
-	if GSHumanoidFrames.skips(_frame, anim_step, was_step, _drawn):
-		_owed = minf(_owed + p_delta, LAZY_OWED_MAX) if anim_step == LAZY_STEP else _owed + p_delta
-		# The drawn origin still moves between drawn frames: the body follows the floor under it.
-		if not is_inside_tree() or (global_position != _lift_at and _lifts_between_steps()):
-			_lift_body()
-		return true
-	_drawn = true
-	return false
-
-
-## Advances the state machine, the sprint and support blends, the carry and the arms by [param delta].
-func _step_state(delta: float, speed: float) -> void:
-	_machine.land_stride_speed = land_stride_speed
-	state = _machine.advance(_motion, delta, speed)
-	_ease_stance(delta)
-	_end_action_if_moved()
-	var carry_sprint := sprinting if _motion.has("sprinting") else state == GSPlayerAnimState.RUN
-	var port := carry_sprint or _gun_at_wall(delta)
-	var sprint_to := 1.0 if port and hold == Hold.GUN and not downed else 0.0
-	_sprint = move_toward(_sprint, sprint_to, delta / SPRINT_SECONDS)
-	var standing := not (downed or seated or driving) and _action_full == &"" and state != GSPlayerAnimState.DEAD
-	# Carried on a ladder too, at the climb port: switched off there, the climb clip's raised arms held the gun straight up.
-	var climb_to := 1.0 if state == GSPlayerAnimState.CLIMB and hold == Hold.GUN and not downed else 0.0
-	_climb = move_toward(_climb, climb_to, delta / CLIMB_CARRY_SECONDS)
-	carry.step(delta, hold == Hold.GUN and standing and state != GSPlayerAnimState.SWIM)
-	var grip := support_point.is_finite() or carry.support_grip.is_finite()
-	var support_to := 1.0 if grip and hold == Hold.GUN and not downed else 0.0
-	_support_weight = move_toward(_support_weight, support_to, delta / 0.15)
-	if not _blends_seeded:
-		# A figure that appears already running with a gun is not seen raising it: its first frame is the held stance, not the
-		# ready pose the blends ease out of; the support hand below is the same, else the clip's splayed arm shows (the judge's frame-0 flung arm).
-		_blends_seeded = true
-		_sprint = sprint_to
-		_climb = climb_to
-		_ease_stance(INF)
-	_tell_sprint()
-	if not _support_seeded and hold == Hold.GUN and not downed and (support_to > 0.0 or (carry.explicit and carry.style != null and carry.style.two_handed)):
-		# The carry's own support point is known only once it has been drawn, so a two-handed class is taken as gripping from the first frame.
-		# Held at full until the grip is known, so the weight does not decay in the frames before it arrives.
-		_support_seeded = support_to > 0.0
-		_support_weight = 1.0
-	# A blade carried at a run pumps tucked arms too, not the empty-handed clip's wide swing (FC knife judge D7).
-	var pumping := ((carry_sprint and _motion.has("sprinting")) or (hold == Hold.MELEE and state == GSPlayerAnimState.RUN)) and hold != Hold.GUN and standing and overlay == &"" \
-		and (state == GSPlayerAnimState.RUN or state == GSPlayerAnimState.WALK or wall_run.weight > 0.0)
-	arms.fist_to = 1.0 if hold == Hold.MELEE and standing else 0.0
-	if downed or not standing:
-		arms.charge = -1.0
-	arms.step(delta, pumping, _speed, _stride_fraction() if _anim != null else -1.0)
 
 
 ## The physics space the wall probe casts into, taken once on entering the tree (a cold path) so the 8 Hz probe does no lookup.
@@ -401,166 +245,44 @@ func _exit_tree() -> void:
 		_mind.call(&"set_space", null)
 
 
-## Whether a wall, pillar or crate is within a gun's length ahead of the chest, so the carry rides at the high port (the sprint stance) clear of it.
-## Two rays (chest and hip) at about 8 Hz, only for a figure holding a gun in the tree; the answer holds between casts.
-func _gun_at_wall(delta: float) -> bool:
-	if wall_reach <= 0.0 or hold != Hold.GUN or not is_inside_tree() or downed or floor_mask == 0:
-		_wall_hit = false
-		return false
-	_wall_wait -= delta
-	if _wall_wait > 0.0:
-		return _wall_hit
-	_wall_wait = WALL_PROBE_SECONDS
-	if _wall_space == null:
-		return false
-	_wall_query.collision_mask = floor_mask
-	var size := height / 1.8
-	var ahead := -global_basis.z.slide(Vector3.UP).normalized() * wall_reach * size
-	_wall_hit = false
-	for h: float in WALL_PROBE_HEIGHTS:
-		var from := global_position + Vector3(0.0, h * size, 0.0)
-		_wall_query.from = from
-		_wall_query.to = from + ahead
-		if not _wall_space.intersect_ray(_wall_query).is_empty():
-			_wall_hit = true
-			return true
-	## The muzzle rides a little off the facing (ready_turn), so a pillar or door frame at its side is hit without being dead ahead.
-	var chest := global_position + Vector3(0.0, WALL_PROBE_HEIGHTS[0] * size, 0.0)
-	_wall_query.from = chest
-	for yaw: float in WALL_PROBE_SIDE_YAWS:
-		_wall_query.to = chest + ahead.rotated(Vector3.UP, yaw)
-		if not _wall_space.intersect_ray(_wall_query).is_empty():
-			_wall_hit = true
-			break
-	return _wall_hit
-
-
-## Stands a standing body on the floor under its origin ([member floor_mask]) and lifts drawn ankles a clip's stride carries under it ([method GSHumanoidLegs.on_floor]).
-## Not in the air, on a wall, a ladder, a seat or the ground. Returns whether the feet were kept out of the floor.
-## With [param delta] (a clip step), a stride's planted feet are first held where they came down ([member foot_hold_reach]).
-func _apply_floor(feet: bool = true, delta: float = 0.0) -> bool:
-	var plan := _floor_plan(feet, delta)
-	_floor_did = plan & 3
-	match plan & 3:
-		1:
-			var to_figure := _model.transform * _skel_to_model
-			legs.hold_feet(_skeleton, global_transform * to_figure, to_figure, _floor_ankles, FOOT_HOLD_HEIGHT, FOOT_HOLD_SETTLE,
-				foot_hold_reach, FOOT_HOLD_RELEASE, delta)
-		2:
-			var to_figure := _model.transform * _skel_to_model
-			legs.step_off(_skeleton, global_transform * to_figure, to_figure, _floor_ankles, FOOT_HOLD_HEIGHT,
-				foot_land_plant if _landing else foot_step_off, FOOT_STEP_LIFT, delta)
-			_landing = _landing and legs.holding()
-		3:
-			legs.let_go()
-	if plan & 4:
-		legs.on_floor(_skeleton, _model.transform * _skel_to_model, _floor_ankles, floor_lift)
-	return plan & 4 != 0
-
-
-## Lowers a running body through its clip's flight phase so its lower foot is at most [member run_flight_floor_m] (at 1.8 m) above the floor: the kit run has both feet well off it for half of each stride, reading as a glide.
-## Eased at [constant RUN_FLIGHT_DROP_MPS] (a one-frame drop jerks the held gun), only in [constant GSPlayerAnimState.RUN] on the floor; 0 turns it off.
-## At most [constant RUN_FLIGHT_DROP_MAX_M]: the whole drop sinks the hips below the stance's every flight, a runner bobbing into a squat where a real one is highest.
-func _drop_flight(grounded: bool, delta: float) -> void:
-	var size := height / 1.8
-	var wanted := clampf(_flight_gap - run_flight_floor_m * size, 0.0, RUN_FLIGHT_DROP_MAX_M * size) \
-			if grounded and is_finite(_flight_gap) else 0.0
-	var drop := move_toward(_flight_drop, wanted, RUN_FLIGHT_DROP_MPS * size * delta)
-	if drop != _flight_drop:
-		_flight_drop = drop
-		_model.transform = _model_transform()
-		_frame_tf_ok = false
-
-
-## [method _apply_floor]'s decisions and their state, posing nothing: the body is stood on the floor first, then bits 0 and 1
-## say what the feet's hold does (1 holds them, 2 steps them off, 3 lets go, 0 nothing) and bit 2 that the feet are on the floor.
-func _floor_plan(feet: bool, delta: float) -> int:
-	_lift_body()
-	var on_floor := _on_a_floor()
-	var grounded := feet and on_floor
-	# A landing out of the air plants the feet where they came down (the next clip's stance is not where the air clip's feet are).
-	if delta > 0.0 and grounded and not _on_floor_before and foot_land_plant > 0.0 and foot_hold_reach > 0.0 \
-			and not (state in STRIDE_STATES and clip in STRIDE_CLIPS) and is_inside_tree():
-		legs.arm()
-		_landing = true
-	var plan := 4 if grounded else 0
-	if delta > 0.0:
-		_drop_flight(grounded, delta)
-		_on_floor_before = on_floor
-		if grounded and foot_hold_reach > 0.0 and state in STRIDE_STATES and clip in STRIDE_CLIPS and is_inside_tree():
-			_landing = false
-			plan |= 1
-		elif grounded and foot_hold_reach > 0.0 and (foot_land_plant if _landing else foot_step_off) > 0.0 and legs.holding() and is_inside_tree():
-			plan |= 2
-		else:
-			_landing = false
-			plan |= 3
-	return plan
-
-
-## The step's legs after the upper body ([method GSHumanoidLegs.on_wall_then_step], [method _apply_floor], the turn limit and the
-## resettle) as one GameSpice Sim call when [method GSHumanoidNativeLegs.lowers] (queued on [param batch] when given); false, posing
-## nothing, when it cannot.
-func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: float, arm_rate: float, batch: Variant = null) -> bool:
-	if _skeleton == null or _model == null or legs._n == null or _turn_limit._n == null or _stride_limit._n == null \
-			or not GSHumanoidNativeLegs.lowers():
-		return false
-	# The wall in skeleton space before the body is lifted, as the separate calls read it.
+## Leaves the row `GSSimFigureSteps` takes for the legs after the upper body (wall, stride limit, floor, turn limit, resettle): the short
+## [member _told_args] off the walls ([member _lower_short]), else [member _lower_args] with the plan's.
+func _lower_native(seen: bool, delta: float, weight: float, up: Vector3, rate: float, arm_rate: float) -> void:
 	legs.wall_weight = clampf(weight, 0.0, 1.0)
+	_st_plan = 0
 	var lift_before := floor_lift
-	_lower_short = false
-	if _lower_planned and batch is Array and legs.wall_weight <= 0.0 and wall_run.weight <= 0.0:
+	if legs.wall_weight <= 0.0 and wall_run.weight <= 0.0:
 		_lift_body()
 		_lower_short = _told_row(seen, delta, lift_before, rate, arm_rate)
 		if _lower_short:
-			_st_plan = 0
-			_lower_queued = true
-			return true
-	var wall: Plane = GSHumanoidLegs.feet_wall(_skeleton, wall_run.wall) if legs.wall_weight > 0.0 else wall_run.wall
+			return
+	_lower_short = false
+	# The wall in skeleton space before the body is lifted.
+	var wall: Plane = legs._n.feet_wall(_skeleton, wall_run.wall) if legs.wall_weight > 0.0 and legs._n != null else wall_run.wall
 	var on := legs.wall_weight > 0.0 and wall.normal != Vector3.ZERO
 	var to_skel := _skeleton.global_transform.affine_inverse() if on else Transform3D.IDENTITY
-	var planned := batch is Array and _lower_planned
-	var plan := 0
-	if planned:
-		_lift_body()
-	else:
-		plan = _floor_plan(seen, delta)
+	_lift_body()
+	var wall_at := to_skel * wall
+	var up_at := (to_skel.basis * up).normalized()
 	var a := _lower_args
 	a[0] = legs.wall_weight if on else 0.0
 	a[1] = rate
 	a[2] = delta
-	a[3] = plan & 3
-	a[4] = 1.0 if plan & 4 else 0.0
+	# 3, 4, 6 and 7 are the floor plan's own, written by the native step from the row behind this one.
 	a[5] = FOOT_HOLD_HEIGHT
-	a[6] = FOOT_HOLD_SETTLE if plan & 3 == 1 else (foot_land_plant if _landing else foot_step_off)
-	a[7] = foot_hold_reach if plan & 3 == 1 else FOOT_STEP_LIFT
 	a[8] = FOOT_HOLD_RELEASE
 	a[9] = floor_lift
 	a[10] = arm_rate
 	a[11] = 1.0 if _air_legs else 0.0
-	a[12] = 1.0 if seen and wall_run.weight <= 0.0 and GSHumanoidNativeLegs.follows_feet() else 0.0
-	_st_plan = plan
-	var wall_at := to_skel * wall
-	var up_at := (to_skel.basis * up).normalized()
-	if batch is Array and _step_bound and GSHumanoidNativeSteps.binds():
-		a[13] = wall_at.normal.x
-		a[14] = wall_at.normal.y
-		a[15] = wall_at.normal.z
-		a[16] = wall_at.d
-		a[17] = up_at.x
-		a[18] = up_at.y
-		a[19] = up_at.z
-		if planned:
-			_plan_row(seen, delta, lift_before)
-		_lower_queued = true
-		return true
-	var to_figure := _model.transform * _skel_to_model
-	var to_world := global_transform * to_figure
-	if batch is Array:
-		batch.append_array([legs._n, _skeleton, wall_at, up_at, _turn_limit._n, _stride_limit._n, to_world, to_figure, _floor_ankles, a])
-	else:
-		_lower_done(legs._n.call(&"lower", _skeleton, wall_at, up_at, _turn_limit._n, _stride_limit._n, to_world, to_figure, _floor_ankles, a))
-	return true
+	a[12] = 1.0 if seen and wall_run.weight <= 0.0 else 0.0
+	a[13] = wall_at.normal.x
+	a[14] = wall_at.normal.y
+	a[15] = wall_at.normal.z
+	a[16] = wall_at.d
+	a[17] = up_at.x
+	a[18] = up_at.y
+	a[19] = up_at.z
+	_plan_row(seen, delta, lift_before)
 
 
 ## Everything else about how the player moves, as [method GSPlayerAnimState.advance] reads it, plus `downed`,
@@ -750,7 +472,9 @@ func pose_apply(a: PackedFloat32Array, b: PackedFloat32Array, alpha: float) -> b
 	if not _apply_record(a, b, alpha):
 		return false
 	# Two recorded rows apart the blend can carry a foot under the floor; every leg bone was just written, so the lift does not add up.
-	_apply_floor()
+	_lift_body()
+	if _on_a_floor():
+		legs.on_floor(_skeleton, _model.transform * _skel_to_model, _floor_ankles, floor_lift)
 	if _worn != null:
 		_worn_step()
 	return true

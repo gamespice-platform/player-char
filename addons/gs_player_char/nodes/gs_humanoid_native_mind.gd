@@ -1,15 +1,11 @@
 class_name GSHumanoidNativeMind
 extends RefCounted
 
-## What a figure decides each step before posing ([method GSHumanoidFigure._step_state], [method GSHumanoidFigure._clip_for], [method GSHumanoidLegs.update]) in GameSpice Sim: one `GSSimFigureMind` per figure owns movement state,
-## stance and hold blends and legs' turn, reads motion and casts wall rays. The figure pushes changed settings; [GSHumanoidFigureBatch] steps every figure of a frame in one call.
-## The carry's and arms' own easing stay in script, told what the step decided. Without the class or with [member native] off the figure decides in script.
+## What a figure decides each step before posing, in GameSpice Sim: one `GSSimFigureMind` per figure owns movement state, stance and hold blends,
+## the clip and the legs' turn, reads motion and casts wall rays. The figure pushes changed settings; [GSHumanoidFigureBatch] steps every
+## figure of a frame in one call.
 
 const MIND_CLASS := &"GSSimFigureMind"
-const BATCH_CLASS := &"GSSimFigureBatch"
-
-## Decide natively. Read when a figure is made: one already made keeps the side it started on.
-static var native := true
 
 ## `flags`' bits, in order.
 enum Flag { DOWNED, PROPPED, SEATED, DRIVING, SPRINTING, ZOMBIE_GAIT, OVERLAY, OVERLAY_LOOP, ACTION, ACTION_FULL, ON_SPRINT,
@@ -31,10 +27,6 @@ const OUT_SPRINT_CLIP := 32
 const CLIP_ACTION := -1
 const CLIP_PROPPED := -2
 
-## The methods a [GSHumanoidFigure] subclass may override that a native mind does not call.
-const HOOKS: PackedStringArray = ["_step_state", "_clip_for", "_zombie_clip_for", "_sprint_clip_for", "_ease_stance",
-	"_end_action_if_moved", "_gun_at_wall", "_tuck_in_air"]
-
 ## The states and clips by the library's numbers.
 const STATES: Array[StringName] = [GSPlayerAnimState.IDLE, GSPlayerAnimState.WALK, GSPlayerAnimState.RUN,
 	GSPlayerAnimState.CROUCH_IDLE, GSPlayerAnimState.CROUCH_WALK, GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL,
@@ -46,25 +38,6 @@ const CLIPS: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_GUN
 	GSHumanoidClips.SPRINT, GSHumanoidClips.SLIDE, GSHumanoidClips.ZOMBIE_IDLE, GSHumanoidClips.ZOMBIE_WALK, GSHumanoidClips.AIR_TUCK]
 
 
-## Whether the loaded library has the class and its batched step, and decides as the script does: below `API` 3 it lacks the
-## hold over the touch between two hops ([method GSPlayerAnimState._hop_touch]), so the figure decides in script.
-static func available() -> bool:
-	return ClassDB.class_exists(MIND_CLASS) and ClassDB.class_has_method(BATCH_CLASS, &"mind") \
-		and ClassDB.class_get_integer_constant(MIND_CLASS, &"API") >= 3
-
-
-## Whether the loaded mind also picks the clips of a body off the floor ([method GSHumanoidFigure._tuck_in_air]): every [method available] one does.
-static var tucks := available()
-
-
-## [param figure]'s native mind, or null for the script: also when its script overrides one of [constant HOOKS]. The base is
-## matched by name: naming [GSHumanoidFigure]'s class here would be a cyclic reference.
-static func make(figure: Object) -> RefCounted:
-	if not native or not available():
-		return null
-	var base: Script = figure.get_script()
-	while base != null and base.get_global_name() != &"GSHumanoidFigure":
-		base = base.get_base_script()
-	if base != null and GSNativeHooks.overridden(figure, base, HOOKS, "figure mind"):
-		return null
+## One figure's native mind.
+static func make() -> RefCounted:
 	return ClassDB.instantiate(MIND_CLASS)

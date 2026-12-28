@@ -251,8 +251,6 @@ func _forget_body() -> void:
 	_overlay_wrote = false
 	if _overlay_n != null:
 		_overlay_n.call(&"forget")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	_reach_links.clear()
-	_reach_rest.clear()
 	_idle_gun = null
 	_aim_plans.clear()
 	_strides.clear()
@@ -329,8 +327,6 @@ func mend() -> void:
 ## stance, seeded like a first frame, not eased out of the pose frozen when it was hidden. Without it the first third-person
 ## frame after a weapon swap showed the last weapon's raised free arm and the gun at its old angle (Fatal Contact real match).
 func resume() -> void:
-	_blends_seeded = false
-	_support_seeded = false
 	if _mind != null:
 		_mind.call(&"resume")  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	_clip_seeded = false

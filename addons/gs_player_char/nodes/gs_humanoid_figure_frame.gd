@@ -1,8 +1,8 @@
 class_name GSHumanoidFigureFrame
 extends RefCounted
 ## A settled figure's whole step (mind, clip, overlay, sway, arms and legs) as one row of `GSSimFigureSteps.frames`: armed after a
-## step the script took, then drawn there until something the row does not carry changes. A figure that is not [method plain],
-## or whose script overrides one of the hooks [member GSHumanoidFigureRig._frame_hooks] lists, keeps the staged passes.
+## step the script took, then drawn there until something the row does not carry changes. A figure that is not [method plain]
+## keeps the staged passes.
 
 const ArmPose := preload("gs_humanoid_arm_pose.gd")
 const ROW := 17
@@ -24,11 +24,11 @@ const STATES: Array[StringName] = [GSPlayerAnimState.IDLE, GSPlayerAnimState.WAL
 
 ## Whether nothing the row leaves out is going on: an action, a strike, a blend, a move pose, a crawl.
 static func plain(f: GSHumanoidFigure) -> bool:
-	if not f._frame_hooks or f.hold != GSHumanoidFigure.Hold.GUN or f.downed or f.seated or f.driving or f.propped:
+	if f.hold != GSHumanoidFigure.Hold.GUN or f.downed or f.seated or f.driving or f.propped:
 		return false
-	if not f.state in STATES or f._action_full != &"" or f.action != &"" or (f._ease.left > 0.0 and not _eased(f)):
+	if not f.state in STATES or f._action_full != &"" or f.action != &"":
 		return false
-	if f.overlay != &"" and (f.overlay != GSHumanoidClips.HIT or f._overlay_loop or not GSHumanoidNativeSteps.overs()):
+	if f.overlay != &"" and (f.overlay != GSHumanoidClips.HIT or f._overlay_loop):
 		return false
 	if f._anim == null or f._clips == null or f._rig == null or f._skeleton == null or f._overlay_n == null or f.secondary._native == null:
 		return false
@@ -42,8 +42,6 @@ static func plain(f: GSHumanoidFigure) -> bool:
 ## Whether the carry and the arms do nothing but hold the gun: reloading or at a wall too, but not once a switch has let the fore-end go.
 static func _arms_plain(f: GSHumanoidFigure) -> bool:
 	var c := f.carry
-	if c.scripted or GSHumanoidNativeCarry.walled(c):
-		return false
 	# Asked before the step moves the swap on: a change under way may cross FREE_FROM inside it.
 	if (c.switching or c.swap >= GSHumanoidCarryPose.FREE_FROM) and c.explicit and c.style != null and c.style.two_handed:
 		return false
@@ -53,8 +51,7 @@ static func _arms_plain(f: GSHumanoidFigure) -> bool:
 
 ## Whether the slot keeps all the staged passes would tell it.
 static func _told(f: GSHumanoidFigure) -> bool:
-	if not f._holds or not f._plans_natively() or not GSHumanoidNativeSteps.tells() or not GSHumanoidNativeMind.tucks \
-			or not GSHumanoidNativeClips.steps():
+	if f._swim_pitch + f._prop_pitch != 0.0 or f._own_back != 0.0:
 		return false
 	# The step's own mind may raise the carry's weight, so a near gun's arm must be told even while the weight is still nothing.
 	var near := f._st_seen and f._st_far <= GSHumanoidFigure.ANIM_FAR
@@ -112,25 +109,11 @@ static func arm(steps: RefCounted, f: GSHumanoidFigure) -> void:
 
 
 # native-twin: GSSimFigureSteps.frame_ease
-## Hands an armed figure's ease to the step, and its parts to the crowd's step when they are the addon's own.
+## Hands an armed figure's ease to the step, and its parts to the crowd's step.
 static func _arm_more(steps: RefCounted, f: GSHumanoidFigure) -> void:
-	if _eased(f):
-		steps.call(&"frame_ease", f._step_slot, f._ease)
-	if f._crowd_hooks and GSHumanoidNativeSteps.crowds() and _stock(f):
-		steps.call(&"frame_crowd", f._step_slot, [f.carry, f.arms, f.legs, f.secondary, f.wall_run, f.move_pose], f.state,
-				f._stride_for(f.clip) if f.clip in GSHumanoidFigure.STRIDE_CLIPS else f._no_table)
-
-
-# hot-script: hook asks whether a game put its own blend in
-## Whether GameSpice Sim writes [param f]'s ease out of a clip cut: a game's own blend is called, never skipped.
-static func _eased(f: GSHumanoidFigure) -> bool:
-	return GSHumanoidNativeSteps.eases() and f._ease.get_script() == GSHumanoidBlend
-
-
-## Whether [param f]'s carry, arms and legs are the addon's own scripts: a game's own version of one is called, never skipped.
-static func _stock(f: GSHumanoidFigure) -> bool:
-	return f.carry.get_script() == GSHumanoidCarryPose and f.legs.get_script() == GSHumanoidLegs \
-			and f.arms.get_script() == ArmPose and f.secondary.get_script() == GSHumanoidSecondary
+	steps.call(&"frame_ease", f._step_slot, f._ease)
+	steps.call(&"frame_crowd", f._step_slot, [f.carry, f.arms, f.legs, f.secondary, f.wall_run, f.move_pose], f.state,
+			f._stride_for(f.clip) if f.clip in GSHumanoidFigure.STRIDE_CLIPS else f._no_table)
 
 
 static func _rates(f: GSHumanoidFigure) -> Vector4:
@@ -219,7 +202,7 @@ static func done(f: GSHumanoidFigure, out: PackedFloat64Array, b: int) -> void:
 	f._support_weight = out[m + GSHumanoidNativeMind.Out.SUPPORT]
 	f._sprint_clip = bits & GSHumanoidNativeMind.OUT_SPRINT_CLIP != 0
 	if bits & GSHumanoidNativeCarry.OUT_STEPPED != 0:
-		f.carry.stepped(f._st_delta, out, m + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
+		f.carry.stepped(out, m + GSHumanoidNativeMind.Out.COUNT if bits & GSHumanoidNativeCarry.OUT_CHANGED != 0 else -1)
 	else:
 		f.carry.step(f._st_delta, bits & GSHumanoidNativeMind.OUT_CARRYING != 0)
 	f._tell_sprint()
@@ -293,11 +276,16 @@ static func run(steps: RefCounted, framed: Array[GSHumanoidFigure], rows: Packed
 static func _back(steps: RefCounted, f: GSHumanoidFigure, out: PackedFloat64Array, b: int, batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
 	f._frame_armed = false
 	var facing := (f.global_transform if f.is_inside_tree() else f.transform).basis
-	if out[b] == MINDED:
-		GSHumanoidFigureBatch._start(f, f._mind_done(out, b + MIND, facing), batch, live)
-		return
-	var minds: PackedFloat64Array = steps.call(&"minds", PackedFloat64Array([f._step_slot, f._st_delta, f._st_speed, f._mind_told()]))
-	GSHumanoidFigureBatch._start(f, f._mind_done(minds, 0, facing), batch, live)
+	var at := b + MIND
+	var minds := out
+	if out[b] != MINDED:
+		minds = steps.call(&"minds", PackedFloat64Array([f._step_slot, f._st_delta, f._st_speed, f._mind_told()]))
+		at = 0
+	if f._mind_done(minds, at, facing):
+		f._own.unshrink(f._skeleton, true)
+		live.append(f)
+	else:
+		f._step_shut()
 
 
 ## The numbers a figure `crowd` handed back takes: its place in [param due], what is owed ([constant OWES]), then its answer.
@@ -312,8 +300,6 @@ enum OWES { SPRINT = 1, SUPPORT = 2, REGRIP = 4, WORN = 8, CARRY = 16 }
 ## Steps the settled figures of [param due] (rows of five as `run` answers them) whole in GameSpice Sim. Answers the rows it left
 ## untouched (all of them without the native method), for the staged passes; script runs only for those and for what a drawn figure still owes.
 static func crowd(steps: RefCounted, figures: Array, due: PackedFloat64Array, batch: RefCounted, live: Array[GSHumanoidFigure]) -> PackedFloat64Array:  # perf-lint: allow untyped_array the callers' lists are Array
-	if not GSHumanoidNativeSteps.crowds():
-		return due
 	var back: PackedFloat64Array = steps.call(&"crowd", figures, due, GSHumanoidClips.HIT, GSHumanoidFigure.BLEND_OUT, GSHumanoidNativeClips.threads)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var left := PackedFloat64Array()
 	for at in range(0, back.size(), BACK):

@@ -5,9 +5,7 @@ extends "gs_humanoid_figure_native.gd"
 
 ## Shared empties handed to the native calls, so none is built per tick (read only).
 const _NO_ARGS: Array = []
-const _NO_HOLD: Array = [null, null, null, 0, null, null]
 static var _no_ints := PackedInt32Array()
-static var _no_bytes := PackedByteArray()
 static var _no_floats := PackedFloat64Array()
 static var _no_table := PackedFloat32Array()
 ## The bone [method _support_node_at]'s last point is on, -1 for none.
@@ -63,7 +61,7 @@ func _support_node_at() -> Vector3:
 ## the overlays and the aim so it lands on the gun wherever they put it. Only on bones the clip keys (a bone no
 ## track writes keeps last frame's pose, and the turn would add up).
 func _apply_support() -> void:
-	if _skeleton == null or downed:
+	if _skeleton == null or downed or _pose_n == null or _hold_n == null:
 		return
 	var weight := maxf(_support_weight, carry.free_weight()) * _regrip_blend
 	var target := _support_target() if weight > 0.0 else Vector3.INF
@@ -76,33 +74,18 @@ func _apply_support() -> void:
 	if bones.is_empty():
 		return
 	var chain := _support_chain(bones)
-	if _pose_n != null:
-		_pose_n.call(&"support", _skeleton, PackedInt32Array(bones), chain, target,
-			_to_figure().basis.inverse() * SUPPORT_POLE, weight)
-		_wrap_w = _wrap_weight()
-		_close_support()
-		return
-	GSHumanoidIk.two_bone_under(_skeleton, bones, GSHumanoidIk.chain_pose(_skeleton, chain), target,
+	_pose_n.call(&"support", _skeleton, PackedInt32Array(bones), chain, target,  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 		_to_figure().basis.inverse() * SUPPORT_POLE, weight)
 	_wrap_w = _wrap_weight()
-	_close_support()
-
-
-## The support arm stretched to the grip and the hand closed round it, after the IK: [method _reach_support] and
-## [method _wrap_support], or [member _hold_n] for both.
-func _close_support() -> void:
-	if _hold_n == null:
-		_reach_support(_reach_weight())
-		_wrap_support()
-		return
+	# The support arm stretched to the grip and the hand closed round it.
 	_fill_hold(GSHumanoidNativeSupport.HELD)
-	var bones := _support_packed_for(clip)
-	_hold_n.call(&"hold", _skeleton, bones, _support_chain_from(bones[0]) if not bones.is_empty() else _no_ints,  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	var packed := _support_packed_for(clip)
+	_hold_n.call(&"hold", _skeleton, packed, _support_chain_from(packed[0]) if not packed.is_empty() else _no_ints,  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 		_hold_values, carry.support_grip)
 
 
 ## This tick's row for `GSSimSupportHand` in [member _hold_values] ([constant GSHumanoidNativeSupport.VALUES]), the weights as
-## [method _reach_weight] and [method _wrap_support] work them out for a finite grip; [param bits] says the rest.
+## [method _reach_weight] and [method _wrap_weight] work them out for a finite grip; [param bits] says the rest.
 func _fill_hold(bits: int) -> void:
 	_hold_values.resize(GSHumanoidNativeSupport.VALUES)
 	_hold_values.fill(0.0)
@@ -138,72 +121,7 @@ func _put_hold(at: int, v: Vector3) -> void:
 	_hold_values[at + 2] = v.z
 
 
-## This figure's entries for `GSSimFigureBatch.hold`, after [method _apply_upper] queued it; empty ones for a script figure.
-func _queue_hold(calls: Array, rows: PackedFloat64Array) -> PackedFloat64Array:
-	if _hold_n == null:
-		_hold_values.resize(GSHumanoidNativeSupport.VALUES)
-		calls.append_array(_NO_HOLD)
-	else:
-		var bones: PackedInt32Array = _no_ints
-		if _st_held:
-			_fill_hold(GSHumanoidNativeSupport.HELD)
-			bones = _support_packed_for(clip)
-		else:
-			_hold_values.resize(GSHumanoidNativeSupport.VALUES)
-			_hold_values.fill(0.0)
-			_put_hold(0, carry.support_grip)
-		var drawn := _anim.get_animation(clip) if _st_held else null
-		calls.append(_hold_n)
-		calls.append(carry._ease)
-		calls.append(_skeleton)
-		calls.append(drawn.get_instance_id() if drawn != null else 0)
-		calls.append(bones)
-		calls.append(_support_chain_from(bones[0]) if not bones.is_empty() else _no_ints)
-	rows.append_array(_hold_values)
-	return rows
-
-
-## A foregrip the straightened support arm falls short of: the forearm and hand lengthen (at most [constant REACH_STRETCH])
-## so the wrist lands on it, a long gun's fore-end being past a short arm's reach. Set from the rest offsets each tick
-## (the clip does not key them), so it never builds up, and put back to rest when the grip is not held.
-func _reach_support(weight: float) -> void:
-	var bones := _support_bones_for(clip)
-	if bones.size() < 3:
-		return
-	var links := _reach_links_for(bones)
-	var rest: float = _reach_rest[bones[0]]
-	var k := 1.0
-	if weight > 0.0 and rest > 0.01:
-		var shoulder := GSHumanoidIk.global_pose(_skeleton, bones[0]).origin
-		var want := _support_target().distance_to(shoulder)
-		if want > rest:
-			k = 1.0 + (minf(want / rest, REACH_STRETCH) - 1.0) * clampf(weight, 0.0, 1.0)
-	if k == 1.0 and not _reached:
-		return
-	_reached = k != 1.0
-	for link in links:
-		_skeleton.set_bone_pose_position(link, _skeleton.get_bone_rest(link).origin * k)
-
-
-## The bones below the upper arm down to the one the IK aims, cached per arm with their summed rest offsets
-## in [member _reach_rest].
-func _reach_links_for(bones: Array[int]) -> PackedInt32Array:
-	var cached: Variant = _reach_links.get(bones[0])
-	if cached != null:
-		return cached
-	var links := PackedInt32Array()
-	var at := bones[2]
-	var rest := 0.0
-	while at >= 0 and at != bones[0]:
-		links.append(at)
-		rest += _skeleton.get_bone_rest(at).origin.length()
-		at = _skeleton.get_bone_parent(at)
-	_reach_links[bones[0]] = links
-	_reach_rest[bones[0]] = rest
-	return links
-
-
-## How far the support arm stretches toward its grip this tick ([method _reach_support]): a two-handed gun's foregrip, the
+## How far the support arm stretches toward its grip this tick (`GSSimSupportHand.hold`): a two-handed gun's foregrip, the
 ## game's or the carry's own fore-end, never the free hand. On the game's foregrip only, a sprint's port arms left the
 ## carry's own fore-end 0.1 m past the straightened arm, the hand beside the gun.
 func _reach_weight() -> float:
@@ -225,27 +143,6 @@ func _wrap_weight() -> float:
 		return 0.0
 	return clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.reload, 0.0, 1.0)) \
 		* (1.0 - clampf(carry.swap, 0.0, 1.0))
-
-
-## The support hand rolled palm up under the fore-end and its fingers closed round it ([member _wrap]), after the IK.
-func _wrap_support() -> void:
-	# The palm goes to the point at the IK's own weight, not the wrap's: the wrap eases off through a reload, and the
-	# wrist then sat on the reload's path with the palm 0.1 m past it (FC headless_figure_support_seat).
-	var seat_w := 0.0
-	if (support_point.is_finite() or _cup()) and not downed and carry.style != null and carry.style.two_handed:
-		seat_w = clampf(_support_weight, 0.0, 1.0) * clampf(carry.weight, 0.0, 1.0) * (1.0 - clampf(carry.swap, 0.0, 1.0))
-	if _wrap_w <= 0.0 and seat_w <= 0.0:
-		return
-	var up := _skeleton.global_basis.inverse() * Vector3.UP
-	_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
-	var bones := _support_bones_for(clip)
-	var target := _support_target()
-	var pole := _to_figure().basis.inverse() * SUPPORT_POLE
-	if bones.size() >= 3 and _wrap.reseat(_skeleton, bones, _support_chain(bones), target, PALM_SEAT, pole, seat_w):
-		_wrap.apply(_skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP, up, _wrap_w)
-		# The roll again turned the palm round the forearm (0.05 m off the reload's path as the wrap eased back in): the
-		# palm is seated once more, the roll kept.
-		_wrap.reseat(_skeleton, bones, _support_chain(bones), target, PALM_SEAT, pole, seat_w)
 
 
 ## Whether the support hand holds the carry's own cup grip under the gun hand ([constant CUP_REACH]): no foregrip handed

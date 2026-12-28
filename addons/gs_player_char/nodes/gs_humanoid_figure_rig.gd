@@ -2,20 +2,7 @@ extends "gs_humanoid_figure_clips.gd"
 
 ## [GSHumanoidFigure]'s arms as rows for GameSpice Sim, split out to keep each file small. What the rows are made from (the rig,
 ## the carry's style, the clip, the fore-end) is left in the figure's slot and told again only when it changes; a steady frame
-## hands over fifteen numbers. A figure whose script overrides one of [constant HOLD_HOOKS] makes its whole row here.
-
-const HOLD_HOOKS: PackedStringArray = ["_aim_plan", "_clip_plan", "_carry_args", "_carry_pitch", "_carry_sprint", "_stride_fraction",
-	"_stride_for", "_rig_grip", "_support_node_at", "_handed", "_handed_local", "_to_figure", "_queue_rig", "_bind_rig", "_is_told",
-	"_queue_told", "_tell_hold", "_put_rig"]
-
-## What a settled figure's one native step replaces: a script with its own version of one keeps the staged passes.
-const FRAME_HOOKS: PackedStringArray = ["_step_go", "_step_restore", "_step_clip", "_step_upper", "_step_lower", "_step_close",
-	"_mind_done", "_apply_overlays", "_overlay_native", "_apply_secondary", "_apply_upper", "_regrip", "_feet_follow", "_stride_args",
-	"_stride_for", "_matched_rate", "_play", "_want", "_lift_body", "_rig_done", "_tuck_in_air", "_apply_swim", "_step_move_pose"]
-
-## What `GSSimFigureSteps.crowd` replaces besides [constant FRAME_HOOKS]; one of these overridden is handed a row each frame.
-const CROWD_HOOKS: PackedStringArray = ["_stride_done", "_tell_sprint", "_mind_told", "_mind_bind", "_worn_step", "_count_action",
-	"_set_clip_detail", "_skeleton_up", "_stride_fraction"]
+## hands over fifteen numbers.
 
 ## What the rig is bound to and what it was told last.
 var _rig_skeleton: Skeleton3D = null
@@ -27,14 +14,10 @@ var _rig_keyed := PackedByteArray()
 var _rig_plan := PackedFloat64Array()
 var _rig_row := PackedFloat64Array()
 
-## Whether the slot may keep the hold, the frame it last stepped this figure's mind in, and what the hold was told from.
-var _holds := _rig != null and GSHumanoidNativeSteps.holds() \
-		and not GSHumanoidNativeSupport.overridden(self, HOLD_HOOKS, "figure hold")
+## The frame the slot last stepped this figure's mind in, and what the hold was told from.
 var _mood_frame := -1
 ## [GSHumanoidFigureFrame]'s: whether the list holds this figure's settled step, whether it took this frame's, the clip the mind
 ## asked for last and what the step was armed from.
-var _frame_hooks := not GSHumanoidNativeSupport.overridden(self, FRAME_HOOKS, "figure frame")
-var _crowd_hooks := not GSHumanoidNativeSupport.overridden(self, CROWD_HOOKS, "figure crowd")
 var _frame_armed := false
 var _frame_done := false
 var _frame_source := false
@@ -75,10 +58,10 @@ func _mind_bind(steps: RefCounted) -> void:
 func _queue_rig(seen: bool, far: float, up: Vector3) -> bool:
 	var style := carry.style
 	var two := style != null and style.two_handed
-	if _hold_n == null or carry._ease == null or carry._state == null \
+	if _rig == null or _hold_n == null or carry._ease == null or carry._state == null \
 			or (two and carry.explicit and carry.swap >= GSHumanoidCarryPose.FREE_FROM):
 		return false
-	if _holds and _mood_frame == Engine.get_process_frames() and _is_told(seen and far <= ANIM_FAR):
+	if _mood_frame == Engine.get_process_frames() and _is_told(seen and far <= ANIM_FAR):
 		_queue_told(seen, far, up)
 		return true
 	var bits := GSHumanoidNativeRig.TWIST if legs.fused_twist(up) != null else 0
@@ -102,7 +85,7 @@ func _queue_rig(seen: bool, far: float, up: Vector3) -> bool:
 	_rig_row.resize(GSHumanoidNativeRig.ROW)
 	if bits & (GSHumanoidNativeRig.HELD | GSHumanoidNativeRig.RANGE) != 0:
 		bits |= _rig_grip()
-	_bind_rig(held, _clip_plan() if _holds and plan == null and _skeleton != null else plan)
+	_bind_rig(held, _clip_plan() if plan == null and _skeleton != null else plan)
 	if _st_held and two and not downed and support_point.is_finite():
 		_wrap.tell(_hold_n, _skeleton, _model, _anim, GSHumanoidCarryPose.GRIP_CLIP)
 	_rig_row[0] = bits
@@ -117,7 +100,7 @@ func _queue_rig(seen: bool, far: float, up: Vector3) -> bool:
 		for i in 6:
 			_rig_row[14 + i] = frame[i]
 	GSHumanoidNativeRig.queue(self, _rig, _to_figure(), _rig_row)
-	if _holds and _step_bound:
+	if _step_bound:
 		_tell_hold(two)
 	return true
 

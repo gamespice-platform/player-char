@@ -64,7 +64,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::_lowered::unported_gdsc
 addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::_over::unported_gdscript	12
 addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::_owed::unported_gdscript	10
 addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::_rates::unported_gdscript	1
-addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::_stock::unported_gdscript	2
 addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::_told::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::arm::unported_gdscript	45
 addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::crowd::unported_gdscript	17
@@ -96,9 +95,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_game_grip::unported_
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_handed::unported_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_handed_local::unported_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_put_hold::unported_gdscript	3
-addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_queue_hold::unported_gdscript	21
-addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_reach_links_for::unported_gdscript	13
-addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_reach_support::unported_gdscript	16
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_reach_weight::unported_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_support_bones_for::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_support_chain::unported_gdscript	1
@@ -109,7 +105,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_support_on_node::unp
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_support_packed_for::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_support_target::unported_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_to_figure::unported_gdscript	8
-addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_wrap_support::unported_gdscript	13
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_wrap_weight::unported_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd::count::unported_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd::join::unported_gdscript	13

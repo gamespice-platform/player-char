@@ -1,16 +1,11 @@
 class_name GSHumanoidNativeRig
 extends RefCounted
 
-## A figure's arms for a frame in GameSpice Sim ([method GSHumanoidFigure._apply_upper] to its eased fingers): one `GSSimFigureRig`
+## A figure's arms for a frame in GameSpice Sim (the aim to its eased fingers): one `GSSimFigureRig`
 ## per figure keeps the figure's objects and its clip's bones, and [GSHumanoidFigureBatch] hands over one row of numbers a figure
-## for all of them in one call. Without the class, or with [member native] off, the same steps run as their own calls.
+## for all of them in one call.
 
 const RIG_CLASS := &"GSSimFigureRig"
-const BATCH_CLASS := &"GSSimFigureBatch"
-
-## Draw the arms in one call. Read when a figure is made: one already made keeps the side it started on.
-static var native := true
-static var _known := -1
 
 ## Doubles in a figure's row, and in its answer: the grip (3), the bits and the wrap's weight.
 const ROW := 21
@@ -48,10 +43,6 @@ const SUPPORTED := 2
 ## The support arm was already solved again after the ease; a library that never says so leaves that to the figure.
 const RESOLVED := 4
 
-## The methods a [GSHumanoidFigure] subclass may override that the rig does not call.
-const HOOKS: PackedStringArray = ["_apply_upper", "_upper_done", "_queue_hold", "_hold_done", "_fill_hold", "_support_target",
-	"_support_on_node", "_support_node_local", "_game_grip"]
-
 static var _calls: Array = []  # perf-lint: allow untyped_array the native call's list: a rig, then its transform
 static var _rows := PackedFloat64Array()
 static var _figures: Array[Object] = []
@@ -61,20 +52,8 @@ static var _told := PackedFloat64Array()
 static var _told_figures: Array[Object] = []
 
 
-## Whether the loaded library has the class and the batched call; asked once.
-static func available() -> bool:
-	if _known < 0:
-		_known = 1 if ClassDB.class_exists(RIG_CLASS) and ClassDB.class_has_method(BATCH_CLASS, &"rigs") else 0
-	return _known == 1
-
-
-## [param figure]'s rig, or null for the script: also when its script overrides one of [constant HOOKS]. The base is matched by
-## name, as in [method GSHumanoidNativeMind.make].
-static func make(figure: Object) -> RefCounted:
-	if not native or not available():
-		return null
-	if GSHumanoidNativeSupport.overridden(figure, HOOKS, "figure rig"):
-		return null
+## One figure's rig.
+static func make() -> RefCounted:
 	return ClassDB.instantiate(RIG_CLASS)
 
 

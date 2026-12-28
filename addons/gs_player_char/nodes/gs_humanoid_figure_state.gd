@@ -76,13 +76,13 @@ const WALL_PROBE_SIDE_YAWS: Array[float] = [0.45, -0.45]
 const SUPPORT_BONES: Array[String] = ["UpperArm.L", "LowerArm.L", "Middle1.L"]
 const SUPPORT_POLE := Vector3(-0.5, -1.0, 0.4)
 ## Where on the support hand the fore-end sits, as a share of the way from the wrist to the middle knuckle
-## ([method GSHumanoidFigureClips._wrap_support]).
+## (`GSSimSupportHand.hold`).
 const PALM_SEAT := 0.7
 ## A carry style whose own support point is this near the gun hand (metres) holds a cup grip under it (a sidearm's two
 ## hands), not a guess at a long gun's fore-end: the hand closes round it with no foregrip handed over. Left open, the
 ## support hand floated splayed in front of the chest beside the revolver (FC judge, B5a round 2, revolver D3).
 const CUP_REACH := 0.15
-## The most the support arm lengthens to reach a foregrip (see [method GSHumanoidFigureClips._reach_support]).
+## The most the support arm lengthens to reach a foregrip (`GSSimSupportHand.hold`).
 const REACH_STRETCH := 1.25
 
 ## The look drawn, the height it was built to, and whether the art loaded (or a capsule stands in).
@@ -286,17 +286,6 @@ var run_clip_max_speed: float = 5.5:
 			_mind_tune = true
 var _sprint_clip: bool = false
 
-## Ground speed above which the figure runs, and below which a runner walks again ([member GSPlayerAnimState.run_speed], [member GSPlayerAnimState.run_exit_speed]). A game whose walking pace is near the default 4.0 raises them so a walk does not play the hunched run clip.
-## Eases [member crouch_amount] toward the motion's crouch and [member _fold] toward the clip's fold by [param delta]
-## seconds ([constant CROUCH_BLEND] for the whole way; INF sets both at once).
-func _ease_stance(delta: float) -> void:
-	var sliding := bool(_motion.get("sliding", false))
-	var crouch_to := clampf(float(_motion["crouch"]), 0.0, 1.0) if _motion.has("crouch") else (1.0 if sliding or bool(_motion.get("crouched", false)) else 0.0)
-	crouch_amount = move_toward(crouch_amount, crouch_to, delta / CROUCH_BLEND)
-	var fold_to := SLIDE_FOLD if sliding else maxf(crouch_to, SPRINT_FOLD if GSHumanoidSideStep.base(clip) == GSHumanoidClips.SPRINT else 0.0)
-	_fold = move_toward(_fold, fold_to, delta / CROUCH_BLEND)
-
-
 func set_run_speeds(run_speed: float, run_exit_speed: float) -> void:
 	_machine.run_speed = run_speed
 	_machine.run_exit_speed = run_exit_speed
@@ -426,7 +415,7 @@ var crouch_amount := 0.0
 var _fold := 0.0
 
 ## Physics layers the drawn body is stood on (0 = off; the default is the shooter layout's `world`). A body whose origin is drawn under the floor beneath it, as one interpolated between ticks is across a step's riser or a
-## slope's crest, is raised onto it by up to [member floor_reach] metres ([method GSHumanoidLegs.floor_lift]). Drawing only: the origin, the hull and the hit zones are not moved.
+## slope's crest, is raised onto it by up to [member floor_reach] metres (`GSSimLegs.floor_lift`). Drawing only: the origin, the hull and the hit zones are not moved.
 var floor_mask: int = 1:
 	set(value):
 		if value != floor_mask:
@@ -438,9 +427,6 @@ var wall_reach: float = 1.0:
 		if value != wall_reach:
 			wall_reach = value
 			_mind_tune = true
-var _wall_wait := 0.0
-var _wall_hit := false
-var _wall_query := PhysicsRayQueryParameters3D.new()
 var _wall_space: PhysicsDirectSpaceState3D = null
 ## A figure drawn at the eye ([GSPlayerViewArms]): stepped every frame as near and in view while it is shown, with no camera
 ## distance or view test, and its shadow, draw range and level of detail left as its owner set them.
@@ -459,8 +445,6 @@ var run_flight_floor_m: float = 0.08:
 		_lower_tune = true
 ## How far the body is drawn lowered now for [member run_flight_floor_m], metres.
 var _flight_drop: float = 0.0
-## The lower ankle's height over the floor as the clip drew it this step, before the drop; INF when not lowering.
-var _flight_gap: float = INF
 ## [member _lift_at] itself, which `GSSimFigureSteps.crowd` reads and writes without its setter: it tells the lists itself.
 var _lift_was := Vector3.INF
 ## Where the floor was last looked for; the ticker's native list is told on change.
@@ -476,26 +460,17 @@ var _lift_at: Vector3:
 ## This figure's slot in the ticker's native list (`GSSimFigureTicks`), which holds a copy of [member _lift_at]; -1 off it.
 var _tick_slot := -1
 var _tick_native: RefCounted = null
-## What the ticker's list answers without calling ([method _tick_follow]).
-const TICK_HOOKS: PackedStringArray = ["_tick", "_central_step", "_lifts_between_steps"]
 ## This figure's slot in the batch's native list ([GSHumanoidNativeSteps]), which then holds its step counters: the
 ## fields with a getter on it read and write them there. -1 until its first batch.
 var _step_slot := -1
 var _step_native: RefCounted = null
 ## Whether the native list poses this figure's restore and lower by its slot ([method _step_bind]).
 var _step_bound := false
-## Whether the last [method _lower_native] left its row in [member _lower_args] for the batch's one call.
-var _lower_queued := false
-## Whether the native list may decide this figure's floor plan too, and whether this step's lower leaves it to it.
-var _step_plans := false
-var _lower_planned := false
-## Whether that planned row is the short one ([method GSHumanoidFigureClips._told_row]).
+## Whether the last [method _lower_native] row is the short one ([method GSHumanoidFigureClips._told_row]).
 var _lower_short := false
 ## Whether the body stood on a floor last drawn step, and whether the feet are following through a landing ([member foot_land_plant]).
 var _on_floor_before := true
 var _landing := false
-## What the feet's hold did in the last [method GSHumanoidFigure._apply_floor] (1 held, 2 stepped off, 3 let go, 0 nothing).
-var _floor_did: int = 0
 ## The camera distance and whether it may be in view at the last clip step, for [member lift_range].
 var _step_distance: float = 0.0:
 	get:
@@ -528,19 +503,12 @@ var support_node: Node3D = null
 ## Where on [member support_node] the hand closes, in its own space.
 var support_node_offset := Vector3.ZERO
 var _support_weight: float = 0.0
-## The support hand closed round the fore-end after the IK ([method _wrap_support]), and the weight it is drawn at this tick.
+## The support hand closed round the fore-end after the IK (`GSSimSupportHand.hold`), and the weight it is drawn at this tick.
 var _wrap := preload("gs_humanoid_support_wrap.gd").new()
 var _wrap_w := 0.0
-## Whether the support arm is stretched now, so it is put back to rest when the grip lets go.
-var _reached := false
-var _reach_links := {}
-var _reach_rest := {}
-## The reach and wrap in GameSpice Sim ([GSHumanoidNativeSupport]), null for the script, and this tick's row for it.
-var _hold_n: RefCounted = GSHumanoidNativeSupport.hand(self)
+## The reach and wrap in GameSpice Sim ([GSHumanoidNativeSupport]), and this tick's row for it.
+var _hold_n: RefCounted = GSHumanoidNativeSupport.hand()
 var _hold_values := PackedFloat64Array()
-## Whether the sprint, support and crouch blends have taken their first targets outright (a figure's first stepped frame).
-var _blends_seeded := false
-var _support_seeded := false
 ## False after [method resume] until the next clip change, which is then cut to rather than crossfaded from the frozen one.
 var _clip_seeded := true
 ## True from [method resume] to the end of the next drawn frame: the handed foregrip is stale ([method _handed]).
@@ -587,13 +555,13 @@ var _aim_plans: Dictionary = {}
 ## `GSSimFigurePose` for the aim and support hand (null on the script path); with it, [member _aim_plans]
 ## holds the plans flat in a PackedFloat64Array.
 var _pose_n: RefCounted = GSHumanoidNativeLegs.pose()
-## The same object when it also draws the carry, else null for [GSHumanoidCarryPose]'s script.
-var _carry_n: RefCounted = _pose_n if _pose_n != null and GSHumanoidNativeLegs.carries() else null
+## The same object, which also draws the carry.
+var _carry_n: RefCounted = _pose_n
 var _crown: Node3D = null
 var _machine := GSPlayerAnimState.new()
-## [method GSHumanoidFigure._step_state] and the clip choice in GameSpice Sim ([GSHumanoidNativeMind]), null for the script,
+## The movement state and the clip choice in GameSpice Sim ([GSHumanoidNativeMind]),
 ## and whether a setting it reads (numbers, switches) changed since it was told.
-var _mind: RefCounted = GSHumanoidNativeMind.make(self)
+var _mind: RefCounted = GSHumanoidNativeMind.make()
 var _mind_tune := true
 var _mind_flags := true
 var _motion: Dictionary = {}
@@ -672,12 +640,10 @@ var _view_pitch: float = 0.0
 var _own_back: float = 0.0
 var _own := GSHumanoidOwnView.new()
 var _worn: GSHumanoidWorn = null
-## The legs' turn and foot hold; a game's subclass goes here. One that overrides `update` also ends the native mind.
+## The legs' turn and foot hold; a game's subclass goes here.
 var legs := GSHumanoidLegs.new():
 	set(value):
 		legs = value
-		if value != null and GSNativeHooks.overridden(value, GSHumanoidLegs, GSHumanoidNativeLegs.TURN_HOOKS, "figure mind"):
-			_mind = null
 		_tell_stand()
 		_step_bind()
 # hot-script: hook passes a changed setting or clip to the legs; nothing per frame. Off in a slide: planted feet folded its legs back.
@@ -706,19 +672,15 @@ var _frame_tf_ok := false
 # One step's values handed between [method GSHumanoidFigure.animate]'s stages.
 var _st_speed := 0.0
 var _st_delta := 0.0
-## The clip stage ran already this step (queued by [GSHumanoidFigureBatch]).
-var _st_clipped := false
 var _st_seen := true
 var _st_far := 0.0
 var _st_up := Vector3.UP
 var _st_facing := Basis.IDENTITY
-## The clip and rate wanted this step ([method _clip_for]), written in place.
+## The clip and rate wanted this step , written in place.
 var _st_wanted: Array = [&"", 1.0]
 var _st_held := false
 ## Whether this tick's fused upper call drew the support arm, so a carry ease after it solves the arm again.
 var _st_supported := false
-## `GSSimFigurePose.upper`'s values, written in place each tick ([method _apply_upper]).
-var _upper_values := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _st_plan := 0
 var _floor_ankles: PackedFloat32Array = PackedFloat32Array()
 
@@ -765,12 +727,10 @@ func _step_join(steps: RefCounted) -> void:
 
 
 ## Tells the ticker's list where this figure is on the batch's, so it is not called on a frame it would not look for its
-## floor ([method _lifts_between_steps]). Not when its script decides that itself: it is then called whenever it moved.
+## floor ([method _lifts_between_steps]).
 # hot-script: once as the figure joins a native list, not per frame
 func _tick_follow() -> void:
-	if _tick_slot >= 0 and _step_slot >= 0 and _tick_native.has_method(&"follow"):  # perf-lint: allow dynamic_call an older library lacks it; once as the figure joins
-		if GSHumanoidNativeSupport.overridden(self, TICK_HOOKS, "floor between steps"):
-			return
+	if _tick_slot >= 0 and _step_slot >= 0:
 		_tick_native.follow(_tick_slot, _step_native, _step_slot)
 
 
@@ -782,16 +742,16 @@ func _step_tell() -> void:
 
 
 ## Hands the native list the bones it restores and lowers for this figure: again whenever the body, its fit or
-## [member legs] changes. A null one (no body, legs posed in script) unbinds, and the figure takes its own calls.
+## [member legs] changes. A null one (no body) unbinds.
 func _step_bind() -> void:
 	_step_bound = false
-	_step_plans = false
 	_lower_tune = true
-	if _step_slot < 0 or not GSHumanoidNativeSteps.binds():
+	if _step_slot < 0:
 		return
 	_step_bound = _step_native.bind_body(_step_slot, legs._n if legs != null else null, _turn_limit._n, _stride_limit._n,
 			_skeleton, _model, _skel_to_model, _floor_ankles)
-	_step_plans = _step_bound and GSHumanoidNativeSteps.stands(self, legs, _step_slot, Transform3D(_model_basis, _model_origin))
+	if _step_bound:
+		GSHumanoidNativeSteps.stands(_step_slot, Transform3D(_model_basis, _model_origin))
 
 
 ## Whether the body follows the floor on a frame its clip does not step: always near and in view; past [member lift_range]

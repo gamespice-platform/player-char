@@ -2,78 +2,18 @@ extends "gs_humanoid_figure_support.gd"
 
 ## [GSHumanoidFigure]'s clip choice, aim, upper body and swim lean, split out to keep each file small.
 
-## The arms in one native call ([GSHumanoidNativeRig]), null for the script.
-var _rig: RefCounted = GSHumanoidNativeRig.make(self)
-
-## The clip and rate [param p_state] plays at [param speed]: [member _st_wanted], written in place (read it before the next call).
-func _clip_for(p_state: StringName, speed: float) -> Array:
-	var gun := hold == Hold.GUN
-	if downed and propped:
-		var named := StringName(downed_clips.get(&"propped", &""))
-		if named == &"":
-			named = GSHumanoidClips.IDLE_GUN if gun else GSHumanoidClips.IDLE
-		return _want(named, 1.0)
-	if downed:
-		return _want(StringName(downed_clips.get(&"crawl", GSHumanoidClips.CRAWL)), clampf(speed / CRAWL_NATURAL, 0.0, 3.4))
-	if _action_full != &"":
-		return _want(_action_full, 1.0)
-	# A rider is carried: whatever speed the seat moves at, the legs stay sat.
-	if seated and p_state != GSPlayerAnimState.DEAD:
-		if driving and _anim != null and _anim.has_animation(GSHumanoidClips.DRIVE):
-			return _want(GSHumanoidClips.DRIVE, 1.0)
-		return _want(GSHumanoidClips.SIT, 1.0)
-	# Running along a wall: the legs run in the air (the body is rolled onto the wall by the game).
-	if bool(_motion.get("wall_running", false)) and p_state in [
-			GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL, GSPlayerAnimState.LAND]:
-		return _want(GSHumanoidClips.RUN_GUN if gun else GSHumanoidClips.RUN, clampf(speed / 5.0, 0.7, 1.5))
-	# A slide on the ground: leant back, legs forward. The game's `sliding` key; in the air it is a fall.
-	if bool(_motion.get("sliding", false)) and p_state in [
-			GSPlayerAnimState.CROUCH_IDLE, GSPlayerAnimState.CROUCH_WALK, GSPlayerAnimState.RUN,
-			GSPlayerAnimState.WALK, GSPlayerAnimState.IDLE] and _anim != null and _anim.has_animation(GSHumanoidClips.SLIDE):
-		return _want(GSHumanoidClips.SLIDE, 1.0)
-	if zombie_gait and not gun and _anim != null:
-		var zombie := _zombie_clip_for(p_state, speed)
-		if not zombie.is_empty():
-			return zombie
-	match p_state:
-		GSPlayerAnimState.DEAD:
-			return _want(GSHumanoidClips.DEATH, 1.0)
-		GSPlayerAnimState.SWIM:
-			return _want(GSHumanoidClips.SWIM, clampf(speed / 2.5, 0.45, 1.3))
-		GSPlayerAnimState.JUMP:
-			return _want(GSHumanoidClips.JUMP, 1.0)
-		GSPlayerAnimState.FALL:
-			return _want(GSHumanoidClips.FALL, 1.0)
-		GSPlayerAnimState.LAND:
-			return _want(GSHumanoidClips.LAND, 1.4)
-		GSPlayerAnimState.CROUCH_IDLE:
-			return _want(GSHumanoidClips.CROUCH, 1.0)
-		GSPlayerAnimState.CROUCH_WALK:
-			return _want(GSHumanoidClips.CROUCH_WALK, clampf(speed / 1.6, 0.5, 1.6))
-		GSPlayerAnimState.WALK:
-			# A game whose run threshold sits above its sprint speed would walk at a sprinter's pace.
-			if sprint_speed > 0.0 and speed >= sprint_speed and _sprint_clip_for(speed):
-				return _want(GSHumanoidClips.SPRINT, 1.0)
-			return _want(GSHumanoidClips.WALK_GUN if gun else GSHumanoidClips.WALK, clampf(speed / WALK_NATURAL, 0.6, 1.8))
-		GSPlayerAnimState.RUN:
-			if _sprint_clip_for(speed):
-				return _want(GSHumanoidClips.SPRINT, 1.0)
-			return _want(GSHumanoidClips.RUN_GUN if gun else GSHumanoidClips.RUN, clampf(speed / 5.0, 0.7, 1.5))
-		GSPlayerAnimState.CLIMB:
-			return _want(GSHumanoidClips.CLIMB, clampf(absf(float(_motion.get("vertical", 0.0))) / 2.5, 0.0, 1.2))
-	return _want(GSHumanoidClips.IDLE_GUN if gun else GSHumanoidClips.IDLE, 1.0)
-
+## The arms in one native call ([GSHumanoidNativeRig]).
+var _rig: RefCounted = GSHumanoidNativeRig.make()
 
 ## [member _st_wanted] set to [param named] at [param rate]: the clip choice builds no array per step.
-func _want(named: StringName, rate: float) -> Array:  # perf-lint: allow untyped_array [name, rate] pair, the shape _clip_for returns
+func _want(named: StringName, rate: float) -> Array:  # perf-lint: allow untyped_array [name, rate] pair, the shape the clip choice returns
 	_st_wanted[0] = named
 	_st_wanted[1] = rate
 	return _st_wanted
 
 
 ## A body crouched in the air is drawn crouched: a crouch-jump pulls the feet up to the crouched hull, so the upright air clip
-## stood a head above it. Its legs fold back ([constant GSHumanoidClips.AIR_TUCK]); a wall run with no wall falls ([member GSHumanoidNativeMind.tucks]).
-# native-twin: GSSimFigureMind.step
+## stood a head above it. Its legs fold back ([constant GSHumanoidClips.AIR_TUCK]); a wall run with no wall falls.
 func _tuck_in_air() -> void:
 	if _st_wanted[0] in STRIDE_CLIPS and "wall_running" in _motion and bool(_motion["wall_running"]) and "wall" in _motion and (_motion["wall"] as Plane).normal == Vector3.ZERO:
 		if state == GSPlayerAnimState.JUMP:
@@ -89,66 +29,6 @@ func _tuck_in_air() -> void:
 ## Whether [param named] is a clip of a body off the floor or just landed.
 static func clip_in_air(named: StringName) -> bool:
 	return named == GSHumanoidClips.JUMP or named == GSHumanoidClips.FALL or named == GSHumanoidClips.LAND
-
-
-## The zombie gait's clip and rate for a ground state, or empty. The rates are the clips' own ground speeds (metres a second).
-func _zombie_clip_for(p_state: StringName, speed: float) -> Array:
-	match p_state:
-		GSPlayerAnimState.IDLE:
-			if _anim.has_animation(GSHumanoidClips.ZOMBIE_IDLE):
-				return _want(GSHumanoidClips.ZOMBIE_IDLE, 1.0)
-		GSPlayerAnimState.WALK:
-			if _anim.has_animation(GSHumanoidClips.ZOMBIE_WALK):
-				return _want(GSHumanoidClips.ZOMBIE_WALK, clampf(speed / ZOMBIE_WALK_NATURAL, 0.6, 1.8))
-		GSPlayerAnimState.RUN:
-			if _anim.has_animation(GSHumanoidClips.SPRINT):
-				return _want(GSHumanoidClips.SPRINT, clampf(speed / ZOMBIE_SPRINT_NATURAL, 0.7, 1.5))
-	return _NO_ARGS
-
-
-## Whether a runner at [param speed] plays the sprint clip: the game's `sprinting` key when it sends one, else the speed, with a gap so it does not flicker.
-func _sprint_clip_for(speed: float) -> bool:
-	if _anim == null or not _anim.has_animation(GSHumanoidClips.SPRINT):
-		return false
-	var from := sprint_speed if sprint_speed > 0.0 else _machine.run_speed * 1.6
-	# The run clip hovers (both feet up) above its own pace, whoever says sprinting; the sprint clip stays grounded.
-	# That pace is a 1.8 m body's: a smaller one strides shorter, so the same ground speed is a faster run for it.
-	var body := height / 1.8
-	if run_clip_max_speed > 0.0:
-		from = minf(from, run_clip_max_speed * body)
-	var fast := speed >= from - (SPRINT_EXIT * body if _sprint_clip else 0.0)
-	_sprint_clip = (sprinting or fast) if _motion.has("sprinting") else fast
-	return _sprint_clip
-
-
-## The rate that moves the lower foot back exactly as far as the body goes this step (negative walking backward), or NAN when the
-## clip is not a stride. The clips have no root motion and sweep the planted foot back unevenly, so
-## any constant rate skates it; the rate is read off the clip's distance table instead.
-func _matched_rate(speed: float, dt: float) -> float:
-	if dt <= 0.0 or not state in STRIDE_STATES:
-		return NAN
-	if not clip in STRIDE_CLIPS or _current_clip() != clip:
-		return NAN
-	var table := _stride_for(clip)
-	if table.size() < 2 or table[-1] <= 0.0:
-		return NAN
-	var length := _clip_length()
-	var phase := fposmod(_clip_position(), length) / length
-	var back := -1.0 if legs.backward else 1.0
-	var want := GSHumanoidStride.distance_at(table, phase) + back * speed * dt
-	var laps := floorf(want / table[-1])
-	var to := GSHumanoidStride.phase_at(table, want - laps * table[-1]) + laps
-	var most := stride_max_rate if stride_max_rate > 0.0 else INF
-	# Where the table says the foot hardly moves the matched rate races the clip, and a leg swings through in a frame or two.
-	if stride_rate_span > 0.0:
-		most = minf(most, speed * length / table[-1] * stride_rate_span)
-	return clampf((to - phase) * length / dt * back, 0.0, most) * back
-
-
-## [method _matched_rate], [method _set_clip_rate] with it and [method _advance_clip] in one native call (the clips in GameSpice Sim).
-func _stride_step(speed: float, dt: float) -> void:
-	var args := _stride_args(speed, dt)
-	_stride_done(_clips.call(&"stride_step", clip, args[0], args[1], args[2], args[3], args[4], args[5]))  # perf-lint: allow dynamic_call the native player is reached by name only
 
 
 ## The stride step's arguments after the clip: the table, speed, dt, direction, rate limit and span.
@@ -231,7 +111,7 @@ func _play(wanted: StringName, rate: float) -> void:
 func _stride_fraction() -> float:
 	if not clip in STRIDE_CLIPS:
 		return -1.0
-	if _clips != null and GSHumanoidNativeClips.steps():
+	if _clips != null:
 		return float(_clips.call(&"stride_fraction", clip, _stride_for(clip)))  # perf-lint: allow dynamic_call the native player is reached by name only
 	if _current_clip() != clip:
 		return -1.0
@@ -240,18 +120,6 @@ func _stride_fraction() -> float:
 		return -1.0
 	var length := _clip_length()
 	return GSHumanoidStride.distance_at(table, fposmod(_clip_position(), length) / length) / table[-1]
-
-
-## Ends a looping or full-body action when the player leaves the spot: a pose is for standing.
-func _end_action_if_moved() -> void:
-	if action == &"" and not _overlay_loop:
-		return
-	var still := state == GSPlayerAnimState.IDLE or state == GSPlayerAnimState.CROUCH_IDLE
-	if _action_full != &"" and not still:
-		stop_action()
-	elif _overlay_loop and (downed or state in [GSPlayerAnimState.DEAD, GSPlayerAnimState.SWIM,
-			GSPlayerAnimState.CLIMB, GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL, GSPlayerAnimState.RUN]):
-		stop_action()
 
 
 func _start_overlay(which: StringName, rate: float) -> void:
@@ -318,97 +186,12 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 	return out
 
 
-## [method _apply_aim], the legs' turn, [method _apply_carry] and [method _apply_support] as one `GSSimFigurePose.upper` call (the same pose); false leaves them to the four steps:
-## without [method GSHumanoidNativeLegs.chains], a native leg or carry, while a stride ease runs between the aim and the legs,
-## or while a change of weapon has let the fore-end go.
-## Given a [param batch] list, the call is appended there and [method _upper_done] is left to its caller.
-func _apply_upper(seen: bool, far: float, up: Vector3, batch: Variant = null) -> bool:
-	if _skeleton == null or _pose_n == null or _carry_n == null or legs._n == null or _ease.left > 0.0 \
-			or carry.scripted or GSHumanoidNativeCarry.walled(carry) or not GSHumanoidNativeLegs.chains() \
-			or (carry.switching or carry.swap >= GSHumanoidCarryPose.FREE_FROM) and carry.explicit and carry.style != null and carry.style.two_handed:
+## The aim, the legs' turn, the carry and the support hand queued as one native row ([method _queue_rig]); false leaves them to the four
+## native steps, while an ease out of a clip cut runs between the aim and the legs or a change of weapon has let the fore-end go.
+func _apply_upper(seen: bool, far: float, up: Vector3) -> bool:
+	if _ease.left > 0.0 or (carry.switching or carry.swap >= GSHumanoidCarryPose.FREE_FROM) and carry.explicit and carry.style != null and carry.style.two_handed:
 		return false
-	if _rig != null and batch is Array and _queue_rig(seen, far, up):
-		return true
-	var plan: Variant = _aim_plan() if seen else null
-	var turn := legs.fused_twist(up)
-	var to := _to_figure()
-	var held: Array = _NO_ARGS
-	if seen and far <= ANIM_FAR:
-		held = _carry_args()
-	var bones: PackedInt32Array = _no_ints
-	var from_carry := 0.0
-	var target := Vector3.INF
-	var weight := maxf(_support_weight, carry.free_weight())
-	if seen and far <= SUPPORT_RANGE and not downed:
-		# The carry's frame ends in whether the other hand holds the gun; when it lets go, the hand hangs free.
-		var held_frame: PackedFloat64Array = held[2] if not held.is_empty() else _no_floats
-		var free := not held_frame.is_empty() and not _game_grip() and held_frame[held_frame.size() - 1] == 0.0
-		if free:
-			weight = 0.0  # A hand a change of weapon frees took the four steps above: free_hand reads the posed chest.
-		elif weight > 0.0:
-			target = _support_target()
-			from_carry = 1.0 if not held.is_empty() and not _game_grip() else 0.0
-		if weight > 0.0 and (from_carry > 0.0 or target.is_finite()):
-			bones = _support_packed_for(clip)
-	_wrap_w = _wrap_weight() if not bones.is_empty() and not held.is_empty() else 0.0
-	var pole := to.basis.inverse() * SUPPORT_POLE
-	var aim_plan: Variant = plan if plan != null else _no_floats
-	# Written in place: no array is built per tick (a batch still holding last tick's copies it on write).
-	_upper_values[0] = aim_pitch
-	_upper_values[1] = -SPRINT_DROP * sprint_blend
-	_upper_values[2] = legs.twist
-	_upper_values[3] = up.x
-	_upper_values[4] = up.y
-	_upper_values[5] = up.z
-	_upper_values[6] = target.x
-	_upper_values[7] = target.y
-	_upper_values[8] = target.z
-	_upper_values[9] = pole.x
-	_upper_values[10] = pole.y
-	_upper_values[11] = pole.z
-	_upper_values[12] = weight
-	_upper_values[13] = from_carry
-	_st_held = not held.is_empty()
-	_st_supported = not bones.is_empty()
-	var arm: Variant = held[0] if _st_held else _no_ints
-	var keyed: Variant = held[1] if _st_held else _no_bytes
-	var frame: Variant = held[2] if _st_held else _no_floats
-	var chain: Variant = _support_chain_from(bones[0]) if not bones.is_empty() else _no_ints
-	if batch is Array:
-		batch.append_array([_pose_n, _skeleton, turn, to, aim_plan, _upper_values, arm, keyed, frame, bones, chain])
-	else:
-		_upper_done(_pose_n.call(&"upper", _skeleton, turn, to, aim_plan, _upper_values, arm, keyed, frame, bones, chain))
-	return true
-
-
-## [method _apply_upper]'s call answered with the support hand's grip, kept when the figure carries.
-func _upper_done(grip: Vector3) -> void:
-	if _st_held:
-		carry.support_grip = grip
-		_close_support()
-		carry.ease_fingers(_skeleton, _anim.get_animation(clip))
-		if carry.eased and _st_supported:
-			_apply_support()
-	else:
-		carry.ease_fingers_undrawn(_skeleton)
-
-
-## `GSSimFigureBatch`'s answers for this figure: `upper`'s [param grip], and `hold`'s [param held], the grip after the
-## finger ease with whether that moved it.
-func _hold_done(grip: Vector3, held: Vector4) -> void:
-	if _hold_n == null:
-		_upper_done(grip)
-		return
-	if _st_held:
-		carry.support_grip = grip
-	if carry._ease != null:
-		carry.ease_done(held)
-	elif _st_held:
-		carry.ease_fingers(_skeleton, _anim.get_animation(clip))
-	else:
-		carry.ease_fingers_undrawn(_skeleton)
-	if _st_held and carry.eased and _st_supported:
-		_apply_support()
+	return _queue_rig(seen, far, up)
 
 
 ## [code]gs_humanoid_figure_rig.gd[/code]'s arms in one native call; false for a frame they are not drawn that way.
@@ -489,22 +272,6 @@ func stop_action() -> void:
 	action = &""
 
 
-## Undoes last frame's limits and legs in the reverse of the order they were written: the turn limit last, so first.
-func _step_restore(batch: Variant) -> void:
-	if legs._n != null and _turn_limit._n != null and _stride_limit._n != null and GSHumanoidNativeLegs.restores():
-		if batch is Array:
-			batch.append(legs._n)
-			batch.append(_skeleton)
-			batch.append(_turn_limit._n)
-			batch.append(_stride_limit._n)
-		else:
-			legs._n.call(&"restore_with", _skeleton, _turn_limit._n, _stride_limit._n)
-		return
-	_turn_limit.restore(_skeleton)
-	legs.restore(_skeleton)
-	_stride_limit.restore(_skeleton)
-
-
 func _step_close() -> void:
 	if _own.mode == GSHumanoidOwnView.LEGS:
 		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
@@ -572,12 +339,6 @@ func _on_a_floor() -> bool:
 			and not state in OFF_FLOOR_STATES
 
 
-## Whether this step's floor plan is the native list's: only over an upright body, whose model is as built but for its height.
-func _plans_natively() -> bool:
-	return _step_plans and legs._n != null and _swim_pitch + _prop_pitch == 0.0 and _own_back == 0.0 \
-			and GSHumanoidNativeSteps.plans() and GSHumanoidNativeLegs.lowers()
-
-
 ## Stands the drawn body on the floor its origin is drawn inside ([member floor_mask]). Whatever the clip: a body interpolated across a riser is often drawn mid-hop (its drawn state is in the air) while its sim stands on the tread.
 ## Raised at once, never eased: an eased rise is a body sunk into the step it just climbed. Not seated, swimming, climbing or dead.
 func _lift_body() -> void:
@@ -595,14 +356,14 @@ func _lift_body() -> void:
 	_lift_allowed = allowed
 	_lift_mask = floor_mask
 	_lift_reach = floor_reach
-	var lift := legs.floor_lift(self, floor_mask, floor_reach) if allowed else 0.0
+	var lift: float = legs._n.floor_lift(self, floor_mask, floor_reach) if allowed and legs._n != null else 0.0
 	if lift != floor_lift:
 		floor_lift = lift
 		_model.transform = _model_transform()
 		_frame_tf_ok = false
 
 
-## What `GSSimFigureSteps.lower_plan` takes after [member _lower_args]: [method GSHumanoidFigure._floor_plan]'s state, in its order.
+## What `GSSimFigureSteps.lower_plan` takes after [member _lower_args]: the floor plan's state, in its order.
 func _plan_row(seen: bool, delta: float, lift_before: float) -> void:
 	var p := _plan_args
 	p[0] = _plan_bits(seen, delta)
@@ -631,8 +392,6 @@ func _plan_bits(seen: bool, delta: float) -> int:
 ## Leaves the short row `GSSimFigureSteps.lower_told` takes for a body off the walls; the settings behind it go over only after one
 ## changed. False (an older library): [method _plan_row] fills the long one.
 func _told_row(seen: bool, delta: float, lift_before: float, rate: float, arm_rate: float) -> bool:
-	if not GSHumanoidNativeSteps.tells():
-		return false
 	if _lower_tune and not _tell_limits():
 		return false
 	var t := _told_args
@@ -661,7 +420,7 @@ func _tell_limits() -> bool:
 	l[6] = foot_step_off
 	l[7] = FOOT_HOLD_HEIGHT
 	l[8] = FOOT_HOLD_RELEASE
-	l[9] = 1.0 if GSHumanoidNativeLegs.follows_feet() else 0.0
+	l[9] = 1.0
 	if not _step_native.limits_body(_step_slot, l):
 		return false
 	_lower_tune = false
