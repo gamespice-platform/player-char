@@ -210,6 +210,7 @@ func _test_actions() -> void:
 	f.play_action(&"wave", false)
 	_check(f.overlay == GSHumanoidClips.WAVE, "a later action replaces a swing")
 	f.free()
+	_test_action_hands()
 	var anim := Animation.new()
 	var t := anim.add_track(Animation.TYPE_ROTATION_3D)
 	anim.track_set_path(t, NodePath("Rig/Skeleton3D:mixamorig_Spine"))
@@ -225,6 +226,33 @@ func _test_actions() -> void:
 	_check(out.get_track_count() == 1 and String(out.track_get_path(0)).ends_with(":Abdomen") and renamed["rests"].has("Abdomen"),
 		"an uploaded humanoid clip is renamed onto the kit's bones, unmapped bones dropped")
 	_test_upload()
+
+
+## The hands of the clap and the thumbs up as drawn: the overlay once left the fingers to the clip under it.
+func _test_action_hands() -> void:
+	for body in [&"matt", &"lis"]:
+		var f := GSHumanoidFigure.new()
+		add_child(f)
+		f.build(GSHumanoidLook.make(body, Color.WHITE, Color.BLACK, Color.RED, Color.BLUE), 1.8)
+		var sk := f.skeleton()
+		var at := func(bone: String) -> Vector3: return sk.get_bone_global_pose(sk.find_bone(bone)).origin
+		f.play_action(&"thumbs_up", false)
+		for i in 8:
+			f.animate(0.0, 0.1)
+		var thumb := sk.get_bone_global_pose(sk.find_bone("Thumb2.R")).basis.y.normalized()
+		_check(thumb.y > 0.8, "%s: the thumb stands up (%.2f)" % [body, thumb.y])
+		var ahead: Vector3 = (at.call("Middle2.R") - at.call("LowerArm.R")).normalized()
+		var tip := sk.get_bone_global_pose(sk.find_bone("Middle3.R")).basis.y.normalized()
+		_check(tip.dot(ahead) < -0.3, "%s: over closed fingers (%.2f)" % [body, tip.dot(ahead)])
+		f.play_action(&"clap", true)
+		var apart := INF
+		for i in 60:
+			f.animate(0.0, 1.0 / 30.0)
+			if i > 15:
+				for bone: String in ["Middle1", "Middle2", "Middle3"]:
+					apart = minf(apart, at.call(bone + ".L").x - at.call(bone + ".R").x)
+		_check(apart > 0.0 and apart < 0.3, "%s: the clapping hands meet and never cross (%.3f m)" % [body, apart])
+		f.free()
 
 
 ## An uploaded clip's scene, as the content cache builds it: Mixamo bone names, its own skeleton path.

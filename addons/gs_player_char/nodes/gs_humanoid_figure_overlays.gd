@@ -134,16 +134,16 @@ func _overlay_native(source: Animation, t: float, weight: float) -> void:
 		-1.0 if _overlay_loop else _overlay_most())
 
 
-## [param source]'s upper-body bones as [index, track] pairs, looked up once per clip.
+## [param source]'s upper-body bones, and the fingers of an action that poses the hands, as [index, track] pairs, looked up once per clip.
 func _overlay_pairs(source: Animation) -> PackedInt32Array:
 	var known: Variant = _overlay_tracks.get(source)
 	if known != null:
 		return known
 	var pairs := PackedInt32Array()
-	for bone: String in _upper:
+	for bone: String in (_upper_hands if source.has_meta(GSHumanoidActions.META_HANDS) else _upper):
 		var track := source.find_track(_upper_paths[bone], Animation.TYPE_ROTATION_3D)
 		if track >= 0:
-			pairs.append(_upper[bone])
+			pairs.append(_upper_hands[bone])
 			pairs.append(track)
 	_overlay_tracks[source] = pairs
 	return pairs

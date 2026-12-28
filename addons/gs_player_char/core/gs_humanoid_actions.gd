@@ -22,8 +22,15 @@ const LENGTHS := {
 
 ## Set on an uploaded clip ([method from_upload]): whether it moves the legs or the hips, so it plays as the whole body.
 const META_FULL_BODY := &"full_body"
+## Set on the clip of an action in [constant HAND_ACTIONS].
+const META_HANDS := &"hands"
 
 const FPS := 20.0
+## The actions whose hands are part of the pose: their clips also turn [constant HAND_BONES], which every other overlay leaves
+## to the pose under it (a swing would open the hand that holds the gun).
+const HAND_ACTIONS: Array[StringName] = [&"clap", &"thumbs_up"]
+const HAND_BONES: Array[String] = ["Index1", "Index2", "Index3", "Middle1", "Middle2", "Middle3", "Pinky1", "Pinky2", "Pinky3",
+	"Thumb1", "Thumb2"]
 ## How far each hand stands off the middle line in the clap, as a fraction of the forearm: together and apart.
 const CLAP_MET := 0.26
 const CLAP_APART := 0.9
@@ -173,6 +180,8 @@ static func _build(id: StringName, idle: Animation, skeleton: Skeleton3D) -> Ani
 	var made := Animation.new()
 	made.length = length
 	made.loop_mode = Animation.LOOP_LINEAR if FULL_BODY.has(id) else Animation.LOOP_NONE
+	if HAND_ACTIONS.has(id):
+		made.set_meta(META_HANDS, true)
 	var prefix := GSHumanoidClips._skeleton_prefix(idle)
 	var tracks := {}
 	for i in skeleton.get_bone_count():
@@ -234,7 +243,7 @@ static func _build_gesture(id: StringName, g: Array, sk: Skeleton3D, k: float, p
 	match id:
 		&"thumbs_up":
 			# The fist out in front of the chest, clear of the face, the knuckles one over another and the thumb up.
-			_arm(g, sk, ".R", Vector3(0.35, -0.75, 0.55), Vector3(0.0, 0.3 + 0.08 * sin(phase * 2.0), 1.0), k)
+			_arm(g, sk, ".R", Vector3(0.3, -0.7, 0.6), Vector3(-0.1, 0.75 + 0.08 * sin(phase * 2.0), 1.0), k)
 			_build_roll_hand(g, sk, ".R", Vector3.UP, k)
 			_build_thumb_fist(g, sk, ".R", k)
 			# The other arm straight down the side.
@@ -338,6 +347,12 @@ static func _build_clap_arm(g: Array, sk: Skeleton3D, side: String, open: float)
 	var rest := Vector2(0.4, 0.92).normalized() * sqrt(1.0 - inward * inward)
 	_arm(g, sk, side, upper, Vector3(-inward, rest.x, rest.y))
 	_build_roll_hand(g, sk, side, Vector3.UP, 1.0)
+	# The hand straight ahead, not on along the forearm's inward slant: hands that met at the wrist crossed at the tips.
+	var ahead := Vector3(0.0, rest.x, rest.y).normalized()
+	for finger: String in ["Index", "Middle", "Pinky"]:
+		_build_aim_finger(g, sk, finger + "1" + side, finger + "2" + side, ahead, 1.0)
+		_build_aim_finger(g, sk, finger + "2" + side, finger + "3" + side, ahead, 1.0)
+		_build_aim_finger(g, sk, finger + "3" + side, "", ahead, 1.0)
 
 
 ## The forearm and hand turned about the forearm's own line until the knuckles run from the little finger to the index
@@ -345,8 +360,9 @@ static func _build_clap_arm(g: Array, sk: Skeleton3D, side: String, open: float)
 static func _build_roll_hand(g: Array, sk: Skeleton3D, side: String, up: Vector3, k: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
 	var l := sk.find_bone("LowerArm" + side)
 	var h := sk.find_bone("Middle1" + side)
-	var index := sk.find_bone("Index1" + side)
-	var little := sk.find_bone("Pinky1" + side)
+	# The knuckles, not the first bones: those all start at the wrist, where there is no line to roll by.
+	var index := sk.find_bone("Index2" + side)
+	var little := sk.find_bone("Pinky2" + side)
 	if l < 0 or h < 0 or index < 0 or little < 0:
 		return
 	var axis: Vector3 = (g[h].origin - g[l].origin).normalized()

@@ -640,6 +640,8 @@ var _drawn: bool = false:
 			_step_native.write(_step_slot, GSHumanoidNativeSteps.Field.DRAWN, float(value))
 var _posed_frame: int = -1
 var _upper: Dictionary = {}
+## [member _upper] and the fingers, for an action that poses the hands too.
+var _upper_hands: Dictionary[String, int] = {}
 # Each upper-body bone's rotation-track path from the model, built once per body so the overlay
 # lookup in the frame path formats no strings.
 var _upper_paths: Dictionary = {}

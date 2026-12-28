@@ -236,6 +236,14 @@ func _index_bones() -> void:
 			_upper_paths[bone] = NodePath("%s:%s" % [String(_model.get_path_to(_skeleton)), bone])
 	if _skeleton == null:
 		return
+	_upper_hands.clear()
+	_upper_hands.merge(_upper)
+	for finger in GSHumanoidActions.HAND_BONES:
+		for side: String in [".L", ".R"]:
+			var i := _skeleton.find_bone(finger + side)
+			if i >= 0:
+				_upper_hands[finger + side] = i
+				_upper_paths[finger + side] = NodePath("%s:%s%s" % [String(_model.get_path_to(_skeleton)), finger, side])
 	for i in _skeleton.get_bone_count():
 		var bone := _skeleton.get_bone_name(i)
 		if _skeleton.get_bone_parent(i) >= 0 and not bone in GSHumanoidTurnLimit.LEG_BONES:
