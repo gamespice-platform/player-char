@@ -184,7 +184,7 @@ var chest_steady := 0.65:
 		_tuned = false
 ## Degrees a full stride swings the shoulders against the legs while a gun is held, and how far it swings the elbows
 ## fore and aft of their pull down (1 is 45 degrees), so the arms run although [member chest_steady] holds the chest and
-## the gun still; 0 is off. Only GameSpice Sim draws them (API 300).
+## the gun still; 0 is off. Only GameSpice Sim draws them (API 304).
 var arm_swing_deg := 20.0:
 	set(v):
 		arm_swing_deg = v
@@ -263,7 +263,9 @@ func _tune() -> void:
 	_native.head_snap(hit_head_deg)
 	_native.breath_lift(breath_lift_deg)
 	_native.shrug_brace(hit_brace_deg, hit_brace_wait, hit_brace_hold)
-	_native.arm_swing(arm_swing_deg if shaped else 0.0, elbow_swing if shaped else 0.0)
+	# A library older than level 304 has no arm swing.
+	if _native.has_method(&"arm_swing"):
+		_native.arm_swing(arm_swing_deg if shaped else 0.0, elbow_swing if shaped else 0.0)
 	if shaped:
 		_native.shape(PackedFloat64Array([
 			variation, variation_seed, hip_twist_deg, hip_sway_m, hip_roll_deg, strafe_hip_deg, strafe_lean_deg,
