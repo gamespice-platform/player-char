@@ -239,8 +239,7 @@ var _right: Array[int] = []
 var _left: Array[int] = []
 var _override: GSHumanoidLook = null
 var _detail_on := false
-## Reused: the [firing, support] pair of [method _grip_hands_now] and the two wrist targets.
-var _hands_pair: Array[Dictionary] = [{}, {}]
+## The two wrist targets the native tick wrote.
 var _wrists: Array[Vector3] = [Vector3.INF, Vector3.INF]
 ## Bone indices of the arm scale pass, looked up once per skeleton (find_bone by name is a string search per call).
 var _arm_skeleton: Skeleton3D = null

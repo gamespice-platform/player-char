@@ -37,41 +37,31 @@ var _mesh_layers: int = 0
 ## The bones shrunk now. `GSSimOwnView` keeps it.
 var _shrunk := PackedInt32Array()
 ## gs-sim's class that does this view's work every frame, one for all, null without the library: then nothing is hidden.
-static var _native: RefCounted = null
-static var _asked := false
+static var _native: RefCounted = ClassDB.instantiate(OWN_CLASS) if ClassDB.class_exists(OWN_CLASS) else null
 var _cap: MeshInstance3D = null
 var _shadow: Skeleton3D = null
-
-
-## gs-sim's own-view class, or null without the library.
-static func _sim() -> RefCounted:
-	if not _asked:
-		_asked = true
-		if ClassDB.class_exists(OWN_CLASS):
-			_native = ClassDB.instantiate(OWN_CLASS)
-	return _native
 
 
 ## Hides, caps and shadows what this view asks for, after the clip: a clip may key a scale, so the figure's native step
 ## does the same every frame while something is hidden.
 # native-twin: GSSimOwnView.apply
 func apply(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
-	if skeleton != null and _sim() != null:
-		_native.call(&"apply", self, skeleton, mesh)
+	if skeleton != null and _native != null:
+		_native.apply(self, skeleton, mesh)
 
 
 ## The hidden bones at full size, for a solve made between two steps of the figure: a collapsed shoulder gives the arm's
 ## IK nothing to solve on. [method reshrink] takes it back.
 # native-twin: GSSimOwnView.scale_hidden
 func unshrink(skeleton: Skeleton3D) -> void:
-	if _sim() != null:
-		_native.call(&"scale_hidden", self, skeleton, false)
+	if _native != null:
+		_native.scale_hidden(self, skeleton, false)
 
 
 # native-twin: GSSimOwnView.scale_hidden
 func reshrink(skeleton: Skeleton3D) -> void:
-	if _sim() != null:
-		_native.call(&"scale_hidden", self, skeleton, true)
+	if _native != null:
+		_native.scale_hidden(self, skeleton, true)
 
 
 ## Every bone at its own size again, for a respawn, then what this view hides.
@@ -80,8 +70,8 @@ func mend(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	if skeleton == null:
 		return
 	var cleared := GSPlayerBodyBreak.clear_stumps(skeleton)
-	if _sim() != null:
-		_native.call(&"mend", self, cleared, mesh)
+	if _native != null:
+		_native.mend(self, cleared, mesh)
 
 
 ## The mode that is drawn: [member mode], or [constant THIRD] while [member shown] is off.
@@ -127,27 +117,9 @@ func _make_cap(skeleton: Skeleton3D, hips: int, abdomen: int, left: int, right: 
 	_cap.position = skeleton.get_bone_global_rest(hips).affine_inverse() * skeleton.get_bone_global_rest(abdomen).origin
 
 
-func _drop_cap() -> void:
-	if is_instance_valid(_cap):
-		_drop(_cap.get_parent())
-	_cap = null
-
-
-static func _drop(node: Node) -> void:
-	if node.get_parent() != null:
-		node.get_parent().remove_child(node)
-	node.queue_free()
-
-
 ## Builds the copy that casts the whole body's shadow, called once by `GSSimOwnView.apply`.
 func _make_shadow(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	_shadow = _shadow_of(skeleton, mesh)
-
-
-func _drop_shadow() -> void:
-	if is_instance_valid(_shadow):
-		_drop(_shadow)
-	_shadow = null
 
 
 static func _shadow_of(skeleton: Skeleton3D, mesh: MeshInstance3D) -> Skeleton3D:

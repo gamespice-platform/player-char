@@ -17,16 +17,17 @@ func _pick_detail(distance: float) -> void:
 		_mesh.mesh = _details[level]
 
 
+# [method animate] goes through [method GSHumanoidFigureBatch.animate_all], over lists kept from call to call.
+static var _one: Array[GSHumanoidFigure] = [null]
+static var _one_speed := PackedFloat64Array([0.0])
+static var _one_delta := PackedFloat64Array([0.0])
+
+
+# native-twin: GSSimOwnView.recolour
 ## The look changed colours only: a new material, no rebuild.
 func recolour(p_look: GSHumanoidLook) -> void:
-	if p_look == null:
-		return
-	if look == null or p_look.body != look.body or _mesh == null:
-		build(p_look, height)
-		return
-	look = p_look
-	_tell_cap()
-	_mesh.material_override = material_for(look)
+	if GSHumanoidOwnView._native != null:
+		GSHumanoidOwnView._native.recolour(self, p_look)
 
 
 ## Puts the figure where its player is drawn, facing [param yaw_radians] at ground [param speed],
@@ -49,7 +50,10 @@ func frame_delta() -> float:
 
 ## Advances the animation by [param delta] at ground [param speed]. [method pose] calls it; a suite or a contact sheet calls it to step time exactly.
 func animate(speed: float, delta: float) -> void:
-	GSHumanoidFigureBatch.animate_all([self], PackedFloat64Array([speed]), PackedFloat64Array([delta]), 1)
+	_one[0] = self
+	_one_speed[0] = speed
+	_one_delta[0] = delta
+	GSHumanoidFigureBatch.animate_all(_one, _one_speed, _one_delta, 1)
 
 
 # The stages [GSHumanoidFigureBatch] runs, one native call a stage for all figures; the `_st_` fields carry over.
@@ -284,10 +288,7 @@ func pose_record() -> PackedFloat32Array:
 func pose_apply(a: PackedFloat32Array, b: PackedFloat32Array, alpha: float) -> bool:
 	if not _apply_record(a, b, alpha):
 		return false
-	# Two recorded rows apart the blend can carry a foot under the floor; every leg bone was just written, so the lift does not add up.
-	_lift_body()
-	if _on_a_floor():
-		legs.on_floor(_skeleton, _model.transform * _skel_to_model, _floor_ankles, floor_lift)
+	_own_frame.replayed(self)
 	if _worn != null:
 		_worn_step()
 	return true

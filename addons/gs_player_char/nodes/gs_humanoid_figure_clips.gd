@@ -233,21 +233,6 @@ func _step_shut() -> void:
 	_frame_tf_ok = false
 
 
-## Whether it stands on a floor: not in the air, on a wall, a ladder, a seat or the ground, nor in a move pose.
-func _on_a_floor() -> bool:
-	return _skeleton != null and not (downed or seated or driving) and bool(_motion.get("on_floor", true)) \
-			and not bool(_motion.get("wall_running", false)) and wall_run.weight <= 0.0 and move_pose.weight <= 0.0 \
-			and not state in OFF_FLOOR_STATES
-
-
-# native-twin: GSSimFigureTicks.stand
-## Stands the drawn body on the floor its origin is drawn inside ([member floor_mask]). Whatever the clip: a body interpolated across a riser is often drawn mid-hop (its drawn state is in the air) while its sim stands on the tread.
-## Raised at once, never eased: an eased rise is a body sunk into the step it just climbed. Not seated, swimming, climbing or dead.
-func _lift_body() -> void:
-	if _own_frame != null:
-		_own_frame.stand(self)
-
-
 # hot-script: runs only on the frame after a setting changed
 ## Hands the body's floor settings to the native list. False: the list refused them.
 func _tell_limits() -> bool:

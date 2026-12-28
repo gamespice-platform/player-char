@@ -238,119 +238,13 @@ func _fit() -> void:
 	_base = _arms.position
 
 
-## The firing and support hand poses for [param grip] from [member hand_poses] (the support one empty for one hand), as the native
-## tick picks them: for [method wrist_targets], which tools and tests ask.
-func _grip_hands_now(grip: GSViewGrip) -> Array:
-	var rifle: Dictionary = hand_poses.get(GSViewHandPoses.RIFLE, {})
-	var entry: Dictionary = hand_poses.get(grip.kind, rifle)
-	var firing: Dictionary = entry.get(&"firing", rifle.get(&"firing", {}))
-	if grip.kind == GSViewHandPoses.KNIFE and throw_grip > 0.0:
-		var pinch: Dictionary = hand_poses.get(GSViewHandPoses.KNIFE_THROW, {})
-		firing = GSViewHandPoses.blend(firing, pinch.get(&"firing", {}), clampf(throw_grip, 0.0, 1.0))
-	var support: Dictionary = entry.get(&"support", {})
-	# A reload's magazine (GSViewReload) or any other held part: its own support pose for as long as the host names it.
-	if grip.support_kind != &"" and hand_poses.has(grip.support_kind):
-		support = (hand_poses[grip.support_kind] as Dictionary).get(_SUPPORT_KEY, support)
-	if support.is_empty() and grip.is_two_hand():
-		support = rifle.get(&"support", {})
-	if cycle_grip > 0.0 and grip.is_two_hand() and not support.is_empty():
-		var pinch_hand: Dictionary = (hand_poses.get(GSViewHandPoses.KNIFE_THROW, {}) as Dictionary).get(&"firing", {})
-		# Only the digits close to the pinch; the hand keeps the support grip's own orientation and place.
-		var target := support.duplicate()
-		for key: StringName in _DIGIT_KEYS:
-			if pinch_hand.has(key):
-				target[key] = pinch_hand[key]
-		support = GSViewHandPoses.blend(support, target, clampf(cycle_grip, 0.0, 1.0))
-	# The firing hand on a turn-bolt's knob closes to the same pinch: kept wrapped round a grip that is not there, it drew as
-	# a fingerless fist on the knob (FC judge, sniper bolt cycle).
-	if bolt_grip > 0.0 and not firing.is_empty():
-		firing = GSViewHandPoses.blend(firing, _bolt_pinch(firing), clampf(bolt_grip, 0.0, 1.0))
-	_hands_pair[0] = firing
-	_hands_pair[1] = support if grip.is_two_hand() else _NO_HAND
-	return _hands_pair
-
-
-## The firing pose [param firing] with its digits closed to the knife throw's pinch, kept for the pose it was built from:
-## built once per firing pose, not per frame of a bolt's cycle.
-func _bolt_pinch(firing: Dictionary) -> Dictionary:  # perf-lint: allow untyped_array a hand pose is GSViewHandPoses' untyped document
-	if is_same(_bolt_pinch_of, firing):
-		return _bolt_pinch_to
-	var pinch_hand: Dictionary = (hand_poses.get(GSViewHandPoses.BOLT_KNOB, {}) as Dictionary).get(&"firing", {})  # perf-lint: allow all once per firing pose, off the poses document
-	_bolt_pinch_of = firing
-	_bolt_pinch_to = firing.duplicate()  # perf-lint: allow alloc once per firing pose
-	for key: StringName in _DIGIT_KEYS:
-		if pinch_hand.has(key):
-			_bolt_pinch_to[key] = pinch_hand[key]
-	if pinch_hand.has(&"size"):
-		_bolt_pinch_to[&"size"] = pinch_hand[&"size"]
-	return _bolt_pinch_to
-
-
-var _bolt_pinch_of: Dictionary = {}  # perf-lint: allow untyped_array the hand pose it was built from (an untyped document)
-var _bolt_pinch_to: Dictionary = {}  # perf-lint: allow untyped_array the pinched copy of that pose
-
-
-const _SUPPORT_KEY: StringName = &"support"
-const _DIGIT_KEYS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pinky", &"spread"]
-const _NO_HAND: Dictionary = {}
-
-
-## The real hands' world size: [method hand_life_size] in this node's scale.
-# native-twin: GSSimViewArms.seat_hands
-func _hand_world_size() -> float:
-	return hand_life_size() * global_transform.basis.get_scale().y
-
-
-## A hand pose's own size against the arms' (its `size`, 1 when it has none).
-# hot-script: hook asked by tools and tests, not per tick
-static func _pose_size(pose: Dictionary) -> float:
-	return float(pose.get(&"size", 1.0))
-
-
 ## Where each wrist (the kit's finger roots) goes on [param grip], world: [firing, support] (support INF for one hand).
 ## Real hands put the wrist where the hand's grip point lands on the weapon; the mitts take [member palm_offset].
-# hot-script: hook asked by tools and tests, not per tick
-func wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
-	return _wrist_targets(grip).duplicate()
-
-
-## [method wrist_targets] into [member _wrists], reused: the tick reads it at once and keeps nothing.
-# Asked by tools and tests, never per tick.
-func _wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
-	var basis := global_transform.basis
-	if not (real_hands and _hands.size() == 2):
-		var mirrored := basis * Vector3(-palm_offset.x, palm_offset.y, palm_offset.z)
-		_wrists[0] = grip.grip_world() + basis * palm_offset
-		_wrists[1] = grip.support_world() + mirrored if grip.is_two_hand() else Vector3.INF
-		return _kept_deep(_wrists)
-	var hands := _grip_hands_now(grip)
-	var s := _hand_world_size()
-	var centre: Vector3 = (hands[0] as Dictionary).get(&"centre", Vector3.ZERO)  # perf-lint: allow dynamic_call a Dictionary read, not a property
-	var right := grip.grip_world() - GSViewHandPoses.frame(hands[0], grip.hand_forward_world(0), grip.hand_up_world(0)) * (centre * s * _pose_size(hands[0]))
-	var left := Vector3.INF
-	if grip.is_two_hand():
-		var c: Vector3 = (hands[1] as Dictionary).get(&"centre", Vector3.ZERO)  # perf-lint: allow dynamic_call a Dictionary read, not a property
-		left = grip.support_world() - GSViewHandPoses.frame(hands[1], grip.hand_forward_world(1), grip.hand_up_world(1)) * (Vector3(-c.x, c.y, c.z) * s * _pose_size(hands[1]))
-	_wrists[0] = right
-	_wrists[1] = left
-	return _kept_deep(_wrists)
-
-
-## [param targets] with each finite one closer to the eye than [member hand_min_depth] moved out along the view's forward to it.
-# Asked by tools and tests, never per tick.
-func _kept_deep(targets: Array[Vector3]) -> Array[Vector3]:
-	if hand_min_depth <= 0.0:
-		return targets
-	var to_local := global_transform.affine_inverse()
-	var ahead := -global_transform.basis.z.normalized()
-	for i in targets.size():
-		var p := targets[i]
-		if not p.is_finite():
-			continue
-		var depth := -(to_local * p).z
-		if depth < hand_min_depth:
-			targets[i] = p + ahead * (hand_min_depth - depth)
-	return targets
+## Empty without GameSpice Sim.
+# native-twin: GSSimViewArms.wrist_targets
+func wrist_targets(grip: GSViewGrip) -> PackedVector3Array:
+	_native_arms()
+	return _hander.wrist_targets(self, grip) if _hander != null else PackedVector3Array()
 
 
 ## Logs once each time the hands go over [member hand_max_life].
@@ -376,25 +270,10 @@ func hands() -> Array[GSViewHand]:
 
 ## Metres from each wrist (the kit's middle-finger root) to where it goes on [param grip] (the real hands' seat, or
 ## the grip point plus [member palm_offset] for the mitts), the worst of the two; -1 when the arms are not shown on that grip.
-# hot-script: hook asked by tools and tests, not per tick
+# native-twin: GSSimViewArms.hand_error
 func hand_error(grip: GSViewGrip) -> float:
-	if not shown or grip == null or not grip.is_valid() or not (_arms is GSHumanoidFigure):
-		return -1.0
-	var skeleton := (_arms as GSHumanoidFigure).skeleton()
-	if skeleton == null:
-		return -1.0
-	var targets := _wrist_targets(grip)
-	var pairs := [["Middle1.R", targets[0]]]
-	if grip.is_two_hand():
-		pairs.append(["Middle1.L", targets[1]])
-	var worst := 0.0
-	for pair: Array in pairs:
-		var bone := skeleton.find_bone(pair[0])
-		if bone < 0:
-			return -1.0
-		var at := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
-		worst = maxf(worst, at.distance_to(pair[1]))
-	return worst
+	_native_arms()
+	return _hander.hand_error(self, grip) if _hander != null else -1.0
 
 
 func describe() -> Dictionary:

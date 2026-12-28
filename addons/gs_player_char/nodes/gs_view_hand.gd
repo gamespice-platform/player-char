@@ -586,14 +586,8 @@ func pose(curls: Dictionary, rate: float = 1.0) -> void:
 
 
 ## The current joint curls, finger name to Vector3 degrees (what [method pose] has eased to).
-func curls() -> Dictionary:
-	var out := {&"spread": _native.spread() if _native != null else 0.0}
-	if _native == null:
-		return out
-	var at: PackedVector3Array = _native.curls()
-	for f in FINGERS.size():
-		out[FINGERS[f]] = at[f]
-	return out
+func curls() -> Dictionary:  # perf-lint: allow untyped_array the finger names to their curls, built in GameSpice Sim
+	return _native.curl_map() if _native != null else {}
 
 
 ## Where a finger's tip is, in this node's space (for tests and the pose debug).

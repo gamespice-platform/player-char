@@ -21,6 +21,10 @@ const OUT_CHANGED := 128
 const EASES := 4
 
 
+## `GSSimCarryWords`, for [method GSHumanoidCarryPose.step]; null without GameSpice Sim.
+static var words: RefCounted = ClassDB.instantiate(&"GSSimCarryWords") if ClassDB.class_exists(&"GSSimCarryWords") else null
+
+
 ## One carry's native state.
 static func make() -> RefCounted:
 	return ClassDB.instantiate(STATE_CLASS)

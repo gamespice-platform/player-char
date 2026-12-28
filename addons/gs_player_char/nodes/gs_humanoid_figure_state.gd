@@ -250,8 +250,6 @@ const STRIDE_STATES: Array[StringName] = [GSPlayerAnimState.WALK, GSPlayerAnimSt
 const RUN_FLIGHT_DROP_MPS := 3.0
 ## The most [member run_flight_floor_m] lowers a running body, metres at 1.8 m: a little off the glide, never a squat.
 const RUN_FLIGHT_DROP_MAX_M := 0.04
-const OFF_FLOOR_STATES: Array[StringName] = [GSPlayerAnimState.SWIM, GSPlayerAnimState.CLIMB, GSPlayerAnimState.DEAD,
-	GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL]
 
 ## The zombie walk's and the sprint's own ground speeds (m/s), for the rate at other speeds.
 ## The kit WALK and CRAWL clips' own ground speeds (m/s, from tools/crawl_stride): the rate is speed / natural, so the planted foot keeps pace with the body.
@@ -310,9 +308,10 @@ var first_person: int = GSHumanoidOwnView.THIRD:
 		_own.apply(_skeleton, _mesh)
 
 ## The disc over the cut waist takes the look's colour there.
+# native-twin: GSSimOwnView.tell_cap
 func _tell_cap() -> void:
-	if first_person == GSHumanoidOwnView.LEGS and look != null:
-		_own.cap_colour = GSHumanoidAssets.waist_colour(look)
+	if GSHumanoidOwnView._native != null:
+		GSHumanoidOwnView._native.tell_cap(self, GSHumanoidAssets)
 
 
 ## False hides your own legs and body in first person (the `cl_legs` setting, see [GSOwnBodySetting]); the shadow stays.

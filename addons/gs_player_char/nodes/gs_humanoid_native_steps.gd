@@ -11,7 +11,6 @@ enum Field { FRAME, STEP, OWED, DRAWN, DISTANCE, SEEN, DETAIL, GRIP_AGE, GRIP_ST
 
 static var _steps: RefCounted = null
 static var _asked := false
-static var _revision := -1
 
 
 ## The shared native list, or null without GameSpice Sim: nothing is animated then.
@@ -27,13 +26,6 @@ static func shared() -> RefCounted:
 static func stands(slot: int, base: Transform3D) -> void:
 	shared().call(&"stand_body", slot, base)
 
-
-## Whether the list has not been told the ranges of tuning [param revision] yet; the caller tells it now.
-static func stale(revision: int) -> bool:
-	if revision == _revision:
-		return false
-	_revision = revision
-	return true
 
 
 ## Forgets the frame's camera ([method GSHumanoidFrames.forget_camera]).
