@@ -48,6 +48,8 @@ var wind := 0.0
 var cocked := 0.0
 var release_at := 1.0
 var release_from := 0.0
+## A native stroke draws the throw and the windup's arm is its to take over: neither is written here.
+var struck := false
 var run := 0.0
 var run_phase := 0.0
 
@@ -123,8 +125,8 @@ func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: T
 	var twist := 0.0
 	var hand := Vector3.ZERO
 	var pole := Vector3.ZERO
-	var share := wind * _cock_share()
-	if release_at < 1.0:
+	var share := 0.0 if struck else wind * _cock_share()
+	if release_at < 1.0 and not struck:
 		var r := _release_pose(release_at)
 		hand = r[0]
 		pole = r[1]

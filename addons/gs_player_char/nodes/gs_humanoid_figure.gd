@@ -265,9 +265,7 @@ func _step_upper(batch: Variant) -> void:
 func _step_lower(batch: Variant) -> void:
 	var seen := _st_seen
 	var delta := _st_delta
-	if seen and _st_far <= ANIM_FAR and hold != Hold.GUN:
-		arms.apply(_skeleton, _model, _anim.get_animation(clip), _to_figure())
-		arms.close_hands(_skeleton, _model, _anim)
+	_step_arms(delta, seen and _st_far <= ANIM_FAR)
 	_apply_swim(delta)
 	_apply_crawl_feet(_st_speed, delta)  # After the body's tilt: a plant is a world point.
 	# Then the legs' own pose turns no faster than they are drawn before the foot hold reads it: the hold then pins a foot where it
@@ -294,7 +292,7 @@ func _step_lower(batch: Variant) -> void:
 	if _air_legs and (_turn_limit._n != null or GSHumanoidNativeLegs.available()) and not GSHumanoidNativeLegs.frees_air_stride():
 		rate = 0.0
 	# On the pose as drawn: a floor IK let go on landing turns no faster than a clip.
-	var striking := overlay in STRIKE_CLIPS or arms.release_at < 1.0
+	var striking := _struck or overlay in STRIKE_CLIPS or arms.release_at < 1.0
 	var arm_rate := deg_to_rad(strike_turn_rate) if striking else (deg_to_rad(arm_turn_rate) if arm_turn_rate > 0.0 and seen else -1.0)
 	_lower_planned = batch is Array and _plans_natively()
 	# Read off the clip's pose before either path below steps the legs, so both lower the body alike; a planned lower reads it itself.
@@ -601,11 +599,12 @@ func set_hold(kind: int) -> void:
 
 ## A melee swing over whatever the legs are doing: [constant GSHumanoidClips.SLASH] by default,
 ## [constant GSHumanoidClips.STAB] or [constant GSHumanoidClips.PUNCH] for empty hands.
+# hot-script: hook a blow, told once per use
 func swing(which: StringName = &"") -> void:
 	if which == &"":
 		which = GSHumanoidClips.PUNCH if hold == Hold.NONE else GSHumanoidClips.SLASH
 	_start_overlay(which, 1.4)
-
+	_begin_strike(String(which).to_upper(), 0.0)
 
 
 ## The knife throw's meter as the game reports it (0 to 1 while winding up, below 0 when not): the throwing arm
@@ -615,9 +614,11 @@ func set_throw_charge(fraction: float) -> void:
 
 
 ## The throw itself: the arm whips forward from wherever the windup had it, and the chest turns through.
+# hot-script: hook a throw, told once per use
 func throw_release() -> void:
 	arms.charge = -1.0
 	arms.release()
+	_begin_strike("KNIFE_THROW" if throws_blade else "GRENADE_THROW", arms.release_from)
 
 
 ## A strike with the gun in hand: both hands drive it forward and the chest leans in.
