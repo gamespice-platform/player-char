@@ -57,10 +57,6 @@ const BRAKE_SHORT_DEG := 8.0
 const LIMB_INERTIA := 4.0
 ## Times [constant LIMB_INERTIA] for this body: more for one that falls ([member air_weight]).
 var _limb_weight := 1.0
-## A lower limb turning less than this in a step is left to the hinge's own stop, in radians.
-const BRAKE_FROM := 0.05
-## How much of the way back to its stop a limb already past it is turned in one step.
-const BRAKE_BACK := 0.3
 ## The fastest the animated pose may throw a part at death: metres and radians a second.
 const LIMB_SPEED_MAX := 6.0
 const LIMB_SPIN_MAX := 12.0
@@ -236,36 +232,8 @@ func _weigh_down(part: Part) -> void:
 	body.inertia = Vector3(sides.y + sides.z, sides.x + sides.z, sides.x + sides.y) * body.mass / 12.0 * LIMB_INERTIA * _limb_weight
 
 
-## Slows a lower limb that would turn past its stop within the next step. The engine's hinge pushes back
-## only once a step has ended past the stop, and a struck forearm turns 50 degrees in one.
-func _brake_bends(delta: float) -> void:
-	if not brake or delta <= 0.0 or _bends.is_empty():
-		return
-	if _poser != null:
-		if _brake_poser != _poser:
-			_brake_poser = _poser
-			_brakes_native = _hand_bends()
-		if _brakes_native:
-			_poser.brake(delta)
-			return
-	for b in _bends:
-		var spin := b.lower.angular_velocity
-		var axis := b.upper.global_basis * b.axis
-		var rate := (spin - b.upper.angular_velocity).dot(axis)
-		if absf(rate) * delta < BRAKE_FROM:
-			continue
-		var angle := b.angle()
-		var low := b.least - angle
-		var high := b.most - angle
-		var allowed := clampf(rate * delta, low if low < 0.0 else low * BRAKE_BACK, high if high > 0.0 else high * BRAKE_BACK) / delta
-		if allowed != rate:
-			b.lower.angular_velocity = spin + axis * (allowed - rate)
-
-
-## Gives the native poser the bends, once for each poser; false from a library without the brake.
+## Gives the native poser the bends, once for each poser.
 func _hand_bends() -> bool:
-	if not ClassDB.class_has_method(NATIVE_POSE_CLASS, &"brake"):
-		return false
 	var uppers: Array[RigidBody3D] = []
 	var lowers: Array[RigidBody3D] = []
 	var axes := PackedVector3Array()
@@ -292,23 +260,6 @@ static func poser_of(root: Node, skinned: Node) -> Node:
 			return null
 		at = at.get_parent()
 	return null
-
-
-## A floor or a joint can spin a light limb several turns a second in one tick, which reads as a twitch.
-func _cap_limb_spin() -> void:
-	var ceiling := LIMB_SPIN_CEILING if age >= LIMB_SPIN_FREE_SECONDS else LIMB_SPIN_START_CEILING
-	if _poser != null and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"cap_spins"):
-		_poser.cap_spins(ceiling)
-	else:
-		_cap_limb_spin_script(ceiling)
-
-
-# native-twin: GSSimRagdollPose.cap_spins
-func _cap_limb_spin_script(ceiling: float) -> void:
-	for i in range(1, _parts.size()):
-		var body := _parts[i].body as RigidBody3D
-		if body != null and body.angular_velocity.length_squared() > ceiling * ceiling:
-			body.angular_velocity = body.angular_velocity.limit_length(ceiling)
 
 
 ## Adds to each part the speed its animation was moving it at, so a body falls out of its stride
@@ -381,81 +332,6 @@ func lowest_point() -> float:
 				var b := copy.global_transform * copy.mesh.get_aabb()
 				lowest = minf(lowest, b.position.y)
 	return lowest
-
-
-## A wall that faces away stops no contact, so this looks along each limb to both ends and to the corners of
-## the trunk, the head and a thick limb, and pushes the part back where one reaches through such a face.
-## Each step looks at half the ends, the other half the next: the rays are most of what a falling body costs.
-func _hold_reach() -> void:
-	if not reach or rules == null or not rules.hold_walls or not is_inside_tree():
-		return
-	_offer_limbs()
-	_reach_turn = 1 - _reach_turn
-	if _reach_turns_native:
-		_poser.hold_reach_turn(_reach_turn)
-	elif _reach_native:
-		_poser.hold_reach()
-	else:
-		_hold_reach_script(_reach_turn)
-
-
-## Looks at every end when [param turn] is negative, else at the half that turn (0 or 1) has: of a box's
-## corners two opposite ones on every face, of a limb one end.
-# native-twin: GSSimRagdollPose.hold_reach_turn
-func _hold_reach_script(turn := -1) -> void:
-	var space := get_world_3d().direct_space_state
-	for i in _parts.size():
-		var part := _parts[i]
-		if not part.body is RigidBody3D:
-			continue
-		var half := part.size * 0.5
-		if _is_wide(part):
-			for corner in 8:
-				if turn >= 0 and ((corner ^ corner >> 1 ^ corner >> 2) & 1) != turn:
-					continue
-				var x := half.x if corner & 1 else -half.x
-				var y := half.y if corner & 2 else -half.y
-				_hold_end(space, i, Vector3(x, y, half.z if corner & 4 else -half.z))
-			continue
-		var end := Vector3.ZERO
-		var longest := part.size.max_axis_index()
-		end[longest] = half[longest]
-		if turn != 1:
-			_hold_end(space, i, end)
-		if turn != 0:
-			_hold_end(space, i, -end)
-
-
-## Pushes part [param i] back when [param end], from its middle, is through a face that looks away from it. A face
-## looking at the part is left to the physics engine. The way in is cast first: in the open it is the only ray.
-func _hold_end(space: PhysicsDirectSpaceState3D, i: int, end: Vector3) -> void:
-	var part := _parts[i]
-	var body := part.body as RigidBody3D
-	var centre := body.global_transform * part.local_centre
-	var tip := body.global_transform * (part.local_centre + end)
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(tip, centre, rules.collision_mask))
-	if hit.is_empty() or not space.intersect_ray(PhysicsRayQueryParameters3D.create(centre, tip, rules.collision_mask)).is_empty():
-		return
-	# Which side of a face is this body's: the side its trunk is on. A part
-	# with a wall between it and the trunk is `_hold_walls`' to bring back.
-	var trunk := _parts[0 if i > 0 else mini(1, _parts.size() - 1)]
-	if trunk.body == null or _walled_off(space, trunk.body.global_transform * trunk.local_centre, centre):
-		return
-	var normal: Vector3 = hit.normal
-	if normal.dot(centre - tip) < 0.0:
-		normal = -normal
-	body.global_position += normal * (((hit.position as Vector3) - tip).dot(normal) + 0.01)
-	var into := body.linear_velocity.dot(normal)
-	if into < 0.0:
-		body.linear_velocity -= normal * into
-
-
-func _walled_off(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
-	for ray in [PhysicsRayQueryParameters3D.create(from, to, rules.collision_mask),
-			PhysicsRayQueryParameters3D.create(to, from, rules.collision_mask)]:
-		if not space.intersect_ray(ray).is_empty():
-			return true
-	return false
 
 
 ## Centres a skinned leg's swing cone down the spine, tipped forward: a hip goes much further forward than back.

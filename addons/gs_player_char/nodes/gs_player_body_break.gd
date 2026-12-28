@@ -465,19 +465,13 @@ func advance(delta: float) -> void:
 	_shrink(left)
 
 
-# hot-script: chooses the library (GSSimRagdollFade.shrink, one call for every piece) or the script fallback
+# native-twin: GSSimRagdollFade.shrink
 func _shrink(left: float) -> void:
-	if _fade == null and ClassDB.class_exists(&"GSSimRagdollFade") and GSPlayerRagdoll.native_pose:
+	if _fade == null and ClassDB.class_exists(&"GSSimRagdollFade"):
 		_plan_fade()
 
 	if _fade != null:
 		_fade.shrink(left)
-		return
-
-	for i in range(_pieces.size()):
-		var piece := _pieces[i]
-		if is_instance_valid(piece) and piece.get_child_count() > 0:
-			(piece.get_child(0) as Node3D).scale = _sizes[i] * left
 
 
 # hot-script: runs once, at the pieces' first faded tick

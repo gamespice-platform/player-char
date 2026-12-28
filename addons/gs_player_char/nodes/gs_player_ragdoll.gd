@@ -5,9 +5,6 @@ extends "gs_player_ragdoll_pass.gd"
 ## pushed per the death, settling and fading. Parts are named head, torso, arm, leg (left/right);
 ## other meshes ride the nearest part. Built by [GSPlayerRagdolls]; seeded from the death, never randf().
 
-## Run a falling body's physics step (walls, motion, bones) in [constant NATIVE_POSE_CLASS] when it
-## is loaded; false keeps the script (the A/B baseline). The web never has it.
-static var native_pose := true
 ## How far down a face plant's up axis is when it goes limp (a suite compares it with the 0.64 it was).
 static var plank_let_go_up := PLANK_LET_GO_UP
 
@@ -490,31 +487,18 @@ func _carry_bones(part: Part, bones: Array, found: Dictionary, reshape: bool, co
 	var roles := {}
 	for bone: int in bones:
 		roles[_bone_roles[bone]] = true
-	var xs: Array[float] = []
-	var ys: Array[float] = []
-	var zs: Array[float] = []
 	if column:
 		for arm: int in [Role.ARM_L, Role.ARM_R, Role.FOREARM_L, Role.FOREARM_R]:
 			var _gone := roles.erase(arm)
-	# A leg's box takes all of its points, or boots poke through corpses; see trimmed_bounds.
+	# A leg's box takes all of its points, or boots poke through corpses.
 	var whole := is_leg(part.role)
 	var bounds := AABB()
 	var boxed := false
-	if native_pose and native_step_available():
+	if native_step_available():
 		var cloud := _native_cloud(roles, points)
 		boxed = not cloud.is_empty()
 		if boxed:
 			bounds = _native_box(cloud, inverse, whole)
-	else:
-		for role: int in roles:
-			for p: Vector3 in (points.get(role, []) as Array):
-				var local := inverse * p
-				xs.append(local.x)
-				ys.append(local.y)
-				zs.append(local.z)
-		boxed = not xs.is_empty()
-		if boxed:
-			bounds = GSPlayerRagdollMath.trimmed_bounds(xs, ys, zs, whole)
 	# With posed skin points the box is the body's alone; rest-pose bounds include arms, gun and hat.
 	if not boxed:
 		for copy in part.copies:
@@ -531,18 +515,17 @@ func _carry_bones(part: Part, bones: Array, found: Dictionary, reshape: bool, co
 		part.local_centre = bounds.get_center()
 
 
-## Puts every carried bone where its part now is, natively when GameSpice Sim has it ([member native_pose]).
+## Puts every carried bone where its part now is.
+# native-twin: GSSimRagdollPose.pose
 func _pose_bones() -> void:
-	if _skel == null:
+	if _skel == null or not native_step_available():
 		return
-	if native_pose and native_pose_available():
-		_pose_bones_native()
-	else:
-		_pose_bones_script()
+	if _poser == null:
+		_plan_native()
+	_poser.pose(_skel, _skel_base.affine_inverse())
 
 
-## [method _hold_walls], [method _watch_motion] and [method _pose_bones] in GameSpice Sim, to the bit. The script is
-## asked back only for a landing, a stalled plank or a body at rest, and then poses the bones after it.
+## One step of the wall checks, the rest clock and the bones, in one call. The script is asked back only for a landing, a stalled plank or a body at rest, and then poses the bones after it.
 func _step_native(delta: float) -> void:
 	var ask := _ask_native(delta)
 	if ask == 0:
@@ -552,22 +535,6 @@ func _step_native(delta: float) -> void:
 	_still_for = _poser.still_for()
 	_stall_or_settle()
 	_pose_bones()
-
-
-## The specification and the fallback. Bones are written parents first, because a bone's global
-## pose is stored as a local one under its parent's; a bone two parts carry takes the later part's.
-func _pose_bones_script() -> void:
-	if _skel == null:
-		return
-	var base_inverse := _skel_base.affine_inverse()
-	_wanted.clear()
-	for part in _parts:
-		var at := part.body.global_transform
-		for i in part.bones.size():
-			_wanted[part.bones[i]] = base_inverse * at * part.bone_offsets[i]
-	for bone in _bone_order:
-		if _wanted.has(bone):
-			_skel.set_bone_global_pose(bone, _wanted[bone])
 
 
 ## Keeps a face plant turning until its weight is past the toes: one shove is lost to contact when
@@ -584,11 +551,9 @@ func _keep_tipping(delta: float) -> void:
 	if part == null or landed or _plank_time > PLANK_PUSH_SECONDS:
 		_plank_axis = Vector3.ZERO
 		return
-	var on := true
-	if _poser != null and ClassDB.class_has_method(NATIVE_POSE_CLASS, &"tip_plank"):
-		on = _poser.tip_plank(part.size, part.local_centre, _plank_axis, _plank_pivot)
-	else:
-		on = _push_plank(part)
+	if _poser == null:
+		_plan_native()
+	var on: bool = _poser.tip_plank(part.size, part.local_centre, _plank_axis, _plank_pivot)
 	if not on:
 		_plank_axis = Vector3.ZERO
 
@@ -614,24 +579,19 @@ func _start_topple(figure: Node3D, forward: Vector3) -> void:
 	var reach := absf(fall.x) * bounds.size.x * 0.5 + absf(fall.z) * bounds.size.z * 0.5
 	var centre := bounds.get_center()
 	_topple_pivot = Vector3(centre.x, bounds.position.y, centre.z) + fall * reach
-	_topple_axis = Vector3.UP.cross(fall).normalized()
-	_topple_start = holder.global_transform
-	_topple_angle = 0.0
-	_topple_spin = 0.0
-	if _topple_axis == Vector3.ZERO:
-		_topple_axis = Vector3.RIGHT
+	var axis := Vector3.UP.cross(fall).normalized()
+	if axis == Vector3.ZERO:
+		axis = Vector3.RIGHT
+	_topple = ClassDB.instantiate(TOPPLE_CLASS) if native_step_available() else null
+	if _topple != null:
+		_topple.begin(holder, _topple_pivot, axis)
 
 
+# native-twin: GSSimRagdollTopple.advance
 func _advance_topple(delta: float) -> void:
-	if settled or _parts.is_empty():
+	if settled or _topple == null:
 		return
-	# Gravity on a stick, roughly: the angular speed grows with how far over it is.
-	_topple_spin += (2.0 + 9.0 * sin(_topple_angle)) * delta
-	_topple_angle = minf(_topple_angle + _topple_spin * delta, PI * 0.5)
-	var turn := Transform3D(Basis(_topple_axis, _topple_angle), Vector3.ZERO)
-	var about := Transform3D(Basis.IDENTITY, _topple_pivot) * turn * Transform3D(Basis.IDENTITY, -_topple_pivot)
-	_parts[0].body.global_transform = about * _topple_start
-	if _topple_angle >= PI * 0.5:
+	if _topple.advance(delta):
 		_land(_topple_pivot, 1.0)
 		settled = true
 		settled_now.emit()
@@ -649,29 +609,15 @@ func _physics_process(delta: float) -> void:
 func advance(delta: float) -> void:
 	age += delta
 
-	var was_settled := settled
 	var passes := 0
 	if style == GSPlayerRagdollRules.Style.TOPPLE:
-		_advance_topple(delta)
-	elif not settled:
-		if _stepping < 0:
-			_stepping = 1 if native_pose and native_step_available() and rules != null and reaction != null else 0
+		if not settled:
+			_advance_topple(delta)
+			_pose_bones()
+	elif not settled and rules != null and reaction != null and native_step_available():
 		_keep_tipping(delta)
-		if _stepping == 1:
-			_step_native(delta)
-		else:
-			_hold_walls()
-			_watch_motion(delta)
-		if _stepping == 1:
-			passes = _after_step_native(delta)
-		if passes == 0:
-			_hold_together()
-			_drive_to_clip(delta)
-			_brake_bends(delta)
-			_brake_cones(delta)
-			_cap_limb_spin()
-	if not was_settled and _stepping != 1:
-		_pose_bones()
+		_step_native(delta)
+		passes = _after_step_native(delta)
 
 	if not expiring and rules != null and age >= rules.lifetime:
 		expire(rules.fade)
@@ -683,38 +629,11 @@ func advance(delta: float) -> void:
 		# One shrink about one floor point, so the parts close in together, not each about its middle.
 		var squeeze := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(left, 0.01)), Vector3.ZERO)
 		var about := Transform3D(Basis.IDENTITY, _fade_pivot) * squeeze * Transform3D(Basis.IDENTITY, -_fade_pivot)
-		if not _fade_native(left, about):
-			_fade_script(left, about)
+		_fade_native(left, about)
 		if left <= 0.0:
 			queue_free()
 	if passes != 2:
 		_note_step()
-
-
-# native-twin: GSSimRagdollFade.fade
-func _fade_script(left: float, about: Transform3D) -> void:
-	for part in _parts:
-		var shrink := part.body.global_transform.affine_inverse() * about * part.body.global_transform
-		for i in range(part.copies.size()):
-			var copy := part.copies[i]
-			copy.transparency = 1.0 - left
-			if i < part.copy_rest.size():
-				copy.transform = shrink * part.copy_rest[i]
-	if _skel != null:
-		# The bones are posed in the skeleton's own space, so shrinking the skeleton's node
-		# about the point shrinks the skinned body with everything else.
-		_skel.global_transform = about * _skel_base
-		for copy in _skinned:
-			copy.transparency = 1.0 - left
-
-
-## The wall checks, then the joints, which are tied last over whatever the walls moved; posed
-## again when the native step had already posed the bones.
-# native-twin: GSSimRagdollPose.keep_joined
-func _hold_together() -> void:
-	_hold_reach()
-	if _keep_joined() and _stepping == 1:
-		_pose_bones()
 
 
 ## What lies between [param a] and [param b], found from either end. Map collision is one-sided
@@ -722,59 +641,6 @@ func _hold_together() -> void:
 ## crossed the wrong way.
 static func crossing(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, mask: int) -> Dictionary:
 	return GSPlayerRagdollMath.crossing(space, a, b, mask)
-
-
-## Puts back any part that got through world collision since the last tick: map collision is one-sided triangles, so a part starting behind a face or crossing one at death speed is not pushed out.
-## A ray from where it was (the torso's centre on the first tick) finds the face from either side.
-func _hold_walls() -> void:
-	if rules == null or not rules.hold_walls or not is_inside_tree():
-		return
-	var space := get_world_3d().direct_space_state
-	for part in _parts:
-		var body := part.body as RigidBody3D
-		if body == null:
-			continue
-		var now := body.global_position
-		var before: Vector3 = _last_pos.get(body, _anchor)
-		if not now.is_finite():  # a joint solved to NaN: back where it was last seen, at rest, instead of NaN rays from here on
-			body.global_position = before; body.linear_velocity = Vector3.ZERO; body.angular_velocity = Vector3.ZERO; continue
-		if before.distance_squared_to(now) < 0.0001:
-			if not _last_pos.has(body): _last_pos[body] = now
-			continue
-		_last_pos[body] = now
-		var hit := crossing(space, before, now, rules.collision_mask)
-		if hit.is_empty():
-			continue
-		var normal: Vector3 = hit.normal
-		if normal.dot(before - now) < 0.0:
-			normal = -normal
-		var back: Vector3 = (hit.position as Vector3) + normal * 0.08
-		body.global_position = back
-		_last_pos[body] = back
-		var v := body.linear_velocity
-		if v.dot(normal) < 0.0:
-			body.linear_velocity = v - normal * v.dot(normal)
-
-
-func _watch_motion(delta: float) -> void:
-	var fastest := 0.0
-	for part in _parts:
-		var body := part.body as RigidBody3D
-		if body == null:
-			continue
-		var speed := body.linear_velocity.length()
-		# A plank that stood on this floor never reports touching it again, so check for it lying down.
-		if not landed and _parts.size() == 1 and age >= 0.25 and body.get_contact_count() > 0 \
-				and absf(body.global_basis.y.dot(Vector3.UP)) <= 0.3:
-			var was := float(_last_speed.get(part, speed))
-			if was >= reaction.land_speed:
-				_land(body.global_position, clampf(was / 4.0, 0.3, 1.0))
-		_last_speed[part] = speed
-		fastest = maxf(fastest, maxf(speed, body.angular_velocity.length() * 0.2))
-
-	_fastest = fastest
-	_still_for = _still_for + delta if fastest < rules.settle_speed else 0.0
-	_stall_or_settle()
 
 
 func _stall_or_settle() -> void:
@@ -851,8 +717,6 @@ func _on_contact(_other: Node, part: Part) -> void:
 		var before: float = _poser.last_speed(_parts.find(part))
 		if before >= 0.0:
 			speed = before
-	else:
-		speed = float(_last_speed.get(part, speed))
 	if speed < reaction.land_speed:
 		return
 	_land(body.global_position, clampf(speed / 4.0, 0.3, 1.0))
@@ -942,7 +806,7 @@ func describe() -> Dictionary:
 		"joints": joint_count(),
 		"age": snappedf(age, 0.01),
 		"settled": settled,
-		"moving": snappedf(float(_poser.fastest()) if _armed else _fastest, 0.01),
+		"moving": snappedf(float(_poser.fastest()) if _armed else 0.0, 0.01),
 		"landed": landed,
 		"expiring": expiring,
 		"skinned": _skel != null,

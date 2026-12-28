@@ -101,16 +101,12 @@ class Cone:
 	func swing_angle() -> float:
 		return (parent.global_basis * axis).angle_to(child.global_basis * along)
 
-	## The world axis a positive turn about swings the part further out; ZERO at the centre.
-	func swing_axis() -> Vector3:
-		return (parent.global_basis * axis).cross(child.global_basis * along).normalized()
-
 	func twist_angle() -> float:
 		var turned := (parent.global_basis.orthonormalized().inverse() * child.global_basis.orthonormalized() * rest).get_rotation_quaternion()
 		return wrapf(2.0 * atan2(Vector3(turned.x, turned.y, turned.z).dot(axis), turned.w), -PI, PI)
 
 
-## One joint as [method GSPlayerRagdoll._keep_joined] sees it: its place in both parts' own frames.
+## One joint as the native pass ties it: its place in both parts' own frames.
 class Link:
 	extends RefCounted
 	var parent: RigidBody3D
@@ -156,10 +152,7 @@ var _parts: Array[Part] = []
 var _fade_from: float = -1.0
 var _fade_len: float = 1.0
 var _still_for: float = 0.0
-var _fastest: float = 0.0
 var _fade_pivot: Vector3 = Vector3.ZERO
-var _last_speed: Dictionary = {}
-var _last_pos: Dictionary = {}
 var _anchor: Vector3 = Vector3.ZERO
 var _jointed_on_land: bool = false
 ## A face plant's push, kept up until the plank is past tipping: the axis it turns about (ZERO when
@@ -168,11 +161,8 @@ var _plank_axis: Vector3 = Vector3.ZERO
 var _plank_pivot: Vector3 = Vector3.ZERO
 var _plank_time: float = 0.0
 var _source_roles: Dictionary = {}
-var _topple_axis: Vector3 = Vector3.ZERO
+var _topple: Object = null
 var _topple_pivot: Vector3 = Vector3.ZERO
-var _topple_angle: float = 0.0
-var _topple_spin: float = 0.0
-var _topple_start: Transform3D = Transform3D.IDENTITY
 var _rng := RandomNumberGenerator.new()
 var _sim_from: float = 0.0
 
@@ -186,7 +176,6 @@ var _bone_roles: PackedInt32Array = PackedInt32Array()
 ## Bones of a limb the body was broken off, shrunk to nothing: no part, no box and no joint, only carried on the trunk.
 var _lost: Dictionary[int, bool] = {}
 var _bone_order: PackedInt32Array = PackedInt32Array()
-# Reused by [method _pose_bones_script] and the native plan, so posing allocates nothing per frame.
-var _wanted: Dictionary = {}
+# Reused by the native plan, so posing allocates nothing per frame.
 var _plan_bodies: Array[Node3D] = []
 var _plan_offsets: Array[Transform3D] = []

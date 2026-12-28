@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The ragdoll suite's yard section: the same deaths ticked by each body's script and by GameSpice Sim's
 ## [code]GSSimRagdollYard[/code], every part's place to the bit at every step until they lie still. With no library
-## it says so and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. Always six checks.
+## it says so and passes; [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) fails instead. Always five checks.
 
 const STEPS := 600
 const AT := Vector3(0, 0, 130)
@@ -20,22 +20,17 @@ class Watcher extends Node:
 		checks.compare_draw(bodies)
 
 
-class OwnTick extends GSPlayerRagdoll:
-	func _fade_native(_left: float, _about: Transform3D) -> bool:
-		return false
-
-
 func _init(host: Node) -> void:
 	suite = host
 
 
 func run() -> void:
 	suite._section("the native yard ticks and draws bodies as their script does, to the bit")
-	var native := ClassDB.class_exists(GSPlayerRagdoll.YARD_CLASS) and GSPlayerRagdoll.native_pose_available()
+	var native := ClassDB.class_exists(GSPlayerRagdoll.YARD_CLASS) and GSPlayerRagdoll.native_step_available()
 	var allowed := not native and OS.get_environment("GS_SIM_REQUIRE_NATIVE") != "1"
 	if not native:
 		suite._line("  gs-sim's ragdoll yard is not loaded: the native half is skipped")
-		for i in 6:
+		for i in 5:
 			suite._check(allowed, "skipped, no library")
 		return
 	var was := GSPlayerRagdoll.yarded
@@ -53,9 +48,6 @@ func run() -> void:
 	suite._check(_most.x >= 3 and _most.y >= 3, "the yard held the falling and the lying bodies (%s)" % _most)
 	suite._check(_draws.x > 0 and _draws.y == 0, "a body is drawn between steps the same (%d draws, %d differ)" % [_draws.x, _draws.y])
 	await _hand_back()
-	var own := OwnTick.new()
-	suite._check(not own.can_yard(), "a body whose script overrides a hook stays with its script")
-	own.free()
 	GSPlayerRagdoll.yarded = was
 
 

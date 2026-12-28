@@ -12,10 +12,6 @@ static var keep_joined := true
 
 ## The hips' share of the trunk's mass.
 const HIPS_SHARE := 0.6
-## The fastest the brake turns a part that is already past its cone back into it, radians a second.
-const CONE_RETURN_MAX := 5.0
-## Where the brake holds a part, as a share of the joint's span: what a step adds after it still ends inside.
-const CONE_HOLD := 0.9
 ## A leg's cone is centred no further than this share of its span from the pose the leg died in: an engine that
 ## starts a joint outside its cone closes the whole gap in one step.
 const CONE_START := 0.85
@@ -24,11 +20,6 @@ const CONE_START := 0.85
 const CONE_BIAS := 0.1
 static var cone_bias := CONE_BIAS
 
-
-## How far a joint may open, metres: the engine's joints give a little under a hard landing, a neck does not stretch.
-const JOINT_GIVE := 0.04
-## Half a limb's thickness, metres: how near a face its middle may be brought.
-const PART_HALF := 0.08
 
 var _links: Array[Link] = []
 var _tied_to: Object = null
@@ -57,35 +48,9 @@ func _link_parts(torso: Part) -> void:
 			held.append(part.body)
 
 
-## Whether bringing a part at [param at] back by [param pull] puts it in a wall the trunk is in front of too.
-func _pulled_into_wall(at: Vector3, pull: Vector3) -> bool:
-	if rules == null or not rules.hold_walls or not is_inside_tree():
-		return false
-	var space := get_world_3d().direct_space_state  # perf-lint: allow singleton_lookup only when a joint is torn open
-	var ahead := at - pull - pull.normalized() * PART_HALF
-	return not GSPlayerRagdollMath.crossing(space, at, ahead, rules.collision_mask).is_empty() \
-		and GSPlayerRagdollMath.crossing(space, _links[0].parent.global_position, at, rules.collision_mask).is_empty()
-
-
-## Brings parts back to the ones they hang from, trunk outwards: a wall check moves one part alone, and drew
-## a neck metres long. True if any moved.
-func _keep_joined() -> bool:
-	if not keep_joined:
-		return false
-	if _poser != null and _tied_to != _poser:
-		_tie_native()
-	if _poser != null and _ties_native:
-		var walls := rules != null and rules.hold_walls and is_inside_tree()
-		return _poser.keep_joined(walls, rules.collision_mask if rules != null else 0)
-	return _keep_joined_script()
-
-
 ## Gives the poser [member _links], once for each poser and again when they are remade.
 func _tie_native() -> void:
 	_tied_to = _poser
-	_ties_native = ClassDB.class_has_method(NATIVE_POSE_CLASS, &"links")
-	if not _ties_native:
-		return
 	var parents: Array[RigidBody3D] = []
 	var children: Array[RigidBody3D] = []
 	var in_parent := PackedVector3Array()
@@ -96,45 +61,6 @@ func _tie_native() -> void:
 		in_parent.append(link.in_parent)
 		in_child.append(link.in_child)
 	_ties_native = _poser.links(parents, children, in_parent, in_child)
-
-
-# native-twin: GSSimRagdollPose.keep_joined
-func _keep_joined_script() -> bool:
-	var moved := false
-	for link in _links:
-		var parent := link.parent
-		var child := link.child
-		var arm := child.global_basis * link.in_child
-		var socket := parent.global_basis * link.in_parent
-		var apart := child.global_position + arm - parent.global_position - socket
-		var gap := apart.length()
-		if gap <= JOINT_GIVE or not is_finite(gap):
-			continue
-		var out := apart / gap
-		var pull := out * (gap - JOINT_GIVE)
-		if _pulled_into_wall(child.global_position, pull):
-			_bring_rest(link, pull)
-			moved = true
-			continue
-		child.global_position -= pull
-		var leaving := (child.linear_velocity + child.angular_velocity.cross(arm)
-			- parent.linear_velocity - parent.angular_velocity.cross(socket)).dot(out)
-		if leaving > 0.0:
-			child.linear_velocity -= out * leaving
-		moved = true
-	return moved
-
-
-## Moves all of the body but what hangs from [param torn] by [param by]: the trunk sees the part a wall holds, so
-## the rest comes to it. Moved alone, the part above would open its other joints.
-func _bring_rest(torn: Link, by: Vector3) -> void:
-	_links[0].parent.global_position += by
-	var hanging: Array[RigidBody3D] = [torn.child]
-	for link in _links:
-		if hanging.has(link.parent):
-			hanging.append(link.child)
-		elif link != torn:
-			link.child.global_position += by
 
 
 ## Gives the pelvis, and the bones above it, their own part: what is below the first spine bone.
@@ -209,45 +135,6 @@ func _cone_of(parent: Part, part: Part, joint: ConeTwistJoint3D, looseness: floa
 	cone.swing = deg_to_rad(float(SWING_DEG.get(part.role, 45.0)) * looseness)
 	cone.twist = deg_to_rad(float(TWIST_DEG.get(part.role, 20.0)) * looseness)
 	return cone
-
-
-## Slows a part that would swing or twist past its cone within the next step, as [method _brake_bends] does
-## for a hinge: the engine's cone pushes back only once a step has ended outside it.
-func _brake_cones(delta: float) -> void:
-	if not cone_brake or delta <= 0.0:
-		return
-	_offer_limbs()
-	if _cones_native:
-		_poser.brake_cones(delta)
-	else:
-		_brake_cones_script(delta)
-
-
-# native-twin: GSSimRagdollPose.brake_cones
-func _brake_cones_script(delta: float) -> void:
-	for part in _parts:
-		var cone := part.cone
-		if cone == null or part.joint == null or part.role == Role.HIPS:
-			continue
-		var spin := cone.child.angular_velocity
-		var rel := spin - cone.parent.angular_velocity
-		var out := cone.swing_axis()
-		var change := Vector3.ZERO
-		if out != Vector3.ZERO:
-			change += out * _cone_excess(rel.dot(out), cone.swing_angle(), cone.swing, delta)
-		var turned := cone.twist_angle()
-		var side := -1.0 if turned < 0.0 else 1.0
-		var about := cone.child.global_basis * cone.along * side
-		change += about * _cone_excess(rel.dot(about), absf(turned), cone.twist, delta)
-		if change != Vector3.ZERO:
-			cone.child.angular_velocity = spin - change
-
-
-## How much of [param rate] (outwards, radians a second) to take off a part [param angle] from its centre.
-static func _cone_excess(rate: float, angle: float, span: float, delta: float) -> float:
-	var room := span * CONE_HOLD - angle
-	var allowed := maxf(room * (1.0 if room > 0.0 else BRAKE_BACK) / delta, -CONE_RETURN_MAX)
-	return maxf(rate - allowed, 0.0)
 
 
 ## The point a limb hangs from: the end of its long axis nearest [param torso_centre], or for a

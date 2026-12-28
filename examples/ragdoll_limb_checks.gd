@@ -98,23 +98,19 @@ static func _moved(body: GSPlayerRagdoll) -> float:
 
 func _between_steps() -> void:
 	suite._section("a falling body is drawn between physics steps")
-	var was := GSPlayerRagdoll.native_pose
-	for native: bool in [true, false]:
-		GSPlayerRagdoll.native_pose = native
-		var body := yard.spawn(suite._person(Vector3(6.0 if native else 9.0, 0, 70)), suite._death(&"limp"))
-		for i in 20:
-			await suite.get_tree().physics_frame
-		var with := _moved(body)
-		GSPlayerRagdoll.smooth = false
-		var without := _moved(body)
-		GSPlayerRagdoll.smooth = true
-		suite._check(with > 0.002 and without == 0.0 and (body.is_processing() or GSPlayerRagdoll.yarded),
-			"the head moves within one step, %s pose (%.4f m, %.4f m with it off)" % ["native" if native else "script", with, without])
-		await suite._settle(body, 8.0)
-		for i in 3:
-			await suite.get_tree().physics_frame
-		suite._check(body.settled and not body.is_processing(), "and costs nothing once it lies still")
-	GSPlayerRagdoll.native_pose = was
+	var body := yard.spawn(suite._person(Vector3(6.0, 0, 70)), suite._death(&"limp"))
+	for i in 20:
+		await suite.get_tree().physics_frame
+	var with := _moved(body)
+	GSPlayerRagdoll.smooth = false
+	var without := _moved(body)
+	GSPlayerRagdoll.smooth = true
+	suite._check(with > 0.002 and without == 0.0 and (body.is_processing() or GSPlayerRagdoll.yarded),
+		"the head moves within one step (%.4f m, %.4f m with it off)" % [with, without])
+	await suite._settle(body, 8.0)
+	for i in 3:
+		await suite.get_tree().physics_frame
+	suite._check(body.settled and not body.is_processing(), "and costs nothing once it lies still")
 
 
 func _handover() -> void:
@@ -239,7 +235,7 @@ func _lies_down() -> void:
 	suite._check(now.y <= limp.y, "and no more do when the death clip drives them (%d)" % now.y)
 
 
-## Bodies dying at a one-sided wall that faces away from them, without and with `_hold_reach`.
+## Bodies dying at a one-sided wall that faces away from them, without and with the reach pass.
 func _reaches_less() -> void:
 	suite._section("a wall that faces away holds limbs too")
 	yard.clear()

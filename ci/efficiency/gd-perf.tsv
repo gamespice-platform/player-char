@@ -157,7 +157,6 @@ addons/gs_player_char/nodes/gs_player_ragdoll.gd::_build_jointed::untyped_array	
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_build_jointed_skeletal::untyped_array	3
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_carry_bones::alloc	5
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_carry_bones::untyped_array	2
-addons/gs_player_char/nodes/gs_player_ragdoll.gd::_hold_walls::singleton_lookup	1
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_land::dynamic_call	1
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_skeletal_points::alloc	9
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::_skeletal_points::untyped_array	1

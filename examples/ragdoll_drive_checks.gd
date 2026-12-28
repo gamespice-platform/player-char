@@ -33,7 +33,8 @@ func run() -> void:
 	suite._check(driven.held == 0, "the hold is gone once its time is up (%d still held)" % driven.held)
 	var body := _spawn(0, &"limp")
 	var before := _momentum(body)
-	body._drive_to_clip(1.0 / 60.0)
+	if body._poser != null and body._drives_native:
+		body._poser.drive(body.age, body._drive_grip(1.0 / 60.0))
 	var moved := _momentum(body).distance_to(before)
 	suite._check(moved < 0.01, "the drive adds no momentum of its own (%.4f kg m/s)" % moved)
 	yard.rules.drive_strength = 0.0

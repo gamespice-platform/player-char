@@ -9,12 +9,8 @@ static var clip_drive := true
 
 ## Seconds between the clip poses read when the body is built; the drive eases between them.
 const DRIVE_STEP := 1.0 / 15.0
-## Seconds a joint takes to close most of its distance to the clip's pose.
-const DRIVE_REACH := 0.07
 ## Seconds for the joint's spin to follow what the drive asks, at strength 1.
 const DRIVE_GRIP := 0.05
-## The fastest a joint is driven, radians a second.
-const DRIVE_SPIN_MAX := 9.0
 ## The share of the drive's time it holds in full before it fades.
 const DRIVE_FULL := 0.35
 ## Seconds the hold lasts once the body has landed.
@@ -108,21 +104,8 @@ static func _drive_turn(part: Part, bone: int) -> Quaternion:
 	return part.bone_offsets[part.bones.find(bone)].basis.get_rotation_quaternion()
 
 
-## Turns each joint toward the clip's pose. What a child gains its parent gives back, so the fall keeps its momentum.
-func _drive_to_clip(delta: float) -> void:
-	var grip := _drive_grip(delta)
-	if grip < 0.0:
-		return
-	if _poser != null and _driven_to != _poser:
-		_hand_driven()
-	if _poser != null and _drives_native:
-		_poser.drive(age, grip)
-	else:
-		_drive_joints_script(grip)
-
-
 ## This tick's share of the way to the clip's pose, moving the drive's fade on; below 0 when nothing is driven.
-# hot-script: a few sums a body a tick, handed to GSSimRagdollPose.drive or after_step
+# hot-script: a few sums a body a tick, handed to GSSimRagdollPose.after_step
 func _drive_grip(delta: float) -> float:
 	if _driven.is_empty():
 		return -1.0
@@ -139,9 +122,6 @@ func _drive_grip(delta: float) -> float:
 ## Gives the poser [member _driven], once for each poser.
 func _hand_driven() -> void:
 	_driven_to = _poser
-	_drives_native = ClassDB.class_has_method(NATIVE_POSE_CLASS, &"drive")
-	if not _drives_native:
-		return
 	var parents: Array[RigidBody3D] = []
 	var children: Array[RigidBody3D] = []
 	var hinges := PackedVector3Array()
@@ -161,33 +141,3 @@ func _hand_driven() -> void:
 		for turn in joint.poses:
 			turns.append_array(PackedFloat32Array([turn.x, turn.y, turn.z, turn.w]))  # perf-lint: allow alloc once a body
 	_drives_native = _poser.drives(parents, children, hinges, pivots, centres, shares, counts, turns)
-
-
-# native-twin: GSSimRagdollPose.drive
-func _drive_joints_script(grip: float) -> void:
-	var at := age / DRIVE_STEP
-	var index := int(at)
-	for joint in _driven:
-		var last := joint.poses.size() - 1
-		var aim := joint.poses[mini(index, last)].slerp(joint.poses[mini(index + 1, last)], at - index)
-		var frame := joint.parent.global_basis.get_rotation_quaternion()
-		var off := frame * aim * joint.child.global_basis.get_rotation_quaternion().inverse()
-		if off.w < 0.0:
-			off = -off
-		var spin := joint.child.angular_velocity - joint.parent.angular_velocity
-		var change: Vector3
-		if joint.hinge != Vector3.ZERO:
-			# Only the turn the hinge can make: the clip's twist would use up the reach.
-			var axis := joint.parent.global_basis * joint.hinge
-			var bend := 2.0 * atan2(Vector3(off.x, off.y, off.z).dot(axis), off.w)
-			change = axis * (clampf(bend / DRIVE_REACH, -DRIVE_SPIN_MAX, DRIVE_SPIN_MAX) - spin.dot(axis)) * grip
-		else:
-			var want := (off.get_axis() * off.get_angle() / DRIVE_REACH).limit_length(DRIVE_SPIN_MAX) if off.w < 0.99999 else Vector3.ZERO
-			change = (want - spin) * grip
-		var gained := change * joint.share
-		joint.child.angular_velocity += gained
-		joint.parent.angular_velocity -= change - gained
-		# The limb turns about its joint, not its middle.
-		var push := gained.cross(joint.child.global_basis * (joint.centre - joint.pivot))
-		joint.child.linear_velocity += push
-		joint.parent.linear_velocity -= push * joint.child.mass / joint.parent.mass

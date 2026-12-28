@@ -144,19 +144,3 @@ func _feet_point(forward: Vector3) -> Vector3:
 	var at := _part_centre(torso) if torso != null else global_position
 	var along := at.dot(forward)
 	return Vector3(at.x, lowest, at.z) + forward * (front - along)
-
-
-## Tops up a tipping plank's spin. False once it is past the angle it falls by itself from.
-# native-twin: GSSimRagdollPose.tip_plank
-func _push_plank(part: Part) -> bool:
-	var body := part.body as RigidBody3D
-	var tilt := acos(clampf(body.global_basis.y.dot(Vector3.UP), -1.0, 1.0))
-	# The tipping angle of a box standing on its toe edge: the diagonal through its centre.
-	var tipping := atan2(part.size.z, part.size.y)
-	if tilt > tipping + 0.2:
-		return false
-	if body.angular_velocity.dot(_plank_axis) < PLANK_MIN_SPIN:
-		var omega := _plank_axis * PLANK_MIN_SPIN
-		body.angular_velocity = omega
-		body.linear_velocity = omega.cross(_part_centre(part) - _plank_pivot)
-	return true

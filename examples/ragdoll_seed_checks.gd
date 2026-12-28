@@ -36,7 +36,6 @@ func run() -> void:
 	suite._check(moving.let_go >= DEATHS / 4 and held.at_let_go >= held.let_go and moving.at_let_go == 0,
 		"nor as a face plant lets go (%d, %d held)" % [moving.at_let_go, held.at_let_go])
 	GSPlayerRagdoll.seeded = true
-	_same_in_the_library()
 	GSPlayerRagdoll.seeded = was
 	yard.clear()
 	yard.queue_free()
@@ -105,36 +104,3 @@ func _watch(seeded: bool) -> Seen:
 static func _head(body: GSPlayerRagdoll) -> Vector3:
 	var skel := body.skeleton_copy()
 	return (skel.global_transform * skel.get_bone_global_pose(skel.find_bone("Head"))).origin
-
-
-## GSSimRagdollPose.seed_between draws the script's first steps, on the same body at the same moment.
-func _same_in_the_library() -> void:
-	var worst := 0.0
-	var compared := 0
-	var known := GSPlayerRagdoll._native_seed_known
-	if GSPlayerRagdoll.native_between_available() and ClassDB.class_has_method(GSPlayerRagdoll.NATIVE_POSE_CLASS, &"seed_between"):
-		var body := _spawn(0, &"limp")
-		GSPlayerRagdoll._native_seed_known = 1
-		body._start_steps()
-		var fractions: Array[float] = [0.0, 0.3, 1.0, 1.7]
-		var library: Array[Transform3D] = []
-		for p in body.part_count():
-			for fraction in fractions:
-				library.append(body._part_between(p, fraction))
-		var by_library := body._keeper != null
-		GSPlayerRagdoll._native_seed_known = 0
-		body._start_steps()
-		if by_library and body._keeper == null:
-			for p in body.part_count():
-				for f in fractions.size():
-					var one := library[p * fractions.size() + f]
-					var other := body._part_between(p, fractions[f])
-					worst = maxf(worst, one.origin.distance_to(other.origin))
-					for axis in 3:
-						worst = maxf(worst, one.basis[axis].distance_to(other.basis[axis]))
-					compared += 1
-	else:
-		compared = -1
-	GSPlayerRagdoll._native_seed_known = known
-	suite._check(compared != 0 and worst < 0.0005,
-		"the library starts a body where the script does (%s)" % ("%d places, worst %.5f" % [compared, worst] if compared > 0 else "no library with it, script only"))
