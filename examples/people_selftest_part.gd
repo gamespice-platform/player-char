@@ -3,6 +3,8 @@ extends Node
 ## [code]people_selftest.gd[/code]'s counters, report lines, and its upload, break and action sections, split out to keep
 ## each file small.
 
+const Motion := preload("people_native_motion.gd")
+
 var _passed := 0
 var _failed := 0
 var _section_count := 0
@@ -15,6 +17,8 @@ const STOW_SECTIONS := 1
 const STOW_CHECKS := 3
 ## The rolled wall run's lean and foot, posed by gs-sim's GSSimWallRun: these checks only with a library that has it.
 const WALL_CHECKS := 2
+## A run's legs drawn as their mean pose (GSSimTurnLimit.set_even): only with a library that has it.
+const EVEN_CHECKS := 1
 
 
 ## Sections and checks the loaded gs-sim is too old or absent for.
@@ -28,6 +32,8 @@ func _missing_natives() -> Vector2i:
 		missing.y += WALL_CHECKS
 	if not GSHumanoidFigure._can_gait:
 		missing.y += 1
+	if not Motion.evens():
+		missing.y += EVEN_CHECKS
 	return missing
 
 
@@ -282,3 +288,42 @@ func _check(condition: bool, what: String) -> void:
 
 func _line(text: String) -> void:
 	print(text)
+
+
+## The mean speed along the ground of an ankle within 25 mm of its rest height for three frames or more, on a figure carried at
+## [param pace]; -1 when none is. GSClipMetrics looks for a foot that is already still, and finds no window in a short stance.
+func _low_ankle_speed(pace: float, even: float) -> float:
+	var g := GSHumanoidFigure.new()
+	add_child(g)
+	g.leg_even_time = even
+	g.build(GSHumanoidLook.stock(9), 1.372)
+	var sk := g.skeleton()
+	var dt := 1.0 / 60.0
+	var speed := 0.0
+	var tracks: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	var feet: Array[int] = [sk.find_bone("Foot.L"), sk.find_bone("Foot.R")]
+	var ground := minf((sk.global_transform * sk.get_bone_global_rest(feet[0])).origin.y, (sk.global_transform * sk.get_bone_global_rest(feet[1])).origin.y)
+	for i in 180:
+		speed = minf(pace, speed + pace / 0.3 * dt)
+		g.set_motion({"on_floor": true, "vertical": 0.0, "crouched": false, "aim": 0.0, "velocity": Vector3(0.0, 0.0, -speed)})
+		g.position.z -= speed * dt
+		g.animate(speed, dt)
+		sk.force_update_all_bone_transforms()
+		for k in 2:
+			var at: Vector3 = sk.global_transform * sk.get_bone_global_pose(feet[k]).origin
+			if i >= 30:
+				tracks[k].append(at)
+	g.queue_free()
+	var gone := 0.0
+	var steps := 0
+	for track in tracks:
+		var from := 0
+		for i in track.size() + 1:
+			if i < track.size() and track[i].y <= ground + 0.025:
+				continue
+			if i - from >= 3:
+				for n in range(from + 1, i):
+					gone += Vector2(track[n].x - track[n - 1].x, track[n].z - track[n - 1].z).length()
+					steps += 1
+			from = i + 1
+	return gone / (steps * dt) if steps > 0 else -1.0

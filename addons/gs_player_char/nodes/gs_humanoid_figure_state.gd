@@ -675,7 +675,9 @@ var legs := GSHumanoidLegs.new():
 # hot-script: hook passes a changed setting or clip to the legs; nothing per frame. Off in a slide: planted feet folded its legs back.
 func _tell_stand() -> void:
 	if legs != null:
-		legs.set_stand(0.0 if clip == GSHumanoidClips.SLIDE else stand_step_distance, stand_step_angle, stand_step_seconds, stand_step_lift)
+		var sliding := clip == GSHumanoidClips.SLIDE
+		legs.set_stand(0.0 if sliding else stand_step_distance, stand_step_angle, stand_step_seconds, stand_step_lift)
+		legs.set_step(0.0 if sliding else foot_clearance, foot_keep and not sliding)
 var _auto_last: Vector3 = Vector3.INF
 var _auto_since: float = 0.0
 var _auto_seen: Vector3 = Vector3.INF

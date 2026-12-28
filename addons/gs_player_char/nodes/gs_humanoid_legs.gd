@@ -84,10 +84,14 @@ const STAND_DISTANCE := 0.08
 const STAND_ANGLE := 35.0
 const STAND_SECONDS := 0.2
 const STAND_LIFT := 0.09
+## The stride's defaults ([method set_step]).
+const STEP_CLEARANCE := 0.0
+const STEP_KEEP := false
 
 
 func _init() -> void:
 	set_stand(STAND_DISTANCE, STAND_ANGLE, STAND_SECONDS, STAND_LIFT)
+	set_step(STEP_CLEARANCE, STEP_KEEP)
 
 
 ## A grounded body out of its stride keeps each foot where it stands, heading and all, and steps one at a time once the pose is [param distance] metres
@@ -97,6 +101,14 @@ func _init() -> void:
 func set_stand(distance: float, angle: float, seconds: float, lift: float) -> void:
 	if _n != null and _n.has_method(&"set_stand"):  # perf-lint: allow dynamic_call only when a setting changes
 		_n.call(&"set_stand", distance, deg_to_rad(angle), seconds, lift)  # perf-lint: allow dynamic_call only when a setting changes
+
+
+## A stride's foot that travels without being planted passes [param clearance] metres over the floor (0: as posed), and with [param keep] a standing
+## foot is held on as the body strides off, and stays where the stride left it as the body stops. GameSpice Sim's only (level 236).
+# hot-script: hook called when a setting changes, not per frame
+func set_step(clearance: float, keep: bool) -> void:
+	if _n != null and _n.has_method(&"set_step"):  # perf-lint: allow dynamic_call only when a setting changes
+		_n.call(&"set_step", clearance, keep)  # perf-lint: allow dynamic_call only when a setting changes
 
 
 ## Reads the ground [param velocity] (world) against [param facing] (the figure's world basis) and eases the travel and the twist.
