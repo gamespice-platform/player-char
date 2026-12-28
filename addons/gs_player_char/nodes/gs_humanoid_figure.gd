@@ -105,17 +105,15 @@ func animate(speed: float, delta: float) -> void:
 
 # The stages [GSHumanoidFigureBatch] runs, one native call a stage for all figures; the `_st_` fields carry over.
 
-## The overlays, then the upper body as one native row ([method _apply_upper]). While a cut is still eased out, or a change of weapon
+# hot-script: hook only a figure whose hold is not told to GameSpice Sim yet comes here, not every frame
+## The upper body of a figure whose slot does not keep its hold, as one native row ([method _apply_upper]) that tells the slot. While a cut is still eased out, or a change of weapon
 ## has let the fore-end go, the four native steps run one by one, since each reads the pose the one before it left.
-func _step_upper() -> void:
-	var delta := _st_delta
-	_apply_overlays()
-	_apply_secondary(delta)
+func _upper_plain() -> void:
 	if _apply_upper(_st_seen, _st_far, _st_up):
 		return
 	if _st_seen:
 		_apply_aim()
-	_ease.step(_skeleton, delta)
+	_ease.step(_skeleton, _st_delta)
 	legs.apply(_skeleton, _st_up)
 	if _st_seen and _st_far <= ANIM_FAR:
 		_apply_carry()

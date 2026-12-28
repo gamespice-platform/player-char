@@ -55,9 +55,6 @@ func _queue_rig(seen: bool, far: float, up: Vector3) -> bool:
 	if _rig == null or _hold_n == null or carry._ease == null or carry._state == null \
 			or (two and carry.explicit and carry.swap >= GSHumanoidCarryPose.FREE_FROM):
 		return false
-	if _mood_frame == Engine.get_process_frames() and _is_told(seen and far <= ANIM_FAR):
-		_queue_told(seen, far, up)
-		return true
 	var bits := GSHumanoidNativeRig.TWIST if legs.fused_twist(up) != null else 0
 	var plan: Variant = _aim_plan() if seen else null
 	var held: Array = _carry_args() if seen and far <= ANIM_FAR else _NO_ARGS  # perf-lint: allow untyped_array one native call's mixed arguments
@@ -99,7 +96,7 @@ func _queue_rig(seen: bool, far: float, up: Vector3) -> bool:
 	return true
 
 
-## Whether the figure's slot still keeps what the arms are made from, so only this frame's numbers cross.
+## Whether the figure's slot still keeps what the arms are made from, so only this frame's numbers are needed.
 func _is_told(near: bool) -> bool:
 	if _step_slot < 0 or _step_slot != _told_slot or not _step_bound or clip != _rig_clip:
 		return false
@@ -114,28 +111,6 @@ func _is_told(near: bool) -> bool:
 	if _told_basis != _model_basis or _told_origin != _model_origin:
 		return false
 	return not support_point.is_finite() or _support_local.is_finite()
-
-
-## This frame's numbers for [method GSHumanoidNativeRig.queue_told].
-func _queue_told(seen: bool, far: float, up: Vector3) -> void:
-	var now := GSHumanoidNativeRig.NOW_TWISTED if legs.fused_twist(up) != null else 0
-	if seen:
-		now |= GSHumanoidNativeRig.NOW_SEEN
-	if far <= ANIM_FAR:
-		now |= GSHumanoidNativeRig.NOW_NEAR
-	if far <= SUPPORT_RANGE:
-		now |= GSHumanoidNativeRig.NOW_IN_RANGE
-	if downed:
-		now |= GSHumanoidNativeRig.NOW_DOWNED
-	if state != GSPlayerAnimState.DEAD and state != GSPlayerAnimState.SWIM and state != GSPlayerAnimState.CLIMB:
-		now |= GSHumanoidNativeRig.NOW_AIMS
-	if carry.explicit:
-		now |= GSHumanoidNativeRig.NOW_EXPLICIT
-	if support_point.is_finite():
-		now |= GSHumanoidNativeRig.NOW_GIVEN
-		_tell_wrap(seen and far <= ANIM_FAR)
-	GSHumanoidNativeRig.queue_told(self, _step_native, _step_slot, now, aim_pitch, legs.twist, up, _overlay_weight, _speed,
-			carry.support_grip, _support_local)
 
 
 ## Hands the slot's support hand its measured fingers, once a clip, for a drawn two-handed carry the game gave a grip.

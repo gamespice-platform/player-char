@@ -57,7 +57,8 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 	_open(steps, figures, speeds, deltas, n, live)
 	if live.is_empty():
 		return
-	_upper(batch, live)
+	if steps.upper_all(live, GSHumanoidNativeMind.STATES):
+		GSHumanoidNativeRig.flush(batch)
 	steps.lower_all(live, GSHumanoidNativeMind.STATES)
 
 
@@ -81,9 +82,3 @@ static func _watchers(steps: RefCounted) -> PackedInt64Array:
 static func _open(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
 	live.assign(steps.open(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, _watchers(steps), GSHumanoidFigureFrame,
 			GSHumanoidClips.HIT, GSHumanoidFigure.BLEND_OUT, GSHumanoidNativeClips.threads, GSHumanoidNativeMind.STATES))
-
-
-static func _upper(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:
-	for f in live:
-		f._step_upper()
-	GSHumanoidNativeRig.flush(batch)

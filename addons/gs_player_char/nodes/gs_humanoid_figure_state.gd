@@ -538,11 +538,6 @@ var _support_chains: Dictionary = {}
 var _support_packed: Dictionary[StringName, PackedInt32Array] = {}
 ## Per Animation (a clip can be replaced under its name): the upper-body bones it rotates as [index, track] pairs, flat.
 var _overlay_tracks: Dictionary = {}
-## Per Animation: its upper-body rotations at time 0, in [member _overlay_tracks]' order. The held-gun arms read a gun clip's
-## first frame on every drawn frame; sampled once, they are read back instead.
-var _overlay_first: Dictionary[Animation, Array] = {}
-## Last frame's one-shot overlay rotations, per overlay bone slot (see [method GSHumanoidFigure._set_overlay_bone]).
-var _overlay_last: Array[Quaternion] = []
 ## The overlay's bone loop in GameSpice Sim, null for the script, and whether it wrote since it last rested.
 var _overlay_n: RefCounted = GSHumanoidNativeSupport.overlay()
 var _overlay_wrote := false
@@ -623,6 +618,7 @@ var _cut_bones: Dictionary[String, int] = {}
 var _ease := GSHumanoidBlend.new()
 ## This step's body is off the floor and its legs drawn as posed ([member air_legs_free]).
 var _air_legs := false
+## The lower stage's settings, in `GSSimFigureSteps.limits_body` order.
 var _limit_args := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _turn_limit := GSHumanoidTurnLimit.new(GSHumanoidTurnLimit.BONES, LIMB_TURN_EASE)
 ## The legs' clip pose held to [member limb_turn_rate] before the foot hold reads it (see [method animate]).
