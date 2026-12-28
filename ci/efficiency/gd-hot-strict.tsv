@@ -47,7 +47,6 @@ addons/gs_player_char/nodes/gs_humanoid_assets.gd::dyed::unported_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_assets.gd::scene::unported_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_assets.gd::waist_colour::unported_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::set_kick::unported_gdscript	2
-addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd::_watchers::unported_gdscript	9
 addons/gs_player_char/nodes/gs_humanoid_figure_body.gd::_forget_body::unported_gdscript	44
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_record::unported_gdscript	14
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_plan::unported_gdscript	13

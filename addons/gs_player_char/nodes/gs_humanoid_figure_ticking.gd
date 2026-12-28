@@ -49,6 +49,7 @@ func _ready() -> void:
 	set_process(true)
 
 
+# native-twin: GSSimFigureTicks.step
 func _process(delta: float) -> void:
 	_ticked_frame = Engine.get_process_frames()
 	if _own_frame != null:

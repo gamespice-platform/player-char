@@ -62,23 +62,18 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 	steps.lower_all(live, GSHumanoidNativeMind.STATES)
 
 
-# hot-script: the ids of the one or two cameras watching, which the library takes
-## The cameras figures are drawn for, by instance id, after giving [param steps] tuning that changed since the last call.
-static func _watchers(steps: RefCounted) -> PackedInt64Array:
+## Gives [param steps] the figure tuning when it changed since the last call.
+static func _tune(steps: RefCounted) -> void:
 	if GSHumanoidNativeSteps.stale(GSHumanoidFigure.tuning_revision):
 		steps.tune(GSHumanoidFigure.shadow_range, GSHumanoidFigure.draw_range, GSHumanoidFigure.lift_range,
 				GSHumanoidFigure.anim_near_range, GSHumanoidFigure.anim_far_range, GSHumanoidFigure.offscreen_step,
 				GSHumanoidFigure.unseen_step, GSHumanoidFigure.lazy_unseen, GSHumanoidFigure.lod_bias)
-	var watchers := PackedInt64Array()
-	for camera: Variant in GSHumanoidFrames.watchers:
-		if is_instance_valid(camera):
-			watchers.append((camera as Camera3D).get_instance_id())
-	return watchers
 
 
 # native-twin: GSSimFigureSteps.open
 ## Counts every figure's entries and starts the step of those due, into [param live], their minds run and clips stepped, in GameSpice Sim: script runs only for a
 ## figure whose action ended, whose grip changed or that may have settled ([method GSHumanoidFigureFrame.settle]).
 static func _open(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
-	live.assign(steps.open(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, _watchers(steps), GSHumanoidFigureFrame,
+	_tune(steps)
+	live.assign(steps.open(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, GSHumanoidFrames.watchers, GSHumanoidFigureFrame,
 			GSHumanoidClips.HIT, GSHumanoidFigure.BLEND_OUT, GSHumanoidNativeClips.threads, GSHumanoidNativeMind.STATES))

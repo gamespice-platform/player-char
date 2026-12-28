@@ -240,6 +240,7 @@ func _on_a_floor() -> bool:
 			and not state in OFF_FLOOR_STATES
 
 
+# native-twin: GSSimFigureTicks.stand
 ## Stands the drawn body on the floor its origin is drawn inside ([member floor_mask]). Whatever the clip: a body interpolated across a riser is often drawn mid-hop (its drawn state is in the air) while its sim stands on the tread.
 ## Raised at once, never eased: an eased rise is a body sunk into the step it just climbed. Not seated, swimming, climbing or dead.
 func _lift_body() -> void:
