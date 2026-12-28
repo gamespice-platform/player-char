@@ -290,6 +290,13 @@ var leg_even_speed_time: float = 0.0:
 		if _rate_ok("leg_even_speed_time", value, "0: the same at any speed"):
 			leg_even_speed_time = value
 			_follow_legs()
+## Degrees a shoe turns off its shin at most while the legs are on a wall, on a ladder, in the water or in the air (GameSpice Sim level 237):
+## past about 45 the skin between them shears into a spike. 0 draws the shoes as posed. Drawing only.
+var ankle_deg: float = 42.0:
+	set(value):
+		if _rate_ok("ankle_deg", value, "0: as posed"):
+			ankle_deg = value
+			_follow_legs()
 
 ## Hands the standing planter's settings to the legs; the state layer, which holds them, overrides it.
 func _tell_stand() -> void:

@@ -23,6 +23,7 @@ static func figure(world: Node3D, hold_arm_roll := true, follow := false) -> GSH
 	var f := GSHumanoidFigure.new()
 	if not follow:
 		f.limb_turn_accel = 0.0
+		f.ankle_deg = 0.0  # Native only.
 	f.hold_arm_roll = hold_arm_roll
 	world.add_child(f)
 	f.build(GSHumanoidLook.stock(21), 1.8)

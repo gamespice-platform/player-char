@@ -4,8 +4,8 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 76
-const CHECKS := 786
+const SECTIONS := 77
+const CHECKS := 792
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 3
 const NATIVE_CHECKS := 14
@@ -61,6 +61,7 @@ func _run() -> void:
 	await preload("people_pole_checks.gd").new(self).run()
 	await preload("people_wall_run_checks.gd").new(self).run()
 	await preload("people_move_pose_checks.gd").new(self).run()
+	await preload("people_ankle_checks.gd").new(self).run()
 	await preload("people_body_scale_checks.gd").new(self).run()
 	await preload("people_proportion_checks.gd").new(self).run()
 	await preload("people_ticks_checks.gd").new(self).run()

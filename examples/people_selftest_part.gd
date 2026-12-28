@@ -19,6 +19,9 @@ const STOW_CHECKS := 3
 const WALL_CHECKS := 2
 ## A run's legs drawn as their mean pose (GSSimTurnLimit.set_even): only with a library that has it.
 const EVEN_CHECKS := 1
+## The shoes held to their shins off the ground: only with a library that has GSSimLegs.ankle_deg.
+const ANKLE_SECTIONS := 1
+const ANKLE_CHECKS := 6
 
 
 ## Sections and checks the loaded gs-sim is too old or absent for.
@@ -34,6 +37,8 @@ func _missing_natives() -> Vector2i:
 		missing.y += 1
 	if not Motion.evens():
 		missing.y += EVEN_CHECKS
+	if not preload("people_ankle_checks.gd").available():
+		missing += Vector2i(ANKLE_SECTIONS, ANKLE_CHECKS)
 	return missing
 
 

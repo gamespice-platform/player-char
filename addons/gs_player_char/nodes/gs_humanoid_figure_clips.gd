@@ -530,6 +530,7 @@ func _step_traverse_and_own() -> void:
 	var slung := _slung()
 	if _traverse == null and (swim or climb or slung) and ClassDB.class_exists(&"GSSimTraverse"):
 		_traverse = ClassDB.instantiate(&"GSSimTraverse") as RefCounted
+		_traverse.set(&"ankle_deg", ankle_deg)  # perf-lint: allow dynamic_call once, when it is made
 	if _traverse != null and (_traverse_weight > 0.0 or swim or climb or slung):
 		if slung != _sling_told:
 			_sling_told = slung

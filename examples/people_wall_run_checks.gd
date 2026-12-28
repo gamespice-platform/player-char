@@ -70,8 +70,9 @@ func _legs_under(side: float) -> void:
 			out += (foot.x - hip.x) * side / 120.0
 			ahead = Vector2(minf(ahead.x, foot.z - hip.z), maxf(ahead.y, foot.z - hip.z))
 	body.queue_free()
-	suite._check(drop > out and out > 0.1 and ahead.y - ahead.x > 0.4,
-		"wall run (%s wall, body rolled): the feet hang %.2f m under the hips and %.2f m out to the wall, a stride of %.2f m" % [
+	# Within a centimeter: the drawn shoe is on its leg, which the turn limit leaves a little short of the wall.
+	suite._check(drop > out - 0.01 and out > 0.1 and ahead.y - ahead.x > 0.4,
+		"wall run (%s wall, body rolled): the feet hang %.3f m under the hips and %.3f m out to the wall, a stride of %.2f m" % [
 			"right" if side > 0.0 else "left", drop, out, ahead.y - ahead.x])
 	if ClassDB.class_exists(&"GSSimWallRun"):
 		suite._check(lean > 5.0 and near > 0.0 and near < 0.12 and split < 0.08,
