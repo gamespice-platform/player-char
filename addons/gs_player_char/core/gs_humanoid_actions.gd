@@ -24,6 +24,9 @@ const LENGTHS := {
 const META_FULL_BODY := &"full_body"
 
 const FPS := 20.0
+## How far each hand stands off the middle line in the clap, as a fraction of the forearm: together and apart.
+const CLAP_MET := 0.26
+const CLAP_APART := 0.9
 
 ## Which kit bone a humanoid profile bone is, for [method rename_humanoid]. The kit has no hand
 ## bone and hangs its feet off the root, so neither is mapped.
@@ -201,9 +204,7 @@ static func _pose(id: StringName, g: Array, sk: Skeleton3D, t: float, length: fl
 	match id:
 		&"point":
 			_arm(g, sk, ".R", Vector3(0.12, 0.08, 1.0), Vector3(0.08, 0.1, 1.0), k)
-		&"thumbs_up":
-			_arm(g, sk, ".R", Vector3(0.3, -0.2, 0.9), Vector3(0.05, 1.0, 0.3 + 0.1 * sin(phase * 2.0)), k)
-		&"shrug", &"nod", &"sit":
+		&"thumbs_up", &"shrug", &"nod", &"salute", &"sit":
 			_build_gesture(id, g, sk, k, phase)
 		&"cheer":
 			var pump := sin(phase * 3.0)
@@ -212,14 +213,12 @@ static func _pose(id: StringName, g: Array, sk: Skeleton3D, t: float, length: fl
 		&"clap":
 			var c := 0.5 + 0.5 * cos(phase * 2.0)
 			for side: String in [".L", ".R"]:
-				_arm(g, sk, side, Vector3(0.3, -0.45, 0.9), Vector3(0.25 - 0.8 * c, 0.25, 0.8))
+				_build_clap_arm(g, sk, side, c)
 		&"bow":
 			var bend := smoothstep(0.0, 0.35, t) * smoothstep(0.0, 0.35, length - t)
 			_bend(g, sk, "Abdomen", deg_to_rad(28.0) * bend)
 			_bend(g, sk, "Torso", deg_to_rad(30.0) * bend)
 			_bend(g, sk, "Neck", deg_to_rad(10.0) * bend)
-		&"salute":
-			_arm(g, sk, ".R", Vector3(0.75, 0.2, 0.1), Vector3(-0.65, 0.75, 0.35))
 		&"arms_crossed":
 			for side: String in [".L", ".R"]:
 				_arm(g, sk, side, Vector3(0.1, -0.9, 0.35), Vector3(-0.95, 0.15, 0.3))
@@ -230,9 +229,20 @@ static func _pose(id: StringName, g: Array, sk: Skeleton3D, t: float, length: fl
 			_dance(g, sk, phase)
 
 
-## The shrug, the nod and the ground sit at [param phase] of their clip, eased by [param k].
+## The thumbs up, the salute, the shrug, the nod and the ground sit at [param phase] of their clip, eased by [param k].
 static func _build_gesture(id: StringName, g: Array, sk: Skeleton3D, k: float, phase: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
 	match id:
+		&"thumbs_up":
+			# The fist out in front of the chest, clear of the face, the knuckles one over another and the thumb up.
+			_arm(g, sk, ".R", Vector3(0.35, -0.75, 0.55), Vector3(0.0, 0.3 + 0.08 * sin(phase * 2.0), 1.0), k)
+			_build_roll_hand(g, sk, ".R", Vector3.UP, k)
+			_build_thumb_fist(g, sk, ".R", k)
+			# The other arm straight down the side.
+			_arm(g, sk, ".L", Vector3(0.12, -1.0, 0.0), Vector3(0.04, -1.0, 0.05), k)
+		&"salute":
+			_arm(g, sk, ".R", Vector3(0.75, 0.2, 0.1), Vector3(-0.65, 0.75, 0.35))
+			# The other arm straight down the side.
+			_arm(g, sk, ".L", Vector3(0.12, -1.0, 0.0), Vector3(0.04, -1.0, 0.05))
 		&"shrug":
 			# The shoulders up, the forearms out, the head on one side.
 			for side: String in [".L", ".R"]:
@@ -311,6 +321,73 @@ static func _arm(g: Array, sk: Skeleton3D, side: String, upper: Vector3, fore: V
 	now = (g[h].origin - g[l].origin).normalized()
 	want = Vector3(fore.x * o, fore.y, fore.z).normalized()
 	var _b := GSHumanoidClips._turn_subtree(g, sk, l, now, now.slerp(want, k))
+
+
+## One arm of the clap, [param open] 0 (palms together on the middle line) to 1 (apart). The forearm is aimed so the
+## hand stops at the middle: a fixed direction carried each hand past it, and the two arms crossed.
+static func _build_clap_arm(g: Array, sk: Skeleton3D, side: String, open: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var l := sk.find_bone("LowerArm" + side)
+	var h := sk.find_bone("Middle1" + side)
+	if l < 0 or h < 0:
+		return
+	var upper := Vector3(0.22, -0.7, 0.68)
+	_arm(g, sk, side, upper, Vector3(-0.5, 0.35, 0.8))
+	var o := 1.0 if side == ".L" else -1.0
+	var reach: float = (g[h].origin - g[l].origin).length()
+	var inward := clampf((g[l].origin.x * o - reach * lerpf(CLAP_MET, CLAP_APART, open)) / reach, 0.0, 0.95)
+	var rest := Vector2(0.4, 0.92).normalized() * sqrt(1.0 - inward * inward)
+	_arm(g, sk, side, upper, Vector3(-inward, rest.x, rest.y))
+	_build_roll_hand(g, sk, side, Vector3.UP, 1.0)
+
+
+## The forearm and hand turned about the forearm's own line until the knuckles run from the little finger to the index
+## along [param up]: [method _arm] aims a bone and leaves its roll to chance.
+static func _build_roll_hand(g: Array, sk: Skeleton3D, side: String, up: Vector3, k: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var l := sk.find_bone("LowerArm" + side)
+	var h := sk.find_bone("Middle1" + side)
+	var index := sk.find_bone("Index1" + side)
+	var little := sk.find_bone("Pinky1" + side)
+	if l < 0 or h < 0 or index < 0 or little < 0:
+		return
+	var axis: Vector3 = (g[h].origin - g[l].origin).normalized()
+	var have := Plane(axis).project(g[index].origin - g[little].origin)
+	var want := Plane(axis).project(up)
+	if have.length_squared() < 0.000001 or want.length_squared() < 0.000001:
+		return
+	var angle := have.signed_angle_to(want, axis) * k
+	GSHumanoidClips._move_subtree(g, sk, l, GSHumanoidClips._about(g[l].origin, Basis(axis, angle)))
+
+
+## The four fingers curled into the palm and the thumb stood up.
+static func _build_thumb_fist(g: Array, sk: Skeleton3D, side: String, k: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var l := sk.find_bone("LowerArm" + side)
+	var h := sk.find_bone("Middle1" + side)
+	if l < 0 or h < 0:
+		return
+	var ahead: Vector3 = (g[h].origin - g[l].origin).normalized()
+	var across := Vector3.RIGHT if side == ".R" else Vector3.LEFT
+	var axis := ahead.cross(across).normalized()
+	# The first bone of each finger is the palm and stays with the forearm; the two after it curl.
+	for finger: String in ["Index", "Middle", "Ring", "Pinky"]:
+		_build_aim_finger(g, sk, finger + "1" + side, finger + "2" + side, ahead.rotated(axis, deg_to_rad(10.0)), k)
+		_build_aim_finger(g, sk, finger + "2" + side, finger + "3" + side, ahead.rotated(axis, deg_to_rad(100.0)), k)
+		_build_aim_finger(g, sk, finger + "3" + side, "", ahead.rotated(axis, deg_to_rad(185.0)), k)
+	var thumb := Vector3(0.0, 1.0, 0.15).normalized()
+	_build_aim_finger(g, sk, "Thumb1" + side, "Thumb2" + side, thumb, k)
+	_build_aim_finger(g, sk, "Thumb2" + side, "", thumb, k)
+
+
+## [param bone] turned until its child [param tip] (no tip: a finger's last bone, along its own length) lies along
+## [param want], by [param k].
+static func _build_aim_finger(g: Array, sk: Skeleton3D, bone: String, tip: String, want: Vector3, k: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var i := sk.find_bone(bone)
+	if i < 0:
+		return
+	var j := sk.find_bone(tip) if not tip.is_empty() else -1
+	if not tip.is_empty() and (j < 0 or sk.get_bone_parent(j) != i):
+		return
+	var now: Vector3 = (g[j].origin - g[i].origin if j >= 0 else g[i].basis.y).normalized()
+	var _t := GSHumanoidClips._turn_subtree(g, sk, i, now, now.slerp(want, k))
 
 
 static func _lift_shoulder(g: Array, sk: Skeleton3D, side: String, amount: float) -> void:
