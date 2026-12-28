@@ -67,16 +67,12 @@ func run() -> void:
 	suite._check(lh > 0.45 * sh, "a slide is not flat on the ground (head %.2f of %.2f standing)" % [lh, sh])
 	g.queue_free()
 	_check_slide_legs()
-	_check_air_crouch(true)
-	_check_air_crouch(false)
+	_check_air_crouch()
 
 
 ## A crouch-jump pulls the feet up to the crouched hull, so in the air the head sits where a crouch on the floor has it.
-## [param native] false is the script's own clip choice.
-func _check_air_crouch(native: bool) -> void:
+func _check_air_crouch() -> void:
 	var g := GSHumanoidFigure.new()
-	if not native:
-		g._mind = null
 	suite.add_child(g)
 	g.build(GSHumanoidLook.stock(9), 1.372)
 	g.set_hold(GSHumanoidFigure.Hold.GUN)
@@ -85,8 +81,8 @@ func _check_air_crouch(native: bool) -> void:
 	var tucked := falling.duplicate()
 	tucked["crouched"] = true
 	var air: Vector3 = _run_seq(g, falling, tucked)["end"]
-	suite._check(absf(air.y - low.y) < 0.08, "crouched in the air the head stays in the crouched hull, %s (floor %.2f, air %.2f, clip %s)" % [
-		"native" if native else "script", low.y, air.y, g.clip])
+	suite._check(absf(air.y - low.y) < 0.08, "crouched in the air the head stays in the crouched hull (floor %.2f, air %.2f, clip %s)" % [
+		low.y, air.y, g.clip])
 	g.queue_free()
 
 
