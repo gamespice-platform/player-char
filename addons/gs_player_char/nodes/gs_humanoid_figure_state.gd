@@ -202,13 +202,6 @@ var stride_max_rate: float = STRIDE_MAX_RATE:
 	set(value):
 		if _rate_ok("stride_max_rate", value):
 			stride_max_rate = value
-## Fastest a leg bone (upper, lower, feet) turns on screen, degrees a second; 0 draws every pose as posed (arms too). Off-pace clips, clip cuts or a foot let go by the floor IK otherwise swing a knee 100 degrees in a frame or two.
-## 700 (under 12 degrees a 60 fps frame) holds a knee under the pop threshold. Its cost: the limit drags a fast runner's planted foot (much less at 1300), so a game with fast people and no knee pops sets 1300 on its rig
-## before [method build] (the default stays 700 for Fatal Contact's pop-prone people). The arms keep [member arm_turn_rate]. A reshaped run ([GSHumanoidRunStride]) raises it for the legs with its speed. Drawing only ([GSHumanoidTurnLimit]).
-var limb_turn_rate: float = 700.0:
-	set(value):
-		if _rate_ok("limb_turn_rate", value):
-			limb_turn_rate = value
 ## Fastest the arms (upper and lower) turn outside a strike, degrees a second; 0 takes [member limb_turn_rate]. Kept at the old 1300:
 ## an arm swing and a weapon raise are quicker than a knee and read as late at the legs' rate. Nothing while [member limb_turn_rate] is 0.
 var arm_turn_rate: float = 1300.0:

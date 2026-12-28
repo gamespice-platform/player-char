@@ -5,10 +5,10 @@ extends "res://examples/people_selftest_part.gd"
 ## godot --headless --path . res://examples/people_selftest.tscn
 
 const SECTIONS := 76
-const CHECKS := 780
+const CHECKS := 781
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 3
-const NATIVE_CHECKS := 10
+const NATIVE_CHECKS := 11
 
 
 func _ready() -> void:
@@ -434,6 +434,7 @@ func _check_landing_slide(pace: float, plant: bool) -> void:
 	g.foot_land_plant = 0.3 if plant else 0.0
 	if not plant:
 		g.stand_step_distance = 0.0
+		g.limb_turn_accel = 0.0  # followed legs land without the slide
 	var sk := g.skeleton()
 	var m := GSClipMetrics.new()
 	var dt := 1.0 / 60.0

@@ -118,6 +118,45 @@ func _check_own() -> void:
 		figure.animate(Motion.speed(i), 1.0 / 60.0)
 	suite._check(own.asked > 0, "a game's own feet_on_legs runs with native on (%d calls)" % own.asked)
 	world.queue_free()
+	_check_followed()
+
+
+## Followed legs ([member GSHumanoidFigure.limb_turn_accel]) pose the same alone and in a batch, and unlike the capped ones.
+func _check_followed() -> void:
+	if not Motion.follows():
+		suite._line("  gs-sim does not follow the legs (level 224): skipped")
+		return
+	var world := Node3D.new()
+	suite.add_child(world)
+	var alone := Motion.figure(world, false, true)
+	var capped := Motion.figure(world, false)
+	var batched: Array[GSHumanoidFigure] = [Motion.figure(world, false, true), Motion.figure(world, false, true)]
+	var last := {}
+	var apart := 0.0
+	var differ := 0.0
+	var jerk := [0.0, 0.0]
+	for i in Motion.FRAMES:
+		for f: GSHumanoidFigure in [alone, capped] + batched:
+			var motion := Motion.motion(i)
+			f.position += (motion["velocity"] as Vector3) / 60.0
+			f.set_motion(motion)
+			if not batched.has(f):
+				f.animate(Motion.speed(i), 1.0 / 60.0)
+		apart = maxf(apart, _batch_gap(alone, batched, Motion.speed(i)))
+		differ = maxf(differ, Motion.gap(alone.skeleton(), capped.skeleton()))
+		for k in 2:
+			var sk: Skeleton3D = [alone, capped][k].skeleton()
+			for bone: String in GSHumanoidTurnLimit.LEG_BONES:
+				var b := sk.find_bone(bone)
+				var q := sk.get_bone_pose_rotation(b)
+				var key := "%d%s" % [k, bone]
+				if last.has(key):
+					jerk[k] = maxf(jerk[k], rad_to_deg((last[key] as Quaternion).angle_to(q)))
+				last[key] = q
+	suite._check(apart == 0.0 and differ > 0.001, "followed legs pose alike alone and in a batch (gap %s) and unlike the capped ones (%.3f)"
+		% [String.num_scientific(apart), differ])
+	suite._line("  most a leg bone turns in a frame: followed %.1f degrees, capped %.1f" % [jerk[0], jerk[1]])
+	world.queue_free()
 
 
 func _check_split(native: bool, split: float, apart: float) -> void:
