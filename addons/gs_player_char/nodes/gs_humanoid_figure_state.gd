@@ -325,6 +325,7 @@ var first_person: int = GSHumanoidOwnView.THIRD:
 	set(value):
 		first_person = value
 		_own.mode = value
+		_mind_flags = true
 		_own.apply(_skeleton, _mesh)
 
 ## False hides your own legs and body in first person (the `cl_legs` setting, see [GSOwnBodySetting]); the shadow stays.
@@ -380,8 +381,7 @@ var sprint_blend: float:
 	get:
 		return _sprint * (1.0 - carry.weight)
 var _sprint: float = 0.0
-## [member sprint_blend] left zero or came back to it: a held weapon at rest wakes on it instead of reading the blend
-## every frame.
+## [member sprint_blend] left zero or came back to it: a held weapon at rest wakes on it instead of reading the blend every frame.
 signal sprint_shown_changed(shown: bool)
 var _sprint_shown := false
 

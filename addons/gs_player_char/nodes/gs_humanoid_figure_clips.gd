@@ -519,16 +519,21 @@ var ladder_rung := 0.3
 var ladder_reach := 0.34
 var _traverse: RefCounted
 var _traverse_weight := 0.0
+var _sling_told := false
 
 
-## The swim and ladder poses with the gun on the back (native, gs-sim; no pose without it), then the own view over them.
+## The swim, ladder and emote poses with the gun on the back (native, gs-sim; no pose without it), then the own view over them.
 # native-twin: GSSimTraverse.step
 func _step_traverse_and_own() -> void:
 	var swim := state == GSPlayerAnimState.SWIM
 	var climb := state == GSPlayerAnimState.CLIMB and ladder_rung > 0.0
-	if _traverse == null and (swim or climb) and ClassDB.class_exists(&"GSSimTraverse"):
+	var slung := _slung()
+	if _traverse == null and (swim or climb or slung) and ClassDB.class_exists(&"GSSimTraverse"):
 		_traverse = ClassDB.instantiate(&"GSSimTraverse") as RefCounted
-	if _traverse != null and (_traverse_weight > 0.0 or swim or climb):
+	if _traverse != null and (_traverse_weight > 0.0 or swim or climb or slung):
+		if slung != _sling_told:
+			_sling_told = slung
+			_traverse.call(&"sling", slung)  # perf-lint: allow dynamic_call only when it changes
 		var off := downed or seated or driving or state == GSPlayerAnimState.DEAD or _own.mode != GSHumanoidOwnView.THIRD
 		_traverse_weight = _traverse.call(&"step", _skeleton, _hand, _to_figure(), off, swim, climb, _st_delta, _speed,  # perf-lint: allow dynamic_call the native pose is reached by name only
 				float(_motion.get("vertical", 0.0)), global_position.y, ladder_rung, ladder_reach)  # perf-lint: allow dynamic_call

@@ -12,6 +12,7 @@ func _init(host: Node) -> void:
 
 
 func run() -> void:
+	await _stow()
 	if not ClassDB.class_exists(&"GSSimMove"):
 		return
 	suite._section("move poses: dash, launch and wall jump drawn, eased out, dropped when downed")
@@ -37,6 +38,43 @@ func run() -> void:
 	suite._check(g.move_pose.weight == 0.0 and not g.play_move(&"moonwalk"), "a downed body takes no move pose, and an unknown name is refused")
 	g.queue_free()
 	await suite.get_tree().process_frame
+
+
+## An emote puts a held gun on the back (GSSimTraverse.sling, API 215) and gives it back after; `emote_stows_gun` off keeps it.
+func _stow() -> void:
+	if not GSHumanoidFigure._can_sling:
+		return
+	suite._section("emotes: the held gun goes on the back, and back to the hands")
+	var g := _figure()
+	await _frames(g, 40)
+	var held := _mount_back(g)
+	var _played := g.play_action(&"wave", true)
+	await _frames(g, 40)
+	var stowed := _mount_back(g)
+	suite._check(g.carry.weight < 0.05 and stowed - held > 0.3,
+		"an emote: carry %.2f, the gun %.2f m further back" % [g.carry.weight, stowed - held])
+	g.stop_action()
+	await _frames(g, 40)
+	suite._check(g.carry.weight > 0.95 and absf(_mount_back(g) - held) < 0.1,
+		"after it: carry %.2f, the gun %.2f m from where it was held" % [g.carry.weight, absf(_mount_back(g) - held)])
+	g.emote_stows_gun = false
+	_played = g.play_action(&"wave", true)
+	await _frames(g, 40)
+	suite._check(g.carry.weight > 0.95, "emote_stows_gun off: the gun stays in the hands (carry %.2f)" % g.carry.weight)
+	g.queue_free()
+	await suite.get_tree().process_frame
+
+
+func _frames(g: GSHumanoidFigure, count: int) -> void:
+	for i in count:
+		g.set_motion({"on_floor": true, "velocity": Vector3.ZERO})
+		g.animate(0.0, DT)
+		await suite.get_tree().process_frame
+
+
+## How far behind the figure (it faces -Z) the hand mount is.
+func _mount_back(g: GSHumanoidFigure) -> float:
+	return (g.global_transform.affine_inverse() * g.attachment(&"hand").global_position).z
 
 
 func _figure() -> GSHumanoidFigure:

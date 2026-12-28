@@ -356,15 +356,15 @@ func _step_state(delta: float, speed: float) -> void:
 	_end_action_if_moved()
 	var carry_sprint := sprinting if _motion.has("sprinting") else state == GSPlayerAnimState.RUN
 	var port := carry_sprint or _gun_at_wall(delta)
-	var sprint_to := 1.0 if port and hold == Hold.GUN and not downed else 0.0
+	var gun := hold == Hold.GUN and not _slung()
+	var sprint_to := 1.0 if port and gun and not downed else 0.0
 	_sprint = move_toward(_sprint, sprint_to, delta / SPRINT_SECONDS)
 	var standing := not (downed or seated or driving) and _action_full == &"" and state != GSPlayerAnimState.DEAD
 	# Carried on a ladder too, at the climb port: switched off there, the climb clip's raised arms held the gun straight up.
-	var climb_to := 1.0 if state == GSPlayerAnimState.CLIMB and hold == Hold.GUN and not downed else 0.0
+	var climb_to := 1.0 if state == GSPlayerAnimState.CLIMB and gun and not downed else 0.0
 	_climb = move_toward(_climb, climb_to, delta / CLIMB_CARRY_SECONDS)
-	carry.step(delta, hold == Hold.GUN and standing and state != GSPlayerAnimState.SWIM)
-	var grip := support_point.is_finite() or carry.support_grip.is_finite()
-	var support_to := 1.0 if grip and hold == Hold.GUN and not downed else 0.0
+	carry.step(delta, gun and standing and state != GSPlayerAnimState.SWIM)
+	var support_to := 1.0 if (support_point.is_finite() or carry.support_grip.is_finite()) and gun and not downed else 0.0
 	_support_weight = move_toward(_support_weight, support_to, delta / 0.15)
 	if not _blends_seeded:
 		# A figure that appears already running with a gun is not seen raising it: its first frame is the held stance, not the
@@ -374,7 +374,7 @@ func _step_state(delta: float, speed: float) -> void:
 		_climb = climb_to
 		_ease_stance(INF)
 	_tell_sprint()
-	if not _support_seeded and hold == Hold.GUN and not downed and (support_to > 0.0 or (carry.explicit and carry.style != null and carry.style.two_handed)):
+	if not _support_seeded and gun and not downed and (support_to > 0.0 or (carry.explicit and carry.style != null and carry.style.two_handed)):
 		# The carry's own support point is known only once it has been drawn, so a two-handed class is taken as gripping from the first frame.
 		# Held at full until the grip is known, so the weight does not decay in the frames before it arrives.
 		_support_seeded = support_to > 0.0

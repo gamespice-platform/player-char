@@ -4,16 +4,11 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 75
-const CHECKS := 777
+const SECTIONS := 76
+const CHECKS := 780
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 3
 const NATIVE_CHECKS := 10
-## The move poses are drawn by gs-sim's GSSimMove: one more section and its checks only with a library that has it.
-const MOVE_SECTIONS := 1
-const MOVE_CHECKS := 9
-## The rolled wall run's lean and foot, posed by gs-sim's GSSimWallRun: these checks only with a library that has it.
-const WALL_CHECKS := 2
 
 
 func _ready() -> void:
@@ -90,10 +85,9 @@ func _run() -> void:
 	var native := GSHumanoidNativeCarry.available()
 	var sections := SECTIONS - (0 if native else NATIVE_SECTIONS)
 	var checks := CHECKS - (0 if native else NATIVE_CHECKS)
-	if not ClassDB.class_exists(&"GSSimMove"):
-		sections -= MOVE_SECTIONS
-		checks -= MOVE_CHECKS
-	checks -= 0 if ClassDB.class_exists(&"GSSimWallRun") else WALL_CHECKS
+	var missing := _missing_natives()
+	sections -= missing.x
+	checks -= missing.y
 	if _section_count != sections:
 		_line("ERROR: %d of %d sections ran." % [_section_count, sections])
 		get_tree().quit(1)

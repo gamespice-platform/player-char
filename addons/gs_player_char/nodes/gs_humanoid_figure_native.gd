@@ -143,6 +143,24 @@ func death_clip(id: StringName) -> Animation:
 	return _anim.get_animation(id) if _anim != null and _anim.has_animation(id) else null
 
 
+## An emote with a gun in the hands puts it on the back until the emote ends, so neither hand holds it through the gesture.
+## Needs GameSpice Sim (API 215); without it, or false, the gun stays in the hand.
+var emote_stows_gun := true:
+	set(value):
+		if value != emote_stows_gun:
+			emote_stows_gun = value
+			_mind_flags = true
+
+static var _can_sling := ClassDB.class_exists(&"GSSimTraverse") and ClassDB.class_has_method(&"GSSimTraverse", &"sling")
+
+
+## Whether the gun is on the back for the emote playing.
+# hot-script: rules which actions put the gun away, off by a setting; the pose itself is GSSimTraverse's
+func _slung() -> bool:
+	return _can_sling and emote_stows_gun and hold == Hold.GUN and action != &"" and not (downed or seated or driving) \
+			and _own.mode == GSHumanoidOwnView.THIRD
+
+
 ## Tells the native mind the settings that changed since its last step, and returns the step's own bits.
 func _mind_told() -> int:
 	if _mind_tune:
@@ -166,7 +184,7 @@ func _mind_told() -> int:
 func _mind_bits() -> int:
 	var bits := int(downed) | int(propped) << 1 | int(seated) << 2 | int(driving) << 3 | int(sprinting) << 4 \
 			| int(zombie_gait) << 5 | int(overlay != &"") << 6 | int(_overlay_loop) << 7 | int(action != &"") << 8 \
-			| int(_action_full != &"") << 9 | int(GSHumanoidSideStep.base(clip) == GSHumanoidClips.SPRINT) << 10
+			| int(_action_full != &"") << 9 | int(GSHumanoidSideStep.base(clip) == GSHumanoidClips.SPRINT) << 10 | int(_slung()) << 19
 	if _anim == null:
 		return bits
 	return bits | 1 << 11 | int(_anim.has_animation(GSHumanoidClips.DRIVE)) << 12 \

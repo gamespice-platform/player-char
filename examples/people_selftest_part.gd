@@ -7,6 +7,27 @@ var _passed := 0
 var _failed := 0
 var _section_count := 0
 
+## The move poses are drawn by gs-sim's GSSimMove: one more section and its checks only with a library that has it.
+const MOVE_SECTIONS := 1
+const MOVE_CHECKS := 9
+## The gun goes on the back for an emote only with a library that has GSSimTraverse.sling.
+const STOW_SECTIONS := 1
+const STOW_CHECKS := 3
+## The rolled wall run's lean and foot, posed by gs-sim's GSSimWallRun: these checks only with a library that has it.
+const WALL_CHECKS := 2
+
+
+## Sections and checks the loaded gs-sim is too old or absent for.
+func _missing_natives() -> Vector2i:
+	var missing := Vector2i.ZERO
+	if not ClassDB.class_exists(&"GSSimMove"):
+		missing += Vector2i(MOVE_SECTIONS, MOVE_CHECKS)
+	if not GSHumanoidFigure._can_sling:
+		missing += Vector2i(STOW_SECTIONS, STOW_CHECKS)
+	if not ClassDB.class_exists(&"GSSimWallRun"):
+		missing.y += WALL_CHECKS
+	return missing
+
 
 ## A critical on a skinned person: a limb is baked out of the skin as a piece of its own, and its
 ## bones shrink to the stump; a respawn mends it.
