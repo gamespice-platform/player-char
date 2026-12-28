@@ -18,6 +18,8 @@ const TURN_RATE := 9.0
 const TURN_ACCEL := 220.0
 ## How much of a foot's clip height above the lowest foot is kept off the wall.
 const WALL_LIFT := 0.6
+## A foot within this part of its leg's reach of its rest height is on the wall, not off it by a share of that (only fully on the wall: eased, the band would pop the knee).
+const WALL_CONTACT := 0.01
 ## How far to the side, in leg lengths, the hips' middle may stand from the plane the feet run on ([method feet_wall]).
 const WALL_REACH := 0.55
 ## The wall-side hip's distance off the wall, in leg lengths, from which the feet begin to leave it for that plane, and where they are on it.
@@ -223,7 +225,7 @@ func on_wall(skeleton: Skeleton3D, wall: Plane, up: Vector3, weight: float) -> v
 		var hip := GSHumanoidIk.global_pose(skeleton, leg[0]).origin
 		var knee := GSHumanoidIk.global_pose(skeleton, leg[1])
 		var span := ((knee.origin - hip).length() + (knee.basis * end_local).length()) * 0.98
-		var target := _within(plane, hip, plane.project(ankles[k]), span) + plane.normal * maxf(heights[k], 0.0) * WALL_LIFT
+		var target := _within(plane, hip, plane.project(ankles[k]), span) + plane.normal * maxf(heights[k] - span * WALL_CONTACT * pow(wall_weight, 8.0), 0.0) * WALL_LIFT
 		var reached := GSHumanoidIk.two_bone_to(skeleton, leg[0], leg[1], end_local, ankles[k].lerp(target, wall_weight), plane.normal + up_s * 0.5, 1.0)
 		var parent := skeleton.get_bone_parent(leg[2])
 		skeleton.set_bone_pose_position(leg[2], reached if parent < 0 else GSHumanoidIk.global_pose(skeleton, parent).affine_inverse() * reached)
