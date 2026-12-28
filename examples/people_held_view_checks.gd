@@ -35,7 +35,6 @@ func run() -> void:
 	suite._check(k.bottom == Color(GSHumanoidLook.SITE_SKINS["k"][3]), "a clothed one keeps its own bottom")
 	_grip_checks()
 	_depth_checks()
-	_lean_checks()
 	_family_checks()
 	await _worn_arms_checks()
 
@@ -77,16 +76,6 @@ func _depth_checks() -> void:
 	suite._check(is_equal_approx(shrunk, 4.0) and is_equal_approx(plain, 1.0),
 		"the arms on a shrunken hands frame are depth tested at the drawn gun (%s, %s)" % [shrunk, plain])
 	view.free()
-
-
-func _lean_checks() -> void:
-	var eye := GSPlayerViewArms.new()
-	suite.add_child(eye)
-	var at_eye := eye._lean_kept_behind(Vector3(0.05, 0.1, -0.3), Vector3(0.2, -0.2, -0.05), Vector3(-0.2, -0.2, 0.0))
-	var behind := eye._lean_kept_behind(Vector3(0.0, -0.05, -0.3), Vector3(0.2, -0.2, 0.2), Vector3(-0.2, -0.2, 0.25))
-	suite._check(at_eye.is_equal_approx(Vector3(0.05, 0.0, 0.0)) and behind.is_equal_approx(Vector3(0.0, -0.05, -0.2)),
-		"a lean never lifts the shoulders nor carries them in front of the eye (%s, %s)" % [at_eye, behind])
-	eye.free()
 
 
 func _family_checks() -> void:

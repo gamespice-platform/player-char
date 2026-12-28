@@ -24,8 +24,7 @@ var _fold := 0.0
 const SWAP_BONES: Array[String] = ["Shoulder.R", "UpperArm.R", "LowerArm.R", "Hand.R", "Middle1.R", "Shoulder.L", "UpperArm.L", "LowerArm.L", "Hand.L", "Middle1.L"]
 var _swap_skeleton: Skeleton3D
 var _swap_bones := PackedInt32Array()
-## The bones' rotations as the last tick drew them, and the process frame that drew them.
-var _swap_from: Array[Quaternion] = []
+## The process frame that drew the bones last.
 var _swap_frame := -1
 ## Seconds left of the ease; a new grip since the last tick; whether the free arm was folded and a weapon held then.
 var _swap_left := 0.0
@@ -66,46 +65,15 @@ func _swap_blend(skeleton: Skeleton3D, delta: float) -> void:
 			var i := skeleton.find_bone(named)
 			if i >= 0:
 				_swap_bones.append(i)
-		_swap_from.resize(_swap_bones.size())
 		_swap_wrists = Vector2i(-2, -2)
 		_swap_frame = -1
 		_swap_left = 0.0
 	_native_arms()
 	if _poser != null:
 		_swap_native(skeleton, delta)
-		return
-	if _swap_left > 0.0 and _swap_frame >= 0:
-		_swap_left = maxf(_swap_left - delta, 0.0)
-		# Smoothstep of the time gone, from the last drawn pose each tick: it leaves slowly, so the cut frame is no step.
-		var t := smoothstep(0.0, 1.0, 1.0 - _swap_left / swap_ease)
-		_swap_to.resize(_swap_bones.size())
-		for n in _swap_bones.size():
-			_swap_to[n] = skeleton.get_bone_pose_rotation(_swap_bones[n])
-		# The floor is the nearer of the ease's two ends: where the cut left each wrist and where this tick puts it. Last
-		# tick's distance less the slack let it creep in 5 mm a tick (a pistol hand from 0.24 m to 0.21).
-		var floor_right := minf(_swap_wrist_eye(skeleton, _right), _swap_start[0])
-		var floor_left := minf(_swap_wrist_eye(skeleton, _left), _swap_start[1]) if _fold <= 0.0 else 0.0
-		# Each bone turned on its own path swings the wrist on an arc that can pass nearer the eye than either end: a pistol
-		# hand came to 0.21 m on the way where it sits at 0.24, the widest hand in the view. Such a frame is taken a little
-		# further on, never to the end (that is the cut the ease is there to hide).
-		for step in SWAP_NEAR_STEPS + 1:
-			for n in _swap_bones.size():
-				skeleton.set_bone_pose_rotation(_swap_bones[n], _swap_from[n].slerp(_swap_to[n], t))
-			if step == SWAP_NEAR_STEPS or t >= 1.0:
-				break
-			if _swap_wrist_eye(skeleton, _right) >= floor_right - SWAP_NEAR_SLACK and _swap_wrist_eye(skeleton, _left) >= floor_left - SWAP_NEAR_SLACK:
-				break
-			t = lerpf(t, 1.0, SWAP_NEAR_ADVANCE)
-		if _arm_tick == _ticks:
-			_arm_frame(skeleton)  # the hands are seated on the eased wrists, from the eased shoulders
-	for n in _swap_bones.size():
-		_swap_from[n] = skeleton.get_bone_pose_rotation(_swap_bones[n])
-	_swap_near[0] = _swap_wrist_eye(skeleton, _right)
-	_swap_near[1] = _swap_wrist_eye(skeleton, _left)
-	_swap_frame = Engine.get_process_frames()
 
 
-## [method _swap_blend]'s ease and the pose kept for the next tick, natively, to the bit.
+## [method _swap_blend]'s ease and the pose kept for the next tick, in one native call each.
 func _swap_native(skeleton: Skeleton3D, delta: float) -> void:
 	var wrists := Vector2i(_right[2] if _right.size() >= 3 else -1, _left[2] if _left.size() >= 3 else -1)
 	if wrists != _swap_wrists:
@@ -115,31 +83,16 @@ func _swap_native(skeleton: Skeleton3D, delta: float) -> void:
 		_swap_left = maxf(_swap_left - delta, 0.0)
 		var t := smoothstep(0.0, 1.0, 1.0 - _swap_left / swap_ease)
 		_poser.swap_ease(skeleton, skeleton.global_transform, global_position, t, Vector2(_swap_start[0], _swap_start[1]), _fold > 0.0)
-		if _arm_tick == _ticks:
-			_arm_frame(skeleton)
 	var near: Vector2 = _poser.swap_keep(skeleton, skeleton.global_transform, global_position)
 	_swap_near[0] = near.x
 	_swap_near[1] = near.y
 	_swap_frame = Engine.get_process_frames()
 
 
-## How many times a swap frame that brings a wrist nearer the eye than both ends of the ease (by more than
-## [constant SWAP_NEAR_SLACK] m) is taken [constant SWAP_NEAR_ADVANCE] of the way on to its end.
-const SWAP_NEAR_STEPS := 1
-const SWAP_NEAR_SLACK := 0.005
-const SWAP_NEAR_ADVANCE := 0.2
-## The ease's end rotations this tick, and each wrist's distance from the eye as the last tick drew it ([firing, support]).
-var _swap_to: Array[Quaternion] = []
+## Each wrist's distance from the eye as the last tick drew it ([firing, support]).
 var _swap_near := PackedFloat32Array([INF, INF])
 ## Each wrist's distance from the eye as drawn when the swap cut ([firing, support]): the near end of the ease.
 var _swap_start := PackedFloat32Array([INF, INF])
-
-
-## [param bones]' wrist's distance from the eye (this node's origin) as the skeleton's local poses put it now; INF without one.
-func _swap_wrist_eye(skeleton: Skeleton3D, bones: Array[int]) -> float:
-	if bones.size() < 3 or bones[2] < 0:
-		return INF
-	return (skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, bones[2]).origin).distance_to(global_position)
 
 
 func _scale_left(skeleton: Skeleton3D, fore: float) -> void:
@@ -217,13 +170,6 @@ func _hold_trunk(skeleton: Skeleton3D, delta: float) -> void:
 			_trunk_send()
 	if _poser != null:
 		_poser.trunk_hold(skeleton, _trunk_hold)
-		return
-	for n in _trunk_bones.size():
-		var i := _trunk_bones[n]
-		if _trunk_mean[n].length_squared() > 0.5:
-			skeleton.set_bone_pose_rotation(i, skeleton.get_bone_pose_rotation(i).slerp(_trunk_mean[n], _trunk_hold))
-		if _trunk_place[n].is_finite():
-			skeleton.set_bone_pose_position(i, skeleton.get_bone_pose_position(i).lerp(_trunk_place[n], _trunk_hold))
 
 
 ## Gives the native arms the bones and means [method _trunk_means] took: four floats a mean.

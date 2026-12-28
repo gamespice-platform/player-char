@@ -1,7 +1,7 @@
 extends "gs_player_view_arms_pass.gd"
 
 ## The native half of [GSPlayerViewArms]'s hands: packing their pose rows for GameSpice Sim's [code]GSSimViewArms.aim_hands[/code] (where the
-## wrists go) and [code]seat_hands[/code] (the hands on the solved wrists). The script steps they stand for stay the specification and the fallback.
+## wrists go) and [code]seat_hands[/code] (the hands on the solved wrists).
 
 
 ## [code]aim_hands[/code]' flags: real hands, a two-hand grip, both fists up, the free left's target too.
@@ -12,7 +12,7 @@ const _AIM_FREE := 8
 
 
 ## Where the wrists go for the held grip and its [param hands] (empty for the mitts): the firing target, with [member _wrists]
-## and the free left's kept as [method _wrist_targets] and [method _unarmed_right] would.
+## and the free left's kept for the reach.
 func _aim_hands(hands: Array) -> Vector3:  # perf-lint: allow untyped_array GSViewHandPoses' untyped rows
 	var two := _grip.is_two_hand()
 	var fists := _unarmed()

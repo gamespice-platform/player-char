@@ -1,8 +1,7 @@
 extends "gs_player_view_arms_unarmed.gd"
 
 ## The whole of [GSPlayerViewArms]'s reach as one GameSpice Sim call ([code]GSSimViewArms.reach_pass[/code]): the lean, both arms'
-## stretch, slide, elbow and solve, and the skin binds that follow. [method GSPlayerViewArms._reach] is the specification and the
-## fallback, stage by stage; a subclass that overrides a stage in [constant PASS_HOOKS] gets that path.
+## stretch, slide, elbow and solve, and the skin binds that follow.
 
 ## [code]reach_pass[/code]'s flags: [member extend_reach], [member hold_clear_turn], the figure leans, a two-hand grip, the left target is
 ## given (not the resting place), there is a camera, the left arm is drawn.
@@ -16,14 +15,9 @@ const _PASS_LEFT := 64
 
 
 ## Both arms' reach toward [param right_target] and [param support_target] (world) in one native call, the state written back.
-## False when the stages must run instead: no such library, an override, or a kit whose arms are not three bones.
-func _reach_pass(skeleton: Skeleton3D, figure: GSHumanoidFigure, right_target: Vector3, support_target: Vector3) -> bool:
+func _reach_pass(skeleton: Skeleton3D, figure: GSHumanoidFigure, right_target: Vector3, support_target: Vector3) -> void:
 	var two := _grip.is_two_hand()
 	var free := _unarmed() or _runs_left()
-	if _pass == null or _pass_bones.size() != 6 or (two and _unarmed()):
-		return false
-	if not _extended.is_empty():
-		_reset_reach(skeleton)
 	_eye_frame()
 	var left_on := not _left.is_empty() and not _left_hidden()
 	var flags := (_PASS_EXTEND if extend_reach else 0) | (_PASS_HOLD if hold_clear_turn else 0) | (_PASS_TWO if two else 0) \
@@ -31,7 +25,7 @@ func _reach_pass(skeleton: Skeleton3D, figure: GSHumanoidFigure, right_target: V
 	_pass_points[0] = right_target
 	_pass_points[1] = support_target
 	_pass_points[2] = right_target + (support_target - _grip.support_world()) if two else right_target
-	_pass_points[3] = _free_left_target() if left_on and free else _base + LEFT_REST
+	_pass_points[3] = (_unarmed_left if _unarmed() else _free_left) if left_on and free else _base + LEFT_REST
 	_pass_points[4] = _leaned
 	_pass_points[5] = elbow_pole
 	_pass_points[6] = support_elbow_pole
@@ -61,15 +55,14 @@ func _reach_pass(skeleton: Skeleton3D, figure: GSHumanoidFigure, right_target: V
 	var anchor := _grip.anchor.global_transform if bounds.has_volume() else Transform3D.IDENTITY
 	var out: Array = _pass.reach_pass(skeleton, figure, figure.mesh(), _pass_bones, global_transform, _eye_inverse, anchor, _pass_points, _pass_numbers, flags)  # perf-lint: allow untyped_array the pass's state and two poses
 	if out.size() != 3:
-		return false
-	_take_pass(skeleton, out[0], out[1], out[2])
+		return
+	_take_pass(out[0])
 	if debug_pose:
 		_draw_pass(skeleton, figure, right_target, two, left_on)
-	return true
 
 
-## Writes one pass's answer back: the lean, each arm's readings and state, and the shoulders the hands are placed from.
-func _take_pass(skeleton: Skeleton3D, s: PackedFloat64Array, above_right: Transform3D, above_left: Transform3D) -> void:
+## Writes one pass's answer back: the lean, and each arm's readings and state.
+func _take_pass(s: PackedFloat64Array) -> void:
 	_leaned = Vector3(s[0], s[1], s[2])
 	reach_extended_right = s[3]
 	_turn_right = s[4]
@@ -85,14 +78,9 @@ func _take_pass(skeleton: Skeleton3D, s: PackedFloat64Array, above_right: Transf
 	hand_gap_left = s[18]
 	_pass_left = Vector3(s[19], s[20], s[21])
 	_pass_moved = s[22] > 0.0
-	_above_right = skeleton.get_bone_parent(_pass_bones[0])
-	_above_left = skeleton.get_bone_parent(_pass_bones[3]) if _pass_bones[3] >= 0 else -1
-	_above_right_pose = above_right
-	_above_left_pose = above_left
-	_arm_tick = _ticks
 
 
-## The debug lines of a pass ([member debug_pose]), as the stages draw them.
+## The debug lines of a pass ([member debug_pose]).
 func _draw_pass(skeleton: Skeleton3D, figure: GSHumanoidFigure, right_target: Vector3, two: bool, left_on: bool) -> void:
 	var drawn: Array = [[_grip.grip_world(), right_target, "Middle1.R"]]  # perf-lint: allow alloc, untyped_array the debug draw only
 	if left_on:

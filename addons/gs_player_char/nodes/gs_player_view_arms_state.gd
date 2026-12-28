@@ -19,19 +19,14 @@ const TOUCH_WEIGHT := 0.01
 
 ## Extension point: `func(look: GSHumanoidLook, height: float) -> Node3D`. The node it returns is parented here and
 ## drawn as is, in place of the person; if it has `set_motion` and `animate` (a [GSHumanoidFigure]) they are driven.
-## Fraction of the arm the lean aims to need, so the slide to reach never trims a hand the lean just brought in.
-const LEAN_SLACK := 0.97
 ## How fast the drawn forearm scale follows a new [member forearm_scale], per second.
 const FORE_RATE := 2.0
 ## How fast the drawn lean shrinks to the lean a grip needs, metres per second: a swap from a two-hand grip (the support
 ## hand far out) to a one-hand one moved the shoulder 0.27 m in one frame and the elbow with it, the hand still. A lean
 ## that has to grow is taken at once (a hand short of its grip is worse than a step).
 const LEAN_RATE := 1.2
-## Elbow turns tried about the shoulder-to-hand line (degrees) to take an arm out of the weapon's box, and how much
-## of the forearm next to the hand may stay inside it (the hand is on the gun).
-## The scan itself is [GSViewArmsClear], native when GameSpice Sim's "arms" module is loaded.
-const CLEAR_ANGLES: Array[float] = GSViewArmsClear.ANGLES
-const CLEAR_HAND_FREE := GSViewArmsClear.HAND_FREE
+## How much of the forearm next to the hand may stay inside the weapon's box (the hand is on the gun).
+const CLEAR_HAND_FREE := 0.35
 
 var arms_factory: Callable = Callable()
 ## Extension point: `func(bone: StringName, rest_position: Vector3) -> bool`, true for a vertex that is carried gear
@@ -68,12 +63,6 @@ var arm_radius: float = 0.03
 ## How deep each arm (firing, support) sat inside the weapon's box after the last solve, metres; 0 is clear.
 var arm_depth_right: float = 0.0
 var arm_depth_left: float = 0.0
-## Run the elbow clearance scan in GameSpice Sim's native [code]GSSimViewArms[/code] when it is loaded (bit-identical to
-## [GSViewArmsClear]); false keeps the script (the A/B baseline). Read once, on the first scan.
-var native_clear: bool = true
-## Run the lean, the stretch, each arm's reach, the held trunk and the swap ease in GameSpice Sim's native [code]GSSimViewArms[/code] when it is
-## loaded (bit-identical to the script); false keeps the script, and so does a subclass that overrides one of [code]HOOKS[/code]. Read once, on the first held tick.
-var native_reach: bool = true
 var height: float = 1.8
 var shown: bool = false
 ## Where the camera sits from the head bone when holding a weapon (upright figure, forward is -Z). A little behind it:
@@ -116,8 +105,6 @@ var run: float = 0.0
 var run_phase: float = 0.0
 var run_left: Vector3 = Vector3(-0.2, -0.3, -0.32)
 var run_left_pump: Vector3 = Vector3(0.0, 0.07, -0.1)
-## How far below the view the pumping fist starts as [member run] eases in, so it rises into view, not pops.
-const RUN_LEFT_DROP := Vector3(0.0, -0.3, 0.1)
 ## The hand's size with a weapon (1 is the kit's own mitts).
 var hand_scale: float = 0.5
 ## The forearm's size with a weapon (1 is the kit's own); the hand keeps [member hand_scale]. A short grip close to the eye wants a slimmer, shorter forearm.
@@ -256,29 +243,6 @@ var _detail_on := false
 var _hands_tick := false
 var _hands_for: GSViewGrip = null
 var _hands_memo: Array = []
-## Each hand's frame ([method _hand_frame]) as the wrist targets found it, per hand, for the seating that follows: the pose, forward and up it was framed from, the result and the tick (-1: none).
-var _frame_pose: Array[Dictionary] = [{}, {}]
-var _frame_fwd := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
-var _frame_up := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
-var _frame_basis: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
-var _frame_tick := PackedInt32Array([-1, -1])
-
-
-## [method GSViewHandPoses.frame] for hand [param slot], read once for the wrist targets and again for the seating in one tick.
-# native-twin: GSSimViewArms.aim_hands
-func _hand_frame(slot: int, pose: Dictionary, forward: Vector3, up: Vector3) -> Basis: # perf-lint: allow untyped_array a hand pose row
-	if _hands_tick and _frame_tick[slot] == _ticks and is_same(_frame_pose[slot], pose) and forward == _frame_fwd[slot] and up == _frame_up[slot]:
-		return _frame_basis[slot]
-	var framed := GSViewHandPoses.frame(pose, forward, up)
-	if _hands_tick:
-		_frame_pose[slot] = pose
-		_frame_fwd[slot] = forward
-		_frame_up[slot] = up
-		_frame_basis[slot] = framed
-		_frame_tick[slot] = _ticks
-	else:
-		_frame_tick[slot] = -1
-	return framed
 
 
 ## Reused per tick so the arms allocate nothing for their hands: the [firing, support] pair of
@@ -298,16 +262,10 @@ var _lens_sent := 1.0
 var _depth_meshes: Array[GeometryInstance3D] = []
 var _turn_right := 0.0
 var _turn_left := 0.0
-## GameSpice Sim's GSSimViewArms, made on the first scan when [member native_clear] and the class exists; reached by name
-## (never typed) so this addon loads without the extension. [member _native_tried] keeps it to one probe.
-var _native: Object = null
-var _native_tried := false
-## The GSSimViewArms [method _native_arms] makes on the first held tick; null runs the script. The packed arguments are made once and refilled,
-## so a reach makes no arrays of its own. [member _poser] is the same object when the library also leans, stretches, holds the trunk and eases a swap.
-var _reacher: Object = null
+## The GSSimViewArms [method _native_arms] makes once, on the first held tick; reached by name (never typed) so this addon loads without the
+## extension. It leans, stretches, holds the trunk and eases a swap; null without the library.
 var _reacher_tried := false
 var _poser: Object = null
-var _no_bones := PackedInt32Array()
 ## The same object when it also takes the whole reach in one call; that call's arguments, refilled each tick, whether the last one
 ## left a bone stretched (it puts them back itself), and the left target it reached.
 var _pass: Object = null
@@ -317,28 +275,15 @@ var _pass_numbers := PackedFloat64Array()
 var _pass_moved := false
 var _pass_left := Vector3.ZERO
 ## The same object when it also aims the wrists and seats the hands; those calls' arguments, refilled each tick, and the free left's
-## target the last aim gave (INF: the script's).
+## target the last aim gave (INF: none).
 var _hander: Object = null
 var _hand_points := PackedVector3Array()
 var _hand_numbers := PackedFloat64Array()
 var _seat_points := PackedVector3Array()
 var _seat_numbers := PackedFloat64Array()
 var _free_left := Vector3.INF
-## [member max_lean], [member lean_shoulder_ahead]; and the shoulder's limit (negative: none), the stretch's (0: none), [member reach_forearm_max].
-var _lean_limits := PackedFloat64Array([0.0, 0.0])
-var _stretch_limits := PackedFloat64Array([0.0, 0.0, 0.0])
 ## The wrists the native swap ease was given (firing, support); -2 before it was given any.
 var _swap_wrists := Vector2i(-2, -2)
-var _reach_bones_right := PackedInt32Array()
-var _reach_bones_left := PackedInt32Array()
-## target, slide end, pole, down, up; and turn, last pole, swing speed: refilled each arm.
-var _reach_vecs := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
-var _reach_state := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0])
-## The frame's skeleton transform, its inverse, the weapon's grown box and skeleton-to-anchor transform, set once a reach by [method _reach_native_frame].
-var _reach_skel := Transform3D.IDENTITY
-var _reach_to_skel := Transform3D.IDENTITY
-var _reach_box := AABB()
-var _reach_to_anchor := Transform3D.IDENTITY
 ## The forearm scale drawn, eased toward [member forearm_scale] (or 1 without a weapon) at [constant FORE_RATE].
 var _fore := 1.0
 ## The lean drawn, eased toward the one the grip needs at [constant LEAN_RATE]; [member _delta] is this tick's step.
@@ -351,20 +296,10 @@ var _hand_life := 0.0
 var _was_holding := false
 ## The real hands, firing (right) then support (left); empty with [member real_hands] off or a factory's arms.
 var _hands: Array[GSViewHand] = []
-## Each arm's shoulder (the upper arm's parent) in skeleton space, walked once a reach by [method _arm_frame]: nothing the
-## reach or the hands move sits above the upper arm, so every arm pose that tick continues from it ([method _arm_pose]).
-## [member _arm_tick] is the tick it was walked on, -1 outside a reach.
-var _arm_tick := -1
-var _above_right := -1
-var _above_left := -1
-var _above_right_pose := Transform3D.IDENTITY
-var _above_left_pose := Transform3D.IDENTITY
 var _eye_on := false
 var _eye_inverse := Transform3D.IDENTITY
 var _eye_lens := 1.0
 var _eye_edge := 0.0
-## Upper-arm bones [method _extend] moved this tick, put back to their rest the next.
-var _extended: Array[int] = []
 ## The kit's upper arm over this figure's, at least 1: what [member reach_extend_max] is scaled by.
 var _extend_scale: float = 1.0
 ## How far along the arm from the shoulder joint its open cut end is, rest metres ([method _cut_region]).
@@ -400,16 +335,6 @@ static func _arm_scale(skeleton: Skeleton3D, bones: Array[int]) -> float:
 
 ## A bent arm's grip distance from the eye (metres, life size): a hand there is the life size [member hand_max_life] counts in.
 const HAND_LIFE_DEPTH := 0.4
-
-
-## The largest world size a hand at [param at] may be drawn: [member hand_max_life] life-size hands at
-## [constant HAND_LIFE_DEPTH], shrunk with distance (INF when off), not depth: a sprinting fist low beside the eye is out of view.
-# native-twin: GSSimViewArms.seat_hands
-func _most_hand_size(at: Vector3) -> float:
-	if hand_max_life <= 0.0:
-		return INF
-	var off := maxf((global_transform.affine_inverse() * at).length(), 0.001)
-	return hand_max_life * off / HAND_LIFE_DEPTH * global_transform.basis.get_scale().y
 
 
 ## The one hand-size rule (API 88): the real hands' size against life size, the held arms' [member held_scale] by

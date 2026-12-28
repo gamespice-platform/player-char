@@ -65,19 +65,15 @@ With no anchor at all (a character screen with no spatial parent) the drawn node
 
 ## Extending a figure
 
-With GameSpice Sim loaded a figure is decided, stepped and posed in Rust. A game's own script still takes effect: what the native side would not call is found when the object is made (`GSNativeHooks`, GameSpice Core), that part of that figure runs in script, and the log says so once per script. Other figures stay native.
+A figure is decided, stepped and posed in GameSpice Sim, which is required: without the library figures do not animate and first-person arms do not reach. The maths has no script override; a game extends a figure by data and signals.
 
 | Extend | How | What leaves native |
 | --- | --- | --- |
-| State, stance, clip choice | Extend `GSHumanoidFigure` and override `_step_state`, `_clip_for`, `_zombie_clip_for`, `_sprint_clip_for`, `_ease_stance`, `_end_action_if_moved` or `_gun_at_wall` | That figure's mind |
-| Gun carry | Set `figure.carry` to a `GSHumanoidCarryPose` subclass | That figure's carry, if it overrides one of `GSHumanoidNativeCarry.HOOKS` |
-| Legs | Set `figure.legs` to a `GSHumanoidLegs` subclass | `update`: that figure's mind; one of `GSHumanoidNativeLegs.HOOKS`: its leg bones |
+| Gun carry | Set `figure.carry` to a `GSHumanoidCarryPose` with its own `class_styles`: data | Nothing |
 | Support hand | `set_support_grip`, `set_support_node`, `set_support_weight`: data | Nothing |
-| Support hand's own maths | Extend `GSHumanoidFigure` and override one of `GSHumanoidNativeRig.HOOKS` (such as `_support_target`) or `GSHumanoidNativeSupport.HOOKS` | The first: that figure's one-call arms; the second: its support hand too |
 | Styles, speeds, clips | `class_styles`, `set_run_speeds`, `sprint_speed`, `play_action`: data | Nothing |
 | Reactions | The figure's signals | Nothing |
-| First-person arms | Grips, `max_lean`, `swap_ease` and the other members: data. Extend `GSPlayerViewArms` and override a stage (`_lean_far`, `_stretch_upper`, `_hold_trunk`, `_swap_blend`) | Data: nothing; a stage: that stage |
-| First-person arms' own maths | Extend `GSPlayerViewArms` and override one of its `HOOKS` (such as `_steady_pole` or `_gap`) | Those arms |
+| First-person arms | Grips, `max_lean`, `swap_ease` and the other members: data | Nothing |
 | First-person fingers | `GSViewHandPoses` rows: data; or extend `GSViewHand` and override `pose` | Data: nothing; `pose`: that hand |
 
 A death extends by data too, native or not: `GSPlayerBreakRules` picks what comes off, `GSPlayerDeathReactions` and the ragdoll's rules how it falls, and a piece keeps the source mesh's own materials. `break_apart` and `bake_bones` are static, so a game that wants another break calls its own instead of them. A mesh edited at run time needs `GSSkinSurfaces.forget(mesh)`.

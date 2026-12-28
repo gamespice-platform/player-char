@@ -187,7 +187,6 @@ addons/gs_player_char/nodes/gs_player_view_arms.gd::_place_hands::untyped_array	
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_pose_size::untyped_array	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_reach::alloc	5
 addons/gs_player_char/nodes/gs_player_view_arms.gd::_reach::untyped_array	1
-addons/gs_player_char/nodes/gs_player_view_arms.gd::_seat::untyped_array	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_player_view_arms.gd::hand_error::alloc	2
 addons/gs_player_char/nodes/gs_player_view_arms.gd::tick::dynamic_call	1

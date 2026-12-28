@@ -72,21 +72,12 @@ var material: Material = null:
 ## Where on the arms' atlas the skin is read, so the swap and the painted bodies colour the hand as they do the arms.
 var skin_uv: Vector2 = Vector2.ZERO
 
-## Ease and pose the finger joints in GameSpice Sim's [code]GSSimViewHand[/code] when it is loaded (bit-identical to the script). Read by [method build].
-static var native := true
-
 var _skeleton: Skeleton3D = null
-## The GSSimViewHand that owns the eased pose, or null for the script.
+## The GSSimViewHand that eases and poses the finger joints; without the library the fingers stay at rest.
 var _native: Object = null
 var _mesh: MeshInstance3D = null
 ## Bone index of each finger's three joints, in [constant FINGERS] order.
 var _joints: Array = []
-## The pose drawn, eased toward the target each [method pose] call.
-var _curls: Array[Vector3] = []
-var _spread: float = 0.0
-## The skeleton holds [member _curls] and [member _spread] as written: a held grip eases to rest, and its 15 joint
-## writes (and the skin update they dirty) are skipped while nothing moved.
-var _posed := false
 # The mesh being built. Packed arrays are values, so they live in members: one read out of a Dictionary is a copy.
 var _v := PackedVector3Array()
 var _n := PackedVector3Array()
@@ -115,7 +106,6 @@ func build() -> void:
 	var wrist := _skeleton.get_bone_count()
 	_skeleton.add_bone("Wrist")
 	_joints.clear()
-	_curls.clear()
 	for f in FINGERS.size():
 		var chain: Array[int] = []
 		var parent := wrist
@@ -127,9 +117,7 @@ func build() -> void:
 			chain.append(bone)
 			parent = bone
 		_joints.append(chain)
-		_curls.append(Vector3.ZERO)
 	_skeleton.reset_bone_poses()
-	_posed = false
 	_native = _make_native()
 	_mesh = MeshInstance3D.new()
 	_mesh.name = "Mesh"
@@ -578,7 +566,7 @@ func _bump(centre: Vector3, half: Vector3, bone: int, frame: Transform3D = Trans
 
 ## A GSSimViewHand holding this skeleton's finger joints, or null.
 func _make_native() -> Object:
-	if not native or not ClassDB.class_exists(&"GSSimViewHand") or not ClassDB.class_has_method(&"GSSimViewHand", &"pose"):
+	if not ClassDB.class_exists(&"GSSimViewHand") or not ClassDB.class_has_method(&"GSSimViewHand", &"pose"):
 		return null
 	var joints := PackedInt32Array()
 	for chain: Array in _joints:
@@ -595,36 +583,14 @@ func pose(curls: Dictionary, rate: float = 1.0) -> void:
 	if _native != null:
 		_native.pose(_skeleton, curls.get(&"thumb", Vector3.ZERO), curls.get(&"index", Vector3.ZERO), curls.get(&"middle", Vector3.ZERO),
 				curls.get(&"ring", Vector3.ZERO), curls.get(&"pinky", Vector3.ZERO), float(curls.get(&"spread", 0.0)), rate, right)
-		return
-	var t := clampf(rate, 0.0, 1.0)
-	var spread := lerpf(_spread, float(curls.get(&"spread", 0.0)), t)
-	var moved := not _posed or spread != _spread
-	_spread = spread
-	for f in FINGERS.size():
-		var want: Vector3 = curls.get(FINGERS[f], Vector3.ZERO)
-		var curl := _curls[f].lerp(want, t)
-		moved = moved or curl != _curls[f]
-		_curls[f] = curl
-	if not moved:
-		return
-	_posed = true
-	for f in FINGERS.size():
-		var chain: Array = _joints[f]
-		for j in 3:
-			var bone: int = chain[j]
-			var bend := Basis(Vector3.RIGHT, deg_to_rad(_curls[f][j]))
-			if j == 0 and f > 0:
-				# Index toward the thumb, pinky away: a turn about the palm normal, + toward -x.
-				var fan := _spread * (f - 2.0) / 2.0
-				bend = Basis(Vector3.BACK, deg_to_rad(fan if right else -fan)) * bend
-			var rest := _skeleton.get_bone_rest(bone)
-			_skeleton.set_bone_pose_rotation(bone, (rest.basis * bend).get_rotation_quaternion())
 
 
 ## The current joint curls, finger name to Vector3 degrees (what [method pose] has eased to).
 func curls() -> Dictionary:
-	var at: PackedVector3Array = _native.curls() if _native != null else PackedVector3Array(_curls)
-	var out := {&"spread": _native.spread() if _native != null else _spread}
+	var out := {&"spread": _native.spread() if _native != null else 0.0}
+	if _native == null:
+		return out
+	var at: PackedVector3Array = _native.curls()
 	for f in FINGERS.size():
 		out[FINGERS[f]] = at[f]
 	return out

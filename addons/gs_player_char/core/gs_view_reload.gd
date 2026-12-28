@@ -32,15 +32,10 @@ var offset := Vector3.ZERO
 var fresh := false
 var holding := false
 
-## Whether [method sample] runs in GameSpice Sim (GSSimViewReload) when it is loaded; the script is the spec and fallback.
-static var native := true
 const NATIVE_CLASS := &"GSSimViewReload"
-## The method the native sample answers for: a subclass with its own keeps the script.
-const HOOKS: PackedStringArray = ["_ease"]
 
 static var _shared: Object = null
 static var _asked := false
-var _scripted := GSNativeHooks.overridden(self, GSViewReload, HOOKS, "view reload")
 var _points := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
 var _numbers := PackedFloat64Array([0.0, 0.0, 0.0])
 
@@ -68,40 +63,12 @@ static func _twin() -> Object:
 
 
 ## Fills [member hand], [member offset], [member fresh] and [member holding] at progress [param t], the support hand
-## starting from and returning to [param home] (INF: from [member away], for a one-hand weapon).
+## starting from and returning to [param home] (INF: from [member away], for a one-hand weapon). GameSpice Sim samples it:
+## without the library nothing changes.
 # native-twin: GSSimViewReload.sample
 func sample(t: float, home: Vector3) -> void:
-	if native and not _scripted and _twin() != null and _sample_natively(t, home):
+	if _twin() == null:
 		return
-	var down := out_dir.normalized() if out_dir.is_finite() and out_dir.length() > 0.001 else Vector3.DOWN
-	var grab := well + down * (length * 0.55)
-	var pulled := down * (length * 1.15)
-	var start := home if home.is_finite() else well + away
-	t = clampf(t, 0.0, 1.0)
-	fresh = t >= marks[2]
-	holding = t >= marks[0] * 0.6 and t < marks[4] + (marks[5] - marks[4]) * 0.25
-	if t < marks[0]:
-		offset = Vector3.ZERO
-		hand = start.lerp(grab, _ease(t, 0.0, marks[0]))
-		return
-	if t < marks[1]:
-		offset = pulled * _ease(t, marks[0], marks[1])
-	elif t < marks[2]:
-		offset = pulled.lerp(away, _ease(t, marks[1], marks[2]))
-	elif t < marks[3]:
-		var lined := down * (length * maxf(line_up, 1.15))
-		var mid := lerpf(marks[2], marks[3], clampf(line_up_at, 0.0, 1.0))
-		offset = away.lerp(lined, _ease(t, marks[2], mid)) if t < mid else lined.lerp(pulled, _ease(t, mid, marks[3]))
-	elif t < marks[4]:
-		offset = pulled * (1.0 - _ease(t, marks[3], marks[4]))
-	else:
-		offset = Vector3.ZERO
-		hand = grab.lerp(start, _ease(t, marks[4], marks[5]))
-		return
-	hand = grab + offset
-
-
-func _sample_natively(t: float, home: Vector3) -> bool:
 	_points[0] = well
 	_points[1] = out_dir
 	_points[2] = away
@@ -112,12 +79,11 @@ func _sample_natively(t: float, home: Vector3) -> bool:
 	# perf-lint: allow dynamic_call the optional library has no script type
 	var got: PackedVector3Array = _shared.sample(t, _points, _numbers, marks)
 	if got.size() != 3:
-		return false
+		return
 	hand = got[0]
 	offset = got[1]
 	fresh = got[2].x > 0.5
 	holding = got[2].y > 0.5
-	return true
 
 
 ## Draws progress [param t] on [param grip] (its support point and pose) and the prop; 0 or 1 is [method finish].
@@ -157,7 +123,3 @@ func finish(grip: GSViewGrip) -> void:
 
 func is_running() -> bool:
 	return _home_for != null
-
-
-static func _ease(t: float, from: float, to: float) -> float:
-	return smoothstep(0.0, 1.0, clampf((t - from) / maxf(to - from, 0.0001), 0.0, 1.0))

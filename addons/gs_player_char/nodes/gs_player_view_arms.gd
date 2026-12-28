@@ -242,7 +242,6 @@ func tick(speed: float, delta: float) -> void:
 		_reach(skeleton)
 		_swap_blend(skeleton, delta)
 	_place_hands(skeleton)
-	_arm_frame_end()
 	_hands_tick = false
 	_hands_for = null
 	_apply_draw_depth()
@@ -310,14 +309,10 @@ func _fit() -> void:
 func _advance_sway(speed: float, delta: float) -> void:
 	var run := clampf(speed / 6.0, 0.0, 1.0)
 	_phase += delta * (TAU * 0.25 + run * TAU * 2.0)
-	if not _holding():
+	if not _holding() or _hander == null:
 		_sway = Vector3.ZERO
-	elif _hander != null:
-		_sway = _hander.sway(_phase, run, breath_amplitude, bob_amplitude)
 	else:
-		var breath := sin(_phase * 0.5) * breath_amplitude
-		var step := run * bob_amplitude
-		_sway = Vector3(cos(_phase) * step * 0.5, breath + absf(sin(_phase)) * step, 0.0)
+		_sway = _hander.sway(_phase, run, breath_amplitude, bob_amplitude)
 
 	if _fitted and _arms != null:
 		_arms.position = _base + _sway * 0.5
@@ -327,7 +322,7 @@ func _advance_sway(speed: float, delta: float) -> void:
 # native-twin: GSSimViewArms.reach_pass
 func _reach(skeleton: Skeleton3D) -> void:
 	if not _holding() or not _grip.is_valid() or not (_arms is GSHumanoidFigure):
-		if _pass_moved or not _extended.is_empty():  # a reach let go puts its stretch back, else the arm keeps it
+		if _pass_moved:  # a reach let go puts its stretch back, else the arm keeps it
 			_reset_reach(skeleton)
 		return
 
@@ -340,171 +335,12 @@ func _reach(skeleton: Skeleton3D) -> void:
 		_pack_pass_bones()
 
 	_native_arms()
-	var right_target := _aimed_right()
-	var support_target := _wrists[1]
-	if _reach_pass(skeleton, figure, right_target, support_target):
+	if _pass == null or _pass_bones.size() != 6:
 		return
-
-	_reset_reach(skeleton)
-	_arm_frame(skeleton)
-	_lean(skeleton, figure, right_target, support_target)
-
-	var to_skeleton := skeleton.global_transform.affine_inverse()
-	var out := to_skeleton.basis * (figure.global_transform.basis * elbow_pole)
-	# Only the debug draw reads it: no array made per frame otherwise.
-	var drawn: Array = [] if debug_pose else _NO_DRAWN
-
-	if _reacher != null:
-		_reach_native_frame(skeleton)
-
-	if not _right.is_empty():
-		_stretch_upper(skeleton, _right, right_target)
-		if _reacher != null:
-			_reach_native(skeleton, true, right_target, right_target, out, _REACH_EXTEND | _REACH_CLEAR)
-		else:
-			reach_extended_right = _extend(skeleton, _right, right_target)
-			var pole := _clear_pole(skeleton, _right, to_skeleton * right_target, _steady_pole(skeleton, _right, to_skeleton * right_target, out), true)
-			pole = _slew_pole(_last_pole_right, (to_skeleton * right_target) - _arm_pose(skeleton, _right[0]).origin, pole, _pole_speed_right)
-			_pole_speed_right = _slewed_speed
-			_last_pole_right = pole
-			GSHumanoidIk.two_bone(skeleton, _right, to_skeleton * right_target, pole, 1.0)
-			hand_gap_right = _gap(skeleton, _right, right_target)
-		if debug_pose:
-			drawn.append([_grip.grip_world(), right_target, "Middle1.R"])
-
-	if not _left.is_empty() and not _left_hidden():
-		if _grip.is_two_hand() and not _runs_left():
-			_stretch_upper(skeleton, _left, support_target)
-		var rest := figure.global_transform * (_base + LEFT_REST)
-		var target := rest
-		if _unarmed() or _runs_left():
-			target = _free_left_target()
-		elif _grip.is_two_hand() and _reacher != null:
-			# The native reach stretches and slides itself: the same steps as the script's below.
-			target = _reach_native(skeleton, false, support_target, right_target + (support_target - _grip.support_world()), _left_out(to_skeleton, figure, out),
-					_REACH_EXTEND | _REACH_SLIDE | _REACH_CLEAR)
-		elif _grip.is_two_hand():
-			reach_extended_left = _extend(skeleton, _left, support_target)
-			# What the stretch could not cover slides toward the firing hand, as before it.
-			target = _slide_to_reach(skeleton, _left, support_target, right_target + (support_target - _grip.support_world()))
-		if _reacher == null:
-			_reach_left_script(skeleton, figure, to_skeleton, out, target)
-		elif not _grip.is_two_hand() or _runs_left():
-			_reach_native(skeleton, false, target, target, _left_out(to_skeleton, figure, out), _REACH_CLEAR if _grip.is_two_hand() else _REACH_UNWIND)
-		if debug_pose:
-			drawn.append([_grip.support_world() if _grip.is_two_hand() else rest, target, "Middle1.L"])
-
-	_stretch_binds(skeleton)
-
-	if debug_pose:
-		_draw_pose(skeleton, drawn)
-
-
-## The firing wrist's target this tick, the support's left in [member _wrists].
-# native-twin: GSSimViewArms.aim_hands
-func _aimed_right() -> Vector3:
 	_free_left = Vector3.INF
-	if _hander != null:
-		return _aim_hands(_grip_hands(_grip) if real_hands and _hands.size() == 2 else _NO_DRAWN)
-	var targets := _wrist_targets(_grip)
-	_wrists[1] = targets[1]
-	return _unarmed_right(targets[0])
+	var right_target := _aim_hands(_grip_hands(_grip) if real_hands and _hands.size() == 2 else _NO_DRAWN)
+	_reach_pass(skeleton, figure, right_target, _wrists[1])
 
-
-## The support elbow's pole (skeleton space): the firing one mirrored, or [member support_elbow_pole] for a two-hand grip that sets one.
-func _left_out(to_skeleton: Transform3D, figure: GSHumanoidFigure, out: Vector3) -> Vector3:
-	if _grip.is_two_hand() and support_elbow_pole.is_finite() and support_elbow_pole.length_squared() > 0.000001:
-		return to_skeleton.basis * (figure.global_transform.basis * support_elbow_pole)
-	return Vector3(-out.x, out.y, out.z)
-
-
-## The support arm's elbow, solve and gap in script, toward [param target] (world): the specification [method _reach_native] matches to the bit.
-func _reach_left_script(skeleton: Skeleton3D, figure: GSHumanoidFigure, to_skeleton: Transform3D, out: Vector3, target: Vector3) -> void:
-	var left_out := _left_out(to_skeleton, figure, out)
-	var left_pole := _steady_pole(skeleton, _left, to_skeleton * target, left_out)
-	if _grip.is_two_hand():
-		left_pole = _clear_pole(skeleton, _left, to_skeleton * target, left_pole, false)
-	elif absf(_turn_left) > 0.5:
-		# The support hand let go (a reload's mag hand): the turn it had eased to unwinds the same way, not in one frame.
-		var line := (to_skeleton * target - _arm_pose(skeleton, _left[0]).origin).normalized()
-		_turn_left = lerpf(_turn_left, 0.0, GSViewArmsClear.EASE)
-		if line.is_normalized():
-			left_pole = left_pole.rotated(line, deg_to_rad(_turn_left))
-	left_pole = _slew_pole(_last_pole_left, (to_skeleton * target) - _arm_pose(skeleton, _left[0]).origin, left_pole, _pole_speed_left)
-	_pole_speed_left = _slewed_speed
-	_last_pole_left = left_pole
-	GSHumanoidIk.two_bone(skeleton, _left, to_skeleton * target, left_pole, 1.0)
-	hand_gap_left = _gap(skeleton, _left, target)
-
-
-## Leans the arms toward whichever hand target (firing or support) is furthest out of its arm's reach, a step at a time, by up to [member max_lean] in all.
-func _lean(skeleton: Skeleton3D, figure: GSHumanoidFigure, target: Vector3, support_target: Vector3) -> void:
-	if _right.is_empty() or max_lean <= 0.0 or not _fitted:
-		_leaned = Vector3.ZERO
-		return
-
-	var both := not _left.is_empty() and _grip.is_two_hand() and not _left_hidden() and support_target.is_finite()
-	var lean := _lean_far(skeleton, target, support_target, both)
-
-	# Eased only as the lean shrinks: more lean than needed still reaches. A lean that has to grow is taken at once,
-	# or the support hand slid off a two-hand grip drawn after a one-hand one (grenade_launcher draw 0.26 m for 4 frames).
-	if lean.length() >= _leaned.length():
-		_leaned = lean
-	else:
-		_leaned = _leaned.move_toward(lean, LEAN_RATE * _delta)
-	figure.global_position += _leaned
-
-
-## The point on the segment from [param from] to [param to] nearest [param from] that the arm can reach (or [param to]).
-func _slide_to_reach(skeleton: Skeleton3D, bones: Array[int], from: Vector3, to: Vector3) -> Vector3:
-	if bones.is_empty():
-		return from
-
-	var inverse := skeleton.global_transform.affine_inverse()
-	var shoulder := _arm_pose(skeleton, bones[0]).origin
-	var radius := _reach_local(skeleton, bones)
-	var d := inverse * to - inverse * from
-	var f := inverse * from - shoulder
-
-	if f.length() <= radius or d.length_squared() < 0.000001:
-		return from
-
-	var a := d.length_squared()
-	var b := 2.0 * f.dot(d)
-	var disc := b * b - 4.0 * a * (f.length_squared() - radius * radius)
-
-	# A line that misses the reach ends at its nearest point to the shoulder, where the hit point would be as the line
-	# grazes the reach. Answering [param to] there jumped the hand to the firing hand whenever the sway took the line
-	# off the reach, and it flickered between the two from frame to frame.
-	if disc < 0.0:
-		return from + (to - from) * clampf(-b / (2.0 * a), 0.0, 1.0)
-
-	return from + (to - from) * clampf((-b - sqrt(disc)) / (2.0 * a), 0.0, 1.0)
-
-
-## Moves the arm's shoulder joint (the upper arm's pose position) out toward [param target] (world) by what the arm is
-## still short of it, up to [method _extend_limit_to] (never into view); the metres moved (figure space), 0 when it reaches already.
-func _extend(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
-	if not extend_reach or bones.size() < 3 or not target.is_finite():
-		return 0.0
-	var to := skeleton.global_transform.affine_inverse() * target - _arm_pose(skeleton, bones[0]).origin
-	var short := to.length() - _reach_local(skeleton, bones)
-	if not (short > 0.0):
-		return 0.0
-	var limit := _extend_limit_to(skeleton, bones[0], target)
-	if limit >= 0.0:
-		short = minf(short, limit)
-	if not (short > 0.0):
-		return 0.0
-	var parent := skeleton.get_bone_parent(bones[0])
-	var basis := _arm_pose(skeleton, parent).basis if parent >= 0 else Basis.IDENTITY
-	skeleton.set_bone_pose_position(bones[0], skeleton.get_bone_pose_position(bones[0]) + basis.inverse() * (to.normalized() * short))
-	_extended.append(bones[0])
-	return short
-
-
-## The support hand's size against its own when it is on a bolt handle.
-const CYCLE_HAND_SIZE := 0.55
 
 ## The firing and support hand poses for [param grip] from [member hand_poses] (the support one empty for one hand):
 ## its kind's, a rifle's for an unknown kind, a knife's blended toward the throw's pinch by [member throw_grip].
@@ -613,7 +449,7 @@ func wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
 
 
 ## [method wrist_targets] into [member _wrists], reused: the tick reads it at once and keeps nothing.
-# native-twin: GSSimViewArms.aim_hands
+# Asked by tools and tests, never per tick.
 func _wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
 	var basis := global_transform.basis
 	if not (real_hands and _hands.size() == 2):
@@ -624,18 +460,18 @@ func _wrist_targets(grip: GSViewGrip) -> Array[Vector3]:
 	var hands := _grip_hands(grip)
 	var s := _hand_world_size()
 	var centre: Vector3 = (hands[0] as Dictionary).get(&"centre", Vector3.ZERO)  # perf-lint: allow dynamic_call a Dictionary read, not a property
-	var right := grip.grip_world() - _hand_frame(0, hands[0], grip.hand_forward_world(0), grip.hand_up_world(0)) * (centre * s * _pose_size(hands[0]))
+	var right := grip.grip_world() - GSViewHandPoses.frame(hands[0], grip.hand_forward_world(0), grip.hand_up_world(0)) * (centre * s * _pose_size(hands[0]))
 	var left := Vector3.INF
 	if grip.is_two_hand():
 		var c: Vector3 = (hands[1] as Dictionary).get(&"centre", Vector3.ZERO)  # perf-lint: allow dynamic_call a Dictionary read, not a property
-		left = grip.support_world() - _hand_frame(1, hands[1], grip.hand_forward_world(1), grip.hand_up_world(1)) * (Vector3(-c.x, c.y, c.z) * s * _pose_size(hands[1]))
+		left = grip.support_world() - GSViewHandPoses.frame(hands[1], grip.hand_forward_world(1), grip.hand_up_world(1)) * (Vector3(-c.x, c.y, c.z) * s * _pose_size(hands[1]))
 	_wrists[0] = right
 	_wrists[1] = left
 	return _kept_deep(_wrists)
 
 
 ## [param targets] with each finite one closer to the eye than [member hand_min_depth] moved out along the view's forward to it.
-# native-twin: GSSimViewArms.aim_hands
+# Asked by tools and tests, never per tick.
 func _kept_deep(targets: Array[Vector3]) -> Array[Vector3]:
 	if hand_min_depth <= 0.0:
 		return targets
@@ -661,7 +497,7 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 	var left_on := on and not _left.is_empty() and (not _left_hidden() or _fold < 1.0)
 	_hands[0].visible = on
 	_hands[1].visible = left_on
-	if not on:
+	if not on or _hander == null:
 		return
 	var hands := _grip_hands(_grip)
 	var rate := 1.0 if finger_rate <= 0.0 else 1.0 - exp(-finger_rate * _delta)
@@ -675,38 +511,14 @@ func _place_hands(skeleton: Skeleton3D) -> void:
 		support = _mirrored_cached((hand_poses.get(GSViewHandPoses.FISTS, {}) as Dictionary).get(&"firing", {}))
 		support_forward = global_transform.basis * Vector3.FORWARD
 		support_up = global_transform.basis * Vector3.UP
-	if _hander != null:
-		_seat_numbers[1] = _pack_seat(0, hands[0], forward, up)
-		if left_on:
-			_seat_numbers[2] = _pack_seat(4, support, support_forward, support_up)
-		var over := _seat_hands(skeleton, left_on)
-		_hands[0].pose(hands[0], rate)
-		if left_on:
-			_hands[1].pose(support, rate)
-		_report_size(over)
-		return
-	var s := _hand_world_size()
-	# The firing hand on a bolt handle keeps the support hand's size: drawn smaller it reads as a different, child's hand on the same arms; hand_max_life still shrinks it if it nears the eye.
-	var big := _seat(_hands[0], 0, skeleton, _right[2], hands[0], forward, up, s, rate)
+	_seat_numbers[1] = _pack_seat(0, hands[0], forward, up)
 	if left_on:
-		# Reaching across to a bolt handle brings the hand near the eye; it shrinks so it stays a hand, not a paddle.
-		var folded := maxf(1.0 - smoothstep(0.0, 1.0, _fold), 0.001)
-		big = _seat(_hands[1], 1, skeleton, _left[2], support, support_forward, support_up, s * folded * lerpf(1.0, CYCLE_HAND_SIZE, clampf(cycle_grip, 0.0, 1.0)), rate) or big
-	_report_size(big)
-
-
-## Seats [param hand] on [param wrist]; true when it had to be drawn smaller to stay within [member hand_max_life].
-# native-twin: GSSimViewArms.seat_hands
-func _seat(hand: GSViewHand, slot: int, skeleton: Skeleton3D, wrist: int, pose: Dictionary, forward: Vector3, up: Vector3, s: float, rate: float) -> bool:
-	var at := skeleton.global_transform * _arm_pose(skeleton, wrist).origin
-	var size := s * _pose_size(pose)
-	var most := _most_hand_size(at)
-	var big := size > most
-	if big:
-		_hand_life = maxf(_hand_life, size / most * hand_max_life)
-	hand.global_transform = Transform3D(_hand_frame(slot, pose, forward, up) * minf(size, most), at)
-	hand.pose(pose, rate)
-	return big
+		_seat_numbers[2] = _pack_seat(4, support, support_forward, support_up)
+	var over := _seat_hands(skeleton, left_on)
+	_hands[0].pose(hands[0], rate)
+	if left_on:
+		_hands[1].pose(support, rate)
+	_report_size(over)
 
 
 ## Logs once each time the hands go over [member hand_max_life].
@@ -715,10 +527,6 @@ func _report_size(big: bool) -> void:
 		GSLog.error("gs_player_char", "a first-person hand came too near the eye and was drawn smaller", {"life": snappedf(_hand_life, 0.01), "max_life": hand_max_life, "hand_scale": hand_scale, "held_scale": held_scale})
 	_hand_too_big = big
 	_hand_life = 0.0
-
-
-func _gap(skeleton: Skeleton3D, bones: Array[int], target: Vector3) -> float:
-	return (skeleton.global_transform * _arm_pose(skeleton, bones[2]).origin).distance_to(target)
 
 
 ## The arms node, or null before [method build].
@@ -774,7 +582,6 @@ func _clear() -> void:
 			remove_child(hand)
 			hand.queue_free()
 	_hands.clear()
-	_extended.clear()
 	_pass_moved = false
 	_two_arm_mesh = null
 	_one_arm_mesh = null
