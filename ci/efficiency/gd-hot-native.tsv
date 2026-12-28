@@ -246,7 +246,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure_ticking.gd::_figure_ticks::hot_gd
 addons/gs_player_char/nodes/gs_humanoid_figure_ticking.gd::_join_central::hot_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_figure_ticking.gd::_process::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd::_process::hot_gdscript	12
-addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd::_process_native::hot_gdscript	12
 addons/gs_player_char/nodes/gs_humanoid_figure_tuning.gd::_range_ok::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure_tuning.gd::_rate_ok::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::_half_cone::hot_gdscript	14
@@ -294,7 +293,6 @@ addons/gs_player_char/nodes/gs_humanoid_pose_record.gd::_root_bones::hot_gdscrip
 addons/gs_player_char/nodes/gs_humanoid_pose_record.gd::apply::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_pose_record.gd::native_available::hot_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_pose_record.gd::record::hot_gdscript	28
-addons/gs_player_char/nodes/gs_humanoid_secondary.gd::_spring::hot_gdscript	2
 addons/gs_player_char/nodes/gs_humanoid_secondary.gd::_tune::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_secondary.gd::step::hot_gdscript	64
 addons/gs_player_char/nodes/gs_humanoid_stride.gd::_foot_origins::hot_gdscript	19
@@ -334,10 +332,8 @@ addons/gs_player_char/nodes/gs_player_anim_sprite_sink.gd::stop::hot_gdscript	2
 addons/gs_player_char/nodes/gs_player_anim_sprite_sink.gd::target::hot_gdscript	3
 addons/gs_player_char/nodes/gs_player_body_break.gd::_add_piece::hot_gdscript	34
 addons/gs_player_char/nodes/gs_player_body_break.gd::_bake_native::hot_gdscript	8
-addons/gs_player_char/nodes/gs_player_body_break.gd::_centre_parts::hot_gdscript	5
 addons/gs_player_char/nodes/gs_player_body_break.gd::_collect::hot_gdscript	8
 addons/gs_player_char/nodes/gs_player_body_break.gd::_process::hot_gdscript	1
-addons/gs_player_char/nodes/gs_player_body_break.gd::_skinning::hot_gdscript	19
 addons/gs_player_char/nodes/gs_player_body_break.gd::advance::hot_gdscript	8
 addons/gs_player_char/nodes/gs_player_body_break.gd::bones_of_role::hot_gdscript	20
 addons/gs_player_char/nodes/gs_player_body_break.gd::piece_count::hot_gdscript	1

@@ -40,7 +40,7 @@ func run() -> void:
 	_check_pose_twin()
 
 
-## The made legs of an air clip are the script's bit for bit when GameSpice Sim makes them (both sides are the script without it).
+## The made legs of an air clip are not the rest pose's (they are without GameSpice Sim, which makes them).
 func _check_pose_twin() -> void:
 	var g := _figure()
 	var sk := g.skeleton()
@@ -48,13 +48,11 @@ func _check_pose_twin() -> void:
 	for i in sk.get_bone_count():
 		rests.append(sk.get_bone_rest(i))
 	var rest_g := GSHumanoidPoseMath._globals(rests, sk)
-	var same := true
+	var have := ClassDB.class_exists(GSHumanoidPoseMath.AIR_POSE_CLASS)
+	var posed := true
 	for legs: Vector4 in [GSHumanoidPoseMath.HANG_LEGS, GSHumanoidPoseMath.TUCK_LEGS]:
-		GSHumanoidPoseMath.native_air = false
-		var script := GSHumanoidPoseMath._air_pose(rests, rest_g, sk, legs)
-		GSHumanoidPoseMath.native_air = true
-		same = same and script != rests and GSHumanoidPoseMath._air_pose(rests, rest_g, sk, legs) == script
-	suite._check(same, "air legs: GameSpice Sim's are the script's, bit for bit (%s)" % ("native" if ClassDB.class_exists(GSHumanoidPoseMath.AIR_POSE_CLASS) else "no library"))
+		posed = posed and (GSHumanoidPoseMath._air_pose(rests, rest_g, sk, legs) != rests) == have
+	suite._check(posed, "air legs are posed by GameSpice Sim (%s)" % ("loaded" if have else "no library"))
 	g.queue_free()
 
 

@@ -4,8 +4,8 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 64
-const CHECKS := 698
+const SECTIONS := 62
+const CHECKS := 684
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 5
 const NATIVE_CHECKS := 16

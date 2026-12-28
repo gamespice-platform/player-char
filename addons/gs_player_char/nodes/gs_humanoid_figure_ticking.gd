@@ -63,7 +63,7 @@ func _tick(_delta: float) -> void:
 ## here for a frame; the stamp stops a double tick.
 func _join_central() -> void:
 	var ticks := _figure_ticks()
-	if ticks == null:
+	if ticks == null or ticks._native == null:
 		return
 	_tick_wanted = true
 	set_process(false)

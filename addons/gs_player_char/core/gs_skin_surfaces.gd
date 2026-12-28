@@ -12,11 +12,8 @@ const MAX_KEPT := 64
 
 const NATIVE_CLASS := &"GSSimSkinMesh"
 
-## Sort meshes and bake limbs in GameSpice Sim when it is loaded. A mesh already read keeps its side until [method forget].
-static var native := true
-
 static var _kept: Dictionary = {}
-## Mesh instance id to its `GSSimSkinMesh`; a mesh the script sorted has none.
+## Mesh instance id to its `GSSimSkinMesh`.
 static var _natives: Dictionary = {}
 static var _known := -1
 
@@ -28,9 +25,9 @@ static func available() -> bool:
 	return _known == 1
 
 
-## The `GSSimSkinMesh` that bakes [param mesh], reading the mesh if need be, or null for the script.
+## The `GSSimSkinMesh` that bakes [param mesh], reading the mesh if need be; null without GameSpice Sim.
 static func native_of(mesh: Mesh) -> RefCounted:
-	if not native or mesh == null:
+	if mesh == null:
 		return null
 	var _surfaces := of(mesh)
 	return _natives.get(mesh.get_instance_id())
@@ -48,18 +45,15 @@ static func of(mesh: Mesh) -> Array:
 		_kept.clear()
 		_natives.clear()
 	var out: Array = []
-	var sorter: RefCounted = ClassDB.instantiate(NATIVE_CLASS) if native and available() else null
-	var all := sorter != null
+	var sorter: RefCounted = ClassDB.instantiate(NATIVE_CLASS) if available() else null
+	if sorter == null:
+		return out
 	for surface in mesh.get_surface_count():
 		var read := _read(mesh, surface)
-		if not read.is_empty() and not _sort_native(read, sorter):
-			_sort(read)
-			all = false
-		if not read.is_empty():
+		if not read.is_empty() and _sort(read, sorter):
 			out.append(read)
 	_kept[key] = out
-	if all:
-		_natives[key] = sorter
+	_natives[key] = sorter
 	GSLog.debug(CHANNEL, "skin arrays read", {"mesh": mesh.resource_name, "surfaces": out.size()})
 	return out
 
@@ -107,10 +101,8 @@ static func _read(mesh: Mesh, surface: int) -> Dictionary:
 	}
 
 
-## Hands [param read] to [param sorter] and adds its [code]strongest by_bind samples[/code]. False leaves them to the script.
-static func _sort_native(read: Dictionary, sorter: RefCounted) -> bool:
-	if sorter == null:
-		return false
+## Hands [param read] to [param sorter] and adds its [code]strongest by_bind samples[/code]. False when it cannot be read.
+static func _sort(read: Dictionary, sorter: RefCounted) -> bool:
 	# perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	if not sorter.call(&"add", read["surface"], read["verts"], read["normals"], read["uvs"], read["colors"],
 			read["bones"], read["weights"], read["index"]):
@@ -120,46 +112,3 @@ static func _sort_native(read: Dictionary, sorter: RefCounted) -> bool:
 	read["by_bind"] = sorted[1]
 	read["samples"] = sorted[2]
 	return true
-
-
-static func _sort(read: Dictionary) -> void:
-	var verts: PackedVector3Array = read["verts"]
-	var bones: PackedInt32Array = read["bones"]
-	var weights: PackedFloat32Array = read["weights"]
-	var index: PackedInt32Array = read["index"]
-	var per: int = read["per"]
-
-	var strongest := PackedInt32Array()
-	var _r := strongest.resize(verts.size())
-	var top := -1
-	for v in verts.size():
-		var best := 0
-		for k in per:
-			if weights[v * per + k] > weights[v * per + best]:
-				best = k
-		strongest[v] = bones[v * per + best]
-		top = maxi(top, strongest[v])
-
-	# Plain Arrays while filling: a packed array read out of an Array is a copy, and appends to it are lost.
-	var tris: Array = []
-	var picks: Array = []
-	for b in top + 1:
-		tris.append([])
-		picks.append([])
-	for t in range(0, index.size() - 2, 3):
-		var bind := strongest[index[t]]
-		if bind >= 0:
-			(tris[bind] as Array).append(t)
-	for v in range(0, verts.size(), 3):
-		var bind := strongest[v]
-		if bind >= 0:
-			(picks[bind] as Array).append(verts[v])
-	var by_bind: Array[PackedInt32Array] = []
-	var samples: Array[PackedVector3Array] = []
-	for b in top + 1:
-		by_bind.append(PackedInt32Array(tris[b]))
-		samples.append(PackedVector3Array(picks[b]))
-
-	read["strongest"] = strongest
-	read["by_bind"] = by_bind
-	read["samples"] = samples

@@ -10,6 +10,7 @@ const CURL_MAX := 1.75
 ## The forearm, and the root of the finger whose bend says which way the palm faces.
 const ARM := "LowerArm.L"
 const PALM_FINGER := "Middle1.L"
+
 var _for := 0
 var _arm := -1
 var _palm_root := -1

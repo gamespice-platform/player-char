@@ -170,7 +170,7 @@ func _shaping() -> void:
 	loose.secondary.chest_steady = 0.0
 	var off := _figure()
 	off.secondary.amount = 0.0
-	if not on.secondary._shapes:
+	if on.secondary._native == null:
 		for f: GSHumanoidFigure in [on, twin, loose, off]:
 			f.free()
 		GSHumanoidSecondary.shaped = false

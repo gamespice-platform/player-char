@@ -5,7 +5,6 @@ addons/gs_player_char/core/gs_humanoid_look.gd::copy::unported_gdscript	1
 addons/gs_player_char/core/gs_humanoid_look.gd::from_letter::unported_gdscript	13
 addons/gs_player_char/core/gs_humanoid_look.gd::with_side::unported_gdscript	3
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_air_pose::unported_gdscript	16
-addons/gs_player_char/core/gs_humanoid_pose_math.gd::_air_pose_native::unported_gdscript	11
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_hang_pose::unported_gdscript	1
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_leg_poses::unported_gdscript	11
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_leg_tracks::unported_gdscript	10

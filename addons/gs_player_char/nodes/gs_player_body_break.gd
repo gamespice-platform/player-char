@@ -206,67 +206,9 @@ static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: Packed
 		wanted[b] = 1 if bind_bone[b] >= 0 and bones.has(bind_bone[b]) else 0
 	var to_world := skeleton.global_transform
 	var native := GSSkinSurfaces.native_of(mesh.mesh)
-	if native != null:
-		return _bake_native(native, mesh, skeleton, bind_bone, wanted)
-	# One baked surface per source surface, with its vertex colours and its own material: a team body's shader dyes by
-	# vertex colour, and a piece without it was dyed whole (the navy cloth limb on the floor, FC judge fc_swat D1).
-	var parts: Array[Array] = []
-	var count := 0
-	var middle := Vector3.ZERO
-	for surface: Dictionary in GSSkinSurfaces.of(mesh.mesh):
-		var verts: PackedVector3Array = surface["verts"]
-		var normals: PackedVector3Array = surface["normals"]
-		var uvs: PackedVector2Array = surface["uvs"]
-		var colors: PackedColorArray = surface.get("colors", PackedColorArray())
-		var vb: PackedInt32Array = surface["bones"]
-		var vw: PackedFloat32Array = surface["weights"]
-		var index: PackedInt32Array = surface["index"]
-		var strongest: PackedInt32Array = surface["strongest"]
-		var by_bind: Array[PackedInt32Array] = surface["by_bind"]
-		var per: int = surface["per"]
-		var out_v := PackedVector3Array()
-		var out_n := PackedVector3Array()
-		var out_uv := PackedVector2Array()
-		var out_c := PackedColorArray()
-		var coloured := colors.size() == verts.size() and not colors.is_empty()
-		var poses := {}
-		# Each vertex skinned once, though about six triangles share it.
-		var seen := PackedByteArray()
-		var at := PackedVector3Array()
-		var facing := PackedVector3Array()
-		var _s := seen.resize(verts.size())
-		var _a := at.resize(verts.size())
-		var _f := facing.resize(verts.size())
-		for first in mini(wanted.size(), by_bind.size()):
-			if wanted[first] == 0:
-				continue
-			for t in by_bind[first]:
-				var b1 := strongest[index[t + 1]]
-				var b2 := strongest[index[t + 2]]
-				if b1 < 0 or b1 >= wanted.size() or wanted[b1] == 0 or b2 < 0 or b2 >= wanted.size() or wanted[b2] == 0:
-					continue
-				for c in 3:
-					var v := index[t + c]
-					if seen[v] == 0:
-						var skinned_at := _skinning(v, per, vb, vw, bind_bone, skin, skeleton, poses)
-						at[v] = to_world * (skinned_at * verts[v])
-						facing[v] = ((to_world.basis * skinned_at.basis) * (normals[v] if v < normals.size() else Vector3.UP)).normalized()
-						seen[v] = 1
-					out_v.append(at[v])
-					out_n.append(facing[v])
-					out_uv.append(uvs[v] if v < uvs.size() else Vector2.ZERO)
-					if coloured:
-						out_c.append(colors[v])
-					middle += at[v]
-		if out_v.is_empty():
-			continue
-		count += out_v.size()
-		parts.append([int(surface.get("surface", 0)), out_v, out_n, out_uv, out_c])
-	if count == 0:
+	if native == null:
 		return null
-	middle /= float(count)
-	_centre_parts(parts, middle)
-	return _make_piece(mesh, parts, middle)
+	return _bake_native(native, mesh, skeleton, bind_bone, wanted)
 
 
 ## The skeleton bone of each bind of [param skin], by index or by name; -1 for one the skeleton lacks.
@@ -290,14 +232,6 @@ static func _bake_native(native: RefCounted, mesh: MeshInstance3D, skeleton: Ske
 	return _make_piece(mesh, parts, middle)
 
 
-static func _centre_parts(parts: Array[Array], middle: Vector3) -> void:
-	for part: Array in parts:
-		var about: PackedVector3Array = part[1]
-		for i in about.size():
-			about[i] -= middle
-		part[1] = about
-
-
 ## The baked surfaces as one piece placed at [param middle]: a piece spins about where it is, not the origin.
 ## [param parts] is [source surface, verts about the middle, normals, uvs, colours] per surface.
 static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vector3) -> MeshInstance3D:
@@ -319,30 +253,6 @@ static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vecto
 			baked.surface_set_material(baked.get_surface_count() - 1, mesh.get_active_material(int(part[0])))
 	# Not in the tree: [method _add_piece] takes its transform as the world one.
 	return piece
-
-
-## A vertex's skinning transform (weighted bone poses times bind poses), in skeleton space.
-static func _skinning(v: int, per: int, vb: PackedInt32Array, vw: PackedFloat32Array, bind_bone: PackedInt32Array,
-		skin: Skin, skeleton: Skeleton3D, poses: Dictionary) -> Transform3D:
-	var sum_basis := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
-	var sum_origin := Vector3.ZERO
-	var total := 0.0
-	for k in per:
-		var w := vw[v * per + k]
-		if w <= 0.0:
-			continue
-		var bind := vb[v * per + k]
-		if bind < 0 or bind >= bind_bone.size() or bind_bone[bind] < 0:
-			continue
-		if not poses.has(bind):
-			poses[bind] = skeleton.get_bone_global_pose(bind_bone[bind]) * skin.get_bind_pose(bind)
-		var t: Transform3D = poses[bind]
-		sum_basis = Basis(sum_basis.x + t.basis.x * w, sum_basis.y + t.basis.y * w, sum_basis.z + t.basis.z * w)
-		sum_origin += t.origin * w
-		total += w
-	if total <= 0.0:
-		return Transform3D.IDENTITY
-	return Transform3D(Basis(sum_basis.x / total, sum_basis.y / total, sum_basis.z / total), sum_origin / total)
 
 
 ## Every visible mesh under [param body], in tree order.

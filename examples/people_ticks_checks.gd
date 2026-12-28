@@ -15,30 +15,17 @@ const FigureTicks := preload("res://addons/gs_player_char/nodes/gs_humanoid_figu
 
 
 func run() -> void:
-	var was := FigureTicks.native
-	var have := ClassDB.class_exists(FigureTicks.NATIVE_CLASS)
-	if not have:
-		suite._line("  no GSSimFigureTicks in the loaded GameSpice Sim: the native half runs the script list again")
-	for native: bool in [false, have]:
-		FigureTicks.native = native
-		_drop_ticker()
-		await _run_ticker(native)
-		await _run_lift(native)
-	FigureTicks.native = was
-	_drop_ticker()
+	if not ClassDB.class_exists(FigureTicks.NATIVE_CLASS):
+		suite._line("  no GSSimFigureTicks: a figure keeps its own _process")
+		return
+	await _run_ticker()
+	await _run_lift()
 
 
-## The next figure to join makes a new ticker, native or not as [code]FigureTicks.native[/code] says now.
-func _drop_ticker() -> void:
-	var ticks := GSHumanoidFigure.figure_ticks()
-	if ticks != null:
-		ticks.free()
-
-
-## A central figure that stands still is not called with the native list, and one that is moved over a step is raised
-## onto it, moved off it lowered, and, rebuilt where it stands, raised again: with the list and without.
-func _run_lift(native: bool) -> void:
-	suite._section("a central figure follows the floor between steps (native %s)" % native)
+## A central figure that stands still is not called, and one that is moved over a step is raised
+## onto it, moved off it lowered, and, rebuilt where it stands, raised again.
+func _run_lift() -> void:
+	suite._section("a central figure follows the floor between steps")
 	var was := GSHumanoidFigure.central_tick
 	GSHumanoidFigure.central_tick = true
 	var step := StaticBody3D.new()
@@ -58,8 +45,7 @@ func _run_lift(native: bool) -> void:
 	var called := f._ticked_frame
 	for i in 3:
 		await suite.get_tree().process_frame
-	suite._check(f.is_central() and (f._ticked_frame == called) == native,
-		"standing still, the figure is %s" % ("not called" if native else "called each frame"))
+	suite._check(f.is_central() and f._ticked_frame == called, "standing still, the figure is not called")
 	f.global_position = Vector3(500.0, 0.0, 0.0)
 	await suite.get_tree().process_frame
 	await suite.get_tree().process_frame
@@ -73,8 +59,8 @@ func _run_lift(native: bool) -> void:
 	await suite.get_tree().process_frame
 	await suite.get_tree().process_frame
 	suite._check(f.floor_lift == 0.0, "moved off the step it stands down (%.3f)" % f.floor_lift)
-	await _run_far(native, f)
-	await _run_own_floor(native)
+	await _run_far(f)
+	await _run_own_floor()
 	var ticks: Node = GSHumanoidFigure.figure_ticks()
 	f.free()
 	await suite.get_tree().process_frame
@@ -94,7 +80,7 @@ class OwnFloor extends GSHumanoidFigure:
 
 
 ## A subclass's `_lifts_between_steps` is asked however far its figure is, with the list following the batch's too.
-func _run_own_floor(native: bool) -> void:
+func _run_own_floor() -> void:
 	var was := GSHumanoidFigure.lift_range
 	var f := OwnFloor.new()
 	suite.add_child(f)
@@ -111,19 +97,15 @@ func _run_own_floor(native: bool) -> void:
 	await suite.get_tree().process_frame
 	await suite.get_tree().process_frame
 	suite._check(f.asked > before and f._lift_at == f.global_position,
-		"a subclass's own _lifts_between_steps still decides (native %s)" % native)
+		"a subclass's own _lifts_between_steps still decides")
 	GSHumanoidFigure.lift_range = was
 	f.free()
 
 
 ## A batched figure past `lift_range` that moves is not called with a list that follows the batch's, and is again, and
-## lifted, once the range takes it in or it runs every frame. Without the list it is called every frame.
-func _run_far(native: bool, f: GSHumanoidFigure) -> void:
+## lifted, once the range takes it in or it runs every frame.
+func _run_far(f: GSHumanoidFigure) -> void:
 	var was := GSHumanoidFigure.lift_range
-	var follows := native and GSHumanoidNativeSteps.shared() != null \
-			and ClassDB.class_has_method(FigureTicks.NATIVE_CLASS, &"due_between")
-	if native and not follows:
-		suite._line("  the loaded GameSpice Sim has no GSSimFigureTicks.due_between: a far figure is called")
 	GSHumanoidFigureBatch.animate_all([f], PackedFloat64Array([0.0]), PackedFloat64Array([0.016]))
 	f._step_seen = false
 	f._step_distance = 100.0
@@ -134,8 +116,7 @@ func _run_far(native: bool, f: GSHumanoidFigure) -> void:
 		f.global_position.x += 0.25
 		await suite.get_tree().process_frame
 	await suite.get_tree().process_frame
-	suite._check((f._ticked_frame == called) == follows,
-		"moved while far and unseen, the figure is %s" % ("not called" if follows else "called"))
+	suite._check(f._ticked_frame == called, "moved while far and unseen, the figure is not called")
 	suite._check(f._lift_at != f.global_position, "and has not looked for its floor")
 	GSHumanoidFigure.lift_range = 0.0
 	await suite.get_tree().process_frame
@@ -144,8 +125,8 @@ func _run_far(native: bool, f: GSHumanoidFigure) -> void:
 	GSHumanoidFigure.lift_range = was
 
 
-func _run_ticker(native: bool) -> void:
-	suite._section("one ticker node runs every figure's frame (central_tick, native %s)" % native)
+func _run_ticker() -> void:
+	suite._section("one ticker node runs every figure's frame (central_tick)")
 	var was := GSHumanoidFigure.central_tick
 	GSHumanoidFigure.central_tick = true
 	var walker := _figure(4)
@@ -160,7 +141,7 @@ func _run_ticker(native: bool) -> void:
 		carried += dt
 		await suite.get_tree().process_frame
 	var ticks: Node = GSHumanoidFigure.figure_ticks()
-	suite._check(walker.is_central() and not walker.is_processing() and ticks != null and ticks.count() == 1 and ticks.is_native() == native,
+	suite._check(walker.is_central() and not walker.is_processing() and ticks != null and ticks.count() == 1,
 		"a figure hands its frame to the ticker and stops its own _process (%d on the list)" % (ticks.count() if ticks != null else -1))
 	suite._check(walker.clip in [GSHumanoidClips.WALK, GSHumanoidClips.RUN, GSHumanoidClips.SPRINT],
 		"from the ticker, a carried figure still animates from how far it moved (%s)" % walker.clip)

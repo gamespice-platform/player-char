@@ -145,7 +145,6 @@ addons/gs_player_char/nodes/gs_player_anim_driver.gd::drive::untyped_array	1
 addons/gs_player_char/nodes/gs_player_anim_driver.gd::set_facing::dynamic_call	4
 addons/gs_player_char/nodes/gs_player_anim_player_sink.gd::<members>::untyped_array	1
 addons/gs_player_char/nodes/gs_player_anim_sprite_sink.gd::advance_to::dynamic_call	2
-addons/gs_player_char/nodes/gs_player_body_break.gd::_skinning::untyped_array	1
 addons/gs_player_char/nodes/gs_player_body_break.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_player_first_person_body.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_player_hitboxes.gd::<members>::untyped_array	1

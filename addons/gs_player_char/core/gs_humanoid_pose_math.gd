@@ -65,9 +65,8 @@ const HANG_LEGS := Vector4(38.0, -30.0, 6.0, -48.0)
 const TUCK_LEGS := Vector4(48.0, -62.0, 26.0, -80.0)
 ## Share of its shin's lean a foot off the floor turns with, toes down.
 const AIR_TOES := 0.6
-## GameSpice Sim's twin of [method _air_pose], and whether to use it when loaded: off poses in script (a check compares the two).
+## GameSpice Sim's class behind [method _air_pose].
 const AIR_POSE_CLASS := &"GSSimAirPose"
-static var native_air := true
 
 
 ## Gives every key of [param slide] the legs [param posed] makes of its pose (in place, once, when the clips are made):
@@ -159,32 +158,12 @@ static func _make_air_tuck(library: AnimationLibrary, skeleton: Skeleton3D, crou
 	var _t := library.add_animation(named, made)
 
 
-## [param locals] with its thighs and shins at [param legs] ([constant HANG_LEGS]) and the feet turned with the shins.
+## [param locals] with its thighs and shins at [param legs] ([constant HANG_LEGS]) and the feet turned with the shins, made in
+## GameSpice Sim; as given without it. The object is made here, not shared: clips are made on a worker.
 # native-twin: GSSimAirPose.pose
 static func _air_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D, legs: Vector4) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
-	var native := _air_pose_native(locals, rest_g, skeleton, legs)
-	if not native.is_empty():
-		return native
-	var g := _globals(locals, skeleton)
-	for right: int in [0, 1]:
-		var side := ".R" if right == 1 else ".L"
-		var knee := skeleton.find_bone("LowerLeg" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
-		var foot := skeleton.find_bone("Foot" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
-		if knee < 0 or foot < 0:
-			continue
-		var thigh := deg_to_rad(legs[right * 2])
-		var shin := deg_to_rad(legs[right * 2 + 1])
-		var lower: float = ((rest_g[foot] as Transform3D).origin - (rest_g[knee] as Transform3D).origin).length()
-		_place_leg(g, skeleton, side, Vector3(0.0, -cos(thigh), sin(thigh)), Vector3(0.0, -cos(shin), sin(shin)), lower)
-		_move_subtree(g, skeleton, foot, _about((g[foot] as Transform3D).origin, Basis(Vector3.RIGHT, -shin * AIR_TOES)))
-	return _back_to_locals(g, skeleton)
-
-
-## [method _air_pose] in GameSpice Sim, or empty without it. The object is made here, not shared: clips are made on a worker.
-# native-twin: GSSimAirPose.pose
-static func _air_pose_native(locals: Array, rest_g: Array, skeleton: Skeleton3D, legs: Vector4) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
-	if not native_air or not ClassDB.class_exists(AIR_POSE_CLASS):
-		return []  # perf-lint: allow alloc once per key when the clips are made, never per frame
+	if not ClassDB.class_exists(AIR_POSE_CLASS):
+		return locals
 	var parents := PackedInt32Array()  # perf-lint: allow alloc once per key when the clips are made, never per frame
 	for i in skeleton.get_bone_count():
 		parents.append(skeleton.get_bone_parent(i))
