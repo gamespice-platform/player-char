@@ -621,6 +621,7 @@ func throw_release() -> void:
 
 
 ## A strike with the gun in hand: both hands drive it forward and the chest leans in.
+# hot-script: hook a strike, once per swing
 func bash() -> void:
 	carry.bashed()
 

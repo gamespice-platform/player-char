@@ -1,9 +1,8 @@
 class_name GSHumanoidCarryPose
 extends RefCounted
 
-## The gun arm of a [GSHumanoidFigure] as others see it: puts the gun hand where a [GSHumanoidCarry] stance
-## says, eased between ready, sprint, aim, reload and swap, swaying with the gait, and gives the other hand the
-## foregrip. Written over the clip after the legs; drawn only, so hit zones and the shot never follow it.
+## The gun arm of a [GSHumanoidFigure] as others see it: the gun hand where a [GSHumanoidCarry] stance says, eased between
+## stances and swaying with the gait, the other hand on the foregrip. Written after the legs; hit zones never follow it.
 
 ## The gun arm (upper, lower, hand) and the bone the stance rides on.
 const ARM_BONES: Array[String] = ["UpperArm.R", "LowerArm.R", "Middle1.R"]
@@ -71,9 +70,8 @@ var explicit := false:
 		if value != explicit:
 			explicit = value
 			_tell_flags()
-## A game's own stance for a class, by [member GSHumanoidCarry.id] (&"rifle", &"smg", ...): [method set_class] with that
-## class (or a name read as it, "assault" as a rifle) draws this one instead of [method GSHumanoidCarry.for_class]'s.
-## Whoever names the class (the game, a weapon pack's world model) then gets the game's stance; shared, never written.
+## A game's own stance for a class, by [member GSHumanoidCarry.id] (&"rifle", ...): [method set_class] with that class (or a
+## name read as it) draws this one instead of [method GSHumanoidCarry.for_class]'s; shared, never written.
 var class_styles: Dictionary[StringName, GSHumanoidCarry] = {}
 
 ## How far the carry is drawn (0 to 1), and how far each stance is blended in.
@@ -161,9 +159,8 @@ var _chest_ref := Transform3D.IDENTITY
 ## The held pose's gun shoulder over the feet, metres: what [method _reload_grip] stays under.
 var _shoulder_y := INF
 var _skeleton_id := 0
-## The hand's other finger roots (the kit hangs every finger off the forearm, beside the hand bone): each turned
-## with the hand, or the stance turned the middle finger alone and the rest fanned out as a claw. Per animation,
-## whether the clip keys each ([method _finger_keys]).
+## The hand's other finger roots (the kit hangs every finger off the forearm), each turned with the hand, or the rest
+## fanned out as a claw. Per animation, whether the clip keys each ([method _finger_keys]).
 var _fingers := PackedInt32Array()
 var _hand_bone := -1
 var _finger_rest: Array[Quaternion] = []
@@ -177,8 +174,7 @@ var _native_stale := true
 ## The animation the fingers were last drawn for, their pose then, and the seconds left of the ease from it.
 var _finger_anim: Animation = null
 var _finger_last: Array[Quaternion] = []
-## Seconds a gun bash ([method bashed]) takes; 0 for none.
-var bash_seconds := 0.5
+var bash_seconds := 0.5  ## Seconds a gun bash ([method bashed]) takes; 0 for none.
 ## When true, [method apply] leaves the finger, arm and spine ease to [method ease_due].
 var defer_ease := false
 ## What [method apply] left for [method ease_due]: 0 nothing, 1 the undrawn ease, 2 the drawn one.
@@ -265,10 +261,9 @@ func fired() -> void:
 		_state.call(&"fired", _bolt)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
-# hot-script: a gun bash, once per strike; played by GameSpice Sim's carry, nothing without it
+# native-twin: GSSimCarryState.bashed
 func bashed() -> void:
-	if _state != null and _state.has_method(&"bashed"):  # perf-lint: allow dynamic_call an older library has no such method
-		_state.call(&"bashed", bash_seconds)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	if _state != null and _state.has_method(&"bashed"): _state.call(&"bashed", bash_seconds)  # perf-lint: allow dynamic_call an older library has no such method
 
 
 # hot-script: told when the gun in hand changes: a multiplier on the style's kick, degrees of roll, seconds to settle
@@ -588,9 +583,8 @@ func _apply_script(skeleton: Skeleton3D, model: Node3D, bones: Array[int], anima
 		support_grip = _support(lower_global * skeleton.get_bone_pose(bones[2]), to_figure, chest.origin, size)
 
 
-## [method apply]'s arm in GameSpice Sim: `GSSimFigurePose.carry`'s bones, finger keys and frame (`upper` takes the
-## same three), or empty when no arm is drawn ([member support_grip] cleared). The body and style are handed over
-## when they change, the frame's state packed in its order. Reads no pose, so it may run before the bones are posed.
+## [method apply]'s arm in GameSpice Sim: `GSSimFigurePose.carry`'s bones, finger keys and frame, or empty when no arm
+## is drawn ([member support_grip] cleared). Body and style are handed over on change; reads no pose.
 func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure: Transform3D,
 		animation: Animation, phase: float, pitch: float, size: float, sprint: float, speed: float, under: float) -> Array:
 	var bones := _arm_bones(skeleton, model, anim, to_figure, animation, under)
@@ -657,9 +651,8 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 	return _native_out
 
 
-## Turns the hand's other finger roots by the turn the stance gave the hand bone, from [param was] to [param now]
-## (all hang off the forearm at the wrist, so the hand stays one piece). A root the clip does not key keeps last
-## frame's pose, so it is set from its rest against the hand instead of turned again.
+## Turns the hand's other finger roots by the hand bone's turn from [param was] to [param now] (one piece at the wrist).
+## A root the clip does not key keeps last frame's pose, so it is set from its rest against the hand instead.
 func _turn_fingers(skeleton: Skeleton3D, animation: Animation, model: Node3D, was: Quaternion, now: Quaternion) -> void:
 	if _fingers.is_empty():
 		return
@@ -718,9 +711,8 @@ func free_weight() -> float:
 	return weight
 
 
-## Where the free hand goes, in skeleton space: from where it last held the gun down to [constant HANG] off the
-## chest as the clip has posed it, from [constant FREE_FROM] of the swap on; INF for a body not measured. Reads the pose,
-## so call it after the clip and before the carry.
+## Where the free hand goes, in skeleton space: from the gun down to [constant HANG] off the posed chest, from [constant
+## FREE_FROM] of the swap on; INF for a body not measured. Reads the pose: call it after the clip and before the carry.
 func free_hand(skeleton: Skeleton3D, to_figure: Transform3D, size: float) -> Vector3:
 	if _chest < 0 or skeleton.get_instance_id() != _skeleton_id:
 		return Vector3.INF
