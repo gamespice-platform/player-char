@@ -49,7 +49,7 @@ func step(motion: Dictionary, delta: float, live: bool) -> float:
 	return weight
 
 
-## Lays the wall run on the pose (native, gs-sim 212); without that, only the chest bends to the wall and a free wall-side hand ([param free_right], [param free_left]) reaches it. [param to_figure]: skeleton to figure frame (x right, y up, -z forward). Not [param drawn]: only give the pose back. [param later], the pose laid after ([code]release(skeleton)[/code]), goes back first, or its hips are kept as the clip's.
+## Lays the wall run on the pose (native, gs-sim 215); without that, only the chest bends to the wall and a free wall-side hand ([param free_right], [param free_left]) reaches it. [param to_figure]: skeleton to figure frame (x right, y up, -z forward). Not [param drawn]: only give the pose back. [param later], the pose laid after ([code]release(skeleton)[/code]), goes back first, or its hips are kept as the clip's.
 ## Returns [param grip], the support hand's point in skeleton space, as moved with the gun (only by the library).
 # native-twin: GSSimWallRun.apply
 func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: Transform3D, free_right: bool, free_left: bool, drawn := true, later: RefCounted = null, grip := Vector3.INF) -> Vector3:
