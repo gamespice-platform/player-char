@@ -116,6 +116,7 @@ func set_downed(on: bool) -> void:
 ## Poses the arms on [param grip]'s weapon (null puts the mode away). While downed the crawl still wins; with no grip the arms are as before.
 ## The same grip again changes nothing and costs nothing: a host hands it over every frame (GSHeldViewArms.present), and
 ## re-applying the mode each time looked the figure's clip up by a recursive find_child and re-keyed both arms' bones.
+# hot-script: hook runs when the held item or its fit changes, not each frame
 func set_held(grip: GSViewGrip) -> void:
 	if grip == _grip:
 		return
@@ -221,6 +222,7 @@ var _mitt_sent := NAN
 
 
 ## Seats the posed head bone at this node's origin; the clip already lies the person head toward -Z.
+# hot-script: hook runs when the held item or its fit changes, not each frame
 func _fit() -> void:
 	_fitted = true
 	var skeleton: Skeleton3D = (_arms as GSHumanoidFigure).skeleton() if _arms is GSHumanoidFigure else null

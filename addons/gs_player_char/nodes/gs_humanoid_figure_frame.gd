@@ -10,6 +10,7 @@ const STATES: Array[StringName] = [GSPlayerAnimState.IDLE, GSPlayerAnimState.WAL
 
 
 ## Whether nothing the row leaves out is going on: an action, a strike, a blend, a move pose, a crawl.
+# hot-script: hook asked only by settle and arm: when a clip, state or overlay changed
 static func plain(f: GSHumanoidFigure) -> bool:
 	if f.hold != GSHumanoidFigure.Hold.GUN or f.downed or f.seated or f.driving or f.propped:
 		return false
@@ -27,6 +28,7 @@ static func plain(f: GSHumanoidFigure) -> bool:
 
 
 ## Whether the carry and the arms do nothing but hold the gun: reloading or at a wall too, but not once a switch has let the fore-end go.
+# hot-script: hook asked only by settle and arm: when a clip, state or overlay changed
 static func _arms_plain(f: GSHumanoidFigure) -> bool:
 	var c := f.carry
 	# Asked before the step moves the swap on: a change under way may cross FREE_FROM inside it.
@@ -37,6 +39,7 @@ static func _arms_plain(f: GSHumanoidFigure) -> bool:
 
 
 ## Whether the slot keeps all the staged passes would tell it.
+# hot-script: hook asked only by settle and arm: when a clip, state or overlay changed
 static func _told(f: GSHumanoidFigure) -> bool:
 	if f._swim_pitch + f._prop_pitch != 0.0 or f._own_back != 0.0:
 		return false
@@ -103,6 +106,7 @@ static func _arm_more(steps: RefCounted, f: GSHumanoidFigure) -> void:
 			f._stride_for(f.clip) if f.clip in GSHumanoidFigure.STRIDE_CLIPS else f._no_table)
 
 
+# hot-script: hook asked only by settle and arm: when a clip, state or overlay changed
 static func _rates(f: GSHumanoidFigure) -> Vector4:
 	return Vector4(f.limb_turn_rate, f.arm_turn_rate, f.run_flight_floor_m, f.stride_max_rate)
 

@@ -46,7 +46,7 @@ func draw_between(fraction: float) -> void:
 
 
 ## Notes where a physics step left the parts; the first note after a change of parts has no step before it.
-# native-twin: GSSimRagdollPose.note_between
+# hot-script: hook the first step of a set of parts and a body come to rest; GSSimRagdollStep notes every other step
 func _note_step() -> void:
 	if settled:
 		if is_processing():

@@ -219,7 +219,6 @@ addons/gs_player_char/nodes/gs_humanoid_ik.gd::chain_rotation::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_ik.gd::chain_to::hot_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_ik.gd::global_pose::hot_gdscript	12
 addons/gs_player_char/nodes/gs_humanoid_ik.gd::global_pose_below::hot_gdscript	15
-addons/gs_player_char/nodes/gs_humanoid_ik.gd::two_bone::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_ik.gd::two_bone_to::hot_gdscript	24
 addons/gs_player_char/nodes/gs_humanoid_ik.gd::two_bone_under::hot_gdscript	29
 addons/gs_player_char/nodes/gs_humanoid_legs.gd::ankles::hot_gdscript	8

@@ -77,15 +77,6 @@ func on_floor(skeleton: Skeleton3D, to_figure: Transform3D, floor_y: PackedFloat
 		_n.call(&"on_floor", skeleton, to_figure, floor_y, raised)  # perf-lint: allow dynamic_call the native legs are reached by name only
 
 
-## Pulls each foot control back to its leg's end as drawn now: the shoe's bones hang off the root, so a leg turned after the clip (floor lift, foot hold,
-## step off, turn and stride limits) leaves the shoe where the clip keyed it, stretched from the shin's end into a flat flipper. The clip keys the controls every frame,
-## so nothing is restored; done again it changes nothing. Drawing only.
-# native-twin: GSSimLegs.feet_on_legs
-func feet_on_legs(skeleton: Skeleton3D) -> void:
-	if _n != null and skeleton != null:
-		_n.call(&"feet_on_legs", skeleton)  # perf-lint: allow dynamic_call the native legs are reached by name only
-
-
 ## Whether any foot is held or still stepping off its hold.
 # native-twin: GSSimLegs.holding
 func holding() -> bool:
