@@ -114,7 +114,6 @@ addons/gs_player_char/nodes/gs_humanoid_native_support.gd::overlay::unported_gds
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::reshrink::unported_gdscript	2
 addons/gs_player_char/nodes/gs_humanoid_secondary.gd::_keyed_of::unported_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_secondary.gd::hit::unported_gdscript	6
-addons/gs_player_char/nodes/gs_humanoid_support_wrap.gd::reseat::unported_gdscript	21
 addons/gs_player_char/nodes/gs_humanoid_support_wrap.gd::tell::unported_gdscript	10
 addons/gs_player_char/nodes/gs_humanoid_worn.gd::_stand::unported_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_worn.gd::on::unported_gdscript	5

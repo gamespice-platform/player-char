@@ -10,12 +10,8 @@ const Upload := preload("../core/gs_humanoid_upload.gd")
 const COVERED := &"gs_worn_over"
 ## A bone of the figure scaled under this is shot off or shrunk away; the model's follows.
 const GONE := 0.01
-## [method follow] in GameSpice Sim, and the methods a subclass may override that it does not call.
+## Poses the model; without GameSpice Sim it stays as its file has it.
 const NATIVE_CLASS := &"GSSimWornPose"
-const HOOKS: PackedStringArray = ["follow", "_ground", "_under_hips"]
-
-## Pose natively when the library is loaded. Read when a model is first posed: one already posed keeps its side.
-static var native := true
 
 ## The model's own nodes.
 var scene: Node3D = null
@@ -33,7 +29,6 @@ var _rest: Array[Transform3D] = []
 var _parent := PackedInt32Array()
 var _kit := PackedInt32Array()
 var _undo: Array[Basis] = []
-var _now: Array[Transform3D] = []
 ## What each used entry is: a node, or a bone of a skeleton.
 var _nodes: Array[Node3D] = []
 var _bone := PackedInt32Array()
@@ -43,8 +38,8 @@ var _centre := Vector3.ZERO
 ## The kit bones read each step, parents first, and where each one's parent is in this list.
 var _read := PackedInt32Array()
 var _read_parent := PackedInt32Array()
+## Where each of them is at rest.
 var _pose: Array[Transform3D] = []
-var _off := PackedByteArray()
 ## The kit's thighs and feet in [member _read], its hip centre and lowest ankle at rest.
 var _thighs := PackedInt32Array()
 var _kit_feet := PackedInt32Array()
@@ -54,7 +49,7 @@ var _kit_ankle: float = 0.0
 var _soles := PackedInt32Array()
 var _sole_at: Array[Vector3] = []
 var _sole_rest: float = 0.0
-## This fit in GameSpice Sim, or null for the script; asked at the first step.
+## This fit in GameSpice Sim, asked for at the first step.
 var _native: RefCounted = null
 var _asked := false
 
@@ -121,46 +116,13 @@ func follow(skeleton: Skeleton3D) -> void:
 	if not _asked:
 		_asked = true
 		_native = _to_native()
-	if _native != null and _native.call(&"follow", skeleton):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		return
-	for i in _read.size():
-		var bone := _read[i]
-		var local := skeleton.get_bone_pose(bone)
-		var up := _read_parent[i]
-		var gone := absf(local.basis.x.x) + absf(local.basis.x.y) + absf(local.basis.x.z) < GONE
-		_off[i] = 1 if gone or (up >= 0 and _off[up] == 1) else 0
-		if gone:
-			local.basis = skeleton.get_bone_rest(bone).basis
-		_pose[i] = local if up < 0 else _pose[up] * local
-	var centre := (_pose[_thighs[0]].origin + _pose[_thighs[1]].origin) * 0.5
-	var back := _facing.transposed()
-	var shift := back * (centre - _kit_centre) / _size
-	for i in _rest.size():
-		var up := _parent[i]
-		var at := _rest[i] if up < 0 else _now[up] * _rest[i]
-		var kit := _kit[i]
-		if kit >= 0:
-			at.basis = back * _pose[kit].basis.orthonormalized() * _undo[i]
-			if i == _hips:
-				at.origin = _centre + shift + at.basis * _hips_off
-		_now[i] = at
-	_ground()
-	for i in _rest.size():
-		if _kit[i] < 0:
-			continue
-		var up := _parent[i]
-		var local := _now[i] if up < 0 else _now[up].affine_inverse() * _now[i]
-		if _off[_kit[i]] == 1:
-			local.basis = local.basis.scaled(Vector3.ONE * 0.001)
-		if _bone[i] < 0:
-			_nodes[i].transform = local
-		else:
-			(_nodes[i] as Skeleton3D).set_bone_pose(_bone[i], local)
+	if _native != null:
+		_native.call(&"follow", skeleton)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
-## The fit handed to GameSpice Sim, or null when the script poses this model.
+## The fit handed to GameSpice Sim, or null without the library.
 func _to_native() -> RefCounted:
-	if not native or not ClassDB.class_exists(NATIVE_CLASS) or GSNativeHooks.overridden(self, GSHumanoidWorn, HOOKS, "worn model"):
+	if not ClassDB.class_exists(NATIVE_CLASS):
 		return null
 	var ids := PackedInt64Array()
 	for node in _nodes:
@@ -170,28 +132,6 @@ func _to_native() -> RefCounted:
 	var fits: bool = twin.call(&"model", ids, _bone, _rest, _parent, _kit, _undo, _facing, _size, _hips,
 			PackedVector3Array([_hips_off, _centre]), _soles, PackedVector3Array(_sole_at), _sole_rest)
 	return twin if fits else null
-
-
-## Legs of another length than the kit's stand on the same floor: the hips move so the lower sole is where the kit's is.
-func _ground() -> void:
-	if _hips < 0 or _soles.is_empty() or _kit_feet.is_empty():
-		return
-	var kit := INF
-	for i in _kit_feet:
-		kit = minf(kit, _pose[i].origin.y)
-	var own := INF
-	for i in _soles.size():
-		own = minf(own, (_facing * (_now[_soles[i]] * _sole_at[i])).y)
-	var move := _facing.transposed() * Vector3(0.0, _sole_rest + (kit - _kit_ankle) / _size - own, 0.0)
-	for i in range(_hips, _now.size()):
-		if i == _hips or _under_hips(i):
-			_now[i].origin += move
-
-
-func _under_hips(i: int) -> bool:
-	while i > _hips:
-		i = _parent[i]
-	return i == _hips
 
 
 ## The model's own nodes, handed back as the file has them; the caller owns them.
@@ -275,7 +215,6 @@ func _join(skeleton: Skeleton3D, rest: Array[Transform3D], floor_y: float) -> St
 	for bone: int in want:
 		_need(skeleton, bone, at)
 	_pose.resize(_read.size())
-	_off.resize(_read.size())
 	for i in _read.size():
 		_pose[i] = skeleton.get_bone_rest(_read[i]) if _read_parent[i] < 0 else _pose[_read_parent[i]] * skeleton.get_bone_rest(_read[i])
 	_thighs = PackedInt32Array([at[ends[0]], at[ends[1]]])
@@ -295,7 +234,6 @@ func _join(skeleton: Skeleton3D, rest: Array[Transform3D], floor_y: float) -> St
 		_parent.append(place.get(_rig._parents[entry], -1))
 		_nodes.append(_rig._entry_nodes[entry])
 		_bone.append(_rig._entry_bones[entry])
-		_now.append(rest[entry])
 		if not drives.has(entry):
 			_kit.append(-1)
 			_undo.append(Basis.IDENTITY)

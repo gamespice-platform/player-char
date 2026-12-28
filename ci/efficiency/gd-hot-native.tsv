@@ -306,10 +306,8 @@ addons/gs_player_char/nodes/gs_humanoid_stride.gd::phase_at::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_turn_limit.gd::drawn_as::hot_gdscript	9
 addons/gs_player_char/nodes/gs_humanoid_turn_limit.gd::turned::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_wall_run.gd::step::hot_gdscript	13
-addons/gs_player_char/nodes/gs_humanoid_worn.gd::_ground::hot_gdscript	12
 addons/gs_player_char/nodes/gs_humanoid_worn.gd::_process::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_worn.gd::_to_native::hot_gdscript	10
-addons/gs_player_char/nodes/gs_humanoid_worn.gd::_under_hips::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_worn.gd::follow::hot_gdscript	40
 addons/gs_player_char/nodes/gs_player_anim_driver.gd::_advance_action::hot_gdscript	16
 addons/gs_player_char/nodes/gs_player_anim_driver.gd::_advance_clip::hot_gdscript	9
