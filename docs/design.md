@@ -90,7 +90,7 @@ A death extends by data too, native or not: `GSPlayerBreakRules` picks what come
 - **`capsule_3d` clamps to two radii.** A capsule shorter than that is silently a sphere, which stops climbing stairs in a way that reads as a movement bug.
 - **`eye_offset()` returns a negative number for "no opinion"**, not zero: zero would put a first-person camera in the floor. A rig with a real head bone answers properly and `GSPlayerChar` asks it before reading the resource.
 - **The mirror offset in `_set_region`.** Godot mirrors about the node's origin and the anchor is measured from the left, so a flipped sprite moves by its own width. Its absence presents as *the collision being offset*, not the sprite.
-- **Two thresholds, not one.** `GSPlayerAnimState` enters `run` at `run_speed` and leaves at `run_exit_speed`, and `validate()` refuses a configuration with no gap. `_land_time` is decremented *before* its test so a frame longer than the whole landing ends it in the same call; a suite stepping a second at a time is this addon's own.
+- **Two thresholds, not one.** `GSPlayerAnimState` enters `run` at `run_speed` and leaves at `run_exit_speed`, and `validate()` refuses a configuration with no gap. The landing time is decremented *before* its test so a frame longer than the whole landing ends it in the same call; a suite stepping a second at a time is this addon's own.
 - **Events are a window, never an instant.** `events_between(from, to)` is the only shape that fires an event exactly once; equality never fires and "past it" fires every tick afterwards.
 - **`forget_state`, not `reset`.** [gdscript-hazards.md](../../../docs/gdscript-hazards.md) records what `reset_state` cost when it silently bound to `Resource`'s.
 

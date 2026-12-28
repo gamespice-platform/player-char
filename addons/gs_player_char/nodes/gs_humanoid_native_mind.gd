@@ -47,7 +47,7 @@ const CLIPS: Array[StringName] = [GSHumanoidClips.IDLE, GSHumanoidClips.IDLE_GUN
 
 
 ## Whether the loaded library has the class and its batched step, and decides as the script does: below `API` 3 it lacks the
-## hold over the touch between two hops ([method GSPlayerAnimState._hop_touch]), so the figure decides in script.
+## hold over the touch between two hops ([GSPlayerAnimState]), so the figure decides in script.
 static func available() -> bool:
 	return ClassDB.class_exists(MIND_CLASS) and ClassDB.class_has_method(BATCH_CLASS, &"mind") \
 		and ClassDB.class_get_integer_constant(MIND_CLASS, &"API") >= 3

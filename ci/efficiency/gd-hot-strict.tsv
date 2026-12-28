@@ -29,9 +29,6 @@ addons/gs_player_char/core/gs_humanoid_upload.gd::_hip_centre::unported_gdscript
 addons/gs_player_char/core/gs_humanoid_upload.gd::_turn_of::unported_gdscript	1
 addons/gs_player_char/core/gs_humanoid_upload.gd::foot::unported_gdscript	7
 addons/gs_player_char/core/gs_humanoid_upload.gd::lowest_ankle::unported_gdscript	4
-addons/gs_player_char/core/gs_player_anim_state.gd::_hop_touch::unported_gdscript	5
-addons/gs_player_char/core/gs_player_anim_state.gd::advance::unported_gdscript	3
-addons/gs_player_char/core/gs_player_anim_state.gd::forget_state::unported_gdscript	2
 addons/gs_player_char/core/gs_player_char_catalogue.gd::has_char::unported_gdscript	2
 addons/gs_player_char/core/gs_player_char_def.gd::eye_for::unported_gdscript	1
 addons/gs_player_char/core/gs_player_char_def.gd::has_slot::unported_gdscript	1
