@@ -11,7 +11,7 @@ Two implementations exist and neither is complete for imported avatars.
 | Who decides | the game's `GSPlayerBreakRules` (cvars `break_mode`, `break_limbs`, `break_criticals_only`), seeded from victim and tick | the server's `GSNpcLimbs` (per-limb health, `sever`, replicated mask); config yml names each limb's bones |
 | Limb = | every bone of one role (head, arm L/R, leg L/R) plus all bones below, role from bone **name** (`GSRagdollScan.role_of_name`) | the bones listed in the limb definition |
 | Cut | each triangle goes to the limb that owns its strongest-weighted vertex bone (`bake_bones`), baked as posed into a plain mesh and thrown as a `RigidBody3D` | same idea (`GSNpcGibs`, cut by vertex weight, cached per mesh) |
-| What is left | the top bones scaled to 0.001; the piece's cut is lidded (`GSPlayerBreakRules.cap_color`, native bake only, not under a material override); **the body's stump has no cap** | bone collapsed, a drawn **stump** (flesh collar, muscle ring, bone disc, marrow dot), drip and wound marks, floor pools |
+| What is left | the top bones scaled to 0.001; the piece's cut is lidded (`GSPlayerBreakRules.cap_color`, native bake only; under a material override the override is set per surface so the lid stays flesh); the body's stump is capped, until a mend | bone collapsed, a drawn **stump** (flesh collar, muscle ring, bone disc, marrow dot), drip and wound marks, floor pools |
 | Blood and gore level | none | `GSNpcGore` level, with gib and wound caps (cvars, not hard numbers) |
 | Undo | `GSHumanoidFigure.mend()` on respawn | `GSNpcGibs.restore` |
 

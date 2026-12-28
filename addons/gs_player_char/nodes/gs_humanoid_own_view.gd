@@ -127,7 +127,7 @@ func mend(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	for i in skeleton.get_bone_count():
 		skeleton.set_bone_pose_scale(i, Vector3.ONE)
 	_shrunk.clear()
-	apply(skeleton, mesh)
+	apply(GSPlayerBodyBreak.clear_stumps(skeleton), mesh)
 
 
 ## The mode that is drawn: [member mode], or [constant THIRD] while [member shown] is off.
