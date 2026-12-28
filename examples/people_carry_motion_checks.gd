@@ -59,14 +59,8 @@ func run() -> void:
 	suite._section("a carried rifle through run, sprint, slide, jump and wall run")
 	var world := Node3D.new()
 	suite.add_child(world)
-	var was := GSHumanoidNativeLegs.native
-	GSHumanoidNativeLegs.native = false
-	var by_script := _figure(world)
-	GSHumanoidNativeLegs.native = true
-	var by_native := _figure(world)
-	GSHumanoidNativeLegs.native = was
-	var figures: Array[GSHumanoidFigure] = [by_script, by_native]
-	var names := ["script", "native" if by_native._carry_n != null else "native (none loaded)"]
+	var figures: Array[GSHumanoidFigure] = [_figure(world)]
+	var names := ["figure"]
 	# Per figure, per phase: the worst turn a frame, frames let go, the worst hand off the fore-end, the least thigh room.
 	var turn := {}
 	var lost := {}
@@ -80,7 +74,7 @@ func run() -> void:
 	var lean_slide := {}
 	var hip_low := {}
 	var spread := {}
-	var last: Array[Basis] = [Basis(), Basis()]
+	var last: Array[Basis] = [Basis()]
 	for f in figures:
 		f.ladder_rung = 0.0  # The clip climb: the ladder pose stows the gun.
 		_settle(f)
@@ -175,19 +169,13 @@ func _check_pose(room: Dictionary, steep: Dictionary, lean_stand: Dictionary, le
 		% [low[0], MAX_CROUCH_DOWN_DEG, _list(down, "%.0f")])
 
 
-## Stance changes: a figure standing at the ready fires, stops, sprints and fires out of the sprint, on the script and the native
-## path. Each change eases the gun across in frames, never snaps it (FC footage: a rifle low across the chest swung forward
+## Stance changes: a figure standing at the ready fires, stops, sprints and fires out of the sprint. Each change eases the gun across in frames, never snaps it (FC footage: a rifle low across the chest swung forward
 ## over three captured frames).
 func _shifts() -> void:
 	suite._section("a carried rifle eased between ready, fire and sprint")
 	var world := Node3D.new()
 	suite.add_child(world)
-	var was := GSHumanoidNativeLegs.native
-	var figures: Array[GSHumanoidFigure] = []
-	for native in [false, true]:
-		GSHumanoidNativeLegs.native = native
-		figures.append(_figure(world))
-	GSHumanoidNativeLegs.native = was
+	var figures: Array[GSHumanoidFigure] = [_figure(world)]
 	var steps := [
 		[&"ready to fire", {}, 2.0, true],
 		[&"fire to ready", {}, 0.0, false],
@@ -208,7 +196,7 @@ func _shifts() -> void:
 				f.set_motion(motion)
 				f.animate(float(s[2]), DT)
 				var now := _gun(f).basis.orthonormalized().get_rotation_quaternion()
-				var key := "%s|%s" % ["script" if k == 0 else "native", s[0]]
+				var key := "figure|%s" % s[0]
 				worst[key] = maxf(float(worst.get(key, 0.0)), rad_to_deg(now.angle_to(last)))
 				last = now
 	var w := _worst(worst, true)

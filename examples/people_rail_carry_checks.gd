@@ -50,17 +50,13 @@ func run() -> void:
 	suite._check(stale > 0.5, "without resume the first frame back still holds the swap %.2f (the frozen pose the real match showed)" % stale)
 	suite._check(fresh < 0.01, "after resume the first frame back holds the swap %.2f (at most 0.01)" % fresh)
 	suite._section("a Rail Rifle sprinter drawn again after moving unseen stands at the hips and grips the fore-end on that first frame")
-	var was := GSHumanoidNativeLegs.native
-	for native in [false, true]:
-		GSHumanoidNativeLegs.native = native
-		for hid: String in HIDDEN_IN:
-			var back := _sprint_shown_again(world, HIDDEN_IN[hid])
-			var legs := ("native" if native else "script") + " legs, hidden " + hid
-			suite._check(float(back.hips) >= float(back.low),
-				"%s: the first frame back stands the hips %.3f m high (the steady sprint's stride, at least %.3f m)" % [legs, back.hips, back.low])
-			suite._check(float(back.gap) <= MAX_SHOWN_GAP,
-				"%s: the first frame back has the support hand %.3f m off the fore-end (at most %.2f)" % [legs, back.gap, MAX_SHOWN_GAP])
-	GSHumanoidNativeLegs.native = was
+	for hid: String in HIDDEN_IN:
+		var back := _sprint_shown_again(world, HIDDEN_IN[hid])
+		var legs := "hidden " + hid
+		suite._check(float(back.hips) >= float(back.low),
+			"%s: the first frame back stands the hips %.3f m high (the steady sprint's stride, at least %.3f m)" % [legs, back.hips, back.low])
+		suite._check(float(back.gap) <= MAX_SHOWN_GAP,
+			"%s: the first frame back has the support hand %.3f m off the fore-end (at most %.2f)" % [legs, back.gap, MAX_SHOWN_GAP])
 	world.queue_free()
 	await suite.get_tree().process_frame
 

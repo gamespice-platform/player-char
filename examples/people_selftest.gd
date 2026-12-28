@@ -4,11 +4,11 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 75
-const CHECKS := 775
+const SECTIONS := 67
+const CHECKS := 720
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
-const NATIVE_SECTIONS := 3
-const NATIVE_CHECKS := 10
+const NATIVE_SECTIONS := 5
+const NATIVE_CHECKS := 12
 ## The move poses are drawn by gs-sim's GSSimMove: one more section and its checks only with a library that has it.
 const MOVE_SECTIONS := 1
 const MOVE_CHECKS := 9
@@ -45,17 +45,9 @@ func _run() -> void:
 	await preload("people_registered_checks.gd").new(self).run()
 	await preload("people_hand_checks.gd").new(self).run()
 	await preload("people_pose_native_checks.gd").new(self).run()
-	await preload("people_clips_native_checks.gd").new(self).run()
-	await preload("people_steps_native_checks.gd").new(self).run()
-	await preload("people_frame_native_checks.gd").new(self).run()
-	await preload("people_ease_native_checks.gd").new(self).run()
-	await preload("people_mind_native_checks.gd").new(self).run()
-	await preload("people_support_native_checks.gd").new(self).run()
 	await preload("people_carry_native_checks.gd").new(self).run()
-	await preload("people_rig_native_checks.gd").new(self).run()
 	await preload("people_view_arms_native_checks.gd").new(self).run()
 	preload("people_skin_native_checks.gd").new(self).run()
-	await preload("people_legs_native_checks.gd").new(self).run()
 	var held := GSPeopleHeldChecks.new(self)
 	await held.run_arms()
 	await held.run_arms_dress()
@@ -85,7 +77,7 @@ func _run() -> void:
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])
-	var native := GSHumanoidNativeCarry.available()
+	var native := ClassDB.class_exists(&"GSSimCarryState")
 	var sections := SECTIONS - (0 if native else NATIVE_SECTIONS)
 	var checks := CHECKS - (0 if native else NATIVE_CHECKS)
 	if not ClassDB.class_exists(&"GSSimMove"):

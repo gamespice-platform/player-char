@@ -28,23 +28,21 @@ func _init(host: Node) -> void:
 
 func run() -> void:
 	suite._section("air states: jump, fall, tuck, land, wall run, slide and crouch each drawn as themselves")
-	for native: bool in [true, false]:
-		await _check_air("jump" + _by(native), native, {"vertical": 4.0})
-		await _check_air("fall" + _by(native), native, {"vertical": -4.0})
-		await _check_air("crouched jump" + _by(native), native, {"vertical": 4.0, "crouched": true, "crouch": 1.0})
-		await _check_air("crouched fall" + _by(native), native, {"vertical": -4.0, "crouched": true, "crouch": 1.0})
-		# A game that found no wall beside the runner sends an empty plane: there is nothing to run on.
-		await _check_air("wall run with no wall" + _by(native), native, {"vertical": -1.0, "wall_running": true, "wall": Plane()})
-		await _check_wall_run(native)
-		await _check_landing(native)
+	await _check_air("jump", {"vertical": 4.0})
+	await _check_air("fall", {"vertical": -4.0})
+	await _check_air("crouched jump", {"vertical": 4.0, "crouched": true, "crouch": 1.0})
+	await _check_air("crouched fall", {"vertical": -4.0, "crouched": true, "crouch": 1.0})
+	# A game that found no wall beside the runner sends an empty plane: there is nothing to run on.
+	await _check_air("wall run with no wall", {"vertical": -1.0, "wall_running": true, "wall": Plane()})
+	await _check_wall_run()
+	await _check_landing()
 	await _check_all_differ()
 	_check_pose_twin()
-	await _check_clip_twin()
 
 
 ## The made legs of an air clip are the script's bit for bit when GameSpice Sim makes them (both sides are the script without it).
 func _check_pose_twin() -> void:
-	var g := _figure(true)
+	var g := _figure()
 	var sk := g.skeleton()
 	var rests := []
 	for i in sk.get_bone_count():
@@ -60,35 +58,9 @@ func _check_pose_twin() -> void:
 	g.queue_free()
 
 
-## A native figure and a script one play the same clip at the same rate, step for step, through every air state.
-func _check_clip_twin() -> void:
-	var apart := PackedStringArray()
-	for wall: Variant in [null, Plane(), Plane(Vector3.LEFT, -0.4)]:
-		for crouched: bool in [false, true]:
-			for vertical: float in [4.0, -4.0]:
-				var pair := [_figure(true), _figure(false)]
-				var motion := {"on_floor": false, "vertical": vertical, "crouched": crouched, "crouch": float(crouched), "wall_running": wall != null}
-				if wall != null:
-					motion["wall"] = wall
-				for step: Dictionary in [{"on_floor": true}, motion, {"on_floor": true, "crouched": crouched}]:
-					for i in 12:
-						var _a: Dictionary = await _hold(pair[0], step, 5.0, 1)
-						var _b: Dictionary = await _hold(pair[1], step, 5.0, 1)
-						if pair[0]._st_wanted != pair[1]._st_wanted:
-							apart.append("%s/%s after %s" % [pair[0]._st_wanted, pair[1]._st_wanted, step])
-				for g: GSHumanoidFigure in pair:
-					g.queue_free()
-	suite._check(apart.is_empty(), "air clips: native and script choose the same (%d apart, %s, natively tucked: %s)" % [apart.size(), "" if apart.is_empty() else apart[0], GSHumanoidNativeMind.tucks])
-
-
-
-func _by(native: bool) -> String:
-	return "" if native else " (script)"
-
-
 ## Off the floor in [param motion]: never the seat, and the feet hold still rather than stride.
-func _check_air(named: String, native: bool, motion: Dictionary) -> void:
-	var g := _figure(native)
+func _check_air(named: String, motion: Dictionary) -> void:
+	var g := _figure()
 	await _hold(g, {"on_floor": true}, 5.0, 12)
 	motion["on_floor"] = false
 	var seen: Dictionary = await _hold(g, motion, 5.0, 40)
@@ -99,20 +71,20 @@ func _check_air(named: String, native: bool, motion: Dictionary) -> void:
 
 
 ## Beside a real wall the legs do run.
-func _check_wall_run(native: bool) -> void:
-	var g := _figure(native)
+func _check_wall_run() -> void:
+	var g := _figure()
 	await _hold(g, {"on_floor": true}, 5.0, 12)
 	var seen: Dictionary = await _hold(g, {"on_floor": false, "wall_running": true, "vertical": 0.0, "wall": Plane(Vector3.LEFT, -0.4)}, 5.0, 40)
-	suite._check(float(seen["travel"]) > STRIDE_TRAVEL, "wall run%s: beside a wall the legs run (%.2f m, %s)" % [_by(native), seen["travel"], g.clip])
+	suite._check(float(seen["travel"]) > STRIDE_TRAVEL, "wall run: beside a wall the legs run (%.2f m, %s)" % [seen["travel"], g.clip])
 	g.queue_free()
 
 
 ## Out of a fall the first frames on the floor are the landing.
-func _check_landing(native: bool) -> void:
-	var g := _figure(native)
+func _check_landing() -> void:
+	var g := _figure()
 	await _hold(g, {"on_floor": false, "vertical": -6.0}, 3.0, 30)
 	await _hold(g, {"on_floor": true}, 0.0, 4)
-	suite._check(g.clip == GSHumanoidClips.LAND, "land%s: a fall ends in the landing (%s)" % [_by(native), g.clip])
+	suite._check(g.clip == GSHumanoidClips.LAND, "land: a fall ends in the landing (%s)" % [g.clip])
 	g.queue_free()
 
 
@@ -120,7 +92,7 @@ func _check_landing(native: bool) -> void:
 func _check_all_differ() -> void:
 	var played := {}
 	for named: String in STATES:
-		var g := _figure(true)
+		var g := _figure()
 		await _hold(g, {"on_floor": true}, 5.0, 12)
 		await _hold(g, STATES[named], 5.0, 20)
 		played[named] = g.clip
@@ -131,13 +103,11 @@ func _check_all_differ() -> void:
 	suite._check(clips.size() == STATES.size(), "jump, fall, tuck, crouch, slide and run each play a clip of their own %s" % played)
 
 
-func _figure(native: bool) -> GSHumanoidFigure:
+func _figure() -> GSHumanoidFigure:
 	var g := GSHumanoidFigure.new()
 	suite.add_child(g)
 	g.build(GSHumanoidLook.stock(9), 1.8)
 	g.set_hold(GSHumanoidFigure.Hold.GUN)
-	if not native:
-		g._mind = null
 	return g
 
 

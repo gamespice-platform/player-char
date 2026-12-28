@@ -83,8 +83,8 @@ func _check_batched() -> void:
 		clips_match = clips_match and alone.clip == queued.clip
 		await suite.get_tree().process_frame
 	suite._check(flushed == 30 and batch.queued() == 0 and worst == 0.0 and clips_match and queued.clip != &"",
-		"a figure posed through a batch and flushed poses like one posed alone (%d flushed, worst bone gap %s, clip %s, native batch %s)"
-		% [flushed, String.num_scientific(worst), queued.clip, GSHumanoidNativeLegs.batches()])
+		"a figure posed through a batch and flushed poses like one posed alone (%d flushed, worst bone gap %s, clip %s)"
+		% [flushed, String.num_scientific(worst), queued.clip])
 	await _check_listed_twice(alone.person, queued.person)
 	alone.queue_free()
 	queued.queue_free()

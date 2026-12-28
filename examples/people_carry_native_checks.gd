@@ -1,46 +1,18 @@
 extends RefCounted
 
-## The people suite's native-carry sections: a figure whose gun carry GameSpice Sim steps is drawn as the scripted one, one at
-## a time and batched, and a game's own script still takes effect with native on. It fails without the native class outside CI.
+## The people suite's gun carry sections: a gun's own shove, an arm's roll through a clip change, a support arm on the gun's own
+## node, running hops, and a figure posed in a batch against one posed alone. They need GameSpice Sim's library: without it a
+## figure is not posed, so only the first check runs, and it fails outside CI.
 
 const Motion := preload("people_native_motion.gd")
+const Gripped := preload("people_support_grip_checks.gd")
 const DELTA := 1.0 / 60.0
+## The furthest a support arm bone may turn in a frame of a still pose when a finger ease starts or stops (degrees).
+const MAX_FLIP := 10.0
+## The furthest a bone of a batched figure may stand from the same figure posed alone.
+const TOLERANCE := 1e-5
 
 var suite: Node
-
-
-class OwnCarry extends GSHumanoidCarryPose:
-	var steps := 0
-
-	func step(delta: float, active: bool) -> void:
-		steps += 1
-		super(delta, active)
-
-
-class OwnFigure extends GSHumanoidFigure:
-	var asked := 0
-	## The first drawn step's second ease, which jumps to the held stance.
-	var seeds := 0
-
-	func _ease_stance(delta: float) -> void:
-		if is_finite(delta):
-			asked += 1
-		else:
-			seeds += 1
-		super(delta)
-
-
-class OwnBones extends GSHumanoidLegs:
-	func holds(up: Vector3) -> bool:
-		return super(up)
-
-
-class OwnTurn extends GSHumanoidLegs:
-	var turns := 0
-
-	func update(facing: Basis, velocity: Vector3, dt: float) -> void:
-		turns += 1
-		super(facing, velocity, dt)
 
 
 func _init(host: Node) -> void:
@@ -48,48 +20,21 @@ func _init(host: Node) -> void:
 
 
 func run() -> void:
-	suite._section("native gun carry steps what the script steps")
-	var there := GSHumanoidNativeCarry.available()
-	suite._check(there or OS.has_environment("CI"), "GSSimCarryState and GSSimFigureBatch.mind_carry are loaded (library %s)" % there)
-	await _pair(false, there)
-	await _pair(true, there)
-	if there:
-		suite._section("a gun's own shove")
-		await _shove()
-		suite._section("an arm holds its roll through a clip change")
-		await _roll()
-	suite._section("a game's own figure scripts take effect with native on")
-	await _overrides()
-
-
-func _pair(batched: bool, there: bool) -> void:
-	var was := GSHumanoidNativeCarry.native
-	var world := Node3D.new()
-	suite.add_child(world)
-	var pair: Array[GSHumanoidFigure] = []
-	for native: bool in [false, true]:
-		GSHumanoidNativeCarry.native = native
-		pair.append(Motion.figure(world))
-	GSHumanoidNativeCarry.native = was
-	var sides := pair[0].carry._state == null and (pair[1].carry._state != null) == there
-	var gaps := 0
-	var eases := 0
-	for i in Motion.FRAMES * 2:
-		await suite.get_tree().process_frame
-		var frame := i % Motion.FRAMES
-		for f in pair:
-			_events(f.carry, i)
-			f.set_motion(Motion.motion(frame))
-			if not batched:
-				f.animate(Motion.speed(frame), DELTA)
-		if batched:
-			_batch(pair, Motion.speed(frame))
-		gaps += int(Motion.gap(pair[0].skeleton(), pair[1].skeleton()) != 0.0)
-		eases += int(_eases(pair[0].carry) != _eases(pair[1].carry))
-	suite._check(sides and gaps == 0 and eases == 0, "%s: %d frames: %d poses and %d eases differ"
-			% ["batched" if batched else "one at a time", Motion.FRAMES * 2, gaps, eases])
-	world.queue_free()
-	await suite.get_tree().process_frame
+	suite._section("a figure is posed by GameSpice Sim")
+	var there := ClassDB.class_exists(&"GSSimCarryState") and ClassDB.class_exists(&"GSSimFigureRig") and ClassDB.class_exists(&"GSSimFigureBatch")
+	suite._check(there or OS.has_environment("CI"), "GSSimCarryState, GSSimFigureRig and GSSimFigureBatch are loaded (%s)" % there)
+	if not there:
+		return
+	suite._section("a gun's own shove")
+	await _shove()
+	suite._section("an arm holds its roll through a clip change")
+	await _roll()
+	suite._section("a support arm on the gun's own node keeps its roll")
+	await _still_roll()
+	suite._section("running hops stay in the air state")
+	await _hops()
+	suite._section("a batched figure is posed like one posed alone")
+	await _batched()
 
 
 ## A shot of a gun told to shove hard ([method GSHumanoidCarryPose.set_kick]) moves the figure further than a plain one's, and
@@ -152,6 +97,91 @@ func _roll() -> void:
 	await suite.get_tree().process_frame
 
 
+## The gun's fore-end node rides on the gun hand, which the carry moves. A finger ease solves the support arm a second time:
+## a first solve toward where the node stood before the carry left the arm in another roll, so it flipped as the ease began and ended.
+func _still_roll() -> void:
+	var world := Node3D.new()
+	suite.add_child(world)
+	for name: String in ["stand", "crouch", "jump"]:
+		var f := Motion.figure(world)
+		f.carry.set_class(&"rifle")
+		var skeleton := f.skeleton()
+		var fore: Node3D = null
+		var arms: Array[int] = [skeleton.find_bone("UpperArm.L"), skeleton.find_bone("LowerArm.L")]
+		var last: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
+		var worst := 0.0
+		for i in 120:
+			await suite.get_tree().process_frame
+			f.set_motion({"on_floor": name != "jump", "vertical": 0.0, "velocity": Vector3.ZERO, "crouched": name == "crouch"})
+			if fore != null:
+				(fore.get_parent() as Node3D).transform = f.carry._hand_frame
+			if i == 80 and f.carry._ease != null:
+				f.carry._ease.call(&"restyled")
+			_batch([f], 0.0)
+			if fore == null:
+				fore = Gripped._socket(f)
+				f.set_support_node(fore)
+			for k in arms.size():
+				var q := skeleton.get_bone_pose_rotation(arms[k])
+				if i > 70:
+					worst = maxf(worst, rad_to_deg(last[k].angle_to(q)))
+				last[k] = q
+		suite._check(f._rig != null and worst < MAX_FLIP, "%s: a support arm bone turns %.1f degrees at most in a frame" % [name, worst])
+		f.queue_free()
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
+## Running hops with one tick on the floor between jumps: the figure may not leave the air state there (the run clip showed
+## once a hop), and it lands once the floor is stayed on.
+func _hops() -> void:
+	var world := Node3D.new()
+	suite.add_child(world)
+	var f := Motion.figure(world)
+	var grounded := 0
+	for i in 90:
+		await suite.get_tree().process_frame
+		var on_floor := i < 5 or i % 20 == 5 or i >= 60
+		var vertical := 0.0 if on_floor else (3.0 if i % 20 < 14 else -3.0)
+		f.set_motion({"on_floor": on_floor, "vertical": vertical, "speed": 5.0, "velocity": Vector3(0.0, vertical, -5.0)})
+		f.animate(5.0, DELTA)
+		if i >= 15 and i < 60:
+			grounded += int(not f.state in [GSPlayerAnimState.JUMP, GSPlayerAnimState.FALL])
+	var landed := f.state == GSPlayerAnimState.RUN
+	suite._check(grounded == 0 and landed, "hops: %d ticks out of the air state, landed %s" % [grounded, landed])
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
+## One figure posed alone and two in a batch through the shared motion; the clips step on the calling thread one frame and on
+## four the next: the pose is the same.
+func _batched() -> void:
+	var world := Node3D.new()
+	suite.add_child(world)
+	var alone := Motion.figure(world)
+	var pair: Array[GSHumanoidFigure] = [Motion.figure(world), Motion.figure(world)]
+	var was := GSHumanoidNativeClips.threads
+	var worst := 0.0
+	for i in Motion.FRAMES:
+		await suite.get_tree().process_frame
+		for f: GSHumanoidFigure in [alone] + pair:
+			f.carry.raised = i >= 30 and i < 60
+			f.carry.reloading = i >= 160 and i < 232
+			f.carry.switching = i >= 234
+			if i in [45, 120, 190]:
+				f.carry.fired()
+			f.set_motion(Motion.motion(i))
+		alone.animate(Motion.speed(i), DELTA)
+		GSHumanoidNativeClips.threads = 4 if i % 2 == 0 else 0
+		_batch(pair, Motion.speed(i))
+		for f in pair:
+			worst = maxf(worst, Motion.gap(alone.skeleton(), f.skeleton()))
+	GSHumanoidNativeClips.threads = was
+	suite._check(worst <= TOLERANCE, "worst bone gap between batched and alone %s" % String.num_scientific(worst))
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
 static func _batch(figures: Array[GSHumanoidFigure], speed: float) -> void:
 	var speeds := PackedFloat64Array()
 	var deltas := PackedFloat64Array()
@@ -160,50 +190,3 @@ static func _batch(figures: Array[GSHumanoidFigure], speed: float) -> void:
 	deltas.resize(figures.size())
 	deltas.fill(DELTA)
 	GSHumanoidFigureBatch.animate_all(figures, speeds, deltas)
-
-
-static func _eases(c: GSHumanoidCarryPose) -> PackedFloat64Array:
-	return PackedFloat64Array([c.weight, c.aim, c.reload, c.swap])
-
-
-static func _events(c: GSHumanoidCarryPose, i: int) -> void:
-	c.raised = i % 160 >= 40 and i % 160 < 90
-	c.reloading = i % 200 >= 100 and i % 200 < 170
-	c.switching = i % 130 >= 115
-	if i % 37 == 0:
-		c.fired()
-	match i:
-		210:
-			c.reload = 0.5
-		300:
-			c.set_class(&"pistol")
-		380:
-			c.resume()
-
-
-## One batch of figures each with one of a game's scripts: each runs, and only its own part leaves native.
-func _overrides() -> void:
-	var world := Node3D.new()
-	suite.add_child(world)
-	var own := OwnFigure.new()
-	world.add_child(own)
-	own.build(GSHumanoidLook.stock(21), 1.8)
-	own.set_hold(GSHumanoidFigure.Hold.GUN)
-	var figures: Array[GSHumanoidFigure] = [Motion.figure(world), Motion.figure(world), Motion.figure(world), own]
-	var carry := OwnCarry.new()
-	figures[0].carry = carry
-	figures[1].legs = OwnBones.new()
-	var turn := OwnTurn.new()
-	figures[2].legs = turn
-	for i in 10:
-		await suite.get_tree().process_frame
-		for f in figures:
-			f.set_motion(Motion.motion(40))
-		_batch(figures, 2.2)
-	suite._check(carry.scripted and carry._state == null and carry.steps == 10, "an overridden carry step ran %d of 10 frames" % carry.steps)
-	suite._check(own._mind == null and own.asked == 10 and own.seeds == 1,
-			"an overridden stance ease ran %d of 10 frames, and %d of 1 to seed the first" % [own.asked, own.seeds])
-	suite._check(figures[1].legs._n == null, "an overridden foot hold poses that figure's legs in script")
-	suite._check(figures[2]._mind == null and turn.turns == 10, "an overridden leg turn ran %d of 10 frames" % turn.turns)
-	world.queue_free()
-	await suite.get_tree().process_frame

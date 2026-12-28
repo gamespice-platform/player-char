@@ -92,8 +92,8 @@ func _run_along(wall: Plane, side: float, limit := 0.0) -> Dictionary:
 		g.set_motion(motion)
 		g.animate(SPEED, DT)
 		await suite.get_tree().process_frame
-		# Either path's floor plan stepping a foot off its hold (script: _floor_did, native: _st_plan) frees the legs.
-		if g.wall_run.weight > 0.0 and (g._floor_did == 2 or g._st_plan & 3 == 2):
+		# The floor plan stepping a foot off its hold frees the legs.
+		if g.wall_run.weight > 0.0 and g._st_plan & 3 == 2:
 			freed += 1
 		# The secondary layer's share drawn over the wall run's chest lean (API 82): none while fully on the wall.
 		if i >= 70 and i < 110:
