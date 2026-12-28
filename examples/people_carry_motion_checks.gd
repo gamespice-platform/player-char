@@ -2,7 +2,8 @@ extends RefCounted
 
 ## The people suite's carry-in-motion section: a chosen rifle carried through stand, run, sprint, slide, jump, wall run and ladder, stepped frame by frame on a script-posed and a native-posed figure, measuring what footage shows going wrong:
 ## the gun turning 60 to 120 degrees between frames, the support hand let go (a flat paddle beside the gun) or off the fore-end, the barrel through the thigh while running, the gun straight up on a ladder,
-## and a stance change snapping the gun. Reports through the suite's `_section` and `_check`; always eight checks.
+## and a stance change snapping the gun. Reports through the suite's `_section` and `_check`; always nine checks.
+## A second figure has been hit once before it starts: a flinch's gain once stayed on the carry and doubled it over every later pose.
 
 const DT := 1.0 / 60.0
 ## The most a carried gun may turn in one 60 Hz frame: a stride sways it a few degrees, a flip is 60 or more.
@@ -26,6 +27,8 @@ const MAX_CLIMB_BARREL_DEG := 45.0
 ## level (it sat at 0); past the most it is on its back. The splayed seat once seen at 16 was both legs apart, not the lean.
 const MIN_SLIDE_LEAN_BACK_DEG := 12.0
 const MAX_SLIDE_LEAN_BACK_DEG := 28.0
+## The most a sliding figure's head may be pitched off level, up or down (degrees): a held gun left it 25 up, one after a hit 68.
+const MAX_SLIDE_HEAD_DEG := 12.0
 ## A run or sprint's legs, as a share of figure height: hips at least this far over the lowest ankle (a stand is 0.24 to 0.27, a run dips to 0.21, a "seated" pose is near 0.1),
 ## ankles never wider than this (a run reaches 0.46; a split is past 0.7). Frames a stretch gets to blend in before its legs are measured:
 ## the first frames out of a stand or slide dip the hips to 0.14 and spread the feet to 0.6 for under five frames (a blend, not a pose).
@@ -60,8 +63,9 @@ func run() -> void:
 	suite._section("a carried rifle through run, sprint, slide, jump and wall run")
 	var world := Node3D.new()
 	suite.add_child(world)
-	var figures: Array[GSHumanoidFigure] = [_figure(world)]
-	var names := ["figure"]
+	var figures: Array[GSHumanoidFigure] = [_figure(world), _figure(world)]
+	var names := ["figure", "hit figure"]
+	figures[1].flinch()
 	# Per figure, per phase: the worst turn a frame, frames let go, the worst hand off the fore-end, the least thigh room.
 	var turn := {}
 	var lost := {}
@@ -73,9 +77,10 @@ func run() -> void:
 	var down := {}
 	var lean_stand := {}
 	var lean_slide := {}
+	var head_slide := {}
 	var hip_low := {}
 	var spread := {}
-	var last: Array[Basis] = [Basis()]
+	var last: Array[Basis] = [Basis(), Basis()]
 	for f in figures:
 		f.ladder_rung = 0.0  # The clip climb: the ladder pose stows the gun.
 		_settle(f)
@@ -114,6 +119,7 @@ func run() -> void:
 					lean_stand[names[k]] = _lean(f)
 				elif label == &"slide":
 					lean_slide[names[k]] = maxf(float(lean_slide.get(names[k], -90.0)), _lean(f))
+					head_slide[names[k]] = _head_pitch(f)
 				room[key] = minf(float(room.get(key, INF)), _thigh_room(f, g))
 				if (label == &"run" or label == &"sprint") and i >= SETTLE_FRAMES:
 					var lm := _legs(f)
@@ -126,7 +132,7 @@ func run() -> void:
 					var up := rad_to_deg(asin(clampf((-g.basis.z).normalized().y, -1.0, 1.0)))
 					steep[names[k]] = maxf(float(steep.get(names[k], 0.0)), absf(up))
 	_check_hands(turn, lost, off, sent, aimed)
-	_check_pose(room, steep, lean_stand, lean_slide, hip_low, spread, down)
+	_check_pose(room, steep, lean_stand, lean_slide, head_slide, hip_low, spread, down)
 	world.queue_free()
 	await suite.get_tree().process_frame
 	await _shifts()
@@ -148,18 +154,22 @@ func _check_hands(turn: Dictionary, lost: Dictionary, off: Dictionary, sent: Dic
 
 
 ## The thigh room, ladder barrel, slide lean and run hips and feet checks, from the per-key worst values `run` collected.
-func _check_pose(room: Dictionary, steep: Dictionary, lean_stand: Dictionary, lean_slide: Dictionary, hip_low: Dictionary, spread: Dictionary, down: Dictionary) -> void:
+func _check_pose(room: Dictionary, steep: Dictionary, lean_stand: Dictionary, lean_slide: Dictionary, head_slide: Dictionary, hip_low: Dictionary, spread: Dictionary, down: Dictionary) -> void:
 	var thigh := _worst(room, false)
 	suite._check(thigh[0] > MIN_THIGH_ROOM, "the barrel stays clear of the thighs (least %.3f m between the axes, %s; %s)"
 		% [thigh[0], thigh[1], _list(room, "%.2f")])
 	var climb := _worst(steep, true)
 	suite._check(not steep.is_empty() and climb[0] < MAX_CLIMB_BARREL_DEG, "on a ladder the barrel stays within %.0f degrees of level, not up at the sky (worst %.1f, %s; %s)"
 		% [MAX_CLIMB_BARREL_DEG, climb[0], climb[1], _list(steep, "%.0f")])
-	var back := -90.0
+	var back := {}
+	var head := 0.0
 	for n: String in lean_slide:
-		back = maxf(back, float(lean_slide[n]) - float(lean_stand.get(n, 0.0)))
-	suite._check(back > MIN_SLIDE_LEAN_BACK_DEG and back < MAX_SLIDE_LEAN_BACK_DEG,
-		"a slide leans the body back past a stand, not flat (%.1f degrees, %.0f to %.0f)" % [back, MIN_SLIDE_LEAN_BACK_DEG, MAX_SLIDE_LEAN_BACK_DEG])
+		back[n] = float(lean_slide[n]) - float(lean_stand.get(n, 0.0))
+		head = maxf(head, absf(float(head_slide[n])))
+	suite._check(_worst(back, false)[0] > MIN_SLIDE_LEAN_BACK_DEG and _worst(back, true)[0] < MAX_SLIDE_LEAN_BACK_DEG,
+		"a slide leans the body back past a stand, not flat (%s degrees, %.0f to %.0f)" % [_list(back, "%.1f"), MIN_SLIDE_LEAN_BACK_DEG, MAX_SLIDE_LEAN_BACK_DEG])
+	suite._check(not head_slide.is_empty() and head < MAX_SLIDE_HEAD_DEG, "a sliding figure looks ahead, its head within %.0f degrees of level (%s)"
+		% [MAX_SLIDE_HEAD_DEG, _list(head_slide, "%.1f")])
 	var hip := _worst(hip_low, false)
 	var wide := _worst(spread, true)
 	suite._check(not hip_low.is_empty() and hip[0] > MIN_RUN_HIP and wide[0] < MAX_RUN_SPREAD,
@@ -213,6 +223,15 @@ static func _lean(f: GSHumanoidFigure) -> float:
 	var t := f._to_figure()
 	var d: Vector3 = t * sk.get_bone_global_pose(sk.find_bone("Head")).origin - t * sk.get_bone_global_pose(sk.find_bone("UpperLeg.L")).origin
 	return rad_to_deg(atan2(d.z, d.y))
+
+
+## The head's pitch off its rest in the skeleton's space, degrees (negative: looking up).
+static func _head_pitch(f: GSHumanoidFigure) -> float:
+	var sk := f.skeleton()
+	var bone := sk.find_bone("Head")
+	var turned := sk.get_bone_global_pose(bone).basis.orthonormalized() * sk.get_bone_global_rest(bone).basis.orthonormalized().inverse()
+	var ahead := turned * Vector3.BACK
+	return -rad_to_deg(atan2(ahead.y, ahead.z))
 
 
 func _figure(world: Node3D) -> GSHumanoidFigure:
