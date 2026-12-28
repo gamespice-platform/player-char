@@ -587,7 +587,6 @@ var _machine := GSPlayerAnimState.new()
 ## [method GSHumanoidFigure._step_state] and the clip choice in GameSpice Sim ([GSHumanoidNativeMind]), null for the script,
 ## and whether a setting it reads (numbers, switches) changed since it was told.
 var _mind: RefCounted = GSHumanoidNativeMind.make(self)
-var _mind_tune := true
 var _mind_flags := true
 var _motion: Dictionary = {}
 ## The auto-animate copy of [member _motion]: refilled when [method set_motion] hands in a new one.

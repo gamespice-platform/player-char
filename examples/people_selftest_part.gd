@@ -26,6 +26,8 @@ func _missing_natives() -> Vector2i:
 		missing += Vector2i(STOW_SECTIONS, STOW_CHECKS)
 	if not ClassDB.class_exists(&"GSSimWallRun"):
 		missing.y += WALL_CHECKS
+	if not GSHumanoidFigure._can_gait:
+		missing.y += 1
 	return missing
 
 

@@ -24,6 +24,8 @@ func run() -> void:
 	await _pair(false, there)
 	await _pair(true, there)
 	await _hops(there)
+	if GSHumanoidFigure._can_gait:
+		await _gait()
 
 
 ## Running hops with one tick on the floor between jumps: neither mind may leave the air state there (the run clip showed
@@ -52,6 +54,38 @@ func _hops(there: bool) -> void:
 	var landed := pair[0].state == GSPlayerAnimState.RUN and pair[1].state == GSPlayerAnimState.RUN
 	suite._check((pair[1]._mind != null) == there and grounded == 0 and differ == 0 and landed,
 		"hops: %d ticks out of the air state, %d differ between the minds, landed %s" % [grounded, differ, landed])
+	world.queue_free()
+	await suite.get_tree().process_frame
+
+
+## The gait settings reach the native mind: a hard sprint and its stop show no walk on the way up and no run on the way down.
+func _gait() -> void:
+	var world := Node3D.new()
+	suite.add_child(world)
+	var seen: Array[PackedStringArray] = []
+	for on: bool in [false, true]:
+		var f := Motion.figure(world)
+		f.set_run_speeds(3.04, 2.74)
+		if on:
+			f.start_run_accel = 20.0
+			f.brake_accel = 6.0
+			f.sprint_min_speed = 3.2
+		var states := PackedStringArray()
+		var speed := 0.0
+		for i in 120:
+			await suite.get_tree().process_frame
+			var sprinting := i >= 10 and i < 60
+			speed = move_toward(speed, 5.7 if sprinting else 0.0, (50.0 if sprinting else 17.0) * DELTA)
+			f.set_motion({"on_floor": true, "vertical": 0.0, "speed": speed, "velocity": Vector3(0.0, 0.0, -speed), "sprinting": sprinting})
+			f.animate(speed, DELTA)
+			var now := "sprint" if f._sprint_clip and f.state == GSPlayerAnimState.RUN else str(f.state)
+			if states.is_empty() or states[-1] != now:
+				states.append(now)
+		seen.append(states)
+	var idle := str(GSPlayerAnimState.IDLE)
+	var walk := str(GSPlayerAnimState.WALK)
+	suite._check(seen[1] == PackedStringArray([idle, "sprint", walk, idle]) and seen[0].size() > seen[1].size(),
+		"gait settings: %s by speed alone, %s with them" % ["-".join(seen[0]), "-".join(seen[1])])
 	world.queue_free()
 	await suite.get_tree().process_frame
 

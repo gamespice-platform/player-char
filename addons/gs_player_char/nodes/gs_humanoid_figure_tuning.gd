@@ -283,3 +283,25 @@ const HAND_OFFSET := Vector3(0.0, 0.03, -0.02)
 
 ## How far the gun arm drops at a full sprint carry, in radians, on top of the view's pitch.
 const SPRINT_DROP := 0.6
+
+var _mind_tune := true
+
+## How a figure starts, stops and changes gait, each 0 for off (by speed alone). Needs GameSpice Sim (API 234); without it the figure keeps the plain rule.
+## Leaving a stand with at least this acceleration (m/s2) goes straight into the run, or the sprint while the motion says `sprinting`, not through a few frames of walk. Set it between a game's walking and running starts.
+var start_run_accel: float = 0.0:
+	set(value):
+		if value != start_run_accel:
+			start_run_accel = value
+			_mind_tune = true
+## Slowing by more than this (m/s2) keeps a sprint until the run's exit speed, so a stop does not flash the run between the sprint and the walk.
+var brake_accel: float = 0.0:
+	set(value):
+		if value != brake_accel:
+			brake_accel = value
+			_mind_tune = true
+## Below this ground speed (m/s) the motion's `sprinting` alone is not drawn as a sprint: no sprint clip and no port arms at a walk with the key held.
+var sprint_min_speed: float = 0.0:
+	set(value):
+		if value != sprint_min_speed:
+			sprint_min_speed = value
+			_mind_tune = true
