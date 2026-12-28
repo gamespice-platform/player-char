@@ -188,6 +188,8 @@ func _bind_rig(held: Array, plan: Variant) -> void:  # perf-lint: allow untyped_
 		_rig_carry = carry
 		_rig_ease = carry._ease
 		_rig.call(&"bind_to", _skeleton, _pose_n, legs._n, _hold_n, carry._ease, carry._state)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		secondary.elbows_of(carry._state)
+		_hold_n.call(&"elbows_of", carry._state)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	var arm: PackedInt32Array = held[0] if _st_held else _rig_arm
 	var keyed: PackedByteArray = held[1] if _st_held else _rig_keyed
 	var aim: PackedFloat64Array = plan if plan != null else _rig_plan

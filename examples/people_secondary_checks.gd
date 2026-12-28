@@ -209,8 +209,48 @@ func _shaping() -> void:
 	suite._check(apart > 0.5, "two figures running alike are not the same (%.1f degrees)" % apart)
 	for f: GSHumanoidFigure in [on, twin, loose, off]:
 		f.free()
+	_elbows()
 	GSHumanoidSecondary.shaped = false
 	await suite.get_tree().process_frame
+
+
+## A rifle runner's elbows swing with the stride and the gun does not move for it.
+func _elbows() -> void:
+	var swung := _figure()
+	var still := _figure()
+	still.secondary.arm_swing_deg = 0.0
+	still.secondary.elbow_swing = 0.0
+	for f: GSHumanoidFigure in [swung, still]:
+		f.secondary.variation_seed = 11
+		f.carry.set_class(&"rifle")
+	var ranges: Array[Vector2] = [Vector2(INF, -INF), Vector2(INF, -INF)]
+	var gun_off := 0.0
+	for i in 150:
+		var hands: Array[Vector3] = []
+		for k in 2:
+			var f: GSHumanoidFigure = [swung, still][k]
+			f.set_motion({"on_floor": true, "velocity": Vector3(0, 0, -4.5)})
+			f.animate(4.5, DT)
+			var elbow := _at(f, "LowerArm.L").z
+			hands.append(_at(f, "LowerArm.R", true))
+			if i >= 60:
+				ranges[k] = Vector2(minf(ranges[k].x, elbow), maxf(ranges[k].y, elbow))
+		gun_off = maxf(gun_off, hands[0].distance_to(hands[1]))
+	var swing := ranges[0].y - ranges[0].x
+	var before := ranges[1].y - ranges[1].x
+	suite._check(swing > before * 1.2 and gun_off < 0.01,
+		"a rifle runner's elbow swings %.3f m, %.3f without, the gun hand %.4f m off" % [swing, before, gun_off])
+	swung.free()
+	still.free()
+
+
+## Where [param bone], or with [param tip] the first bone below it, is in the figure's frame.
+static func _at(f: GSHumanoidFigure, bone: String, tip := false) -> Vector3:
+	var sk := f.skeleton()
+	var at := sk.find_bone(bone)
+	if tip:
+		at = sk.get_bone_children(at)[0]
+	return f.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_pose(at).origin)
 
 
 ## [param bone]'s turn from rest about the figure's up, degrees.

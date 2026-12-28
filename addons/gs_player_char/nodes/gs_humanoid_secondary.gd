@@ -182,6 +182,17 @@ var chest_steady := 0.65:
 	set(v):
 		chest_steady = v
 		_tuned = false
+## Degrees a full stride swings the shoulders against the legs while a gun is held, and how far it swings the elbows
+## fore and aft of their pull down (1 is 45 degrees), so the arms run although [member chest_steady] holds the chest and
+## the gun still; 0 is off. Only GameSpice Sim draws them (API 300).
+var arm_swing_deg := 20.0:
+	set(v):
+		arm_swing_deg = v
+		_tuned = false
+var elbow_swing := 1.0:
+	set(v):
+		elbow_swing = v
+		_tuned = false
 ## 0..1: chest and head on their own springs, starting after the pelvis and settling after it.
 var overlap := 1.0:
 	set(v):
@@ -252,10 +263,17 @@ func _tune() -> void:
 	_native.head_snap(hit_head_deg)
 	_native.breath_lift(breath_lift_deg)
 	_native.shrug_brace(hit_brace_deg, hit_brace_wait, hit_brace_hold)
+	_native.arm_swing(arm_swing_deg if shaped else 0.0, elbow_swing if shaped else 0.0)
 	if shaped:
 		_native.shape(PackedFloat64Array([
 			variation, variation_seed, hip_twist_deg, hip_sway_m, hip_roll_deg, strafe_hip_deg, strafe_lean_deg,
 			head_aim, chest_steady, overlap]))
+
+
+## Hands the native state the carry state whose elbows swing with the stride, null for none.
+func elbows_of(carry: RefCounted) -> void:
+	if _native != null:
+		_native.elbows_of(carry)
 
 
 ## Advances it by [param delta]: [param velocity] the world velocity (y the vertical speed), [param facing] the figure's
