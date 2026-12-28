@@ -239,18 +239,9 @@ var _right: Array[int] = []
 var _left: Array[int] = []
 var _override: GSHumanoidLook = null
 var _detail_on := false
-## [method _grip_hands] read once per tick ([member _hands_tick] while one runs).
-var _hands_tick := false
-var _hands_for: GSViewGrip = null
-var _hands_memo: Array = []
-
-
-## Reused per tick so the arms allocate nothing for their hands: the [firing, support] pair of
-## [method _grip_hands_now], the two wrist targets, and the mirrored fist with the pose it was built from.
+## Reused: the [firing, support] pair of [method _grip_hands_now] and the two wrist targets.
 var _hands_pair: Array[Dictionary] = [{}, {}]
 var _wrists: Array[Vector3] = [Vector3.INF, Vector3.INF]
-var _mirror_from: Dictionary = {}  # perf-lint: allow untyped_array a hand pose row
-var _mirror_out: Dictionary = {}  # perf-lint: allow untyped_array a hand pose row
 ## Bone indices of the arm scale pass, looked up once per skeleton (find_bone by name is a string search per call).
 var _arm_skeleton: Skeleton3D = null
 var _arm_left: Array[int] = []
@@ -259,28 +250,19 @@ var _arm_lower_r := -1
 ## Last values written to the draw-depth instance uniforms, so an unchanged set is not re-sent.
 var _depth_sent := Vector4(NAN, 0.0, 0.0, 0.0)
 var _lens_sent := 1.0
-var _depth_meshes: Array[GeometryInstance3D] = []
 var _turn_right := 0.0
 var _turn_left := 0.0
 ## The GSSimViewArms [method _native_arms] makes once, on the first held tick; reached by name (never typed) so this addon loads without the
 ## extension. It leans, stretches, holds the trunk and eases a swap; null without the library.
 var _reacher_tried := false
 var _poser: Object = null
-## The same object when it also takes the whole reach in one call; that call's arguments, refilled each tick, whether the last one
-## left a bone stretched (it puts them back itself), and the left target it reached.
+## The same object when it also takes the whole reach in one call; its six bones, whether the last one left a bone stretched (it puts them back itself), and the left target it reached.
 var _pass: Object = null
 var _pass_bones := PackedInt32Array()
-var _pass_points := PackedVector3Array()
-var _pass_numbers := PackedFloat64Array()
 var _pass_moved := false
 var _pass_left := Vector3.ZERO
-## The same object when it also aims the wrists and seats the hands; those calls' arguments, refilled each tick, and the free left's
-## target the last aim gave (INF: none).
+## The same object when it also aims the wrists and seats the hands, and the free left's target the last aim gave (INF: none).
 var _hander: Object = null
-var _hand_points := PackedVector3Array()
-var _hand_numbers := PackedFloat64Array()
-var _seat_points := PackedVector3Array()
-var _seat_numbers := PackedFloat64Array()
 var _free_left := Vector3.INF
 ## The wrists the native swap ease was given (firing, support); -2 before it was given any.
 var _swap_wrists := Vector2i(-2, -2)
@@ -296,10 +278,6 @@ var _hand_life := 0.0
 var _was_holding := false
 ## The real hands, firing (right) then support (left); empty with [member real_hands] off or a factory's arms.
 var _hands: Array[GSViewHand] = []
-var _eye_on := false
-var _eye_inverse := Transform3D.IDENTITY
-var _eye_lens := 1.0
-var _eye_edge := 0.0
 ## The kit's upper arm over this figure's, at least 1: what [member reach_extend_max] is scaled by.
 var _extend_scale: float = 1.0
 ## How far along the arm from the shoulder joint its open cut end is, rest metres ([method _cut_region]).

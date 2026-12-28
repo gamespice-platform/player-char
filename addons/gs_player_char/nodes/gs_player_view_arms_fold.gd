@@ -1,7 +1,7 @@
 extends "gs_player_view_arms_reach.gd"
 
 ## The free arm and the weapon swap half of [GSPlayerViewArms]: whether a weapon is held, the free left arm folding away
-## over [member swap_ease], and the arm bones eased across a cut ([method _swap_begin], [method _swap_blend]).
+## over [member swap_ease], and the state the native tick eases the arm bones across a cut with.
 
 
 func _holding() -> bool:
@@ -20,8 +20,7 @@ var _left_sent := Vector4(NAN, 0.0, 0.0, 0.0)
 ## How far the free left arm has folded away, 0 to 1, eased over [member swap_ease].
 var _fold := 0.0
 
-## The arm bones a cut eases ([member swap_ease]): shoulder, upper arm, forearm and hand on both sides, for [member _swap_skeleton].
-const SWAP_BONES: Array[String] = ["Shoulder.R", "UpperArm.R", "LowerArm.R", "Hand.R", "Middle1.R", "Shoulder.L", "UpperArm.L", "LowerArm.L", "Hand.L", "Middle1.L"]
+## The arm bones a cut eases (the native tick finds them) and the skeleton they are of.
 var _swap_skeleton: Skeleton3D
 var _swap_bones := PackedInt32Array()
 ## The process frame that drew the bones last.
@@ -33,114 +32,13 @@ var _swap_hid := false
 var _swap_held := false
 
 
-## Starts an ease when this tick is a cut (a new grip, the free arm folding or coming back, a weapon taken up or put
-## away) and the last tick drew the arms (frames apart, the pose is stale).
-func _swap_begin() -> void:
-	var hid := _left_hidden()
-	var held := _holding()
-	var cut := _swap_cut or hid != _swap_hid or held != _swap_held
-	_swap_cut = false
-	_swap_hid = hid
-	_swap_held = held
-	var drawn := _swap_frame >= 0 and Engine.get_process_frames() - _swap_frame <= 2
-	if not drawn:
-		_fold = 1.0 if hid else 0.0  # nothing was drawn to fold from: the first frame is already where it goes
-		_swap_left = 0.0
-	elif cut and swap_ease > 0.0:
-		_swap_left = swap_ease
-		_swap_start[0] = _swap_near[0]
-		_swap_start[1] = _swap_near[1]
-
-
-## Eases the arm bones from the last tick's pose to this one's while [member _swap_left] runs, then keeps this tick's pose.
-func _swap_blend(skeleton: Skeleton3D, delta: float) -> void:
-	if swap_ease <= 0.0:
-		_swap_frame = -1
-		_swap_left = 0.0
-		return
-	if _swap_skeleton != skeleton:
-		_swap_skeleton = skeleton
-		_swap_bones.clear()
-		for named in SWAP_BONES:
-			var i := skeleton.find_bone(named)
-			if i >= 0:
-				_swap_bones.append(i)
-		_swap_wrists = Vector2i(-2, -2)
-		_swap_frame = -1
-		_swap_left = 0.0
-	_native_arms()
-	if _poser != null:
-		_swap_native(skeleton, delta)
-
-
-## [method _swap_blend]'s ease and the pose kept for the next tick, in one native call each.
-func _swap_native(skeleton: Skeleton3D, delta: float) -> void:
-	var wrists := Vector2i(_right[2] if _right.size() >= 3 else -1, _left[2] if _left.size() >= 3 else -1)
-	if wrists != _swap_wrists:
-		_swap_wrists = wrists
-		_poser.swap_set(_swap_bones, wrists.x, wrists.y)
-	if _swap_left > 0.0 and _swap_frame >= 0:
-		_swap_left = maxf(_swap_left - delta, 0.0)
-		var t := smoothstep(0.0, 1.0, 1.0 - _swap_left / swap_ease)
-		_poser.swap_ease(skeleton, skeleton.global_transform, global_position, t, Vector2(_swap_start[0], _swap_start[1]), _fold > 0.0)
-	var near: Vector2 = _poser.swap_keep(skeleton, skeleton.global_transform, global_position)
-	_swap_near[0] = near.x
-	_swap_near[1] = near.y
-	_swap_frame = Engine.get_process_frames()
-
-
 ## Each wrist's distance from the eye as the last tick drew it ([firing, support]).
 var _swap_near := PackedFloat32Array([INF, INF])
 ## Each wrist's distance from the eye as drawn when the swap cut ([firing, support]): the near end of the ease.
 var _swap_start := PackedFloat32Array([INF, INF])
 
 
-func _scale_left(skeleton: Skeleton3D, fore: float) -> void:
-	var hide := _left_hidden()
-	var holding_two := _holding() and _grip.is_two_hand()
-	var girth := clampf(support_forearm_girth, 0.2, 1.0) if holding_two and is_finite(support_forearm_girth) else 1.0
-	# The mesh without the arm when there is one; else the arm shrinks to its shoulder (a factory's own figure).
-	var swap := _one_arm_mesh != null and _arms is GSHumanoidFigure and (_arms as GSHumanoidFigure).mesh() != null
-	if swap:
-		var instance := (_arms as GSHumanoidFigure).mesh()
-		# The arm's mesh is dropped once it has folded away, and comes back as it starts to unfold.
-		var want := _one_arm_mesh if hide and _fold >= 1.0 else _two_arm_mesh
-		if instance.mesh != want:
-			instance.mesh = want
-
-	# The upper arm carries the scale (its child, the forearm, inherits it) so the sleeve shrinks about the shoulder joint.
-	# With the arm's mesh dropped the bones still fold to the shoulder (the collar stays, it has no arm on it), so a
-	# hidden arm is never left straight out in its rest T-pose for anything that reads the bones.
-	if _arm_skeleton != skeleton:
-		_arm_skeleton = skeleton
-		_arm_left = [skeleton.find_bone("Shoulder.L"), skeleton.find_bone("UpperArm.L"), skeleton.find_bone("LowerArm.L")]
-		_arm_upper_r = skeleton.find_bone("UpperArm.R")
-		_arm_lower_r = skeleton.find_bone("LowerArm.R")
-	var fold := smoothstep(0.0, 1.0, _fold)
-	var key := Vector4(fore, float((1 if hide else 0) + (2 if swap else 0) + (4 if holding_two else 0)), girth, fold)
-	if key == _left_sent:
-		return
-	_left_sent = key
-	for n in 3:
-		var i := _arm_left[n]
-		if i >= 0:
-			var folds: bool = not (swap and n == 0)
-			var size := Vector3.ONE * (fore if n == 1 else 1.0)
-			# The bone runs along its Y: the girth thins X and Z only, so the hand still lands on its grip.
-			if n == 2 and holding_two:
-				size = Vector3(girth, 1.0, girth)
-			# Folded over [member swap_ease], not in one frame: the arm shrinking to its shoulder at once read as a snap.
-			if folds and fold > 0.0:
-				size = size.lerp(Vector3.ONE * 0.001, fold)
-			skeleton.set_bone_pose_scale(i, size)
-
-	if _arm_upper_r >= 0:
-		skeleton.set_bone_pose_scale(_arm_upper_r, Vector3.ONE * fore)
-	if _arm_lower_r >= 0:
-		skeleton.set_bone_pose_scale(_arm_lower_r, Vector3.ONE)
-
-
-## The bones under the arms held at their clip's mean pose while a weapon is held ([method _hold_trunk]).
+## The bones under the arms held at their clip's mean pose while a weapon is held (the native tick).
 const HELD_TRUNK: Array[String] = ["Root", "Body", "Hips", "Abdomen", "Torso", "Shoulder.L", "Shoulder.R"]
 ## How many points of the clip its mean is taken over.
 const TRUNK_SAMPLES := 16
@@ -154,22 +52,13 @@ var _trunk_place := PackedVector3Array()
 var _trunk_hold := 0.0
 
 
-## Holds the trunk and shoulders at the playing clip's mean pose while a weapon is held, eased over [member swap_ease]: a gun idle's breath swings chest and shoulder,
-## so the reach and drawn arm length would wander with clip time and a weapon drawn again would measure unlike its first draw. The view's own [method sway] breathes instead.
-func _hold_trunk(skeleton: Skeleton3D, delta: float) -> void:
-	_trunk_hold = move_toward(_trunk_hold, 1.0 if _holding() else 0.0, delta / swap_ease if swap_ease > 0.0 else 1.0)
-	if _trunk_hold <= 0.0 or not (_arms is GSHumanoidFigure):
-		return
-	var figure := _arms as GSHumanoidFigure
-	if _trunk_skeleton != skeleton or _trunk_clip != figure.clip:
-		_trunk_skeleton = skeleton
-		_trunk_clip = figure.clip
-		_trunk_means(skeleton, _clip_of(figure))
-		_native_arms()
-		if _poser != null:
-			_trunk_send()
-	if _poser != null:
-		_poser.trunk_hold(skeleton, _trunk_hold)
+## Takes the trunk's mean pose from the clip [param figure] plays and hands it to the native arms, once per clip.
+# hot-script: hook once per clip, asked by the native tick
+func _trunk_bind(skeleton: Skeleton3D, figure: GSHumanoidFigure) -> void:
+	_trunk_skeleton = skeleton
+	_trunk_clip = figure.clip
+	_trunk_means(skeleton, _clip_of(figure))
+	_trunk_send()
 
 
 ## Gives the native arms the bones and means [method _trunk_means] took: four floats a mean.

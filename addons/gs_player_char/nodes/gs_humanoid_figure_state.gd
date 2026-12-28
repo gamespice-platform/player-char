@@ -13,9 +13,8 @@ const BLEND_OUT := 0.14
 const SWING_POP_DEG := 84.0
 const SWING_POP_SPAN := 1.0 / 15.0
 
-## A held pose or an emote eases in slower than a swing.
+## A held pose or an emote eases in slower than a swing; it eases out over `ACTION_BLEND_OUT` of figure_crowd/staged/upper.rs in GameSpice Sim.
 const ACTION_BLEND_IN := 0.25
-const ACTION_BLEND_OUT := 0.3
 
 ## How far a swimmer is laid forward about the hips, in radians: the swim clip is drawn upright.
 const SWIM_LEAN := 1.4
