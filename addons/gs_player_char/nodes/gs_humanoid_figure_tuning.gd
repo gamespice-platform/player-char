@@ -187,9 +187,65 @@ var stand_step_lift: float = GSHumanoidLegs.STAND_LIFT:
 			stand_step_lift = value
 			_tell_stand()
 
+## Fastest a leg bone (upper, lower, feet) turns on screen, degrees a second; 0 draws every pose as posed (arms too). Off-pace clips, clip cuts or a foot let go by the floor IK otherwise swing a knee 100 degrees in a frame or two.
+## 700 (under 12 degrees a 60 fps frame) holds a knee under the pop threshold. Its cost: the limit drags a fast runner's planted foot (much less at 1300), so a game with fast people and no knee pops sets 1300 on its rig
+## before [method build] (the default stays 700 for Fatal Contact's pop-prone people). The arms keep [member arm_turn_rate]. A reshaped run ([GSHumanoidRunStride]) raises it for the legs with its speed. Drawing only ([GSHumanoidTurnLimit]).
+var limb_turn_rate: float = 700.0:
+	set(value):
+		if _rate_ok("limb_turn_rate", value):
+			limb_turn_rate = value
+			_follow_legs()
+## Most a followed leg bone's turn speed changes, degrees a second squared. With GameSpice Sim level 224 the legs are followed while the body
+## is off the floor and for [member land_follow_time] after: they follow their pose at any speed instead of under [member limb_turn_rate],
+## which snapped a knee on a landing, and a falling body's legs are kept out of the floor they land on. On the floor otherwise the rate cap
+## stays. 27000 (7.5 degrees a 60 fps frame) stays under the 8 a snap is judged from. 0 (or [member limb_turn_rate] 0, or an older library)
+## keeps the rate cap throughout. Drawing only.
+var limb_turn_accel: float = LIMB_TURN_ACCEL:
+	set(value):
+		if _rate_ok("limb_turn_accel", value, "0: the rate cap"):
+			limb_turn_accel = value
+			_follow_legs()
+const LIMB_TURN_ACCEL := 27000.0
+## The share of [member limb_turn_accel] a followed leg brakes for its pose with, over 0 up to 1: lower closes on the pose later and swings past it less.
+var limb_turn_brake: float = 0.3:
+	set(value):
+		if _rate_ok("limb_turn_brake", value, "0: the least"):
+			limb_turn_brake = value
+			_follow_legs()
+## [member limb_turn_accel] for a followed leg whose foot is held while the body moves under [member slow_turn_speed]: the foot stops in one
+## frame there, and a leg too slow to follow it drags the foot along the floor. At or under [member limb_turn_accel] is none.
+var slow_turn_accel: float = 50400.0:
+	set(value):
+		if _rate_ok("slow_turn_accel", value, "0: limb_turn_accel"):
+			slow_turn_accel = value
+			_follow_legs()
+## Metres a second along the ground; a walk is 2.6.
+var slow_turn_speed: float = 2.8:
+	set(value):
+		if _rate_ok("slow_turn_speed", value, "0: never"):
+			slow_turn_speed = value
+			_follow_legs()
+## Seconds after a landing the legs are still followed ([member limb_turn_accel]); 0 follows them in the air only.
+var land_follow_time: float = 0.3:
+	set(value):
+		if _rate_ok("land_follow_time", value, "0: in the air only"):
+			land_follow_time = value
+			_follow_legs()
+## A followed leg's foot is planted within this of its rest height, metres, when that is under [constant FOOT_HOLD_HEIGHT]:
+## a foot still coming down is not pinned before the pose has it on the floor.
+var foot_plant_height: float = 0.02:
+	set(value):
+		if _rate_ok("foot_plant_height", value, "0: only on the floor"):
+			foot_plant_height = value
+			_follow_legs()
 
 ## Hands the standing planter's settings to the legs; the state layer, which holds them, overrides it.
 func _tell_stand() -> void:
+	pass
+
+
+## Hands the followed legs' settings to the native turn limit; the body layer, which has it, overrides it.
+func _follow_legs() -> void:
 	pass
 
 

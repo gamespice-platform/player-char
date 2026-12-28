@@ -8,8 +8,16 @@ const FRAMES := 240
 const BENCH_FRAMES := 600
 
 
-static func figure(world: Node3D, hold_arm_roll := true) -> GSHumanoidFigure:
+## Whether the library draws followed legs (GameSpice Sim level 224).
+static func follows() -> bool:
+	return ClassDB.class_has_method(&"GSSimTurnLimit", &"set_accel")
+
+
+## [param follow] keeps [member GSHumanoidFigure.limb_turn_accel], which only GameSpice Sim draws: the scripts have the rate cap alone.
+static func figure(world: Node3D, hold_arm_roll := true, follow := false) -> GSHumanoidFigure:
 	var f := GSHumanoidFigure.new()
+	if not follow:
+		f.limb_turn_accel = 0.0
 	f.hold_arm_roll = hold_arm_roll
 	world.add_child(f)
 	f.build(GSHumanoidLook.stock(21), 1.8)

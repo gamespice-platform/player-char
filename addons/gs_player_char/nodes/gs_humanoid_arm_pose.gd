@@ -16,6 +16,8 @@ var wind := 0.0
 var cocked := 0.0
 var release_at := 1.0
 var release_from := 0.0
+## A native stroke draws the throw and the windup's arm is its to take over: neither is written here.
+var struck := false
 var run := 0.0
 var run_phase := 0.0
 

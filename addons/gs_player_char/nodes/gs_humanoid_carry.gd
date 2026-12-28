@@ -29,6 +29,9 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 ## whole reload read from the front as the gun dropped to the thigh, the arms crossed over it and nothing moving.
 @export var reload_grip := Vector3(0.10, 1.12, -0.24)
 @export var reload_turn := Vector3(-8.0, 28.0, 20.0)
+## The reload's choreography (GameSpice Sim API 215): 0 the shared magazine path, 1 magazine and charging handle, 2 shells one at a time, 3 belt box,
+## 4 rocket into a tube. Native only; without it every gun takes path 0.
+@export_range(0, 4) var reload_kind := 0
 
 ## Changing weapon: lowered by the side.
 @export var swap_grip := Vector3(0.22, 0.58, -0.18)
@@ -54,6 +57,10 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 ## turned 20-28 degrees up about the shoulder stood as a stick over the helmet, the support arm dragged up across the
 ## face (FC judge, fc_military D3): over this the chest still bends with the look and the gun stays at this.
 @export_range(0.0, 90.0) var pitch_up := 0.0
+## The most degrees up the grip follows the look about the shoulder while the gun's own turn follows all of it: the
+## hands stay off the face and the muzzle still points where the body aims (0 = off). GameSpice Sim API 224 only, and
+## [member pitch_up] caps both, so a game sets one of the two.
+@export_range(0.0, 90.0) var grip_pitch_up := 0.0
 
 
 ## [param pitch] (radians, up positive) held at [member pitch_up] going up.

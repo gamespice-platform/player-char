@@ -4,14 +4,11 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 62
-const CHECKS := 680
+const SECTIONS := 63
+const CHECKS := 685
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 5
 const NATIVE_CHECKS := 16
-## The move poses are drawn by gs-sim's GSSimMove: one more section and its checks only with a library that has it.
-const MOVE_SECTIONS := 1
-const MOVE_CHECKS := 9
 
 
 func _ready() -> void:
@@ -78,9 +75,9 @@ func _run() -> void:
 	var native := ClassDB.class_exists(&"GSSimCarryState")
 	var sections := SECTIONS - (0 if native else NATIVE_SECTIONS)
 	var checks := CHECKS - (0 if native else NATIVE_CHECKS)
-	if not ClassDB.class_exists(&"GSSimMove"):
-		sections -= MOVE_SECTIONS
-		checks -= MOVE_CHECKS
+	var missing := _missing_natives()
+	sections -= missing.x
+	checks -= missing.y
 	if _section_count != sections:
 		_line("ERROR: %d of %d sections ran." % [_section_count, sections])
 		get_tree().quit(1)
@@ -427,6 +424,7 @@ func _check_landing_slide(pace: float, plant: bool) -> void:
 	g.foot_land_plant = 0.3 if plant else 0.0
 	if not plant:
 		g.stand_step_distance = 0.0
+		g.limb_turn_accel = 0.0  # followed legs land without the slide
 	var sk := g.skeleton()
 	var m := GSClipMetrics.new()
 	var dt := 1.0 / 60.0

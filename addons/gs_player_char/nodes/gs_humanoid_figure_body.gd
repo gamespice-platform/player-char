@@ -35,6 +35,7 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 	_find_parts()
 	_quiet_skeleton()
 	_prepare_animation()
+	_follow_legs()
 	_step_tell()
 	_fit_to_height()
 	_index_bones()
@@ -45,6 +46,15 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 	_play(GSHumanoidClips.IDLE, 1.0)
 	_advance_clip(0.0)
 	_wear_again()
+
+
+## Lets GameSpice Sim's fused lower draw the legs as a follower of their pose in the air and just after a landing instead
+## of under the rate cap ([member limb_turn_accel] and the settings beside it). An older library has no such call and keeps the cap.
+# native-twin: GSSimTurnLimit.set_accel
+func _follow_legs() -> void:
+	if _turn_limit._n != null and _turn_limit._n.has_method(&"set_accel"):  # perf-lint: allow dynamic_call once a body or a changed setting
+		_turn_limit._n.call(&"set_accel", deg_to_rad(limb_turn_accel) if limb_turn_rate > 0.0 else 0.0, limb_turn_brake,  # perf-lint: allow dynamic_call once a body or a changed setting
+				foot_plant_height, deg_to_rad(slow_turn_accel), slow_turn_speed, land_follow_time)
 
 
 ## Hands GameSpice Sim the pose the arm named by [param names] (upper, lower) is solved from: shoulder, upper and lower
