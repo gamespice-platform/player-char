@@ -70,7 +70,34 @@ static func add_to(library: AnimationLibrary, idle: Animation, skeleton: Skeleto
 		if library.has_animation(name):
 			library.remove_animation(name)
 		var _a := library.add_animation(name, _build(id, idle, skeleton))
+	return _build_hung_wave(library, idle, skeleton)
+
+
+## The kit's wave raises the left arm and leaves the right where its idle has it: far out from the body.
+static func _build_hung_wave(library: AnimationLibrary, idle: Animation, skeleton: Skeleton3D) -> AnimationLibrary:
+	if library.has_animation(GSHumanoidClips.WAVE):
+		var wave := _build_hung_right(library.get_animation(GSHumanoidClips.WAVE), idle, skeleton)
+		library.remove_animation(GSHumanoidClips.WAVE)
+		var _w := library.add_animation(GSHumanoidClips.WAVE, wave)
 	return library
+
+
+## A copy of [param source] with the right arm hanging ([method _build_hung_arms]) through all of it.
+static func _build_hung_right(source: Animation, idle: Animation, skeleton: Skeleton3D) -> Animation:
+	var out := source.duplicate(true) as Animation  # perf-lint: allow alloc one copy per avatar library build
+	var g := GSHumanoidClips._globals(GSHumanoidClips._locals(idle, 0.0, skeleton), skeleton)
+	_build_hung_arms(g, skeleton)
+	var locals := GSHumanoidClips._back_to_locals(g, skeleton)
+	for t in out.get_track_count():
+		if out.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(out.track_get_path(t).get_concatenated_subnames())
+		if bone != "UpperArm.R" and bone != "LowerArm.R":
+			continue
+		var local: Transform3D = locals[skeleton.find_bone(bone)]
+		for key in out.track_get_key_count(t):
+			out.track_set_key_value(t, key, local.basis.get_rotation_quaternion().normalized())
+	return out
 
 
 ## [param animation] renamed from [param bone_map]'s bones to the kit's, rotation only, ready for
@@ -205,11 +232,12 @@ static func _build(id: StringName, idle: Animation, skeleton: Skeleton3D) -> Ani
 
 
 ## Bones moved into [param id]'s pose at [param t] seconds. [param k] eases a one-shot in and out
-## so its ends are the idle; a held pose and a loop are at full strength throughout.
+## so its ends are the idle with its arms hanging ([method _build_hung_arms]); a held pose and a loop are at full strength throughout.
 static func _pose(id: StringName, g: Array, sk: Skeleton3D, t: float, length: float) -> void:
 	var held := id == &"salute" or id == &"arms_crossed" or id == &"hands_on_hips" or id == &"clap" or id == &"dance" or id == &"sit"
 	var k := 1.0 if held else minf(smoothstep(0.0, 0.25, t), smoothstep(0.0, 0.25, length - t))
 	var phase := TAU * t / length
+	_build_hung_arms(g, sk)
 	match id:
 		&"point":
 			_arm(g, sk, ".R", Vector3(0.12, 0.08, 1.0), Vector3(0.08, 0.1, 1.0), k)
@@ -330,6 +358,13 @@ static func _arm(g: Array, sk: Skeleton3D, side: String, upper: Vector3, fore: V
 	now = (g[h].origin - g[l].origin).normalized()
 	want = Vector3(fore.x * o, fore.y, fore.z).normalized()
 	var _b := GSHumanoidClips._turn_subtree(g, sk, l, now, now.slerp(want, k))
+
+
+## Both arms down the sides. The kit's unarmed idle holds them far out, so an arm a gesture does not pose
+## (both of them in a nod) stood out from the body for the whole action.
+static func _build_hung_arms(g: Array, sk: Skeleton3D) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	for side: String in [".L", ".R"]:
+		_arm(g, sk, side, Vector3(0.16, -1.0, 0.0), Vector3(0.08, -1.0, 0.08))
 
 
 ## One arm of the clap, [param open] 0 (palms together on the middle line) to 1 (apart). The forearm is aimed so the

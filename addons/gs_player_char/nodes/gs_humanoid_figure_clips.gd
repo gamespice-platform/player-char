@@ -194,6 +194,7 @@ func _apply_carry() -> void:
 
 
 ## Ends the playing action, easing out.
+# hot-script: rules an action ends on an event or once when its time runs out
 func stop_action() -> void:
 	_action_full = &""
 	_action_from = -1.0
@@ -201,6 +202,10 @@ func stop_action() -> void:
 	if overlay != &"" and _overlay_loop and not _overlay_stopping:
 		_overlay_stopping = true
 		_stop_time = 0.0
+	elif action != &"" and overlay != &"" and not _overlay_loop:
+		# A one-shot gesture jumps to its fade-out: left to play on, the gun came back into hands the gesture still held.
+		var source := _anim.get_animation(overlay)
+		_overlay_time = maxf(_overlay_time, source.length - BLEND_OUT) if source != null else _overlay_time
 	action = &""
 
 

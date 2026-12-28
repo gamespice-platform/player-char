@@ -169,6 +169,29 @@ static func _body_y(animation: Animation, time: float) -> float:
 	return INF
 
 
+## The kit's unarmed idle holds the arms far out: an arm a gesture does not use hangs, and a cancelled gesture fades.
+func _test_action_arms() -> void:
+	var f := GSHumanoidFigure.new()
+	add_child(f)
+	f.build(GSHumanoidLook.stock(3), 1.8)
+	var sk := f.skeleton()
+	for pair: Array in [[&"nod", ".L"], [&"nod", ".R"], [&"wave", ".R"], [&"point", ".L"]]:
+		f.play_action(pair[0])
+		for i in 6:
+			f.animate(0.0, 0.1)
+		var upper := sk.get_bone_global_pose(sk.find_bone("UpperArm" + String(pair[1]))).origin
+		var lower := sk.get_bone_global_pose(sk.find_bone("LowerArm" + String(pair[1]))).origin
+		_check((lower - upper).normalized().y < -0.9, "%s leaves arm %s hanging (y %.2f)" % [pair[0], pair[1], (lower - upper).normalized().y])
+	f.play_action(&"cheer")
+	f.animate(0.0, 0.1)
+	f.animate(0.0, 0.3)
+	f.stop_action()
+	for i in 6:
+		f.animate(0.0, 0.1)
+	_check(f.overlay == &"", "a cancelled one-shot gesture fades out rather than playing on")
+	f.free()
+
+
 func _test_actions() -> void:
 	_section("avatar actions")
 	var ids := ["wave", "point", "thumbs_up", "nod", "shrug", "cheer", "dance", "clap", "bow", "sit", "salute", "arms_crossed", "hands_on_hips"]
@@ -210,6 +233,7 @@ func _test_actions() -> void:
 	f.play_action(&"wave", false)
 	_check(f.overlay == GSHumanoidClips.WAVE, "a later action replaces a swing")
 	f.free()
+	_test_action_arms()
 	_test_action_hands()
 	var anim := Animation.new()
 	var t := anim.add_track(Animation.TYPE_ROTATION_3D)
