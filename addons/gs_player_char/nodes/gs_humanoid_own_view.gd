@@ -77,8 +77,11 @@ func reshrink(skeleton: Skeleton3D) -> void:
 ## Every bone at its own size again, for a respawn, then what this view hides.
 # native-twin: GSSimOwnView.mend
 func mend(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
-	if skeleton != null and _sim() != null:
-		_native.call(&"mend", self, skeleton, mesh)
+	if skeleton == null:
+		return
+	var cleared := GSPlayerBodyBreak.clear_stumps(skeleton)
+	if _sim() != null:
+		_native.call(&"mend", self, cleared, mesh)
 
 
 ## The mode that is drawn: [member mode], or [constant THIRD] while [member shown] is off.

@@ -13,11 +13,17 @@ static func follows() -> bool:
 	return ClassDB.class_has_method(&"GSSimTurnLimit", &"set_accel")
 
 
+## Whether the library draws legs as their mean pose (GameSpice Sim level 236).
+static func evens() -> bool:
+	return ClassDB.class_has_method(&"GSSimTurnLimit", &"set_even")
+
+
 ## [param follow] keeps [member GSHumanoidFigure.limb_turn_accel], which only GameSpice Sim draws: the scripts have the rate cap alone.
 static func figure(world: Node3D, hold_arm_roll := true, follow := false) -> GSHumanoidFigure:
 	var f := GSHumanoidFigure.new()
 	if not follow:
 		f.limb_turn_accel = 0.0
+		f.ankle_deg = 0.0  # Native only.
 	f.hold_arm_roll = hold_arm_roll
 	world.add_child(f)
 	f.build(GSHumanoidLook.stock(21), 1.8)

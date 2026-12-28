@@ -329,6 +329,7 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 		_native_stale = false
 		if _state != null:
 			native.call(&"set_carry_state", _state)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+			if _state.has_method(&"set_shot_raise"): _state.call(&"set_shot_raise", style.shot_raise)  # perf-lint: allow dynamic_call optional GameSpice Sim, once per style change
 		var finger_rest := PackedFloat32Array()
 		for q in _finger_rest:
 			finger_rest.append_array([q.x, q.y, q.z, q.w])
@@ -341,11 +342,10 @@ func native_args(native: RefCounted, skeleton: Skeleton3D, model: Node3D, anim: 
 		var turns := PackedFloat32Array()
 		for q in _turns:
 			turns.append_array([q.x, q.y, q.z, q.w])
-		var s := style
-		native.call(&"carry_style", PackedVector3Array([s.ready_grip, s.sprint_grip, s.aim_grip, _reload_grip(size), s.swap_grip]),
-				turns, PackedFloat64Array([s.follow, s.kick, s.kick_climb, s.bolt, s.bolt_back, s.bolt_roll] + ([s.body_kick, s.grip_pitch_up] if ClassDB.class_has_method(GSHumanoidNativeCarry.POSE_CLASS, &"carry_kicks_body") else [])),
-				s.walk_sway, s.run_sway, s.support)
-		if s.reload_kind != 0 and native.has_method(&"carry_reload"): native.call(&"carry_reload", s.reload_kind)  # perf-lint: allow dynamic_call optional GameSpice Sim, once per style change
+		native.call(&"carry_style", PackedVector3Array([style.ready_grip, style.sprint_grip, style.aim_grip, _reload_grip(size), style.swap_grip]),
+				turns, PackedFloat64Array([style.follow, style.kick, style.kick_climb, style.bolt, style.bolt_back, style.bolt_roll] + ([style.body_kick, style.grip_pitch_up, style.look_raise] if ClassDB.class_has_method(GSHumanoidNativeCarry.POSE_CLASS, &"carry_kicks_body") else [])),
+				style.walk_sway, style.run_sway, style.support)
+		if style.reload_kind != 0 and native.has_method(&"carry_reload"): native.call(&"carry_reload", style.reload_kind)  # perf-lint: allow dynamic_call optional GameSpice Sim, once per style change
 	var keyed: PackedByteArray = _finger_keys(skeleton, model, animation) if not _fingers.is_empty() else PackedByteArray()
 	var two := 1.0 if style.two_handed and explicit and swap < FREE_FROM else 0.0
 	var packed: Variant = _bones_packed.get(animation)

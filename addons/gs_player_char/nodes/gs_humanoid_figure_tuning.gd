@@ -186,6 +186,19 @@ var stand_step_lift: float = GSHumanoidLegs.STAND_LIFT:
 		if _rate_ok("stand_step_lift", value, "no lift"):
 			stand_step_lift = value
 			_tell_stand()
+## Whether a standing foot is held on as the body strides off, until its clip lifts it, and one that is down as the body stops stays where the
+## stride left it. Off: the blend to the other clip sweeps it over the floor. GameSpice Sim level 236.
+var foot_keep: bool = GSHumanoidLegs.STEP_KEEP:
+	set(value):
+		foot_keep = value
+		_tell_stand()
+## A stride's foot that travels without being planted passes this high (m) over the floor: a blend of two clips otherwise brushes it along.
+## 0: as posed. GameSpice Sim level 236.
+var foot_clearance: float = GSHumanoidLegs.STEP_CLEARANCE:
+	set(value):
+		if _rate_ok("foot_clearance", value, "0: as posed"):
+			foot_clearance = value
+			_tell_stand()
 
 ## Fastest a leg bone (upper, lower, feet) turns on screen, degrees a second; 0 draws every pose as posed (arms too). Off-pace clips, clip cuts or a foot let go by the floor IK otherwise swing a knee 100 degrees in a frame or two.
 ## 700 (under 12 degrees a 60 fps frame) holds a knee under the pop threshold. Its cost: the limit drags a fast runner's planted foot (much less at 1300), so a game with fast people and no knee pops sets 1300 on its rig
@@ -198,7 +211,7 @@ var limb_turn_rate: float = 700.0:
 ## Most a followed leg bone's turn speed changes, degrees a second squared. With GameSpice Sim level 224 the legs are followed while the body
 ## is off the floor and for [member land_follow_time] after: they follow their pose at any speed instead of under [member limb_turn_rate],
 ## which snapped a knee on a landing, and a falling body's legs are kept out of the floor they land on. On the floor otherwise the rate cap
-## stays. 27000 (7.5 degrees a 60 fps frame) stays under the 8 a snap is judged from. 0 (or [member limb_turn_rate] 0, or an older library)
+## stays ([member leg_even_time] 0) or [member floor_turn_accel] holds. 27000 (7.5 degrees a 60 fps frame) stays under the 8 a snap is judged from. 0 (or [member limb_turn_rate] 0, or an older library)
 ## keeps the rate cap throughout. Drawing only.
 var limb_turn_accel: float = LIMB_TURN_ACCEL:
 	set(value):
@@ -238,6 +251,36 @@ var foot_plant_height: float = 0.02:
 		if _rate_ok("foot_plant_height", value, "0: only on the floor"):
 			foot_plant_height = value
 			_follow_legs()
+## Seconds the drawn legs are the mean pose of, on the floor and off it (GameSpice Sim level 236). The mean of a planted foot's steady sweep is
+## the same sweep a little later, so the foot stands; under the rate cap the leg came late to every plant and dragged the foot along
+## the floor. 0 (the default) is the rate cap on the floor: at .034 to .05 a planted foot slides less, but the legs turn over 8 degrees in a
+## frame far more often (docs/people.md). Drawing only.
+var leg_even_time: float = 0.0:
+	set(value):
+		if _rate_ok("leg_even_time", value, "0: the rate cap on the floor"):
+			leg_even_time = value
+			_follow_legs()
+## [member limb_turn_accel] on the floor, from [member land_follow_time] after a landing, with [member leg_even_time] on: a stride's foot stops
+## on the floor in a frame or two, and a leg held to the air's 27000 swings past its plant and drags. Higher stands truer, lower turns
+## the knees more softly. At or under [member limb_turn_accel] is none.
+var floor_turn_accel: float = 60000.0:
+	set(value):
+		if _rate_ok("floor_turn_accel", value, "0: limb_turn_accel"):
+			floor_turn_accel = value
+			_follow_legs()
+## Seconds more of [member leg_even_time] per metre a second over [member slow_turn_speed]: a sprint's legs turn faster.
+var leg_even_speed_time: float = 0.0:
+	set(value):
+		if _rate_ok("leg_even_speed_time", value, "0: the same at any speed"):
+			leg_even_speed_time = value
+			_follow_legs()
+## Degrees a shoe turns off its shin at most while the legs are on a wall, on a ladder, in the water or in the air (GameSpice Sim level 237):
+## past about 45 the skin between them shears into a spike. 0 draws the shoes as posed. Drawing only.
+var ankle_deg: float = 42.0:
+	set(value):
+		if _rate_ok("ankle_deg", value, "0: as posed"):
+			ankle_deg = value
+			_follow_legs()
 
 ## Hands the standing planter's settings to the legs; the state layer, which holds them, overrides it.
 func _tell_stand() -> void:
@@ -267,3 +310,25 @@ const HAND_OFFSET := Vector3(0.0, 0.03, -0.02)
 
 ## How far the gun arm drops at a full sprint carry, in radians, on top of the view's pitch.
 const SPRINT_DROP := 0.6
+
+var _mind_tune := true
+
+## How a figure starts, stops and changes gait, each 0 for off (by speed alone). Needs GameSpice Sim (API 235); without it the figure keeps the plain rule.
+## Leaving a stand with at least this acceleration (m/s2) goes straight into the run, or the sprint while the motion says `sprinting`, not through a few frames of walk. Set it between a game's walking and running starts.
+var start_run_accel: float = 0.0:
+	set(value):
+		if value != start_run_accel:
+			start_run_accel = value
+			_mind_tune = true
+## Slowing by more than this (m/s2) keeps a sprint until the run's exit speed, so a stop does not flash the run between the sprint and the walk.
+var brake_accel: float = 0.0:
+	set(value):
+		if value != brake_accel:
+			brake_accel = value
+			_mind_tune = true
+## Below this ground speed (m/s) the motion's `sprinting` alone is not drawn as a sprint: no sprint clip and no port arms at a walk with the key held.
+var sprint_min_speed: float = 0.0:
+	set(value):
+		if value != sprint_min_speed:
+			sprint_min_speed = value
+			_mind_tune = true

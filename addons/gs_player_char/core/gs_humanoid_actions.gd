@@ -3,11 +3,12 @@ extends RefCounted
 
 ## The starter emotes, poses and gestures of GameSpice User Avatar (the site's BUILTIN_AVATAR_ACTIONS ids)
 ## as clips on the people's rig, and the path an uploaded humanoid clip takes onto it.
-## Poses are bone directions from the idle's first frame; `wave`, `nod`, `sit` are CC0 (README.md).
+## Poses are bone directions from the idle's first frame; `wave` is CC0 (README.md).
 
-## Ids with a clip made here. `wave` and `nod` are the kit's, `sit` the real sit.
+## Ids with a clip made here; `wave` is the kit's. `sit` is on the ground: the real sit ([constant GSHumanoidClips.SIT]) is a
+## chair's, for a seated driver, and without the chair it reads as a squat.
 const MADE: Array[StringName] = [&"point", &"thumbs_up", &"shrug", &"cheer", &"dance", &"clap", &"bow",
-	&"salute", &"arms_crossed", &"hands_on_hips"]
+	&"salute", &"arms_crossed", &"hands_on_hips", &"nod", &"sit"]
 
 ## Ids played as the whole body (the legs too), only while standing still; the rest are the upper
 ## body over whatever the legs are doing.
@@ -16,13 +17,23 @@ const FULL_BODY: Array[StringName] = [&"sit", &"dance"]
 ## Seconds of each made clip. A looping one is a cycle, a held pose one second of the same pose.
 const LENGTHS := {
 	&"point": 1.4, &"thumbs_up": 1.5, &"shrug": 1.3, &"cheer": 1.8, &"dance": 1.6, &"clap": 1.0,
-	&"bow": 2.0, &"salute": 1.0, &"arms_crossed": 1.0, &"hands_on_hips": 1.0,
+	&"bow": 2.0, &"salute": 1.0, &"arms_crossed": 1.0, &"hands_on_hips": 1.0, &"nod": 1.4, &"sit": 1.0,
 }
 
 ## Set on an uploaded clip ([method from_upload]): whether it moves the legs or the hips, so it plays as the whole body.
 const META_FULL_BODY := &"full_body"
+## Set on the clip of an action in [constant HAND_ACTIONS].
+const META_HANDS := &"hands"
 
 const FPS := 20.0
+## The actions whose hands are part of the pose: their clips also turn [constant HAND_BONES], which every other overlay leaves
+## to the pose under it (a swing would open the hand that holds the gun).
+const HAND_ACTIONS: Array[StringName] = [&"clap", &"thumbs_up"]
+const HAND_BONES: Array[String] = ["Index1", "Index2", "Index3", "Middle1", "Middle2", "Middle3", "Pinky1", "Pinky2", "Pinky3",
+	"Thumb1", "Thumb2"]
+## How far each hand stands off the middle line in the clap, as a fraction of the forearm: together and apart.
+const CLAP_MET := 0.26
+const CLAP_APART := 0.9
 
 ## Which kit bone a humanoid profile bone is, for [method rename_humanoid]. The kit has no hand
 ## bone and hangs its feet off the root, so neither is mapped.
@@ -35,15 +46,11 @@ const KIT_BONES := {
 }
 
 
-## The clip name an action id plays: the kit's `wave` and `yes` (nod), the made sit, else `act_<id>`.
+## The clip name an action id plays: the kit's `wave`, else `act_<id>`.
 static func clip_name(id: StringName) -> StringName:
 	match id:
 		&"wave":
 			return GSHumanoidClips.WAVE
-		&"nod":
-			return GSHumanoidClips.YES
-		&"sit":
-			return GSHumanoidClips.SIT
 	# An uploaded id is a content id (action/12/3); a slash would name an animation library.
 	return StringName("act_" + String(id).replace("/", "_"))
 
@@ -172,7 +179,9 @@ static func _build(id: StringName, idle: Animation, skeleton: Skeleton3D) -> Ani
 	var length: float = LENGTHS[id]
 	var made := Animation.new()
 	made.length = length
-	made.loop_mode = Animation.LOOP_LINEAR if id == &"dance" else Animation.LOOP_NONE
+	made.loop_mode = Animation.LOOP_LINEAR if FULL_BODY.has(id) else Animation.LOOP_NONE
+	if HAND_ACTIONS.has(id):
+		made.set_meta(META_HANDS, true)
 	var prefix := GSHumanoidClips._skeleton_prefix(idle)
 	var tracks := {}
 	for i in skeleton.get_bone_count():
@@ -198,18 +207,14 @@ static func _build(id: StringName, idle: Animation, skeleton: Skeleton3D) -> Ani
 ## Bones moved into [param id]'s pose at [param t] seconds. [param k] eases a one-shot in and out
 ## so its ends are the idle; a held pose and a loop are at full strength throughout.
 static func _pose(id: StringName, g: Array, sk: Skeleton3D, t: float, length: float) -> void:
-	var held := id == &"salute" or id == &"arms_crossed" or id == &"hands_on_hips" or id == &"clap" or id == &"dance"
+	var held := id == &"salute" or id == &"arms_crossed" or id == &"hands_on_hips" or id == &"clap" or id == &"dance" or id == &"sit"
 	var k := 1.0 if held else minf(smoothstep(0.0, 0.25, t), smoothstep(0.0, 0.25, length - t))
 	var phase := TAU * t / length
 	match id:
 		&"point":
 			_arm(g, sk, ".R", Vector3(0.12, 0.08, 1.0), Vector3(0.08, 0.1, 1.0), k)
-		&"thumbs_up":
-			_arm(g, sk, ".R", Vector3(0.3, -0.2, 0.9), Vector3(0.05, 1.0, 0.3 + 0.1 * sin(phase * 2.0)), k)
-		&"shrug":
-			for side: String in [".L", ".R"]:
-				_lift_shoulder(g, sk, side, 0.4 * k)
-				_arm(g, sk, side, Vector3(0.6, -0.75, 0.05), Vector3(0.55, 0.4, 0.75), k)
+		&"thumbs_up", &"shrug", &"nod", &"salute", &"sit":
+			_build_gesture(id, g, sk, k, phase)
 		&"cheer":
 			var pump := sin(phase * 3.0)
 			for side: String in [".L", ".R"]:
@@ -217,14 +222,12 @@ static func _pose(id: StringName, g: Array, sk: Skeleton3D, t: float, length: fl
 		&"clap":
 			var c := 0.5 + 0.5 * cos(phase * 2.0)
 			for side: String in [".L", ".R"]:
-				_arm(g, sk, side, Vector3(0.3, -0.45, 0.9), Vector3(0.25 - 0.8 * c, 0.25, 0.8))
+				_build_clap_arm(g, sk, side, c)
 		&"bow":
 			var bend := smoothstep(0.0, 0.35, t) * smoothstep(0.0, 0.35, length - t)
 			_bend(g, sk, "Abdomen", deg_to_rad(28.0) * bend)
 			_bend(g, sk, "Torso", deg_to_rad(30.0) * bend)
 			_bend(g, sk, "Neck", deg_to_rad(10.0) * bend)
-		&"salute":
-			_arm(g, sk, ".R", Vector3(0.75, 0.2, 0.1), Vector3(-0.65, 0.75, 0.35))
 		&"arms_crossed":
 			for side: String in [".L", ".R"]:
 				_arm(g, sk, side, Vector3(0.1, -0.9, 0.35), Vector3(-0.95, 0.15, 0.3))
@@ -233,6 +236,69 @@ static func _pose(id: StringName, g: Array, sk: Skeleton3D, t: float, length: fl
 				_arm(g, sk, side, Vector3(0.6, -0.7, -0.15), Vector3(-0.5, -0.6, 0.6))
 		&"dance":
 			_dance(g, sk, phase)
+
+
+## The thumbs up, the salute, the shrug, the nod and the ground sit at [param phase] of their clip, eased by [param k].
+static func _build_gesture(id: StringName, g: Array, sk: Skeleton3D, k: float, phase: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	match id:
+		&"thumbs_up":
+			# The fist out in front of the chest, clear of the face, the knuckles one over another and the thumb up.
+			_arm(g, sk, ".R", Vector3(0.3, -0.7, 0.6), Vector3(-0.1, 0.75 + 0.08 * sin(phase * 2.0), 1.0), k)
+			_build_roll_hand(g, sk, ".R", Vector3.UP, k)
+			_build_thumb_fist(g, sk, ".R", k)
+			# The other arm straight down the side.
+			_arm(g, sk, ".L", Vector3(0.12, -1.0, 0.0), Vector3(0.04, -1.0, 0.05), k)
+		&"salute":
+			_arm(g, sk, ".R", Vector3(0.75, 0.2, 0.1), Vector3(-0.65, 0.75, 0.35))
+			# The other arm straight down the side.
+			_arm(g, sk, ".L", Vector3(0.12, -1.0, 0.0), Vector3(0.04, -1.0, 0.05))
+		&"shrug":
+			# The shoulders up, the forearms out, the head on one side.
+			for side: String in [".L", ".R"]:
+				_lift_shoulder(g, sk, side, 0.8 * k)
+				_arm(g, sk, side, Vector3(0.3, -0.95, 0.1), Vector3(0.7, 0.0, 0.7), k)
+			var neck := sk.find_bone("Neck")
+			if neck >= 0:
+				GSHumanoidClips._move_subtree(g, sk, neck, GSHumanoidClips._about(g[neck].origin, Basis(Vector3.BACK, deg_to_rad(14.0) * k)))
+		&"nod":
+			# Two dips of the head.
+			var dip := (0.5 - 0.5 * cos(phase * 2.0)) * k
+			_bend(g, sk, "Torso", deg_to_rad(5.0) * dip)
+			_bend(g, sk, "Neck", deg_to_rad(16.0) * dip)
+			_bend(g, sk, "Head", deg_to_rad(22.0) * dip)
+		&"sit":
+			_build_sit(g, sk)
+
+
+## On the ground: the knees up, the feet flat ahead, the hands on the knees, the back a little reclined. The hips come down
+## to where the feet stay at the height they stood at.
+static func _build_sit(g: Array, sk: Skeleton3D) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var body := sk.find_bone("Body")
+	var thigh := sk.find_bone("UpperLeg.L")
+	var knee := sk.find_bone("LowerLeg.L")
+	var foot := sk.find_bone("Foot.L")
+	if body < 0 or thigh < 0 or knee < 0 or foot < 0:
+		return
+	var upper: float = (g[knee].origin - g[thigh].origin).length()
+	var lower: float = (g[foot].origin - g[knee].origin).length()
+	var thigh_dir := Vector3(0.0, 0.5, 0.87).normalized()
+	var shin_dir := Vector3(0.0, -0.75, 0.66).normalized()
+	# The hip's height over the ankle, standing now and seated then.
+	var stood: float = g[thigh].origin.y - g[foot].origin.y
+	var seated := -(upper * thigh_dir.y + lower * shin_dir.y)
+	var ankles := {}
+	for side: String in [".L", ".R"]:
+		ankles[side] = g[sk.find_bone("Foot" + side)].origin.y
+	GSHumanoidClips._move_subtree(g, sk, body, Transform3D(Basis.IDENTITY, Vector3(0.0, seated - stood, 0.0)))
+	for side: String in [".L", ".R"]:
+		var o := 1.0 if side == ".L" else -1.0
+		GSHumanoidClips._place_leg(g, sk, side, Vector3(0.12 * o, thigh_dir.y, thigh_dir.z), shin_dir, lower)
+		# A foot hung off the root does not move with the body; one under it did, and is put back.
+		var at := sk.find_bone("Foot" + side)
+		GSHumanoidClips._move_subtree(g, sk, at, Transform3D(Basis.IDENTITY, Vector3(0.0, ankles[side] - g[at].origin.y, 0.0)))
+	_bend(g, sk, "Abdomen", deg_to_rad(-8.0))
+	for side: String in [".L", ".R"]:
+		_arm(g, sk, side, Vector3(0.25, -0.7, 0.65), Vector3(-0.05, -0.25, 0.95))
 
 
 static func _dance(g: Array, sk: Skeleton3D, phase: float) -> void:
@@ -264,6 +330,80 @@ static func _arm(g: Array, sk: Skeleton3D, side: String, upper: Vector3, fore: V
 	now = (g[h].origin - g[l].origin).normalized()
 	want = Vector3(fore.x * o, fore.y, fore.z).normalized()
 	var _b := GSHumanoidClips._turn_subtree(g, sk, l, now, now.slerp(want, k))
+
+
+## One arm of the clap, [param open] 0 (palms together on the middle line) to 1 (apart). The forearm is aimed so the
+## hand stops at the middle: a fixed direction carried each hand past it, and the two arms crossed.
+static func _build_clap_arm(g: Array, sk: Skeleton3D, side: String, open: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var l := sk.find_bone("LowerArm" + side)
+	var h := sk.find_bone("Middle1" + side)
+	if l < 0 or h < 0:
+		return
+	var upper := Vector3(0.22, -0.7, 0.68)
+	_arm(g, sk, side, upper, Vector3(-0.5, 0.35, 0.8))
+	var o := 1.0 if side == ".L" else -1.0
+	var reach: float = (g[h].origin - g[l].origin).length()
+	var inward := clampf((g[l].origin.x * o - reach * lerpf(CLAP_MET, CLAP_APART, open)) / reach, 0.0, 0.95)
+	var rest := Vector2(0.4, 0.92).normalized() * sqrt(1.0 - inward * inward)
+	_arm(g, sk, side, upper, Vector3(-inward, rest.x, rest.y))
+	_build_roll_hand(g, sk, side, Vector3.UP, 1.0)
+	# The hand straight ahead, not on along the forearm's inward slant: hands that met at the wrist crossed at the tips.
+	var ahead := Vector3(0.0, rest.x, rest.y).normalized()
+	for finger: String in ["Index", "Middle", "Pinky"]:
+		_build_aim_finger(g, sk, finger + "1" + side, finger + "2" + side, ahead, 1.0)
+		_build_aim_finger(g, sk, finger + "2" + side, finger + "3" + side, ahead, 1.0)
+		_build_aim_finger(g, sk, finger + "3" + side, "", ahead, 1.0)
+
+
+## The forearm and hand turned about the forearm's own line until the knuckles run from the little finger to the index
+## along [param up]: [method _arm] aims a bone and leaves its roll to chance.
+static func _build_roll_hand(g: Array, sk: Skeleton3D, side: String, up: Vector3, k: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var l := sk.find_bone("LowerArm" + side)
+	var h := sk.find_bone("Middle1" + side)
+	# The knuckles, not the first bones: those all start at the wrist, where there is no line to roll by.
+	var index := sk.find_bone("Index2" + side)
+	var little := sk.find_bone("Pinky2" + side)
+	if l < 0 or h < 0 or index < 0 or little < 0:
+		return
+	var axis: Vector3 = (g[h].origin - g[l].origin).normalized()
+	var have := Plane(axis).project(g[index].origin - g[little].origin)
+	var want := Plane(axis).project(up)
+	if have.length_squared() < 0.000001 or want.length_squared() < 0.000001:
+		return
+	var angle := have.signed_angle_to(want, axis) * k
+	GSHumanoidClips._move_subtree(g, sk, l, GSHumanoidClips._about(g[l].origin, Basis(axis, angle)))
+
+
+## The four fingers curled into the palm and the thumb stood up.
+static func _build_thumb_fist(g: Array, sk: Skeleton3D, side: String, k: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var l := sk.find_bone("LowerArm" + side)
+	var h := sk.find_bone("Middle1" + side)
+	if l < 0 or h < 0:
+		return
+	var ahead: Vector3 = (g[h].origin - g[l].origin).normalized()
+	var across := Vector3.RIGHT if side == ".R" else Vector3.LEFT
+	var axis := ahead.cross(across).normalized()
+	# The first bone of each finger is the palm and stays with the forearm; the two after it curl.
+	for finger: String in ["Index", "Middle", "Ring", "Pinky"]:
+		_build_aim_finger(g, sk, finger + "1" + side, finger + "2" + side, ahead.rotated(axis, deg_to_rad(10.0)), k)
+		_build_aim_finger(g, sk, finger + "2" + side, finger + "3" + side, ahead.rotated(axis, deg_to_rad(100.0)), k)
+		_build_aim_finger(g, sk, finger + "3" + side, "", ahead.rotated(axis, deg_to_rad(185.0)), k)
+	var thumb := Vector3(0.0, 1.0, 0.15).normalized()
+	_build_aim_finger(g, sk, "Thumb1" + side, "Thumb2" + side, thumb, k)
+	_build_aim_finger(g, sk, "Thumb2" + side, "", thumb, k)
+
+
+## [param bone] turned until its child [param tip] (no tip: a finger's last bone, along its own length) lies along
+## [param want], by [param k].
+static func _build_aim_finger(g: Array, sk: Skeleton3D, bone: String, tip: String, want: Vector3, k: float) -> void:  # perf-lint: allow untyped_array the pose list every helper here takes; once per skeleton
+	var i := sk.find_bone(bone)
+	if i < 0:
+		return
+	var j := sk.find_bone(tip) if not tip.is_empty() else -1
+	if not tip.is_empty() and (j < 0 or sk.get_bone_parent(j) != i):
+		return
+	var now: Vector3 = (g[j].origin - g[i].origin if j >= 0 else g[i].basis.y).normalized()
+	var _t := GSHumanoidClips._turn_subtree(g, sk, i, now, now.slerp(want, k))
 
 
 static func _lift_shoulder(g: Array, sk: Skeleton3D, side: String, amount: float) -> void:

@@ -3,6 +3,8 @@ extends Node
 ## [code]people_selftest.gd[/code]'s counters, report lines, and its upload, break and action sections, split out to keep
 ## each file small.
 
+const Motion := preload("people_native_motion.gd")
+
 var _passed := 0
 var _failed := 0
 var _section_count := 0
@@ -15,6 +17,11 @@ const STOW_SECTIONS := 1
 const STOW_CHECKS := 3
 ## The rolled wall run's lean and foot, posed by gs-sim's GSSimWallRun: these checks only with a library that has it.
 const WALL_CHECKS := 2
+## A run's legs drawn as their mean pose (GSSimTurnLimit.set_even): only with a library that has it.
+const EVEN_CHECKS := 1
+## The shoes held to their shins off the ground: only with a library that has GSSimLegs.ankle_deg.
+const ANKLE_SECTIONS := 1
+const ANKLE_CHECKS := 6
 
 
 ## Sections and checks the loaded gs-sim is too old or absent for.
@@ -26,6 +33,12 @@ func _missing_natives() -> Vector2i:
 		missing += Vector2i(STOW_SECTIONS, STOW_CHECKS)
 	if not ClassDB.class_exists(&"GSSimWallRun"):
 		missing.y += WALL_CHECKS
+	if not GSHumanoidFigure._can_gait:
+		missing.y += 1
+	if not Motion.evens():
+		missing.y += EVEN_CHECKS
+	if not preload("people_ankle_checks.gd").available():
+		missing += Vector2i(ANKLE_SECTIONS, ANKLE_CHECKS)
 	return missing
 
 
@@ -197,6 +210,7 @@ func _test_actions() -> void:
 	f.play_action(&"wave", false)
 	_check(f.overlay == GSHumanoidClips.WAVE, "a later action replaces a swing")
 	f.free()
+	_test_action_hands()
 	var anim := Animation.new()
 	var t := anim.add_track(Animation.TYPE_ROTATION_3D)
 	anim.track_set_path(t, NodePath("Rig/Skeleton3D:mixamorig_Spine"))
@@ -212,6 +226,33 @@ func _test_actions() -> void:
 	_check(out.get_track_count() == 1 and String(out.track_get_path(0)).ends_with(":Abdomen") and renamed["rests"].has("Abdomen"),
 		"an uploaded humanoid clip is renamed onto the kit's bones, unmapped bones dropped")
 	_test_upload()
+
+
+## The hands of the clap and the thumbs up as drawn: the overlay once left the fingers to the clip under it.
+func _test_action_hands() -> void:
+	for body in [&"matt", &"lis"]:
+		var f := GSHumanoidFigure.new()
+		add_child(f)
+		f.build(GSHumanoidLook.make(body, Color.WHITE, Color.BLACK, Color.RED, Color.BLUE), 1.8)
+		var sk := f.skeleton()
+		var at := func(bone: String) -> Vector3: return sk.get_bone_global_pose(sk.find_bone(bone)).origin
+		f.play_action(&"thumbs_up", false)
+		for i in 8:
+			f.animate(0.0, 0.1)
+		var thumb := sk.get_bone_global_pose(sk.find_bone("Thumb2.R")).basis.y.normalized()
+		_check(thumb.y > 0.8, "%s: the thumb stands up (%.2f)" % [body, thumb.y])
+		var ahead: Vector3 = (at.call("Middle2.R") - at.call("LowerArm.R")).normalized()
+		var tip := sk.get_bone_global_pose(sk.find_bone("Middle3.R")).basis.y.normalized()
+		_check(tip.dot(ahead) < -0.3, "%s: over closed fingers (%.2f)" % [body, tip.dot(ahead)])
+		f.play_action(&"clap", true)
+		var apart := INF
+		for i in 60:
+			f.animate(0.0, 1.0 / 30.0)
+			if i > 15:
+				for bone: String in ["Middle1", "Middle2", "Middle3"]:
+					apart = minf(apart, at.call(bone + ".L").x - at.call(bone + ".R").x)
+		_check(apart > 0.0 and apart < 0.3, "%s: the clapping hands meet and never cross (%.3f m)" % [body, apart])
+		f.free()
 
 
 ## An uploaded clip's scene, as the content cache builds it: Mixamo bone names, its own skeleton path.
@@ -280,3 +321,42 @@ func _check(condition: bool, what: String) -> void:
 
 func _line(text: String) -> void:
 	print(text)
+
+
+## The mean speed along the ground of an ankle within 25 mm of its rest height for three frames or more, on a figure carried at
+## [param pace]; -1 when none is. GSClipMetrics looks for a foot that is already still, and finds no window in a short stance.
+func _low_ankle_speed(pace: float, even: float) -> float:
+	var g := GSHumanoidFigure.new()
+	add_child(g)
+	g.leg_even_time = even
+	g.build(GSHumanoidLook.stock(9), 1.372)
+	var sk := g.skeleton()
+	var dt := 1.0 / 60.0
+	var speed := 0.0
+	var tracks: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	var feet: Array[int] = [sk.find_bone("Foot.L"), sk.find_bone("Foot.R")]
+	var ground := minf((sk.global_transform * sk.get_bone_global_rest(feet[0])).origin.y, (sk.global_transform * sk.get_bone_global_rest(feet[1])).origin.y)
+	for i in 180:
+		speed = minf(pace, speed + pace / 0.3 * dt)
+		g.set_motion({"on_floor": true, "vertical": 0.0, "crouched": false, "aim": 0.0, "velocity": Vector3(0.0, 0.0, -speed)})
+		g.position.z -= speed * dt
+		g.animate(speed, dt)
+		sk.force_update_all_bone_transforms()
+		for k in 2:
+			var at: Vector3 = sk.global_transform * sk.get_bone_global_pose(feet[k]).origin
+			if i >= 30:
+				tracks[k].append(at)
+	g.queue_free()
+	var gone := 0.0
+	var steps := 0
+	for track in tracks:
+		var from := 0
+		for i in track.size() + 1:
+			if i < track.size() and track[i].y <= ground + 0.025:
+				continue
+			if i - from >= 3:
+				for n in range(from + 1, i):
+					gone += Vector2(track[n].x - track[n - 1].x, track[n].z - track[n - 1].z).length()
+					steps += 1
+			from = i + 1
+	return gone / (steps * dt) if steps > 0 else -1.0

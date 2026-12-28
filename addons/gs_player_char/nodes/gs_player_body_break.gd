@@ -6,6 +6,9 @@ extends Node3D
 ## pieces hang off [param world] and free themselves. Not for a server: needs a physics world.
 
 const CHANNEL := "player.break"
+## A lidded piece's lid surface, and the mark on the stump left behind.
+const LID := "lid"
+const STUMP := &"gs_stump"
 
 ## The bit of each part in [member GSPlayerDeath.parts], as GameSpice Sim's `GSSimSever` answers them.
 const PART_OF_ROLE := {
@@ -131,14 +134,21 @@ static func _break_skinned(
 	made.name = "BodyBreak"
 	made.rules = p_rules
 	world.add_child(made)
-	var centre := body.global_position + Vector3(0.0, 1.0, 0.0)
+	# The body's own middle, from where its parts join it: a metre up was over a small body's arms and head alike, which
+	# threw them the same way, and an arm flew beside the head.
+	var centre := Vector3.ZERO
+	for role: int in roles:
+		var top := bones_of_role(skeleton, role)[0]
+		centre += skeleton.global_transform * skeleton.get_bone_global_pose(top).origin
+	centre /= roles.size()
 	var along := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.ZERO
 
 	for k in range(count):
 		var bones := bones_of_role(skeleton, roles[k])
 		for mesh in skinned:
-			var baked := bake_bones(mesh, skeleton, bones)
+			var baked := bake_bones(mesh, skeleton, bones, p_rules.cap_color)
 			if baked != null:
+				_build_stump(skeleton, bones, baked)
 				made._add_piece(baked, centre, along, rng)
 				baked.free()
 		for bone in bones:
@@ -148,6 +158,64 @@ static func _break_skinned(
 
 	GSLog.debug(CHANNEL, "skinned body broke", {"pieces": made.piece_count()})
 	return made
+
+
+## The cut's lid again (two-sided, [method GSPlayerBreakRules.flesh]), riding the bone the limb was cut from: without it
+## the stump left on the body is an open shell. [method clear_stumps] takes it off.
+# hot-script: once a death that takes a part off, one surface copy
+static func _build_stump(skeleton: Skeleton3D, bones: PackedInt32Array, baked: MeshInstance3D) -> void:
+	var from := baked.mesh as ArrayMesh
+	var mesh := ArrayMesh.new()
+	for i in from.get_surface_count():
+		if from.surface_get_name(i) != LID:
+			continue
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, from.surface_get_arrays(i))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, from.surface_get_material(i))
+	# The top of the longest chain: a leg's foot target hangs off the root on some rigs.
+	var at := -1
+	var most := 0
+	for bone in bones:
+		var parent := skeleton.get_bone_parent(bone)
+		if parent < 0 or bones.has(parent):
+			continue
+		var under := 0
+		for other in bones:
+			var p := other
+			while p >= 0 and p != bone:
+				p = skeleton.get_bone_parent(p)
+			under += 1 if p == bone else 0
+		if under > most:
+			most = under
+			at = parent
+	if at < 0 or mesh.get_surface_count() == 0:
+		return
+	var holder := BoneAttachment3D.new()
+	holder.name = "Stump"
+	holder.set_meta(STUMP, true)
+	skeleton.add_child(holder)
+	holder.bone_name = skeleton.get_bone_name(at)
+	var cut := MeshInstance3D.new()
+	cut.name = "Stump"
+	cut.mesh = mesh
+	var bone_world := skeleton.global_transform * skeleton.get_bone_global_pose(at)
+	cut.transform = bone_world.affine_inverse() * Transform3D(Basis.IDENTITY, baked.position)
+	holder.add_child(cut)
+
+
+## Copies of the stumps on [param from] onto [param to], a skeleton with the same bones (the ragdoll's).
+static func attach_stumps(from: Skeleton3D, to: Skeleton3D) -> void:
+	for child in from.get_children():
+		if child.has_meta(STUMP):
+			to.add_child(child.duplicate())
+
+
+## Every stump off [param skeleton], for a body made whole.
+static func clear_stumps(skeleton: Skeleton3D) -> Skeleton3D:
+	for child in skeleton.get_children():
+		if child.has_meta(STUMP):
+			skeleton.remove_child(child)
+			child.queue_free()
+	return skeleton
 
 
 ## The rigid meshes of [param parts]: a mesh is the part its own name says, or its nearest ancestor's that names one.
@@ -193,8 +261,8 @@ static func bones_of_role(skeleton: Skeleton3D, role: int) -> PackedInt32Array:
 
 ## The triangles of [param mesh] that [param bones] move (every corner's strongest bone among
 ## them), baked where they are posed now into a plain mesh in world space. Null when there are
-## none, or the mesh's arrays cannot be read.
-static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: PackedInt32Array) -> MeshInstance3D:
+## none, or the mesh's arrays cannot be read. [param cap] lids the cut in that colour (native only); clear leaves it open.
+static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: PackedInt32Array, cap := Color.TRANSPARENT) -> MeshInstance3D:
 	var skin := mesh.skin
 	if mesh.mesh == null or skin == null:
 		return null
@@ -208,7 +276,8 @@ static func bake_bones(mesh: MeshInstance3D, skeleton: Skeleton3D, bones: Packed
 	var native := GSSkinSurfaces.native_of(mesh.mesh)
 	if native == null:
 		return null
-	return _bake_native(native, mesh, skeleton, bind_bone, wanted)
+		return null
+	return _bake_native(native, mesh, skeleton, bind_bone, wanted, cap)
 
 
 ## The skeleton bone of each bind of [param skin], by index or by name; -1 for one the skeleton lacks.
@@ -221,25 +290,29 @@ static func _bind_bones(skin: Skin, skeleton: Skeleton3D) -> PackedInt32Array:
 
 
 ## [method bake_bones] by the native surfaces [param native] holds; null when no triangle is on the bones.
-static func _bake_native(native: RefCounted, mesh: MeshInstance3D, skeleton: Skeleton3D, bind_bone: PackedInt32Array, wanted: PackedByteArray) -> MeshInstance3D:
+static func _bake_native(native: RefCounted, mesh: MeshInstance3D, skeleton: Skeleton3D, bind_bone: PackedInt32Array, wanted: PackedByteArray, cap: Color) -> MeshInstance3D:
 	var skin := mesh.skin
-	var found: Array = native.call(&"bake", skeleton, skin, bind_bone, wanted, skeleton.global_transform)  # perf-lint: allow all the native class is optional; its answer is mixed
+	var found: Array = native.call(&"bake_capped" if cap.a > 0.0 and native.has_method(&"bake_capped") else &"bake", skeleton, skin, bind_bone, wanted, skeleton.global_transform)  # perf-lint: allow all the native class is optional; its answer is mixed
 	if found.is_empty():
 		return null
 	var middle: Vector3 = found.pop_front()
 	var parts: Array[Array] = []  # perf-lint: allow alloc one list a baked limb, not a frame
 	parts.assign(found)
-	return _make_piece(mesh, parts, middle)
+	return _make_piece(mesh, parts, middle, cap)
 
 
 ## The baked surfaces as one piece placed at [param middle]: a piece spins about where it is, not the origin.
-## [param parts] is [source surface, verts about the middle, normals, uvs, colours] per surface.
-static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vector3) -> MeshInstance3D:
+## [param parts] is [source surface, verts about the middle, normals, uvs, colours] per surface; surface -1 is the cut's lid, in [param cap].
+static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vector3, cap := Color.TRANSPARENT) -> MeshInstance3D:
 	var baked := ArrayMesh.new()
 	var piece := MeshInstance3D.new()
 	piece.mesh = baked
 	piece.position = middle
-	piece.material_override = mesh.material_override
+	# An override on the whole piece would paint the lid too, so a lidded piece takes it surface by surface.
+	var lidded := false
+	for part: Array in parts:
+		lidded = lidded or int(part[0]) < 0
+	piece.material_override = null if lidded else mesh.material_override
 	for part: Array in parts:
 		var arrays_out := []
 		var _r2 := arrays_out.resize(Mesh.ARRAY_MAX)
@@ -249,8 +322,15 @@ static func _make_piece(mesh: MeshInstance3D, parts: Array[Array], middle: Vecto
 		if not (part[4] as PackedColorArray).is_empty():
 			arrays_out[Mesh.ARRAY_COLOR] = part[4]
 		baked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_out)
-		if mesh.material_override == null:
-			baked.surface_set_material(baked.get_surface_count() - 1, mesh.get_active_material(int(part[0])))
+		var material: Material = mesh.material_override
+		if int(part[0]) < 0:
+			material = GSPlayerBreakRules.flesh(cap)
+		elif material == null:
+			material = mesh.get_active_material(int(part[0]))
+		if int(part[0]) < 0:
+			baked.surface_set_name(baked.get_surface_count() - 1, LID)
+		if piece.material_override == null:
+			baked.surface_set_material(baked.get_surface_count() - 1, material)
 	# Not in the tree: [method _add_piece] takes its transform as the world one.
 	return piece
 
@@ -301,7 +381,7 @@ static func _collect(node: Node, out: Array[MeshInstance3D]) -> void:
 	for child in node.get_children():
 		# A top_level child (shot effects in world space) does not move with the body.
 		# Nor a worn model's own nodes: they are not limbs of this body.
-		if child is GSHumanoidWorn or child is Node3D and (not (child as Node3D).visible or (child as Node3D).top_level):
+		if child is GSHumanoidWorn or child.has_meta(STUMP) or child is Node3D and (not (child as Node3D).visible or (child as Node3D).top_level):
 			continue
 		_collect(child, out)
 

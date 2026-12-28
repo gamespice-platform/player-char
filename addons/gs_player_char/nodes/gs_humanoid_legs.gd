@@ -34,9 +34,14 @@ var wall_weight: float = 0.0
 ## The bone work in GameSpice Sim ([GSHumanoidNativeLegs]).
 var _n: RefCounted = GSHumanoidNativeLegs.legs()
 
+## The stride's defaults ([method set_step]).
+const STEP_CLEARANCE := 0.0
+const STEP_KEEP := false
+
 
 func _init() -> void:
 	set_stand(STAND_DISTANCE, STAND_ANGLE, STAND_SECONDS, STAND_LIFT)
+	set_step(STEP_CLEARANCE, STEP_KEEP)
 
 
 ## A grounded body out of its stride keeps each foot where it stands, heading and all, and steps one at a time once the pose is [param distance] metres
@@ -45,6 +50,14 @@ func _init() -> void:
 func set_stand(distance: float, angle: float, seconds: float, lift: float) -> void:
 	if _n != null:
 		_n.call(&"set_stand", distance, deg_to_rad(angle), seconds, lift)  # perf-lint: allow dynamic_call only when a setting changes
+
+
+## A stride's foot that travels without being planted passes [param clearance] metres over the floor (0: as posed), and with [param keep] a standing
+## foot is held on as the body strides off, and stays where the stride left it as the body stops. GameSpice Sim's only (level 236).
+# native-twin: GSSimLegs.set_step
+func set_step(clearance: float, keep: bool) -> void:
+	if _n != null:
+		_n.call(&"set_step", clearance, keep)  # perf-lint: allow dynamic_call only when a setting changes
 
 
 ## Puts back what [method apply] wrote, before the clip is advanced: a bone no track keys would keep it and add up.

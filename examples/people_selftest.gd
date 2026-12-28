@@ -4,11 +4,11 @@ extends "res://examples/people_selftest_part.gd"
 ## from how it moves. What a person LOOKS like is `tools/people_sheet.gd`'s contact sheets.
 ## godot --headless --path . res://examples/people_selftest.tscn
 
-const SECTIONS := 63
-const CHECKS := 685
+const SECTIONS := 64
+const CHECKS := 695
 ## Sections and checks that only run with gs-sim's library, which this repository's CI does not build.
 const NATIVE_SECTIONS := 5
-const NATIVE_CHECKS := 16
+const NATIVE_CHECKS := 19
 
 
 func _ready() -> void:
@@ -51,6 +51,7 @@ func _run() -> void:
 	await preload("people_unwind_checks.gd").new(self).run()
 	await preload("people_wall_run_checks.gd").new(self).run()
 	await preload("people_move_pose_checks.gd").new(self).run()
+	await preload("people_ankle_checks.gd").new(self).run()
 	await preload("people_body_scale_checks.gd").new(self).run()
 	await preload("people_proportion_checks.gd").new(self).run()
 	await preload("people_ticks_checks.gd").new(self).run()
@@ -448,11 +449,12 @@ func _check_landing_slide(pace: float, plant: bool) -> void:
 
 
 ## The planted foot's worst world speed (the clip metric's foot_slide, airdrift's limits) for a figure run up to [param pace] at [param rate] degrees a second of
-## [member GSHumanoidFigure.limb_turn_rate]; -1 when no foot stayed down long enough to time.
+## [member GSHumanoidFigure.limb_turn_rate] and [param even] seconds of [member GSHumanoidFigure.leg_even_time]; -1 when no foot stayed down long enough to time.
 func _run_slide(pace: float, rate: float) -> float:
 	var g := GSHumanoidFigure.new()
 	add_child(g)
 	g.limb_turn_rate = rate
+	g.leg_even_time = 0.0
 	g.build(GSHumanoidLook.stock(9), 1.372)
 	var sk := g.skeleton()
 	var m := GSClipMetrics.new()
@@ -479,6 +481,10 @@ func _check_run_slide_vs_limit(pace: float) -> void:
 	var slow := _run_slide(pace, 700.0)
 	var quick := _run_slide(pace, 1300.0)
 	_check(slow >= 0.0 and quick >= 0.0 and quick < slow, "a run at %.1f m/s: a planted foot slides %.2f m/s at limb_turn_rate 700, %.2f at 1300 (a faster rate must not slide more)" % [pace, slow, quick])
+	if Motion.evens():
+		var capped := _low_ankle_speed(pace, 0.0)
+		var even := _low_ankle_speed(pace, 0.05)
+		_check(even >= 0.0 and even < capped, "a run at %.1f m/s: legs drawn as their mean pose slide a planted foot %.2f m/s, %.2f under the rate cap" % [pace, even, capped])
 
 
 ## A walker carried forward at a steady pace keeps the foot it stands on still in the world.

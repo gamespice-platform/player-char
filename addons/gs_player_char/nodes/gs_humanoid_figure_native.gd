@@ -150,12 +150,23 @@ func _slung() -> bool:
 			and _own.mode == GSHumanoidOwnView.THIRD
 
 
+static var _can_gait := ClassDB.class_exists(&"GSSimFigureMind") and ClassDB.class_has_method(&"GSSimFigureMind", &"gait")
+
+
+## Hands the native mind the settings it decides by.
+# native-twin: GSSimFigureMind.tune
+func _tell_tune() -> void:
+	_mind_tune = false
+	var m := _machine
+	_mind.call(&"tune", PackedFloat64Array([height, sprint_speed, run_clip_max_speed, wall_reach, floor_mask, m.run_speed, m.run_exit_speed, m.move_speed, m.move_exit_speed, m.air_grace, m.jump_speed, m.land_time, m.land_threshold, land_stride_speed]))  # perf-lint: allow all only when a setting changed
+	if _can_gait:
+		_mind.call(&"gait", start_run_accel, brake_accel, sprint_min_speed)  # perf-lint: allow dynamic_call only when a setting changed
+
+
 ## Tells the native mind the settings that changed since its last step, and returns the step's own bits.
 func _mind_told() -> int:
 	if _mind_tune:
-		_mind_tune = false
-		var m := _machine
-		_mind.call(&"tune", PackedFloat64Array([height, sprint_speed, run_clip_max_speed, wall_reach, floor_mask, m.run_speed, m.run_exit_speed, m.move_speed, m.move_exit_speed, m.air_grace, m.jump_speed, m.land_time, m.land_threshold, land_stride_speed]))  # perf-lint: allow all only when a setting changed
+		_tell_tune()
 	if _mind_flags:
 		_mind_flags = false
 		_mind.call(&"flags", hold, _mind_bits(), downed_clips)  # perf-lint: allow dynamic_call only when a switch changed

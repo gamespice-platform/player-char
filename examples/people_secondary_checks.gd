@@ -85,7 +85,10 @@ func _pure() -> void:
 	for i in 60:
 		h.step(DT, Vector3.ZERO, facing, true, 0.0, 0.0, false, 0.0, true)
 		shrug_peak = maxf(shrug_peak, h.shrug)
-	suite._check(shrug_peak > h.hit_shrug_deg * 0.7 and shrug_peak < h.hit_shrug_deg * 1.2 and absf(h.shrug) < 0.5,
+	# GameSpice Sim braces after the flinch; the script and an older library jolt once.
+	var braces: bool = h._native != null and h._native.has_method(&"shrug_brace")
+	var shrug_want := h.hit_brace_deg if braces else h.hit_shrug_deg
+	suite._check(shrug_peak > shrug_want * 0.7 and shrug_peak < shrug_want * 1.2 and absf(h.shrug) < 0.5,
 		"a hit shrugs the shoulders (%.1f degrees) and settles (%.2f)" % [shrug_peak, h.shrug])
 
 	var d := GSHumanoidSecondary.new()

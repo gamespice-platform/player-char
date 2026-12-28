@@ -56,10 +56,24 @@ enum Mode {
 ## that changes the game, and these must not.
 @export_flags_3d_physics var collision_mask: int = 1
 
+## The colour of the flesh that closes a skinned limb where it came off; clear (alpha 0) leaves it hollow.
+## Needs GameSpice Sim's native bake; without it, and on a figure with a material override, the cut stays open.
+@export var cap_color: Color = Color(0.35, 0.04, 0.03)
+
 ## Name fragments that make a mesh a limb, matched case-insensitively against the mesh and
 ## every ancestor up to the body. The humanoid mounts ([code]Head[/code], [code]LeftHand[/code],
 ## [code]RightFoot[/code]...) all match; a game with its own spelling adds its own.
 @export var limb_names: PackedStringArray = PackedStringArray(["head", "arm", "hand", "leg", "foot"])
+
+
+## The material of the lid that closes a cut, both sides drawn.
+# hot-script: rules how a broken body looks, asked once a lidded piece at a death
+static func flesh(colour: Color) -> StandardMaterial3D:
+	var made := StandardMaterial3D.new()
+	made.albedo_color = colour
+	made.roughness = 0.6
+	made.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return made
 
 
 func env_prefix() -> String:
