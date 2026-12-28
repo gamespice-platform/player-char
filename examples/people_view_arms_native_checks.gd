@@ -40,7 +40,7 @@ func _reach() -> void:
 			arms.set_held(grips[(i / 20) % grips.size()])
 		weapon.position = Vector3(0.08 + 0.02 * sin(i * 0.05), -0.2 + 0.05 * cos(i * 0.07), -0.4 - 0.2 * sin(i * 0.11))
 		arms.tick(3.0 if i % 40 < 20 else 0.0, 1.0 / 60.0)
-		stretched += int(not arms._stretched_binds.is_empty())
+		stretched += int(arms._pass_moved)
 		for hand in arms.hands():
 			broken += int(not hand.global_transform.is_finite())
 		await suite.get_tree().process_frame
