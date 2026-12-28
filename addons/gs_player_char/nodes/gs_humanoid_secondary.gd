@@ -137,7 +137,7 @@ var hit_shrug_deg := 7.0:
 		_tuned = false
 
 ## Degrees a hit snaps the head and neck back at its peak, on top of the shrug; nothing below the neck moves, so a carried gun stays put.
-## 0 is off. Only GameSpice Sim draws it (API 226).
+## 0 is off. Only GameSpice Sim draws it (API 231).
 var hit_head_deg := 20.0:
 	set(v):
 		hit_head_deg = v
