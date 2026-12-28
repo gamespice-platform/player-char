@@ -57,19 +57,9 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 	_open(steps, figures, speeds, deltas, n, live)
 	if live.is_empty():
 		return
-	_restore(live)
-	_clips(live)
 	_upper(batch, live)
 	_lower(live)
 	_close(live)
-
-
-## Undoes every figure's last limits and legs, by slot.
-static func _restore(live: Array[GSHumanoidFigure]) -> void:
-	var slots := PackedInt32Array()
-	for f in live:
-		slots.append(f._step_slot)
-	GSHumanoidNativeSteps.shared().restore(slots)
 
 
 ## Ends every figure's step, the native counters of all in one call.
@@ -98,31 +88,11 @@ static func _watchers(steps: RefCounted) -> PackedInt64Array:
 
 
 # native-twin: GSSimFigureSteps.open
-## Counts every figure's entries and starts the step of those due, into [param live], in GameSpice Sim: script runs only for a
+## Counts every figure's entries and starts the step of those due, into [param live], their minds run and clips stepped, in GameSpice Sim: script runs only for a
 ## figure whose action ended, whose grip changed or that may have settled ([method GSHumanoidFigureFrame.settle]).
 static func _open(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
 	live.assign(steps.open(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, _watchers(steps), GSHumanoidFigureFrame,
 			GSHumanoidClips.HIT, GSHumanoidFigure.BLEND_OUT, GSHumanoidNativeClips.threads, GSHumanoidNativeMind.STATES))
-
-
-## Every figure's clip step in one `GSSimClipBatch` call (stepped on [member GSHumanoidNativeClips.threads] threads, the
-## skeletons written here in order); a figure without the native player steps its clip itself.
-static func _clips(live: Array[GSHumanoidFigure]) -> void:
-	var group := GSHumanoidNativeClips.group()
-	if group == null:
-		return
-	var calls: Array = []  # perf-lint: allow all one flat call list a frame
-	var queued: Array[GSHumanoidFigure] = []  # perf-lint: allow alloc one list a frame
-	for f in live:
-		var at := calls.size()
-		f._step_clip(calls)
-		if calls.size() > at:
-			queued.append(f)
-	if queued.is_empty():
-		return
-	var matched: PackedFloat64Array = group.call(&"step", calls, GSHumanoidNativeClips.threads)  # perf-lint: allow dynamic_call the native player is reached by name only
-	for i in queued.size():
-		queued[i]._clip_done(matched[i])
 
 
 static func _upper(batch: RefCounted, live: Array[GSHumanoidFigure]) -> void:

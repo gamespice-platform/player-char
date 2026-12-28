@@ -105,24 +105,6 @@ func animate(speed: float, delta: float) -> void:
 
 # The stages [GSHumanoidFigureBatch] runs, one native call a stage for all figures; the `_st_` fields carry over.
 
-## The clip and its rate, queued on [param group] for one `GSSimClipBatch` call ([method _clip_done]).
-func _step_clip(group: Array) -> void:  # perf-lint: allow untyped_array the batch's flat call list
-	_play(_st_wanted[0], _st_wanted[1])
-	if _action_from >= 0.0 and clip == _action_full:
-		_seek_clip(_action_from)
-		_action_from = -1.0
-	if _clips == null:
-		return
-	_set_clip_detail(_st_far > ANIM_FAR)
-	var args := _stride_args(legs.along_speed if _motion.has("velocity") else _st_speed, _st_delta)  # perf-lint: allow alloc the native call's argument row
-	group.append_array([_clips, clip, args[0], args[1], args[2], args[3], args[4], args[5]])  # perf-lint: allow alloc the native call row
-
-
-## The matched rate [param matched] that `GSSimClipBatch` returned for this figure's queued clip step.
-func _clip_done(matched: float) -> void:
-	_stride_done(matched)
-
-
 ## The overlays, then the upper body as one native row ([method _apply_upper]). While a cut is still eased out, or a change of weapon
 ## has let the fore-end go, the four native steps run one by one, since each reads the pose the one before it left.
 func _step_upper() -> void:

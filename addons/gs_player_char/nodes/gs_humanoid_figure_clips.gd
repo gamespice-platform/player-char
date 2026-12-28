@@ -10,24 +10,6 @@ static func clip_in_air(named: StringName) -> bool:
 	return named == GSHumanoidClips.JUMP or named == GSHumanoidClips.FALL or named == GSHumanoidClips.LAND
 
 
-## The stride step's arguments after the clip: the table, speed, dt, direction, rate limit and span.
-func _stride_args(speed: float, dt: float) -> Array:  # perf-lint: allow untyped_array the native call's mixed-type row
-	var stride := state in STRIDE_STATES and clip in STRIDE_CLIPS
-	var table := _stride_for(clip) if stride else _no_table
-	return [table, speed, dt, -1.0 if legs.backward else 1.0, stride_max_rate, stride_rate_span]  # perf-lint: allow alloc the native call's argument row
-
-
-## What follows the native stride step, which returned [param matched] (NaN: the rate was left alone).
-func _stride_done(matched: float) -> void:
-	if is_nan(matched) or (matched == _rate_set and _clips == _rate_clips and _anim == _rate_anim):
-		return
-	# The native rate is set already: the mixer's, and the record that skips setting it again.
-	_rate_set = matched
-	_rate_clips = _clips
-	_rate_anim = _anim
-	_anim.speed_scale = matched
-
-
 # hot-script: fills each clip's row once per body; a steady frame is one dictionary read
 func _stride_for(clip_id: StringName) -> PackedFloat32Array:
 	if not _strides.has(clip_id):

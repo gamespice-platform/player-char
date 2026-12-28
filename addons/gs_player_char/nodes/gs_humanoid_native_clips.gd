@@ -13,14 +13,8 @@ const SKELETON_PATH := "CharacterArmature/Skeleton3D"
 ## Threads that call steps the clips on (0 or 1: the calling thread, which the web build always is). Bones are written on the
 ## calling thread either way, and a figure's pose does not depend on the count. Read every frame.
 static var threads := 0
-const GROUP_CLASS := &"GSSimClipBatch"
 ## Baked sets by library and skeleton size, shared by every figure of a body: [code]{key: GSSimClipSet or null}[/code].
 static var _sets := {}
-
-
-## The `GSSimClipBatch` that steps one frame's figures.
-static func group() -> RefCounted:
-	return ClassDB.instantiate(GROUP_CLASS)
 
 
 ## A clip player for [param anim]'s library on [param skeleton], or null for the [AnimationPlayer]
