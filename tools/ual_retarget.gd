@@ -4,6 +4,7 @@ extends SceneTree
 ## godot --headless --path . --script tools/ual_retarget.gd -- --ual=/path/UAL1_Standard.glb --ual2=/path/UAL2_Standard.glb [--out=res://...people_ual.res] [--clips=sit=Sitting_Idle_Loop]
 ## Each bone is carried by its turn from rest in skeleton space (`turn = ual_global * ual_rest_global^-1`); bone lengths stay the kit's, hips scaled by leg ratio, feet grounded. Authored right-handed: add after [method GSHumanoidClips.mirror].
 
+const Clips := preload("res://addons/gs_player_char/core/gs_humanoid_clips.gd")
 const MATT := "res://addons/gs_player_char/people/people_matt.glb"
 const OUT := "res://addons/gs_player_char/people/people_ual.res"
 
@@ -116,6 +117,8 @@ func _initialize() -> void:
 			printerr("no clip ", source)
 			continue
 		var made := _bake(ual_players[at].get_animation(source), ual_skeletons[at], skeleton, prefix, String(clips[name][1]), float(CLIP_FPS.get(name, FPS)))
+		if name == &"sit":
+			_lap_hands(made, skeleton)
 		var _a := library.add_animation(name, made)
 		print("BAKED %s from %s: %.2f s, %d tracks" % [name, source, made.length, made.get_track_count()])
 
@@ -222,6 +225,26 @@ func _place(i: int, to: Skeleton3D, to_rest: Array, from: Skeleton3D, from_rest:
 		origin = p * ((to_rest[parent] as Transform3D).affine_inverse() * rest.origin)
 	g[i] = Transform3D(basis, origin)
 	return g[i]
+
+
+## The sit's arms laid along the thighs, hands on the lap: the library's sit leaves this rig's long
+## arms hanging at the shins. Every key of the four arm tracks takes the pose made from the first frame.
+func _lap_hands(sit: Animation, skeleton: Skeleton3D) -> void:
+	var g := Clips._globals(Clips._locals(sit, 0.0, skeleton), skeleton)
+	for side: String in [".L", ".R"]:
+		var out := 1.0 if side == ".L" else -1.0
+		Clips._point_bone(g, skeleton, "UpperArm" + side, "LowerArm" + side, Vector3(0.16 * out, -1.0, 0.12).normalized())
+		Clips._point_bone(g, skeleton, "LowerArm" + side, "Middle1" + side, Vector3(-0.08 * out, -0.3, 1.0).normalized())
+	var locals := Clips._back_to_locals(g, skeleton)
+	for t in sit.get_track_count():
+		if sit.track_get_type(t) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(sit.track_get_path(t).get_concatenated_subnames())
+		if not (bone.begins_with("UpperArm.") or bone.begins_with("LowerArm.")):
+			continue
+		var turned := (locals[skeleton.find_bone(bone)] as Transform3D).basis.get_rotation_quaternion()
+		for key in sit.track_get_key_count(t):
+			sit.track_set_key_value(t, key, turned)
 
 
 ## A track whose keys are all the same becomes one key: most bones of a seated idle only breathe.
