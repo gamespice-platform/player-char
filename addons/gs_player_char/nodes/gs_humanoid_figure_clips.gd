@@ -248,7 +248,7 @@ func _tell_limits() -> bool:
 	l[3] = FOOT_HOLD_SETTLE
 	l[4] = FOOT_STEP_LIFT
 	l[5] = foot_land_plant
-	l[6] = foot_step_off
+	l[6] = _step_rate
 	l[7] = FOOT_HOLD_HEIGHT
 	l[8] = FOOT_HOLD_RELEASE
 	l[9] = 1.0

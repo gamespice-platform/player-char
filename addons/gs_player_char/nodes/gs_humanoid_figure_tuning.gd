@@ -142,8 +142,13 @@ var foot_step_off: float = FOOT_STEP_OFF:
 	set(value):
 		if _rate_ok("foot_step_off", value, "0: off"):
 			foot_step_off = value
+			_step_rate = 0.0 if _in_slide else value
 			_lower_tune = true
 const FOOT_STEP_OFF := 0.3
+## The body slides: its legs go straight out from the stride. A foot stepped off the ground it stood on folded the front leg up behind the hip for a frame.
+var _in_slide := false
+## [member foot_step_off], or 0 in a slide.
+var _step_rate := FOOT_STEP_OFF
 ## Seconds a landing takes to step the feet it came down on onto the pose the next clip draws (`GSSimLegs.step_off` from a landing): the air
 ## clip's feet come down ahead of the stance and the blend slid them back (a jump read foot_slide 1.1 m/s on the clip metric). 0 lets the blend have it.
 ## Drawing only.

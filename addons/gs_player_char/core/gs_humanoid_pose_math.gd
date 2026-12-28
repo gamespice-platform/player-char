@@ -57,23 +57,44 @@ const SLIDE_LEG_OUT := 0.97
 const SLIDE_TOES_UP := 0.45
 ## How far ahead of the hip the other foot is folded, as a share of the leg.
 const SLIDE_LEG_UNDER := 0.12
+## How far a slide's body is laid back (radians): turned about its head, so the hips go ahead under it and the head stays
+## in its hit zone. At 0 the hips sit under a level chest and the slide reads as a kneeling squat.
+const SLIDE_LEAN := 0.42
 
 
 ## The legs of a body off the floor, degrees from straight down: left thigh and shin, right thigh and shin, ahead positive.
 ## Every shin hangs back from its knee: a shin ahead of a level thigh is a chair's.
-const HANG_LEGS := Vector4(38.0, -30.0, 6.0, -48.0)
+## Both ankles are a little above a standing body's: the body hangs at standing height, so a longer leg is in the floor on the frame it lands.
+const HANG_LEGS := Vector4(46.0, -50.0, 14.0, -70.0)
 const TUCK_LEGS := Vector4(48.0, -62.0, 26.0, -80.0)
-## Share of its shin's lean a foot off the floor turns with, toes down.
-const AIR_TOES := 0.6
+## Share of its shin's lean a foot off the floor turns with, toes down, from the stance's flat foot ([method _build_flat_feet]).
+## Much more and the shoe hangs so far under its ankle that the toes are in the floor as the body lands.
+const AIR_TOES := 0.2
+## Share of the way to its standing place an ankle brought up out of the floor is drawn in, once it was this far under (kit metres).
+const LAND_DRAW_IN := 0.25
+const LAND_DRAW_DEPTH := 0.03
 ## GameSpice Sim's class behind [method _air_pose].
 const AIR_POSE_CLASS := &"GSSimAirPose"
 
 
-## Gives every key of [param slide] the legs [param posed] makes of its pose (in place, once, when the clips are made):
-## [method _slide_pose], [method _hang_pose] or [method _tuck_pose]. Hips, torso and head are left alone, so the hit zones still fit.
-# hot-script: runs once when the clips are made, reading and writing engine Animation keys; the air poses it asks for are native
-static func _set_legs(slide: Animation, skeleton: Skeleton3D, posed: Callable) -> void:
+## The tracks [method _set_legs] rewrites, its legs and the bones of [param also], with the feet keyed off their own ankles first:
+## a leg is laid by where its foot is, and one keyed off the shin's end (the tucked fall's) turned the shin 57 degrees too far ahead, straight down under the floor.
+static func _build_tracks(slide: Animation, skeleton: Skeleton3D, also: PackedStringArray) -> Dictionary:  # perf-lint: allow untyped_array made with the clips, never per frame
+	_feet_on_legs(slide, skeleton)
 	var tracks := _leg_tracks(slide, skeleton)
+	for bone in also:
+		for type: int in [Animation.TYPE_ROTATION_3D, Animation.TYPE_POSITION_3D]:
+			var t := slide.find_track(NodePath("%s:%s" % [_skeleton_prefix(slide), bone]), type)
+			if t >= 0 and skeleton.find_bone(bone) >= 0:
+				tracks[t] = skeleton.find_bone(bone)
+	return tracks
+
+
+## Gives every key of [param slide] the legs [param posed] makes of its pose (in place, once, when the clips are made):
+## [method _slide_pose], [method _hang_pose] or [method _tuck_pose]. The other bones are left alone but for those named in [param also].
+# hot-script: runs once when the clips are made, reading and writing engine Animation keys; the air poses it asks for are native
+static func _set_legs(slide: Animation, skeleton: Skeleton3D, posed: Callable, also: PackedStringArray = []) -> void:
+	var tracks := _build_tracks(slide, skeleton, also)
 	var poses := _leg_poses(slide, skeleton, tracks, posed)
 	for t in tracks:
 		for k in slide.track_get_key_count(t):
@@ -113,6 +134,25 @@ static func _leg_poses(clip: Animation, skeleton: Skeleton3D, tracks: Dictionary
 	return poses
 
 
+## [param locals] as a slide: the body laid back under its own head ([constant SLIDE_LEAN]), then the legs of [method _slide_pose].
+static func _build_slide_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array made with the clips, never per frame
+	var g := _globals(locals, skeleton)
+	var body := skeleton.find_bone("Body")
+	var head := skeleton.find_bone("Head")
+	if body >= 0 and head >= 0:
+		var at := (g[head] as Transform3D).origin
+		var back := _about(at, Basis(Vector3.RIGHT, -SLIDE_LEAN))
+		_move_subtree(g, skeleton, body, back)
+		# The feet hang off the root, not the shins: left behind, each shin was turned from where it no longer pointed and the front shoe hung over the floor.
+		for side: String in [".L", ".R"]:
+			var ankle := skeleton.find_bone("Foot" + side)
+			if ankle >= 0:
+				var from: Vector3 = (g[ankle] as Transform3D).origin
+				_move_subtree(g, skeleton, ankle, Transform3D(Basis.IDENTITY, back * from - from))
+		_move_subtree(g, skeleton, head, _about(at, Basis(Vector3.RIGHT, SLIDE_LEAN)))
+	return _slide_pose(_back_to_locals(g, skeleton), rest_g, skeleton)
+
+
 ## [param locals] with the legs of a slide: the left one out in front with the heel down, the right one folded under, both feet at the height they stand at in the rest pose [param rest_g].
 static func _slide_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
 	var g := _globals(locals, skeleton)
@@ -132,6 +172,25 @@ static func _slide_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> A
 			_move_subtree(g, skeleton, foot, _about((g[foot] as Transform3D).origin, Basis(Vector3.RIGHT, -SLIDE_TOES_UP)))
 		else:
 			_leg_to(g, skeleton, side, Vector3(hip.x * 0.6, floor_y, hip.z + span * SLIDE_LEG_UNDER), Vector3(signf(hip.x) * 0.8, 0.5, 1.0), lower)
+	return _back_to_locals(g, skeleton)
+
+
+## [param locals] with each ankle that is under the height it stands at in the rest pose [param rest_g] brought up to it, the knee bent ahead to make room.
+## A landing straightens its legs as the body rises from it: with that rise taken out ([method GSHumanoidClips._ground]) both shoes went into the floor.
+static func _build_soled_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D) -> Array:  # perf-lint: allow untyped_array pose lists of transforms, made with the clips, never per frame
+	var g := _globals(locals, skeleton)
+	for side: String in [".L", ".R"]:
+		var knee := skeleton.find_bone("LowerLeg" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
+		var foot := skeleton.find_bone("Foot" + side)  # perf-lint: allow string_build once per key when the clips are made, never per frame
+		if knee < 0 or foot < 0:
+			continue
+		var stood: Vector3 = (rest_g[foot] as Transform3D).origin
+		var ankle: Vector3 = (g[foot] as Transform3D).origin
+		if ankle.y < stood.y:
+			var lower: float = (stood - (rest_g[knee] as Transform3D).origin).length()
+			# Brought up alone, the ankles opened wider than the fall the landing comes out of.
+			var in_by := LAND_DRAW_IN * clampf((stood.y - ankle.y) / LAND_DRAW_DEPTH, 0.0, 1.0)
+			_leg_to(g, skeleton, side, Vector3(lerpf(ankle.x, stood.x, in_by), stood.y, lerpf(ankle.z, stood.z, in_by)), Vector3.BACK, lower)
 	return _back_to_locals(g, skeleton)
 
 
@@ -310,7 +369,31 @@ static func _feet_on_legs(animation: Animation, skeleton: Skeleton3D) -> void:
 			animation.track_set_key_value(t, k, placed[t][k])
 
 
-## The thighs and shins of [param clip] (in place) eased into [param into]'s opening pose over the clip's last [param share], or out of it over the first.
+## The landing [param land] of [param library], if there is one: its feet flat as [param idle]'s and, with a skeleton, no ankle under the floor.
+static func _build_landing(library: AnimationLibrary, land: StringName, idle: Animation, skeleton: Skeleton3D) -> void:
+	if not library.has_animation(land):
+		return
+	_build_flat_feet(library.get_animation(land), idle)
+	if skeleton != null:
+		_set_legs(library.get_animation(land), skeleton, _build_soled_pose)
+
+
+## Turns the feet of [param clip] (in place, once, when the clips are made) as [param stance] opens with them, flat on the floor.
+## The kit's fall and landing point the toes down 36 to 88 degrees: a landing body stood on them, both shoes in the floor.
+static func _build_flat_feet(clip: Animation, stance: Animation) -> void:
+	for t in clip.get_track_count():
+		if clip.track_get_type(t) != Animation.TYPE_ROTATION_3D \
+				or not String(clip.track_get_path(t).get_concatenated_subnames()).begins_with("Foot"):
+			continue
+		var other := stance.find_track(clip.track_get_path(t), Animation.TYPE_ROTATION_3D)
+		if other < 0:
+			continue
+		var flat := stance.rotation_track_interpolate(other, 0.0)
+		for k in clip.track_get_key_count(t):
+			clip.track_set_key_value(t, k, flat)
+
+
+## The thighs, shins and feet of [param clip] (in place) eased into [param into]'s opening pose over the clip's last [param share], or out of it over the first.
 ## A clip that ends on another pose than the next one opens with shoots the legs apart between the two.
 static func _ease_legs(clip: Animation, into: Animation, share: float, at_end: bool) -> void:
 	var span := maxf(clip.length * share, 0.001)
@@ -319,7 +402,7 @@ static func _ease_legs(clip: Animation, into: Animation, share: float, at_end: b
 			continue
 		var bone := String(clip.track_get_path(t).get_concatenated_subnames())
 		var other := into.find_track(clip.track_get_path(t), Animation.TYPE_ROTATION_3D)
-		if other < 0 or not (bone.begins_with("UpperLeg") or bone.begins_with("LowerLeg")):
+		if other < 0 or not (bone.begins_with("UpperLeg") or bone.begins_with("LowerLeg") or bone.begins_with("Foot")):
 			continue
 		var to := into.rotation_track_interpolate(other, 0.0)
 		for k in clip.track_get_key_count(t):

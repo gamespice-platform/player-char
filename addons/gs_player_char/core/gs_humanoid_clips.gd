@@ -263,7 +263,6 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 	var duck := library.get_animation(DUCK)
 	var idle := library.get_animation(IDLE)
 	var low := _lowest_time(duck)
-
 	for pair: Array in [[IDLE, CROUCH], [WALK, CROUCH_WALK]]:
 		if not library.has_animation(pair[0]):
 			continue
@@ -284,6 +283,7 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 
 	_tuck_fall(library)
 	if library.has_animation(FALL):
+		_build_flat_feet(library.get_animation(FALL), idle)
 		if skeleton != null:
 			_set_legs(library.get_animation(FALL), skeleton, _hang_pose)
 		for name: StringName in [JUMP, LAND]:
@@ -295,7 +295,7 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 			_ground(library.get_animation(name), rest_y)
 			if skeleton != null:
 				_feet_on_legs(library.get_animation(name), skeleton)
-
+	_build_landing(library, LAND, idle, skeleton)
 	if skeleton != null:
 		if library.has_animation(SIT):
 			library.remove_animation(SIT)
@@ -315,7 +315,7 @@ static func synthesise(library: AnimationLibrary, skeleton: Skeleton3D = null) -
 
 ## [param library] (in place) with each clip of [param real] replacing the same-named one, loop from [constant LOOPING].
 ## [param real] is `people/people_ual.res` (baked by `tools/ual_retarget.gd`, already right-handed), so this
-## runs after [method mirror] and [method synthesise]. With [param skeleton] the slide gets legs of its own ([method _slide_pose]).
+## runs after [method mirror] and [method synthesise]. With [param skeleton] the slide gets legs of its own ([method _build_slide_pose]).
 static func adopt(library: AnimationLibrary, real: AnimationLibrary, skeleton: Skeleton3D = null) -> AnimationLibrary:
 	if library == null or real == null:
 		return library
@@ -327,7 +327,7 @@ static func adopt(library: AnimationLibrary, real: AnimationLibrary, skeleton: S
 		var _a := library.add_animation(clip, animation)
 	_raise_slide(library)
 	if skeleton != null and library.has_animation(SLIDE):
-		_set_legs(library.get_animation(SLIDE), skeleton, _slide_pose)
+		_set_legs(library.get_animation(SLIDE), skeleton, _build_slide_pose, ["Body", "Head"])
 	if skeleton != null:
 		_make_air_tuck(library, skeleton, CROUCH, AIR_TUCK)
 	return library

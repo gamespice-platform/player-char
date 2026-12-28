@@ -10,6 +10,16 @@ const CHAIR_THIGH := 60.0
 const CHAIR_SHIN := -20.0
 ## Metres a foot may drift in 20 frames while the body hangs in the air; a run's foot covers several times this.
 const STRIDE_TRAVEL := 0.35
+## How far a toe may point down (degrees) and a sole be under the floor (metres) in a landing, for a 1.8 m body.
+const LAND_TOE_DOWN := 30.0
+const LAND_FRAMES := 3
+const LAND_SOLE_UNDER := 0.06
+## From a shoe's ankle to its ball in the kit's rest pose.
+const SHOE_AHEAD := 0.12
+## The furthest a thigh or shin may swing from straight down going into a slide (degrees).
+const SLIDE_LEG_THROWN := 112.0
+## Least lean back of a slide, hips to head (degrees off upright).
+const SLIDE_LAID_BACK := 8.0
 const STATES := {
 	"jump": {"on_floor": false, "vertical": 4.0},
 	"fall": {"on_floor": false, "vertical": -4.0},
@@ -36,6 +46,7 @@ func run() -> void:
 	await _check_air("wall run with no wall", {"vertical": -1.0, "wall_running": true, "wall": Plane()})
 	await _check_wall_run()
 	await _check_landing()
+	await _check_slide_entry()
 	await _check_all_differ()
 	_check_pose_twin()
 
@@ -84,6 +95,69 @@ func _check_landing() -> void:
 	await _hold(g, {"on_floor": true}, 0.0, 4)
 	suite._check(g.clip == GSHumanoidClips.LAND, "land: a fall ends in the landing (%s)" % [g.clip])
 	g.queue_free()
+	await _check_landing_shoes()
+
+
+## The shoes of a body coming down hard: neither points its toe at the floor nor goes under it, from touchdown into the run.
+func _check_landing_shoes() -> void:
+	var g := _figure()
+	await _hold(g, {"on_floor": true}, 5.0, 12)
+	await _hold(g, {"on_floor": false, "vertical": 4.0}, 5.0, 20)
+	await _hold(g, {"on_floor": false, "vertical": -6.0}, 5.0, 25)
+	var toe := INF
+	var sole := INF
+	for i in 14:
+		await _hold(g, {"on_floor": true}, 5.0, 1)
+		for side: String in [".L", ".R"]:
+			var shoe := _shoe(g, side)
+			# After that the run lifts the hind foot off its toe.
+			if i < LAND_FRAMES:
+				toe = minf(toe, shoe.x)
+			sole = minf(sole, shoe.y)
+	suite._check(toe > -LAND_TOE_DOWN, "land: no toe points down at the floor (steepest %.0f degrees)" % [toe])
+	suite._check(sole > -LAND_SOLE_UNDER, "land: no shoe goes under the floor (lowest %.3f m)" % [sole])
+	g.queue_free()
+
+
+## The [param side] shoe: x is how far its toe points up in degrees, y the height of the lower end of its sole.
+func _shoe(g: GSHumanoidFigure, side: String) -> Vector2:
+	var sk := g.skeleton()
+	var bone := sk.find_bone("Foot" + side)
+	var rest := sk.get_bone_global_rest(bone)
+	var foot := g.global_transform.affine_inverse() * sk.global_transform * GSHumanoidIk.global_pose(sk, bone) * rest.affine_inverse()
+	var heel := foot * Vector3(rest.origin.x, 0.0, rest.origin.z)
+	var ball := foot * Vector3(rest.origin.x, 0.0, rest.origin.z + SHOE_AHEAD)
+	return Vector2(rad_to_deg(asin(clampf((ball.y - heel.y) / heel.distance_to(ball), -1.0, 1.0))), minf(heel.y, ball.y))
+
+
+## Going from a run into a slide no thigh or shin is thrown over the hips for a frame; then the drawn shin ends in the shoe and the body lies back.
+func _check_slide_entry() -> void:
+	var g := _figure()
+	await _hold(g, {"on_floor": true}, 5.0, 12)
+	var thrown := 0.0
+	var apart := 0.0
+	for i in 30:
+		await _hold(g, STATES["slide"], 5.0, 1)
+		for side: String in [".L", ".R"]:
+			thrown = maxf(thrown, maxf(absf(_swing(g, "UpperLeg" + side, "LowerLeg" + side)), absf(_swing(g, "LowerLeg" + side, "Foot" + side))))
+		if i >= 15:
+			apart = maxf(apart, _shin_end(g, ".L").distance_to(_point(g, "Foot.L")))
+	suite._check(thrown < SLIDE_LEG_THROWN, "slide: no leg is thrown over the hips on the way in (%.0f degrees from straight down at the most)" % [thrown])
+	suite._check(apart < 0.05, "slide: the front shin ends in its shoe, on the floor (%.3f m apart)" % [apart])
+	var hips := (_point(g, "UpperLeg.L") + _point(g, "UpperLeg.R")) * 0.5
+	var lean := rad_to_deg(atan2(_point(g, "Head").z - hips.z, _point(g, "Head").y - hips.y))
+	# GameSpice Sim makes the lean; the suite counts this check as native.
+	if ClassDB.class_exists(&"GSSimAirPose"):
+		suite._check(lean > SLIDE_LAID_BACK, "slide: the body lies back behind its hips (%.0f degrees)" % [lean])
+	g.queue_free()
+
+
+## Where the drawn shin ends: the shoe hangs off the root, so it can be right while the shin points elsewhere.
+func _shin_end(g: GSHumanoidFigure, side: String) -> Vector3:
+	var sk := g.skeleton()
+	var knee := sk.find_bone("LowerLeg" + side)
+	var end := sk.get_bone_global_rest(knee).affine_inverse() * sk.get_bone_global_rest(sk.find_bone("Foot" + side)).origin
+	return g.global_transform.affine_inverse() * (sk.global_transform * (GSHumanoidIk.global_pose(sk, knee) * end))
 
 
 ## Every movement state is a clip of its own.

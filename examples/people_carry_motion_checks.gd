@@ -22,9 +22,10 @@ const MAX_CROUCH_DOWN_DEG := 40.0
 const WALL_X := 0.3
 ## The most the barrel may stand off level, up or down, through a ladder climb (the climb clip's raised arms aimed it at the sky).
 const MAX_CLIMB_BARREL_DEG := 45.0
-## The most a slide may lean the head back past a stand's lean (degrees): the baked slide at 0.55 hull fit sat 16 degrees back,
-## a splayed seat in the real match; the cap catches a regression, the fit now leans slightly forward.
-const MAX_SLIDE_LEAN_BACK_DEG := 8.0
+## How far a slide leans the head back past a stand's lean (degrees): below the least it reads as a kneeling squat with the chest
+## level (it sat at 0); past the most it is on its back. The splayed seat once seen at 16 was both legs apart, not the lean.
+const MIN_SLIDE_LEAN_BACK_DEG := 12.0
+const MAX_SLIDE_LEAN_BACK_DEG := 28.0
 ## A run or sprint's legs, as a share of figure height: hips at least this far over the lowest ankle (a stand is 0.24 to 0.27, a run dips to 0.21, a "seated" pose is near 0.1),
 ## ankles never wider than this (a run reaches 0.46; a split is past 0.7). Frames a stretch gets to blend in before its legs are measured:
 ## the first frames out of a stand or slide dip the hips to 0.14 and spread the feet to 0.6 for under five frames (a blend, not a pose).
@@ -157,8 +158,8 @@ func _check_pose(room: Dictionary, steep: Dictionary, lean_stand: Dictionary, le
 	var back := -90.0
 	for n: String in lean_slide:
 		back = maxf(back, float(lean_slide[n]) - float(lean_stand.get(n, 0.0)))
-	suite._check(not lean_slide.is_empty() and back < MAX_SLIDE_LEAN_BACK_DEG,
-		"a slide does not lean the head back past a stand (%.1f degrees, cap %.0f)" % [back, MAX_SLIDE_LEAN_BACK_DEG])
+	suite._check(back > MIN_SLIDE_LEAN_BACK_DEG and back < MAX_SLIDE_LEAN_BACK_DEG,
+		"a slide leans the body back past a stand, not flat (%.1f degrees, %.0f to %.0f)" % [back, MIN_SLIDE_LEAN_BACK_DEG, MAX_SLIDE_LEAN_BACK_DEG])
 	var hip := _worst(hip_low, false)
 	var wide := _worst(spread, true)
 	suite._check(not hip_low.is_empty() and hip[0] > MIN_RUN_HIP and wide[0] < MAX_RUN_SPREAD,
