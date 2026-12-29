@@ -256,7 +256,7 @@ var foot_plant_height: float = 0.02:
 		if _rate_ok("foot_plant_height", value, "0: only on the floor"):
 			foot_plant_height = value
 			_follow_legs()
-## Seconds the drawn legs are the mean pose of, on the floor and off it (GameSpice Sim level 236; level 315 weights the mean to its middle).
+## Seconds the drawn legs are the mean pose of, on the floor and off it (GameSpice Sim level 236; level 318 weights the mean to its middle).
 ## The mean of a planted foot's steady sweep is the same sweep a little later, so the foot stands; under the rate cap the leg came late to
 ## every plant and dragged the foot along the floor. 0 is the rate cap on the floor. Drawing only.
 var leg_even_time: float = 0.05:
@@ -273,7 +273,7 @@ var floor_turn_accel: float = 27000.0:
 			floor_turn_accel = value
 			_follow_legs()
 ## Body heights a second along the ground past which [member floor_turn_accel] grows with the square of the speed (to four times it),
-## as the turn a stride needs does with its cadence (GameSpice Sim level 315): a sprint's leg held to a jog's bound overshoots and
+## as the turn a stride needs does with its cadence (GameSpice Sim level 318): a sprint's leg held to a jog's bound overshoots and
 ## slides. 0 keeps one bound at any speed.
 var floor_turn_pace: float = 2.7:
 	set(value):
