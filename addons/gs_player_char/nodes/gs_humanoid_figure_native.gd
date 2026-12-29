@@ -169,6 +169,7 @@ func _slung() -> bool:
 
 
 static var _can_gait := ClassDB.class_exists(&"GSSimFigureMind") and ClassDB.class_has_method(&"GSSimFigureMind", &"gait")
+static var _can_pace := ClassDB.class_exists(&"GSSimFigureMind") and ClassDB.class_has_method(&"GSSimFigureMind", &"idle_rate")
 
 
 ## Hands the native mind the settings it decides by.
@@ -179,6 +180,8 @@ func _tell_tune() -> void:
 	_mind.call(&"tune", PackedFloat64Array([height, sprint_speed, run_clip_max_speed, wall_reach, floor_mask, m.run_speed, m.run_exit_speed, m.move_speed, m.move_exit_speed, m.air_grace, m.jump_speed, m.land_time, m.land_threshold, land_stride_speed]))  # perf-lint: allow all only when a setting changed
 	if _can_gait:
 		_mind.call(&"gait", start_run_accel, brake_accel, sprint_min_speed)  # perf-lint: allow dynamic_call only when a setting changed
+	if _can_pace:
+		_mind.call(&"idle_rate", idle_clip_rate * (0.85 + 0.3 * fposmod(secondary.variation_seed * 0.618034, 1.0)))  # perf-lint: allow dynamic_call only when a setting changed
 
 
 ## Tells the native mind the settings that changed since its last step, and returns the step's own bits.

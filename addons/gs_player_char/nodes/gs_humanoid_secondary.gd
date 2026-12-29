@@ -41,6 +41,25 @@ var breath_lift_deg := 14.0:
 	set(v):
 		breath_lift_deg = v
 		_tuned = false
+## 0..1: how much a standing figure lives: weight settles on one leg and then the other (about [member shift_seconds] each), no two breaths alike, and looks aside of up to [member idle_glance_deg] (less with a gun). 0 is a plain sine. Only GameSpice Sim draws it (API 319).
+var idle_life := 1.0:
+	set(v):
+		idle_life = v
+		_tuned = false
+var idle_glance_deg := 14.0:
+	set(v):
+		idle_glance_deg = v
+		_tuned = false
+## Degrees the arms of a standing figure with empty hands come down from where the clip holds them out; an arm that hangs stays. 0 is off (API 319).
+var arm_rest_deg := 40.0:
+	set(v):
+		arm_rest_deg = v
+		_tuned = false
+## Degrees a hit throws the chest back, round and aside, its own way every time and less within a burst. 0 is off (API 319).
+var hit_jolt_deg := 14.0:
+	set(v):
+		hit_jolt_deg = v
+		_tuned = false
 ## Seconds per side-to-side weight shift at rest, and how far the waist rolls on one, in degrees (the chest rolls back).
 var shift_seconds := 7.5:
 	set(v):
@@ -132,7 +151,7 @@ var hit_brace_deg := 22.0:
 	set(v):
 		hit_brace_deg = v
 		_tuned = false
-var hit_brace_wait := 0.15:
+var hit_brace_wait := 0.06:
 	set(v):
 		hit_brace_wait = v
 		_tuned = false
@@ -266,6 +285,11 @@ func _tune() -> void:
 	# A library older than level 304 has no arm swing.
 	if _native.has_method(&"arm_swing"):
 		_native.arm_swing(arm_swing_deg if shaped else 0.0, elbow_swing if shaped else 0.0)
+	# A library older than level 319 has neither.
+	if _native.has_method(&"idle_life"):
+		_native.idle_life(idle_life if shaped else 0.0, idle_glance_deg)
+		_native.arm_rest(arm_rest_deg if shaped else 0.0)
+		_native.hit_jolt(hit_jolt_deg if shaped else 0.0)
 	if shaped:
 		_native.shape(PackedFloat64Array([
 			variation, variation_seed, hip_twist_deg, hip_sway_m, hip_roll_deg, strafe_hip_deg, strafe_lean_deg,

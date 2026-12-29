@@ -164,7 +164,9 @@ const FOOT_STEP_LIFT := 0.16
 
 ## How far past the clip's pose a flinch turns the upper body (1 is the clip as authored, 0 no flinch clip). The clip
 ## is only about 5 degrees at 1, which nobody sees across a room.
-var flinch_gain := 2.0
+var flinch_gain := 0.9
+## Seconds the flinch clip takes to come in. The clip starts at its peak, so a short one is a snap of a single frame.
+var flinch_blend_in := 0.14
 ## Solve each arm of the gun carry and support hand from its held-gun pose, so the upper arm's roll holds through a clip change;
 ## false solves from the clip's pose. Native pose solve only, read by [method GSHumanoidFigure.build].
 var hold_arm_roll := true
@@ -351,4 +353,10 @@ var sprint_min_speed: float = 0.0:
 	set(value):
 		if value != sprint_min_speed:
 			sprint_min_speed = value
+			_mind_tune = true
+## How fast the standing and crouched idle clips play, up to 15% to either side by the figure's variation seed; 0 is as authored: one bob a second, which reads as a metronome. Needs GameSpice Sim (API 319).
+var idle_clip_rate: float = 0.35:
+	set(value):
+		if value != idle_clip_rate:
+			idle_clip_rate = value
 			_mind_tune = true
