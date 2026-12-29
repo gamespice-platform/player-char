@@ -36,7 +36,7 @@ var _n: RefCounted = GSHumanoidNativeLegs.legs()
 
 ## The stride's defaults ([method set_step]).
 const STEP_CLEARANCE := 0.0
-const STEP_KEEP := false
+const STEP_KEEP := true
 
 
 func _init() -> void:

@@ -59,6 +59,8 @@ func _follow_legs() -> void:
 	if _turn_limit._n != null and _turn_limit._n.has_method(&"set_even"):  # perf-lint: allow dynamic_call once a body or a changed setting
 		_turn_limit._n.call(&"set_even", leg_even_time, leg_even_speed_time,  # perf-lint: allow dynamic_call once a body or a changed setting
 				deg_to_rad(floor_turn_accel))
+	if _turn_limit._n != null and _turn_limit._n.has_method(&"set_floor_speed"):  # perf-lint: allow dynamic_call once a body or a changed setting
+		_turn_limit._n.call(&"set_floor_speed", floor_turn_pace * height)  # perf-lint: allow dynamic_call once a body or a changed setting
 	if legs._n != null:
 		legs._n.set(&"ankle_deg", ankle_deg)  # perf-lint: allow dynamic_call once a body or a changed setting
 	if _traverse != null:

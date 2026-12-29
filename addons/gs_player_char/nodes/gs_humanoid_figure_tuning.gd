@@ -225,14 +225,14 @@ var limb_turn_accel: float = LIMB_TURN_ACCEL:
 			_follow_legs()
 const LIMB_TURN_ACCEL := 27000.0
 ## The share of [member limb_turn_accel] a followed leg brakes for its pose with, over 0 up to 1: lower closes on the pose later and swings past it less.
-var limb_turn_brake: float = 0.3:
+var limb_turn_brake: float = 0.6:
 	set(value):
 		if _rate_ok("limb_turn_brake", value, "0: the least"):
 			limb_turn_brake = value
 			_follow_legs()
 ## [member limb_turn_accel] for a followed leg whose foot is held while the body moves under [member slow_turn_speed]: the foot stops in one
 ## frame there, and a leg too slow to follow it drags the foot along the floor. At or under [member limb_turn_accel] is none.
-var slow_turn_accel: float = 50400.0:
+var slow_turn_accel: float = 27000.0:
 	set(value):
 		if _rate_ok("slow_turn_accel", value, "0: limb_turn_accel"):
 			slow_turn_accel = value
@@ -256,11 +256,10 @@ var foot_plant_height: float = 0.02:
 		if _rate_ok("foot_plant_height", value, "0: only on the floor"):
 			foot_plant_height = value
 			_follow_legs()
-## Seconds the drawn legs are the mean pose of, on the floor and off it (GameSpice Sim level 236). The mean of a planted foot's steady sweep is
-## the same sweep a little later, so the foot stands; under the rate cap the leg came late to every plant and dragged the foot along
-## the floor. 0 (the default) is the rate cap on the floor: at .034 to .05 a planted foot slides less, but the legs turn over 8 degrees in a
-## frame far more often (docs/people.md). Drawing only.
-var leg_even_time: float = 0.0:
+## Seconds the drawn legs are the mean pose of, on the floor and off it (GameSpice Sim level 236; level 315 weights the mean to its middle).
+## The mean of a planted foot's steady sweep is the same sweep a little later, so the foot stands; under the rate cap the leg came late to
+## every plant and dragged the foot along the floor. 0 is the rate cap on the floor. Drawing only.
+var leg_even_time: float = 0.05:
 	set(value):
 		if _rate_ok("leg_even_time", value, "0: the rate cap on the floor"):
 			leg_even_time = value
@@ -268,13 +267,22 @@ var leg_even_time: float = 0.0:
 ## [member limb_turn_accel] on the floor, from [member land_follow_time] after a landing, with [member leg_even_time] on: a stride's foot stops
 ## on the floor in a frame or two, and a leg held to the air's 27000 swings past its plant and drags. Higher stands truer, lower turns
 ## the knees more softly. At or under [member limb_turn_accel] is none.
-var floor_turn_accel: float = 60000.0:
+var floor_turn_accel: float = 27000.0:
 	set(value):
 		if _rate_ok("floor_turn_accel", value, "0: limb_turn_accel"):
 			floor_turn_accel = value
 			_follow_legs()
-## Seconds more of [member leg_even_time] per metre a second over [member slow_turn_speed]: a sprint's legs turn faster.
-var leg_even_speed_time: float = 0.0:
+## Body heights a second along the ground past which [member floor_turn_accel] grows with the square of the speed (to four times it),
+## as the turn a stride needs does with its cadence (GameSpice Sim level 315): a sprint's leg held to a jog's bound overshoots and
+## slides. 0 keeps one bound at any speed.
+var floor_turn_pace: float = 2.7:
+	set(value):
+		if _rate_ok("floor_turn_pace", value, "0: one bound at any speed"):
+			floor_turn_pace = value
+			_follow_legs()
+## Seconds more of [member leg_even_time] per metre a second over [member slow_turn_speed]: a run's leg
+## drawn as a short mean overshoots its plant and hovers. At most .065 s in all, as a sprinter's foot is down for less.
+var leg_even_speed_time: float = 0.007:
 	set(value):
 		if _rate_ok("leg_even_speed_time", value, "0: the same at any speed"):
 			leg_even_speed_time = value

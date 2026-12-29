@@ -180,6 +180,7 @@ func play_action(id: StringName, loop: bool = false, elapsed: float = 0.0) -> bo
 	if GSHumanoidActions.is_full_body(id):
 		action = id
 		_action_full = wanted
+		_take_added_clip(wanted)
 		return true
 	var source := _anim.get_animation(wanted)
 	var length := source.length
@@ -188,6 +189,7 @@ func play_action(id: StringName, loop: bool = false, elapsed: float = 0.0) -> bo
 	if bool(source.get_meta(GSHumanoidActions.META_FULL_BODY, false)) and _stands_free():
 		action = id
 		_action_full = wanted
+		_take_added_clip(wanted)
 		_action_from = fposmod(maxf(elapsed, 0.0), length)
 		_action_left = INF if loop else length - _action_from
 		return true

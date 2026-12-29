@@ -20,7 +20,10 @@ const LIFT := {GSHumanoidClips.SPRINT: 0.36, GSHumanoidClips.RUN: 0.28, GSHumano
 const LIFT_EARLY := 0.8
 ## How much of the ground's speed a foot still has as it leaves, and has again as it lands: all of it swings the legs into a split.
 const LEAVING := 0.55
-const LANDING := 0.25
+const LANDING := 0.1
+## The share of the cycle a foot keeps the ground's pace before it lands and after it leaves, a hair over the floor: turned to its swing on the floor's
+## edge, the foot is still down for the first frames of the turn, and a leg drawn a little evened out ([member GSHumanoidFigureTuning.leg_even_time]) slides through them. Scaled by [param follow]: a side step has none, its reach is all spread.
+const KEEP_PACE := 0.006
 ## The hips over the planted ankle, and how far they sink into each stance and rise in each flight, in leg lengths. Any lower and the stance knee squats.
 const HIPS := 0.925
 const DIP := 0.015
@@ -36,14 +39,14 @@ const PACE := &"gs_run_pace"
 ## [param follow] scales how far it swings on past [param reach].
 static func foot_at(phase: float, stance: float, reach: float, lift: float, follow: float) -> Vector2:
 	var at := fposmod(phase + stance * 0.5, 1.0)
-	if at < stance:
-		return Vector2(reach * (1.0 - 2.0 * at / stance), 0.0)
-	var swing := 1.0 - stance
-	var s := (at - stance) / swing
-	var back := -2.0 * reach * follow / stance * swing
-	var ahead := reach * (6.0 * s * s - 4.0 * s * s * s - 1.0)
-	ahead += back * (LEAVING * s * (1.0 - s) * (1.0 - s) - LANDING * s * s * (1.0 - s))
-	return Vector2(ahead, lift * sin(PI * pow(s, LIFT_EARLY)))
+	var pace := 2.0 * reach / stance
+	var leaves := stance + KEEP_PACE * follow
+	var lands := 1.0 - KEEP_PACE * follow
+	var swung := clampf(at, leaves, lands)
+	var s := (swung - leaves) / (lands - leaves)
+	var ahead := (pace * leaves - reach) * (6.0 * s * s - 4.0 * s * s * s - 1.0) - pace * (at - swung)
+	ahead -= pace * follow * (lands - leaves) * (LEAVING * s * (1.0 - s) * (1.0 - s) - LANDING * s * s * (1.0 - s))
+	return Vector2(ahead, lift * sin(PI * pow(maxf(at - stance, 0.0) / (1.0 - stance), LIFT_EARLY)))
 
 
 ## Redraws the legs of [param library]'s [param clip] (in place). The last of the leg passes but the run lane.

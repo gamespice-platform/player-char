@@ -47,6 +47,24 @@ func _drop_native_clips() -> void:
 		_anim.seek(at, true)
 
 
+## Bakes the clips again when [param wanted] was added to the shared library after this figure was built
+## (an uploaded emote), and goes on with the clip playing now.
+func _take_added_clip(wanted: StringName) -> void:
+	if _clips == null or bool(_clips.call(&"has_animation", wanted)):
+		return
+	var was := _current_clip()
+	var at := _clip_position()
+	var rate := _clip_rate()
+	var far := _clips_far
+	_start_native_clips()
+	_rate_set = NAN
+	_set_clip_rate(rate)
+	if was != &"":
+		_play_clip(was, 0.0)
+		_seek_clip(at)
+	_set_clip_detail(far)
+
+
 # The playback calls of [member _anim], or of [member _clips] when the clips play natively.
 func _play_clip(wanted: StringName, blend: float) -> void:
 	if _clips != null:
