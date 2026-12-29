@@ -80,6 +80,8 @@ GSPlayerAnimDriver           anim_set = GSPlayerAnimSet.locomotion()
 
 ## Ragdolls and deaths
 
+![Three people going down as ragdolls, each row one death read left to right](https://raw.githubusercontent.com/gamespice-platform/player-char/main/docs/img/ragdoll.jpg)
+
 ```gdscript
 var yard := GSPlayerRagdolls.new()     # one per world, on a client
 yard.rules.follow_cvars(link)
@@ -107,6 +109,10 @@ The server picks the reaction and sends it with the kill, so every screen shows 
 See [docs/ragdolls.md](docs/ragdolls.md).
 
 ## People
+
+![The same four bodies wearing sixteen colour looks](https://raw.githubusercontent.com/gamespice-platform/player-char/main/docs/img/looks.jpg)
+
+![The starter emotes, poses and gestures on one person](https://raw.githubusercontent.com/gamespice-platform/player-char/main/docs/img/actions.jpg)
 
 ```gdscript
 var look := GSHumanoidLook.from_site(site_avatar)   # or GSHumanoidLook.stock(hash(player_id))
