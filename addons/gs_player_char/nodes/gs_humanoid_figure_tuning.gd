@@ -282,9 +282,9 @@ var floor_turn_pace: float = 2.7:
 		if _rate_ok("floor_turn_pace", value, "0: one bound at any speed"):
 			floor_turn_pace = value
 			_follow_legs()
-## Degrees a second squared a leg and its shoe speed up by at most as drawn (GameSpice Sim level 320); 0 is no bound.
-## Off: 28000 takes a sprint's snaps away but lets planted feet slide further (docs/people.md).
-var leg_turn_most: float = 0.0:
+## Degrees a second squared a leg and its shoe speed up by at most as drawn (GameSpice Sim level 321); 0 is no bound.
+## A planted foot the bound would drag along the floor gets up to twice as much (docs/people.md).
+var leg_turn_most: float = 28000.0:
 	set(value):
 		if _rate_ok("leg_turn_most", value, "0: no bound of its own"):
 			leg_turn_most = value
