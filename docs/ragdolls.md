@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # Dead bodies
 
 Why a dead player falls the way it does here, and why the obvious alternative is wrong in each case. The classes are `GSPlayerRagdolls` (where bodies lie), `GSPlayerRagdoll` (one body), `GSPlayerRagdollRules` (the server's settings), `GSPlayerDeathReactions` / `GSPlayerDeathReaction` (the ways to go down) and `GSPlayerDeath` (one kill's decision).

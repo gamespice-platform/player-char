@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # Gibbable avatars
 
 What an avatar must supply so Fatal Contact (FC) can take its limbs off like it does for the family's own people, and how to make that automatic so any rigged humanoid is gibbable without per-model work. Survey of 2026-11-16. Candidate packs are in the research note linked from the nightly item `fc-auto-gib-1`.

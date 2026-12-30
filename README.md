@@ -173,6 +173,8 @@ More: [docs/design.md](docs/design.md), [docs/history.md](docs/history.md).
 - [`docs/ragdolls.md`](docs/ragdolls.md): dead bodies.
 - [`docs/avatar-prep.md`](docs/avatar-prep.md): preparing app-specific avatars for 64 players.
 - [`docs/kenney-characters.md`](docs/kenney-characters.md): Kenney's animated characters.
+- [`docs/gibbable-avatars.md`](docs/gibbable-avatars.md): What an avatar must supply so Fatal Contact (FC) can take its limbs off like it does for the family's own people, and how to make that automatic...
+- [`docs/history.md`](docs/history.md): Decisions and bugs worth recognising if they come back.
 
 ## Status
 

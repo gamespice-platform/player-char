@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # People
 
 Why the family's players, bots and NPCs are drawn the way `GSHumanoidFigure` draws them, and why the obvious alternative is wrong in each case. The classes are `GSHumanoidLook` (what somebody looks like, as data), `GSHumanoidClips` (the clip set, retargeting, the made clips) and `GSHumanoidFigure` (the drawn person). The files are in `addons/gs_player_char/people/`, built by `tools/build_people.py`.

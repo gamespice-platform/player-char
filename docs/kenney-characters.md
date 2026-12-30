@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # Kenney's animated characters
 
 `GSKenneyCharacters` draws Kenney's **Animated Characters Protagonists** and **Animated Characters Retro** (both CC0, kenney.nl) beside the Quaternius people ([people.md](people.md)). Licence and file manifest: `addons/gs_player_char/people/CREDITS.md`.

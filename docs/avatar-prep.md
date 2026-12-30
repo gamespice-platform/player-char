@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # Preparing app-specific avatars for 64 players
 
 FC aims at 64 players on screen, web build included. The two app-specific avatars (the S.W.A.T. Operator by SpatialNeglect and "Game Ready Military Character" by jayb3e, both CC BY 4.0 from Sketchfab) arrive as 67k-72k triangle, 10-12 texture, 65-66 bone downloads. `tools/avatar_prep/prep_avatar.py` turns each into a LOD chain that fits 64. The raw files are private (`private-assets/`, never in a public repo); the script, the per-model configs and this page are the recipe.
