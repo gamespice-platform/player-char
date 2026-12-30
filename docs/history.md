@@ -1,6 +1,6 @@
 # History
 
-Decisions and bugs worth recognising if they come back. The lessons that still apply are rules in [CLAUDE.md](../CLAUDE.md) and [design.md](design.md).
+Decisions and bugs worth recognising if they come back. The lessons that still apply are rules in [CLAUDE.md](../../../../../CLAUDE.md) and [design.md](design.md).
 
 ## It was four addons
 
