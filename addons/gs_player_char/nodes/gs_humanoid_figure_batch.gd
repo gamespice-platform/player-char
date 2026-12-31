@@ -1,5 +1,5 @@
 class_name GSHumanoidFigureBatch
-extends RefCounted
+extends GSSimFigureQueue
 
 ## Steps many [GSHumanoidFigure]s in one frame in GameSpice Sim: each native step (counters, minds, clips, upper body, legs)
 ## is one call for all of them. [method GSHumanoidFigure.animate] is this for a list of one. One thread: a figure's nodes
@@ -12,6 +12,7 @@ var _figures: Array[GSHumanoidFigure] = []
 var _speeds := PackedFloat64Array()
 var _deltas := PackedFloat64Array()
 var _count := 0
+var _queue_driver: GSSimFigureBatch = driver()
 
 
 ## Queues [param figure] to be animated at [param speed] over [param delta] on the next [method flush].
@@ -30,18 +31,6 @@ func add(figure: GSHumanoidFigure, speed: float, delta: float) -> void:
 ## How many figures are queued.
 func queued() -> int:
 	return _count
-
-
-## Animates every queued figure ([method animate_all]) and empties the queue. Returns how many there were.
-func flush() -> int:
-	var count := _count
-	if count == 0:
-		return 0
-	_count = 0
-	animate_all(_figures, _speeds, _deltas, count)
-	for i in count:
-		_figures[i] = null
-	return count
 
 
 ## [method GSHumanoidFigure.animate] for each of [param figures] at its entry of [param speeds] over its entry of [param deltas] (a figure posed through [method GSHumanoidFigure.pose] takes [method GSHumanoidFigure.frame_delta]).
