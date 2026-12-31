@@ -144,8 +144,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure.gd::flinch::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::frame_delta::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::mesh::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::pose::hot_gdscript	3
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::pose_apply::hot_gdscript	6
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::pose_record::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::recolour::hot_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::seat_height::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::set_drawn::hot_gdscript	2
@@ -234,11 +232,6 @@ addons/gs_player_char/nodes/gs_humanoid_own_view.gd::back_for::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::effective::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::mend::hot_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd::shadow::hot_gdscript	1
-addons/gs_player_char/nodes/gs_humanoid_own_view.gd::unshrink::hot_gdscript	4
-addons/gs_player_char/nodes/gs_humanoid_pose_record.gd::_root_bones::hot_gdscript	11
-addons/gs_player_char/nodes/gs_humanoid_pose_record.gd::apply::hot_gdscript	3
-addons/gs_player_char/nodes/gs_humanoid_pose_record.gd::native_available::hot_gdscript	6
-addons/gs_player_char/nodes/gs_humanoid_pose_record.gd::record::hot_gdscript	28
 addons/gs_player_char/nodes/gs_humanoid_secondary.gd::_tune::hot_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_secondary.gd::step::hot_gdscript	64
 addons/gs_player_char/nodes/gs_humanoid_stride.gd::_foot_origins::hot_gdscript	19

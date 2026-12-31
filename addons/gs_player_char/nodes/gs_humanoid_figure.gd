@@ -257,23 +257,6 @@ func mesh() -> MeshInstance3D:
 	return _mesh
 
 
-## The pose as drawn now, for a replay (overlays, aim and swim tilt included); [method pose_apply]
-## puts it back. See [GSHumanoidPoseRecord] for the layout.
-func pose_record() -> PackedFloat32Array:
-	return _mark_unheld(GSHumanoidPoseRecord.record(_skeleton, _model))
-
-
-## Draws the pose between two [method pose_record]s, [param alpha] of the way to [param b]. False
-## (and nothing changed) when either is from another skeleton.
-func pose_apply(a: PackedFloat32Array, b: PackedFloat32Array, alpha: float) -> bool:
-	if not _apply_record(a, b, alpha):
-		return false
-	_own_frame.replayed(self)
-	if _worn != null:
-		_worn_step()
-	return true
-
-
 ## Shows or hides the body (the local player's own, in first person). The hand stays where it
 ## is: a weapon model hung there hides with it.
 func set_drawn(on: bool) -> void:

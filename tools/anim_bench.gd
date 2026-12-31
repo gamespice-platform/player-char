@@ -1,6 +1,6 @@
 extends Node3D
 
-## 32 armed people moving like a match's remote players (gun, aim pitch, support grip, mixed distances), fixed delta. Prints `ANIM_BENCH us_per_call=` (median of rounds) and `ANIM_DIGEST` (hash of every pose_record every frame) to prove a change leaves the pose bit-identical.
+## 32 armed people moving like a match's remote players (gun, aim pitch, support grip, mixed distances), fixed delta. Prints `ANIM_BENCH us_per_call=` (median of rounds) and `ANIM_DIGEST` (hash of every pose row every frame) to prove a change leaves the pose bit-identical.
 ## Args after `--`: --frames N --rounds N --threads N (clips stepped on N threads) --batch 0|1
 ## (`--batch 1` steps all 32 through [GSHumanoidFigureBatch]; its digest must match the run without). `--dup N` (with `--batch 1`) lists each figure N times a call, as a game carrying steps over frames does.
 
@@ -82,7 +82,7 @@ func _run() -> void:
 	for frame in frames:
 		_step(frame)
 		for f in _people:
-			ctx.update(f.pose_record().to_byte_array())
+			ctx.update(GSSimReplayPose.record(f).to_byte_array())
 	print("ANIM_DIGEST frames=%d batch=%s sha256=%s" % [frames, _batch, ctx.finish().hex_encode()])
 	var per_round: Array[float] = []
 	for r in rounds:

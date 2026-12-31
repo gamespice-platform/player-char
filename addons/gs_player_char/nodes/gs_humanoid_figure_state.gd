@@ -645,8 +645,6 @@ var _frame_tf := Transform3D.IDENTITY
 var _frame_tf_on := false
 var _frame_tf_ok := false
 
-## Runs the frame of a figure on its own `_process`: one shared instance, or null without GameSpice Sim.
-static var _own_frame: RefCounted = ClassDB.instantiate(&"GSSimFigureTicks") if ClassDB.class_exists(&"GSSimFigureTicks") else null
 # One step's values handed between [method GSHumanoidFigure.animate]'s stages.
 var _st_speed := 0.0
 var _st_delta := 0.0

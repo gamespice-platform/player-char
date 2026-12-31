@@ -45,10 +45,7 @@ addons/gs_player_char/nodes/gs_humanoid_assets.gd::scene::unported_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_assets.gd::waist_colour::unported_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_carry_pose.gd::set_kick::unported_gdscript	2
 addons/gs_player_char/nodes/gs_humanoid_figure_body.gd::_forget_body::unported_gdscript	44
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_apply_record::unported_gdscript	14
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_clip_plan::unported_gdscript	13
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_mark_unheld::unported_gdscript	5
-addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_solve_unheld::unported_gdscript	16
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_stride_for::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_clips.gd::_tell_limits::unported_gdscript	15
 addons/gs_player_char/nodes/gs_humanoid_figure_frame.gd::_arms_plain::unported_gdscript	7
@@ -97,7 +94,6 @@ addons/gs_player_char/nodes/gs_humanoid_native_steps.gd::stale::unported_gdscrip
 addons/gs_player_char/nodes/gs_humanoid_native_steps.gd::stands::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_native_support.gd::hand::unported_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_native_support.gd::overlay::unported_gdscript	1
-addons/gs_player_char/nodes/gs_humanoid_own_view.gd::reshrink::unported_gdscript	2
 addons/gs_player_char/nodes/gs_humanoid_secondary.gd::_keyed_of::unported_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_secondary.gd::hit::unported_gdscript	6
 addons/gs_player_char/nodes/gs_humanoid_support_wrap.gd::tell::unported_gdscript	10

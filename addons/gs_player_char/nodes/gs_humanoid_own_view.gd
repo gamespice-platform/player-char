@@ -50,20 +50,6 @@ func apply(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 		_native.apply(self, skeleton, mesh)
 
 
-## The hidden bones at full size, for a solve made between two steps of the figure: a collapsed shoulder gives the arm's
-## IK nothing to solve on. [method reshrink] takes it back.
-# native-twin: GSSimOwnView.scale_hidden
-func unshrink(skeleton: Skeleton3D) -> void:
-	if _native != null:
-		_native.scale_hidden(self, skeleton, false)
-
-
-# native-twin: GSSimOwnView.scale_hidden
-func reshrink(skeleton: Skeleton3D) -> void:
-	if _native != null:
-		_native.scale_hidden(self, skeleton, true)
-
-
 ## Every bone at its own size again, for a respawn, then what this view hides.
 # native-twin: GSSimOwnView.mend
 func mend(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:

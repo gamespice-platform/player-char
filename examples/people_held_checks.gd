@@ -339,8 +339,8 @@ func run_pose_record() -> void:
 	for step: Array in steps:
 		live.set_motion(step[0])
 		live.animate(step[1], 1.0 / 60.0)
-		var rec := live.pose_record()
-		applied = copy.pose_apply(rec, rec, 0.0) and applied
+		var rec := GSSimReplayPose.record(live)
+		applied = GSSimReplayPose.apply(copy, rec, rec, 0.0) and applied
 		worst = maxf(worst, _pose_gap(sk, copy.skeleton(), true))
 		off_rest = minf(off_rest, _pose_gap(sk, sk, false))
 		last = rec
@@ -360,12 +360,12 @@ func run_pose_record() -> void:
 		if par < 0 or sk.get_bone_parent(par) < 0:
 			var pp := sk.get_bone_pose_position(i)
 			ref.append_array([pp.x, pp.y, pp.z])
-	suite._check(live.pose_record() == ref, "the record is the plain layout: count, model transform, bone rotations, root positions (%d floats)" % ref.size())
+	suite._check(GSSimReplayPose.record(live) == ref, "the record is the plain layout: count, model transform, bone rotations, root positions (%d floats)" % ref.size())
 	var first := steps.size()
 	live.set_motion({"on_floor": true})
 	live.animate(0.0, 1.0 / 60.0)
-	var other := live.pose_record()
-	suite._check(copy.pose_apply(last, other, 0.5) and not copy.pose_apply(last, other.slice(0, other.size() - 3), 0.5),
+	var other := GSSimReplayPose.record(live)
+	suite._check(GSSimReplayPose.apply(copy, last, other, 0.5) and not GSSimReplayPose.apply(copy, last, other.slice(0, other.size() - 3), 0.5),
 		"two records blend; records of different sizes are refused (%d floats a pose)" % last.size())
 	var still := GSHumanoidFigure.new()
 	world.add_child(still)
@@ -373,11 +373,11 @@ func run_pose_record() -> void:
 	still.set_hold(GSHumanoidFigure.Hold.GUN)
 	still.set_motion({"on_floor": true})
 	still.animate(4.6, 0.0)
-	var frozen := still.pose_record()
+	var frozen := GSSimReplayPose.record(still)
 	for i in 20:
 		still.animate(4.6, 0.0)
 	var gap := _pose_gap(still.skeleton(), still.skeleton(), false)
-	suite._check(gap > 0.0 and still.pose_record() == frozen and first > 0,
+	suite._check(gap > 0.0 and GSSimReplayPose.record(still) == frozen and first > 0,
 		"a body posed by speed alone, with no time, stands frozen at a run (%.2f rad from rest): why a replay records the pose" % gap)
 	world.queue_free()
 	await suite.get_tree().process_frame
