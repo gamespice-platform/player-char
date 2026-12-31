@@ -19,12 +19,6 @@ const ACTION_BLEND_IN := 0.25
 ## How far a swimmer is laid forward about the hips, in radians: the swim clip is drawn upright.
 const SWIM_LEAN := 1.4
 
-## Seconds to fall into and rise out of a slide.
-const SLIDE_BLEND := 0.2
-
-## Seconds the drawn crouch amount takes to go from standing to crouched or back ([member crouch_amount]), and the blend into or out of a crouched clip.
-const CROUCH_BLEND := 0.25
-
 ## The share of the class's [member GSHumanoidCarry.crouch_lift] the sprint clip takes: it leans the chest forward
 ## too, and a long gun at the ready followed it to 12 degrees down (FC's run at 5.7 m/s plays it without the sprint stance).
 const SPRINT_FOLD := 0.4
@@ -184,11 +178,7 @@ var zombie_gait: bool = false:
 ## Seconds over which [member auto_animate]'s measured speed is averaged. The measure already spans the frames between a stepped body's moves (physics ticks, snapshots); this smooths what is left. 0 keeps the raw measure.
 var auto_smooth_time: float = 0.0
 
-## The clips whose rate follows the planted foot ([method _matched_rate]), and the fastest they play.
-const STRIDE_CLIPS: Array[StringName] = [GSHumanoidClips.WALK, GSHumanoidClips.WALK_GUN, GSHumanoidClips.RUN,
-	GSHumanoidClips.RUN_GUN, GSHumanoidClips.CROUCH_WALK, GSHumanoidClips.SPRINT,
-	&"left_walk", &"left_walk_gun", &"left_run", &"left_run_gun", &"left_crouch_walk", &"left_sprint",
-	&"right_walk", &"right_walk_gun", &"right_run", &"right_run_gun", &"right_crouch_walk", &"right_sprint"]
+## The fastest a clip whose rate follows the planted foot plays.
 const STRIDE_MAX_RATE := 2.0
 ## Most the matched rate runs ahead of the clip's mean pace at the ground speed (a multiple of it); 0 (the default) leaves only [member stride_max_rate]. Lower trades a
 ## little foot slide where the clip stands a foot still for a swing that does not snap through in a frame or two.
@@ -397,11 +387,11 @@ var move_pose := preload("gs_humanoid_move_pose.gd").new()
 ## following the aim, hit shrug); [member GSHumanoidSecondary.amount] 0 turns it off. Drawn only.
 var secondary := GSHumanoidSecondary.new()
 var _overlay_weight := 0.0
-## The drawn crouch, 0 standing to 1 crouched or sliding: the game's `crouch` key (or its `crouched` / `sliding` flag) moved toward over [constant CROUCH_BLEND], so a stance that arrives as a flip is drawn as a change. Render side only.
+## The drawn crouch, 0 standing to 1 crouched or sliding: the game's `crouch` key (or its `crouched` / `sliding` flag) moved toward over a quarter of a second, so a stance that arrives as a flip is drawn as a change. Render side only.
 var crouch_amount := 0.0
 ## How far the clip folds the chest forward, eased like [member crouch_amount]: the crouch, [constant SPRINT_FOLD] in the
 ## sprint clip, [constant SLIDE_FOLD] in a slide (the slide clip leans back, and the crouch lift on top threw a long gun overhead).
-## [method _carry_pitch] lifts the muzzle by it. Render side only.
+## The carried pitch lifts the muzzle by it. Render side only.
 var _fold := 0.0
 
 ## Physics layers the drawn body is stood on (0 = off; the default is the shooter layout's `world`). A body whose origin is drawn under the floor beneath it, as one interpolated between ticks is across a step's riser or a

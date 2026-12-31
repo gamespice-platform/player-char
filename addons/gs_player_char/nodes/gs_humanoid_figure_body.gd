@@ -43,7 +43,7 @@ func build(p_look: GSHumanoidLook, p_height: float = 1.8) -> void:
 	_measure_arm_base(GSHumanoidCarryPose.ARM_BONES)
 	_measure_arm_base(SUPPORT_BONES)
 
-	_play(GSHumanoidClips.IDLE, 1.0)
+	GSSimFigureSteps.figure_play(self, GSHumanoidClips.IDLE, 1.0)
 	_advance_clip(0.0)
 	_wear_again()
 

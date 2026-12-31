@@ -31,11 +31,6 @@ static func base(clip: StringName) -> StringName:
 	return BASE.get(clip, clip)
 
 
-## Whether [param a] and [param b] are one stride stepped to different sides: the same timing, so one may be faded to the other where it is.
-static func same_stride(a: StringName, b: StringName) -> bool:
-	return a != b and (BASE.has(a) or BASE.has(b)) and base(a) == base(b)
-
-
 ## The turn that lays [param clip]'s own direction of travel along the figure's forward, for its distance table.
 static func along(clip: StringName) -> Transform3D:
 	if not BASE.has(clip):

@@ -19,70 +19,6 @@ func _stride_for(clip_id: StringName) -> PackedFloat32Array:
 	return _strides[clip_id]
 
 
-func _play(wanted: StringName, rate: float) -> void:
-	if _anim == null:
-		return
-	# Already playing it, so it exists: skip the library lookups every steady frame.
-	if clip == wanted:
-		_set_clip_rate(rate)
-		_clip_seeded = true
-		return
-	# An action uploaded after the clips were baked: this figure goes back to its mixer.
-	if _clips != null and _anim.has_animation(wanted) and not bool(_clips.call(&"has_animation", wanted)):
-		_drop_native_clips()
-	if not _anim.has_animation(wanted):
-		wanted = GSHumanoidClips.IDLE
-		if not _anim.has_animation(wanted):
-			return
-	_set_clip_rate(rate)
-	if clip == wanted:
-		return
-	if not _clip_seeded:
-		# The first clip after resume is cut to, not crossfaded: the clip frozen when hidden (a slide, a crouch) is stale, and easing
-		# out of it drew a kneeling sprinter with the support hand off the gun (FC real match, first third-person frame).
-		_clip_seeded = true
-		clip = wanted
-		_play_clip(wanted, 0.0)
-		return
-	if GSHumanoidSideStep.same_stride(clip, wanted) and _current_clip() == clip:
-		# The same stride to another side: faded from where it is, as the hips take or give back the turn.
-		var at := _clip_position()
-		clip = wanted
-		_play_clip(wanted, GSHumanoidSideStep.SECONDS)
-		_seek_clip(at)
-		return
-	var from := _stride_fraction()
-	var low_from := clip == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.CROUCH or clip == GSHumanoidClips.AIR_TUCK or GSHumanoidSideStep.base(clip) == GSHumanoidClips.CROUCH_WALK
-	var low_to := wanted == GSHumanoidClips.SLIDE or wanted == GSHumanoidClips.CROUCH or wanted == GSHumanoidClips.AIR_TUCK or GSHumanoidSideStep.base(wanted) == GSHumanoidClips.CROUCH_WALK
-	# Into or out of a crouched or sliding clip: the stance's own time, not a stride's, so the head does not pop up or down.
-	var stance := low_from != low_to
-	var blend := SLIDE_BLEND if wanted == GSHumanoidClips.SLIDE or clip == GSHumanoidClips.SLIDE else (CROUCH_BLEND if stance else 0.15)
-	clip = wanted
-	var cross := from >= 0.0 and wanted in STRIDE_CLIPS
-	# A stride cut keeps the feet planted but would snap the arms, hands and fingers, and the gun in the hand with them.
-	if cross:
-		_ease.begin(_skeleton, _cut_bones, HAND_BONE, blend if stance else GSHumanoidBlend.SECONDS)
-	var feet := GSHumanoidStride.feet_now(_skeleton, _to_figure()) if cross else PackedVector3Array()
-	_play_clip(wanted, 0.0 if cross else blend)
-	if cross and not feet.is_empty():
-		_seek_clip(GSHumanoidStride.matching_time(_anim.get_animation(wanted), _skeleton, _model, _to_figure(), feet))
-
-
-## How far through its stride the playing clip's planted foot is, 0 to 1, or -1 when it is not a stride clip. A clip entered at this fraction keeps the foot it stands on travelling with the ground.
-func _stride_fraction() -> float:
-	if not clip in STRIDE_CLIPS:
-		return -1.0
-	if _clips != null:
-		return float(_clips.call(&"stride_fraction", clip, _stride_for(clip)))  # perf-lint: allow dynamic_call the native player is reached by name only
-	if _current_clip() != clip:
-		return -1.0
-	var table := _stride_for(clip)
-	if table.size() < 2 or table[-1] <= 0.0:
-		return -1.0
-	var length := _clip_length()
-	return GSHumanoidStride.distance_at(table, fposmod(_clip_position(), length) / length) / table[-1]
-
-
 func _start_overlay(which: StringName, rate: float) -> void:
 	if _anim == null or not _anim.has_animation(which):
 		return
@@ -128,30 +64,6 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 	return out
 
 
-## The carry's arm as `GSSimFigurePose` arguments ([method GSHumanoidCarryPose.native_args]), or empty.
-func _carry_args() -> Array:
-	if clip == GSHumanoidClips.DEATH or clip == GSHumanoidClips.SWIM:
-		carry.support_grip = Vector3.INF
-		return _NO_ARGS
-	return carry.native_args(_carry_n, _skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(),
-		_carry_pitch(), height / 1.8, _carry_sprint(), _speed, _overlay_weight)
-
-
-## The view's pitch the carry takes: [member aim_pitch], muzzle lifted by the class's [member GSHumanoidCarry.crouch_lift] scaled by how far the clip folds the chest ([member _fold]: crouch, part in sprint, lowered in slide),
-## so a long gun neither follows the folded chest to the floor nor rises overhead with a slide's lean back. On a ladder it fades out under [member climb_carry]
-## (a climber looks up the ladder; the gun must not follow). Up, it stops at [member GSHumanoidCarry.pitch_up].
-func _carry_pitch() -> float:
-	var lift: float = carry.style.crouch_lift if carry.style != null else 0.0
-	var look: float = carry.style.limit_pitch(aim_pitch) if carry.style != null else aim_pitch
-	return (look if lift <= 0.0 else look + deg_to_rad(lift) * clampf(_fold, -1.0, 1.0)) * (1.0 - _climb)
-
-
-## The sprint stance's share the carry takes: the sprint blend, or on a ladder the climb carry ([member climb_carry]), the
-## high port clear of the rungs.
-func _carry_sprint() -> float:
-	return maxf(_sprint, _climb)
-
-
 ## Ends the playing action, easing out.
 # hot-script: rules an action ends on an event or once when its time runs out
 func stop_action() -> void:
@@ -169,26 +81,6 @@ var _traverse_weight := 0.0
 ## The worn model in this step's pose. Its own player sees the kit's body in first person: that one can lose its head.
 func _worn_step() -> void:
 	GSSimFigureSteps.figure_worn(self)
-
-
-# hot-script: runs only on the frame after a setting changed
-## Hands the body's floor settings to the native list. False: the list refused them.
-func _tell_limits() -> bool:
-	var l := _limit_args
-	l[0] = height
-	l[1] = run_flight_floor_m
-	l[2] = foot_hold_reach
-	l[3] = FOOT_HOLD_SETTLE
-	l[4] = FOOT_STEP_LIFT
-	l[5] = foot_land_plant
-	l[6] = _step_rate
-	l[7] = FOOT_HOLD_HEIGHT
-	l[8] = FOOT_HOLD_RELEASE
-	l[9] = 1.0
-	if not _step_native.limits_body(_step_slot, l):
-		return false
-	_lower_tune = false
-	return true
 
 
 ## The arm limit holds the support arm back from the gun: a cut between clips turns the solved arm with the clip's own roll (climb's raised arms, 40 degrees in a frame; sprint, crouch, slide, or the first frame after `resume`),

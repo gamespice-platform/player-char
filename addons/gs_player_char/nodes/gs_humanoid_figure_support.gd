@@ -3,10 +3,6 @@ extends "gs_humanoid_figure_native.gd"
 ## [GSHumanoidFigure]'s support hand: where it goes, the arm solved to it, stretched and closed round the gun, split out to
 ## keep each file small.
 
-## Empty arguments for an arm with no carry.
-const _NO_ARGS: Array = []
-
-
 ## Where the support hand goes: the weapon's foregrip, [constant Vector3.INF] when the gun is held with one hand or none. In world space; called every frame by the held weapon, since it moves with the gun.
 ## Kept in skeleton space ([member _support_local]): the body moves before the next arm IK, and a world point leaves the hand where the gun was a frame earlier (0.1 m behind the fore-end at a run).
 func set_support_grip(point: Vector3) -> void:
