@@ -60,20 +60,11 @@ func set_step(clearance: float, keep: bool) -> void:
 		_n.call(&"set_step", clearance, keep)  # perf-lint: allow dynamic_call only when a setting changes
 
 
-## Puts back what [method apply] wrote, before the clip is advanced: a bone no track keys would keep it and add up.
+## Puts back what `GSSimLegs.apply` wrote, before the clip is advanced: a bone no track keys would keep it and add up.
 # native-twin: GSSimLegs.restore
 func restore(skeleton: Skeleton3D) -> void:
 	if _n != null:
 		_n.call(&"restore", skeleton)  # perf-lint: allow dynamic_call the native legs are reached by name only
-
-
-## Turns the root by [member twist] about [param up] (skeleton space) and the hips back by as much. The turn pivots
-## at the hips, so the upper body stays over the clip's spot: about the root's floor point, crouched hips (a hand
-## behind it) swung the head sideways off its hit zone.
-# native-twin: GSSimLegs.apply
-func apply(skeleton: Skeleton3D, up: Vector3) -> void:
-	if _n != null and not is_zero_approx(twist):
-		_n.call(&"apply", skeleton, up, twist)  # perf-lint: allow dynamic_call the native legs are reached by name only
 
 
 ## Lifts each drawn ankle (the end of its leg; the foot controls follow it in [method feet_on_legs]) that the pose puts under [param floor_y] (per leg, its rest height in the figure's frame) back up to it, by two-bone IK on

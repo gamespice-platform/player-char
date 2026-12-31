@@ -69,11 +69,6 @@ const CLASSES: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper", &"h
 ## stand at the eye while a hip shot stays under it. GameSpice Sim API 264 only.
 @export_range(0.0, 1.0) var shot_raise := 1.0
 
-
-## [param pitch] (radians, up positive) held at [member pitch_up] going up.
-func limit_pitch(pitch: float) -> float:
-	return pitch if pitch_up <= 0.0 else minf(pitch, deg_to_rad(pitch_up))
-
 ## A shot's kick: metres back along the barrel and degrees of muzzle climb, gone in a tenth of a second.
 @export var kick := 0.03
 @export var kick_climb := 8.0

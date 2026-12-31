@@ -76,33 +76,6 @@ static func visible_meshes(body: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-## The meshes in [param meshes] whose own name or an ancestor's (up to [param body]) holds
-## one of [param names].
-static func limbs_of(
-	body: Node, meshes: Array[MeshInstance3D], names: PackedStringArray
-) -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
-
-	for mesh in meshes:
-		var node: Node = mesh
-		var found := false
-
-		while node != null and not found:
-			var lower := String(node.name).to_lower()
-			for fragment in names:
-				if fragment != "" and lower.contains(fragment.to_lower()):
-					found = true
-					break
-			if node == body:
-				break
-			node = node.get_parent()
-
-		if found:
-			out.append(mesh)
-
-	return out
-
-
 func piece_count() -> int:
 	return _pieces.size()
 

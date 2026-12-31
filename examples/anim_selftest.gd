@@ -574,18 +574,6 @@ func _test_foot_plant() -> void:
 	plant.reset()
 	_check(not plant.is_planted(0) and not plant.is_planted(1), "reset forgets every plant")
 
-	var skeleton := Skeleton3D.new()
-	skeleton.add_bone("Upper")
-	skeleton.add_bone("Lower")
-	skeleton.set_bone_parent(1, 0)
-	skeleton.set_bone_rest(1, Transform3D(Basis.IDENTITY, Vector3(0, -0.5, 0)))
-	skeleton.reset_bone_poses()
-	var reached := GSHumanoidIk.two_bone_to(skeleton, 0, 1, Vector3(0, -0.5, 0), Vector3(0.3, -0.6, 0.2), Vector3(0, 0, 1), 1.0)
-	_check(reached.distance_to(Vector3(0.3, -0.6, 0.2)) < 0.002, "two_bone_to reaches a target in reach (%.4f m off)" % reached.distance_to(Vector3(0.3, -0.6, 0.2)))
-	reached = GSHumanoidIk.two_bone_to(skeleton, 0, 1, Vector3(0, -0.5, 0), Vector3(0, -3, 0), Vector3(0, 0, 1), 1.0)
-	_check(absf(reached.length() - 1.0) < 0.01 and reached.y < -0.99, "and straightens toward one out of reach")
-	skeleton.free()
-
 
 func _section(title: String) -> void:
 	_section_count += 1

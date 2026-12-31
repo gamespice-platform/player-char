@@ -253,12 +253,21 @@ static func _at(f: GSHumanoidFigure, bone: String, tip := false) -> Vector3:
 	return f.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_pose(at).origin)
 
 
+## [param bone]'s rotation in the skeleton's space from the poses as they are now.
+static func _chain_rotation(skeleton: Skeleton3D, bone: int) -> Quaternion:
+	var q := Quaternion.IDENTITY
+	while bone >= 0:
+		q = skeleton.get_bone_pose_rotation(bone) * q
+		bone = skeleton.get_bone_parent(bone)
+	return q
+
+
 ## [param bone]'s turn from rest about the figure's up, degrees.
 static func _yaw_of(f: GSHumanoidFigure, bone: String) -> float:
 	var sk := f.skeleton()
 	var i := sk.find_bone(bone)
 	var into := (f.global_basis.inverse() * sk.global_basis).get_rotation_quaternion()
-	var since := GSHumanoidIk.chain_rotation(sk, i) * sk.get_bone_global_rest(i).basis.get_rotation_quaternion().inverse()
+	var since := _chain_rotation(sk, i) * sk.get_bone_global_rest(i).basis.get_rotation_quaternion().inverse()
 	var fwd := (into * since * into.inverse()) * Vector3.FORWARD
 	return rad_to_deg(atan2(-fwd.x, -fwd.z))
 
@@ -280,7 +289,7 @@ static func _rot(f: GSHumanoidFigure, bone: String) -> Quaternion:
 static func _chest_yaw(f: GSHumanoidFigure) -> float:
 	var sk := f.skeleton()
 	var into := (f.global_basis.inverse() * sk.global_basis).get_rotation_quaternion()
-	var back := into * (GSHumanoidIk.chain_rotation(sk, sk.find_bone("Torso")) * Vector3.BACK)
+	var back := into * (_chain_rotation(sk, sk.find_bone("Torso")) * Vector3.BACK)
 	return rad_to_deg(atan2(back.x, back.z))
 
 

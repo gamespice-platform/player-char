@@ -6,31 +6,9 @@ extends GSSimFigureQueue
 ## stay on the caller's. Without GameSpice Sim nothing is animated.
 
 
-## A queue for a game that poses a crowd one figure at a time: [method add] each figure (or pass this batch to
-## [method GSPlayerFigure.pose]), then [method flush] once a frame. The queue's arrays are kept between frames.
-var _figures: Array[GSHumanoidFigure] = []
-var _speeds := PackedFloat64Array()
-var _deltas := PackedFloat64Array()
-var _count := 0
+## It is also a queue for a game that poses a crowd one figure at a time, kept in GameSpice Sim: `add(figure, speed, delta)`
+## each figure (or pass this batch to [method GSPlayerFigure.pose]), then `flush()` once a frame; `queued()` is how many wait.
 var _queue_driver: GSSimFigureBatch = driver()
-
-
-## Queues [param figure] to be animated at [param speed] over [param delta] on the next [method flush].
-func add(figure: GSHumanoidFigure, speed: float, delta: float) -> void:
-	if _count == _figures.size():
-		_figures.append(figure)
-		_speeds.append(speed)
-		_deltas.append(delta)
-	else:
-		_figures[_count] = figure
-		_speeds[_count] = speed
-		_deltas[_count] = delta
-	_count += 1
-
-
-## How many figures are queued.
-func queued() -> int:
-	return _count
 
 
 ## [method GSHumanoidFigure.animate] for each of [param figures] at its entry of [param speeds] over its entry of [param deltas] (a figure posed through [method GSHumanoidFigure.pose] takes [method GSHumanoidFigure.frame_delta]).

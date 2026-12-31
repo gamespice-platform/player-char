@@ -80,10 +80,6 @@ func _test_body_break() -> void:
 	var body := _break_body()
 	world.add_child(body)
 	_check(GSPlayerBodyBreak.visible_meshes(body).size() == 5, "the stand-in body has five meshes")
-	_check(
-		GSPlayerBodyBreak.limbs_of(body, GSPlayerBodyBreak.visible_meshes(body), rules.limb_names).size() == 4,
-		"and four of them are limbs: the chest is not"
-	)
 	var stray := MeshInstance3D.new()
 	stray.mesh = BoxMesh.new()
 	stray.top_level = true

@@ -106,7 +106,6 @@ addons/gs_player_char/nodes/gs_humanoid_frames.gd::held_pose::alloc	1
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::held_pose::string_build	1
 addons/gs_player_char/nodes/gs_humanoid_legs.gd::<members>::untyped_array	3
 addons/gs_player_char/nodes/gs_humanoid_legs.gd::ankles::alloc	1
-addons/gs_player_char/nodes/gs_humanoid_legs.gd::apply::dynamic_call	1
 addons/gs_player_char/nodes/gs_humanoid_legs.gd::describe::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_legs.gd::on_floor::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_native_legs.gd::turn_limit::dynamic_call	1
@@ -118,7 +117,6 @@ addons/gs_player_char/nodes/gs_humanoid_stride.gd::bone_at::string_build	1
 addons/gs_player_char/nodes/gs_humanoid_stride.gd::matching_time::alloc	2
 addons/gs_player_char/nodes/gs_humanoid_stride.gd::table_for::untyped_array	1
 addons/gs_player_char/nodes/gs_humanoid_turn_limit.gd::<members>::untyped_array	1
-addons/gs_player_char/nodes/gs_humanoid_turn_limit.gd::turned::dynamic_call	1
 addons/gs_player_char/nodes/gs_player_anim_driver.gd::drive::untyped_array	1
 addons/gs_player_char/nodes/gs_player_anim_driver.gd::set_facing::dynamic_call	4
 addons/gs_player_char/nodes/gs_player_anim_player_sink.gd::<members>::untyped_array	1

@@ -30,7 +30,7 @@ var class_styles: Dictionary[StringName, GSHumanoidCarry] = {}
 ## The gun arm's bones each Animation turns, empty for one that leaves the arm alone; GameSpice Sim fills it.
 var _bones_packed: Dictionary[Variant, PackedInt32Array] = {}
 var _chest := -1
-## The bones from the root to [member _chest], for [method GSHumanoidIk.chain_pose] every frame.
+## The bones from the root to [member _chest], which GameSpice Sim walks every frame.
 var _chest_chain := PackedInt32Array()
 var _shoulder := -1
 var _hand_frame := Transform3D.IDENTITY

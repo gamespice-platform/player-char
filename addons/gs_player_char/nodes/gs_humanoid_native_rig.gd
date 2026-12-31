@@ -1,9 +1,8 @@
 class_name GSHumanoidNativeRig
 extends RefCounted
 
-## A figure's arms for a frame in GameSpice Sim (the aim to its eased fingers): one `GSSimFigureRig`
-## per figure keeps the figure's objects and its clip's bones, and [GSHumanoidFigureBatch] hands over one row of numbers a figure
-## for all of them in one call.
+## A figure's arms for a frame in GameSpice Sim (the aim to its eased fingers): one `GSSimFigureRig` per figure keeps the
+## figure's objects and its clip's bones, and `GSSimFigureSteps` draws it.
 
 const RIG_CLASS := &"GSSimFigureRig"
 
@@ -34,19 +33,7 @@ const SUPPORTED := 2
 ## The support arm was already solved again after the ease; a library that never says so leaves that to the figure.
 const RESOLVED := 4
 
-static var _calls: Array = []  # perf-lint: allow untyped_array the native call's list: a rig, then its transform
-static var _rows := PackedFloat64Array()
-static var _figures: Array[Object] = []
-
 
 ## One figure's rig.
 static func make() -> RefCounted:
 	return ClassDB.instantiate(RIG_CLASS)
-
-
-## Adds [param figure] to this frame's call.
-static func queue(figure: Object, rig: RefCounted, to_figure: Transform3D, row: PackedFloat64Array) -> void:
-	_calls.append(rig)
-	_calls.append(to_figure)
-	_rows.append_array(row)
-	_figures.append(figure)

@@ -296,12 +296,6 @@ func _tune() -> void:
 			head_aim, chest_steady, overlap]))
 
 
-## Hands the native state the carry state whose elbows swing with the stride, null for none.
-func elbows_of(carry: RefCounted) -> void:
-	if _native != null and _native.has_method(&"elbows_of"):
-		_native.elbows_of(carry)
-
-
 ## Advances it by [param delta]: [param velocity] the world velocity (y the vertical speed), [param facing] the figure's
 ## world basis (forward -Z), [param on_floor], [param crouch] the drawn crouch 0..1, [param pitch] the aim pitch (up positive),
 ## [param gun] whether a gun is held, [param sprint] the sprint carry 0..1 and [param active] whether the layer may draw at all.

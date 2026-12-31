@@ -40,20 +40,6 @@ func _init(bones: Array[String] = BONES, ease_seconds: float = 0.0) -> void:
 	ease = ease_seconds
 
 
-## Takes the bones' rotations as they are now as the drawn ones, after something posed them since the last step (the
-## floor lift that follows a held-back step), so the next step turns from what was drawn. Nothing before a step.
-# native-twin: GSSimTurnLimit.drawn_as
-func drawn_as(skeleton: Skeleton3D) -> void:
-	if _n != null:
-		_n.call(&"drawn_as", skeleton)  # perf-lint: allow dynamic_call the native turn limit is reached by name only
-
-
-## Whether the last step held a bone back (until it is restored).
-# native-twin: GSSimTurnLimit.turned
-func turned() -> bool:
-	return _n != null and bool(_n.call(&"turned"))  # perf-lint: allow dynamic_call the native turn limit is reached by name only
-
-
 ## Forgets the last drawn pose: the next step draws the pose as it is (a figure rebuilt, respawned or put back in view).
 # native-twin: GSSimTurnLimit.clear
 func clear() -> void:

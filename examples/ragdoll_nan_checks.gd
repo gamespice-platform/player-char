@@ -94,9 +94,6 @@ func _sources() -> void:
 	suite._check(finite3(GSPlayerRagdollMath.unit(huge, Vector3.UP)) and GSPlayerRagdollMath.unit(huge, Vector3.UP).is_normalized(), "a huge vector still normalises (its length overflows to inf)")
 	suite._check(GSPlayerRagdollMath.unit(Vector3.ZERO, Vector3.UP) == Vector3.UP, "a zero vector gives the fallback")
 	suite._check(GSPlayerRagdollMath.unit(Vector3(NAN, 1, 0), Vector3.UP) == Vector3.UP, "a NaN vector gives the fallback")
-	suite._check(GSPlayerRagdollMath.ortho(Basis.from_scale(Vector3.ZERO)) == Basis.IDENTITY, "a zero-scaled basis gives the identity, not NaN")
-	suite._check(GSPlayerRagdollMath.ortho(Basis.from_scale(Vector3(1, 0, 1))) == Basis.IDENTITY, "a flattened basis gives the identity")
-	suite._check(finite3(GSPlayerRagdollMath.ortho(Basis.from_scale(Vector3(2, 2, 2)).rotated(Vector3.UP, 1.0)).x), "an ordinary scaled basis still orthonormalises")
 
 	var yard := GSPlayerRagdolls.new()
 	yard.rules.lifetime = 20.0
