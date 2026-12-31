@@ -59,7 +59,11 @@ func animate(speed: float, delta: float) -> void:
 # The stages [GSHumanoidFigureBatch] runs, one native call a stage for all figures; the `_st_` fields carry over.
 
 ## The physics space the wall probe casts into, taken once on entering the tree (a cold path) so the 8 Hz probe does no lookup.
+var _batch_driver: GSSimFigureBatch
+
+
 func _enter_tree() -> void:
+	_batch_driver = GSHumanoidFigureBatch.driver()
 	_wall_space = get_world_3d().direct_space_state
 	if _mind != null:
 		_mind.call(&"set_space", _wall_space)
