@@ -37,86 +37,17 @@ var _moved: Vector3 = Vector3.ZERO
 
 ## Shows [param body] in first person. Idempotent; [method restore] undoes it.
 func apply(body: Node3D) -> void:
-	if body == null:
-		return
-
-	if _body == body:
-		return
-
-	restore()
-	_body = body
-
-	for mesh in GSPlayerBodyBreak.visible_meshes(body):
-		if not own_body_shown or _is_head(body, mesh) or not _is_shown(body, mesh):
-			_hidden.append(mesh)
-			_was.append(mesh.cast_shadow)
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-
-	if not own_body_shown:
-		return
-	# Godot's forward is -Z, so "behind" is +Z in the body's own frame.
-	_moved = Vector3(0.0, 0.0, back_offset)
-	body.position += body.basis * _moved
+	GSSimRagdollBodies.apply_first(self, body)
 
 
 ## Puts the body back the way it was drawn: the head drawn, the body where it stood.
 func restore() -> void:
-	for i in range(_hidden.size()):
-		if is_instance_valid(_hidden[i]):
-			_hidden[i].cast_shadow = _was[i]
-
-	if _body != null and is_instance_valid(_body):
-		_body.position -= _body.basis * _moved
-
-	_hidden.clear()
-	_was.clear()
-	_body = null
-	_moved = Vector3.ZERO
+	GSSimRagdollBodies.restore_first(self)
 
 
 ## The meshes it stopped drawing. For a suite and for describe().
 func hidden_count() -> int:
 	return _hidden.size()
-
-
-func _is_shown(body: Node, mesh: MeshInstance3D) -> bool:
-	if shown_names.is_empty():
-		return true
-
-	return _named(body, mesh, shown_names)
-
-
-func _named(body: Node, mesh: MeshInstance3D, fragments: PackedStringArray) -> bool:
-	var node: Node = mesh
-
-	while node != null:
-		var lower := String(node.name).to_lower()
-
-		for fragment in fragments:
-			if fragment != "" and lower.contains(fragment):
-				return true
-
-		if node == body:
-			break
-
-		node = node.get_parent()
-
-	return false
-
-
-func _is_head(body: Node, mesh: MeshInstance3D) -> bool:
-	var node: Node = mesh
-
-	while node != null:
-		var lower := String(node.name).to_lower()
-		for fragment in head_names:
-			if fragment != "" and lower.contains(fragment):
-				return true
-		if node == body:
-			break
-		node = node.get_parent()
-
-	return false
 
 
 func describe() -> Dictionary:
