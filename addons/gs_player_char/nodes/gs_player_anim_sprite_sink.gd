@@ -15,6 +15,9 @@ var _row: int = -1
 var _frame: int = -1
 
 
+var _drive := GSSimAnimDrive.new()
+
+
 func _ready() -> void:
 	_resolve()
 
@@ -35,22 +38,7 @@ func play(clip: GSPlayerAnimClip, elapsed: float) -> void:
 
 
 func advance_to(clip: GSPlayerAnimClip, elapsed: float) -> void:
-	var t := target()
-
-	if t == null or clip == null:
-		return
-
-	var frame := clip.frame_at(elapsed)
-
-	# Only on a change: a sprite node's setters are cheap but not free, and this runs
-	# once a frame for every visible character.
-	if clip.row != _row:
-		_row = clip.row
-		t.call("set_row", clip.row)
-
-	if frame != _frame:
-		_frame = frame
-		t.call("set_frame", frame)
+	_drive.advance_to(self, clip, elapsed)
 
 
 func stop() -> void:

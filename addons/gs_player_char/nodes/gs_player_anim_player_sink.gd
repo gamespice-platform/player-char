@@ -18,6 +18,9 @@ var _playing: StringName = &""
 var _warned: Dictionary = {}
 
 
+var _drive := GSSimAnimDrive.new()
+
+
 func _ready() -> void:
 	_resolve()
 
@@ -34,31 +37,7 @@ func is_ready_to_play() -> bool:
 
 
 func play(clip: GSPlayerAnimClip, elapsed: float) -> void:
-	var p := player()
-
-	if p == null or clip == null:
-		return
-
-	var wanted := clip.name_for_player()
-
-	if not p.has_animation(String(wanted)):
-		if warn_on_missing and not _warned.has(wanted):
-			_warned[wanted] = true
-			GSLog.warn(SINK_CHANNEL, "no such animation", {"clip": String(wanted)})
-		return
-
-	if _playing == wanted and p.is_playing():
-		return
-
-	_playing = wanted
-
-	if clip.blend > 0.0:
-		p.play(String(wanted), clip.blend, clip.speed)
-	else:
-		p.play(String(wanted), -1.0, clip.speed)
-
-	if elapsed > 0.0:
-		p.seek(elapsed, true)
+	_drive.play(self, clip, elapsed)
 
 
 func advance_to(_clip: GSPlayerAnimClip, _elapsed: float) -> void:

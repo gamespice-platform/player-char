@@ -44,12 +44,8 @@ func _ready() -> void:
 		_make_states()
 
 	super()
-
-
-# native-twin: GSSimAnimDrive.frame
-func _process(delta: float) -> void:
 	if _native != null:
-		_native.frame(self, delta)
+		add_child(GSSimAnimDriveNode.new(), false, Node.INTERNAL_MODE_BACK)
 
 
 ## One frame. [param motion] is whatever the caller knows; see [GSPlayerAnimState].
@@ -104,22 +100,7 @@ func cancel_action() -> void:
 
 ## Which way the character is pointing. Passed to any sink that can use it.
 func set_facing(angle: float) -> void:
-	if is_equal_approx(angle, _facing):
-		return
-
-	_facing = angle
-
-	# Duck-typed through the sink, for the same reason the sprite sink itself is: this
-	# driver does not depend on [GSPlayerSpriteVisual], and a sink whose target happens
-	# to understand a facing angle should get one.
-	for sink in sinks():
-		if not sink.has_method("target"):
-			continue
-
-		var node: Variant = sink.call("target")
-
-		if node is Node and (node as Node).has_method("set_facing_angle"):
-			(node as Node).call("set_facing_angle", angle)
+	_native.set_facing(self, angle)
 
 
 func forget_state() -> void:

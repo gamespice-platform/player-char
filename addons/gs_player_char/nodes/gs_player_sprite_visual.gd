@@ -29,7 +29,11 @@ var _mounts: Dictionary = {}
 
 var _row: int = 0
 var _frame: int = 0
+var _facing_cache := GSPlayerSpriteFacing.Facing.new()
 var _facing: GSPlayerSpriteFacing.Facing = null
+
+
+var _drive := GSSimAnimDrive.new()
 
 
 func _ready() -> void:
@@ -130,18 +134,7 @@ func set_frame(frame: int) -> void:
 ## [method GSPlayerSpriteFacing.resolve] is applied here.
 # hot-script: hook only when the row, frame or facing changes
 func set_facing_angle(angle: float) -> void:
-	if _def == null:
-		return
-
-	var facing := GSPlayerSpriteFacing.resolve(
-		angle, _def.direction_count(), _def.mirror_left, _def.first_direction
-	)
-
-	if _facing != null and facing.index == _facing.index and facing.flip_h == _facing.flip_h:
-		return
-
-	_facing = facing
-	_apply_frame()
+	_drive.turn(self, angle)
 
 
 func row() -> int:
@@ -211,33 +204,10 @@ func _make_sprite(path: String, z: int) -> Sprite2D:
 
 
 func _apply_frame() -> void:
-	if _def == null or _base == null:
-		return
-
-	var direction := _facing.index if _facing != null else 0
-	var flip := _facing.flip_h if _facing != null else false
-	var index := _def.frame_index(_row, direction, _frame)
-	var rect := _def.frame_rect(index)
-	var offset := _def.draw_offset() / float(maxi(1, _def.pixel_scale))
-
-	_set_region(_base, rect, flip, offset)
-
-	for key: Variant in _layers.keys():
-		_set_region(_layers[key] as Sprite2D, rect, flip, offset)
+	_drive.draw(self)
 
 
 # hot-script: hook only when the row, frame or facing changes
-func _set_region(sprite: Sprite2D, rect: Rect2i, flip: bool, offset: Vector2) -> void:
-	sprite.region_rect = Rect2(rect)
-	sprite.flip_h = flip
-	sprite.position = offset
-
-	if flip:
-		# The anchor is measured from the left, so flipping about the origin shifts the sprite by
-		# its width, which reads as the collision being offset.
-		sprite.position.x += float(rect.size.x)
-
-
 func _apply_layer_visibility() -> void:
 	if _def == null:
 		return
