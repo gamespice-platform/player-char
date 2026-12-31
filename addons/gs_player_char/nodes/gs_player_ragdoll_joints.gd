@@ -26,21 +26,6 @@ var _tied_to: Object = null
 var _ties_native := false
 
 
-## Gives the poser [member _links], once for each poser and again when they are remade.
-func _tie_native() -> void:
-	_tied_to = _poser
-	var parents: Array[RigidBody3D] = []
-	var children: Array[RigidBody3D] = []
-	var in_parent := PackedVector3Array()
-	var in_child := PackedVector3Array()
-	for link in _links:
-		parents.append(link.parent)
-		children.append(link.child)
-		in_parent.append(link.in_parent)
-		in_child.append(link.in_child)
-	_ties_native = _poser.links(parents, children, in_parent, in_child)
-
-
 ## The part [param part]'s cone hangs from: the hips for a leg when the body has them, else [param torso].
 func _parent_of(part: Part, torso: Part) -> Part:
 	if part.role == Role.LEG_L or part.role == Role.LEG_R:

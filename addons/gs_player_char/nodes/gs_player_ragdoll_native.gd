@@ -50,56 +50,7 @@ func _arm_native() -> void:
 	GSSimRagdollBodies.arm_body(self)
 
 
-## Gives the native poser each part's ends and each joint's cone, once for each poser and again when a joint
-## is rebuilt.
-func _offer_limbs() -> void:
-	if _offered_to == _poser:
-		return
-	_offered_to = _poser
-	_reach_turns_native = _hand_reaches()
-	_cones_native = _hand_cones()
-
-
-func _hand_reaches() -> bool:
-	var sizes := PackedVector3Array()
-	var centres := PackedVector3Array()
-	var wide := PackedByteArray()
-	for part in _parts:
-		sizes.append(part.size)
-		centres.append(part.local_centre)
-		wide.append(1 if _is_wide(part) else 0)
-	return _poser.reaches(sizes, centres, wide, rules.collision_mask)
-
-
-func _hand_cones() -> bool:
-	var parents: Array[RigidBody3D] = []
-	var children: Array[RigidBody3D] = []
-	var axes := PackedVector3Array()
-	var alongs := PackedVector3Array()
-	var rests: Array[Basis] = []
-	var spans := PackedFloat64Array()
-	for part in _parts:
-		var cone := part.cone
-		if cone == null or part.joint == null or part.role == Role.HIPS:
-			continue
-		parents.append(cone.parent)
-		children.append(cone.child)
-		axes.append(cone.axis)
-		alongs.append(cone.along)
-		rests.append(cone.rest)
-		spans.append(cone.swing)
-		spans.append(cone.twist)
-	return _poser.cones(parents, children, axes, alongs, rests, spans)
-
-
 func _restart_rest() -> void:
 	_still_for = 0.0
 	if _armed:
 		_poser.stir()
-
-
-## Whether a part is wide enough for a corner to be through a wall that both its ends are clear of.
-static func _is_wide(part: Part) -> bool:
-	var size := part.size
-	var across := size.x + size.y + size.z - maxf(size.x, maxf(size.y, size.z)) - minf(size.x, minf(size.y, size.z))
-	return across > THICK or part.role == Role.TORSO or part.role == Role.HIPS or part.role == Role.HEAD

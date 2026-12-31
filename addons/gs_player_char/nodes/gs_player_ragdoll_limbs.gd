@@ -75,39 +75,6 @@ static func is_leg(role: int) -> bool:
 	return role == Role.LEG_L or role == Role.LEG_R or role == Role.SHIN_L or role == Role.SHIN_R
 
 
-func _plain(bone: int) -> String:
-	return _skel.get_bone_name(bone).to_lower().replace("_", "").replace("-", "").replace(".", "").replace(" ", "")
-
-
-static func _has_word(text: String, words: Array[String]) -> bool:
-	for word in words:
-		if text.contains(word):
-			return true
-	return false
-
-
-func _bone_at(bone: int) -> Vector3:
-	return _skel_base * _skel.get_bone_global_pose(bone).origin
-
-
-## Gives the native poser the bends, once for each poser.
-func _hand_bends() -> bool:
-	var uppers: Array[RigidBody3D] = []
-	var lowers: Array[RigidBody3D] = []
-	var axes := PackedVector3Array()
-	var rests: Array[Basis] = []
-	var stops := PackedFloat64Array()
-	for b in _bends:
-		uppers.append(b.upper)
-		lowers.append(b.lower)
-		axes.append(b.axis)
-		rests.append(b.rest)
-		stops.append(b.start)
-		stops.append(b.least)
-		stops.append(b.most)
-	return _poser.bends(uppers, lowers, axes, rests, stops)
-
-
 ## The node that poses [param skinned], or null: a game may hand the ragdoll a plain node with the figure inside it.
 static func poser_of(root: Node, skinned: Node) -> Node:
 	var at := skinned
