@@ -140,12 +140,7 @@ func bash() -> void:
 ## A hit: the kit's flinch on the upper body, pushed past its authored pose so a third-person view reads it.
 # hot-script: rules once per hit, from the game's damage event; never per tick
 func flinch() -> void:
-	# One still coming in plays on: starting it over would pop back to the first pose.
-	if flinch_gain > 0.0 and not (overlay == GSHumanoidClips.HIT and _overlay_time < 2.0 * flinch_blend_in):
-		_start_overlay(GSHumanoidClips.HIT, 1.0)
-		_overlay_gain = flinch_gain
-		_overlay_blend = flinch_blend_in
-	secondary.hit()
+	GSSimFigureStrike.flinch_figure(self)
 
 
 ## A gesture over the upper body: wave, yes, no.
