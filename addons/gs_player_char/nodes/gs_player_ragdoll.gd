@@ -576,15 +576,7 @@ func _let_go() -> void:
 ## Lets a frozen body move again (a shot into it), simulating for up to another
 ## [member GSPlayerRagdollRules.max_sim_time].
 func wake() -> void:
-	if style == GSPlayerRagdollRules.Style.TOPPLE:
-		return
-	for part in _parts:
-		var body := part.body as RigidBody3D
-		if body != null:
-			body.freeze = false
-	settled = false
-	_restart_rest()
-	_sim_from = age
+	GSSimRagdollBodies.wake(self)
 
 
 ## Stops every part where it lies. Frozen bodies cost nothing to keep.
@@ -600,16 +592,7 @@ func freeze_all() -> void:
 
 ## Starts fading now, over [param seconds]. The cap's way to make room.
 func expire(seconds: float) -> void:
-	if expiring:
-		return
-	expiring = true
-	_fade_from = age
-	_fade_len = seconds
-	var sum := Vector3.ZERO
-	for part in _parts:
-		sum += _part_centre(part)
-	_fade_pivot = sum / maxf(float(_parts.size()), 1.0)
-	_fade_pivot.y = lowest_point()
+	GSSimRagdollBodies.expire(self, seconds)
 
 
 func _on_contact(_other: Node, part: Part) -> void:

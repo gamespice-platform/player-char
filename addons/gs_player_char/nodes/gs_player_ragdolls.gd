@@ -66,35 +66,7 @@ static func cap_of(server_max: int, machine: int) -> int:
 ## style hides bodies or there was nothing to copy (and then the figure is hidden all the same
 ## when the style is HIDE).
 func spawn(figure: Node3D, death: GSPlayerDeath, velocity: Vector3 = Vector3.ZERO) -> GSPlayerRagdoll:
-	if figure == null or rules == null:
-		return null
-
-	_reap()
-	var limit := cap()
-	var room := limit - 1
-	# Make room: the oldest go first, quickly. Those already fading do not count. 0 = no cap.
-	var standing: Array[GSPlayerRagdoll] = []
-	if limit > 0:
-		standing = _standing()
-	while standing.size() > room and not standing.is_empty():
-		standing.pop_front().expire(EVICT_FADE)
-		GSLog.debug(CHANNEL, "cap reached, oldest body fading", {"cap": cap()})
-
-	var reaction := reactions.find(death.reaction) if death != null and reactions != null else null
-	var made := GSPlayerRagdoll.build(figure, self, rules, reaction, death, velocity)
-	if made == null:
-		GSLog.debug(CHANNEL, "no body built", {"figure": figure.name})
-		return null
-
-	var _c := made.sound.connect(_on_sound)
-	_live.append(made)
-	if _yard == null:
-		_yard = GSPlayerRagdoll.open_yard(self)
-	if _yard != null:
-		# Deferred: a death may come from a script the yard's own tick called.
-		_yard.call_deferred(&"add", made)
-	spawned.emit(made)
-	return made
+	return _body_native.spawn(self, figure, death, velocity)
 
 
 ## Drops a copy of [param model] (a weapon's world model) as a physics prop that fades after
@@ -108,42 +80,7 @@ func drop_prop(model: Node3D, velocity: Vector3 = Vector3.ZERO) -> RigidBody3D:
 ## unless [member GSPlayerRagdollRules.shootable]. With [param from], a part behind world
 ## geometry is skipped: the impact point sits on the wall a body lies against.
 func shoot(point: Vector3, direction: Vector3, impulse: float = 4.0, radius: float = 0.6, from: Vector3 = Vector3.INF) -> bool:
-	if rules == null or not rules.shootable:
-		return false
-	direction = GSPlayerRagdollMath.finite_or(direction)
-	if not is_finite(impulse) or not point.is_finite():
-
-		return false
-
-	_reap()
-	var best: RigidBody3D = null
-	var best_d := radius
-	var hit_body: GSPlayerRagdoll = null
-	for body in _live:
-		for node in body.part_nodes():
-			var rb := node as RigidBody3D
-			if rb == null:
-				continue
-			var d := rb.global_position.distance_to(point)
-			if d < best_d and not _covered(from, rb.global_position):
-				best_d = d
-				best = rb
-				hit_body = body
-	if best == null:
-		return false
-	hit_body.wake()
-	best.freeze = false
-	var push := GSPlayerRagdollMath.unit(direction, Vector3.ZERO) * impulse * rules.force_scale
-	var lever := GSPlayerRagdollMath.finite_or(point - best.global_position)
-	best.apply_impulse(GSPlayerRagdollMath.finite_or(push), lever)
-	return true
-
-
-## True when world geometry lies between [param from] and [param target]; false without an origin.
-func _covered(from: Vector3, target: Vector3) -> bool:
-	if from == Vector3.INF or not is_inside_tree():
-		return false
-	return not GSPlayerRagdoll.crossing(get_world_3d().direct_space_state, from, target, rules.collision_mask).is_empty()
+	return _body_native.shoot(self, point, direction, impulse, radius, from)
 
 
 ## Bodies not yet fading, oldest first.
@@ -156,11 +93,7 @@ func _standing() -> Array[GSPlayerRagdoll]:
 
 
 func _reap() -> void:
-	var kept: Array[GSPlayerRagdoll] = []
-	for body in _live:
-		if is_instance_valid(body) and not body.is_queued_for_deletion():
-			kept.append(body)
-	_live = kept
+	GSSimRagdollBodies.reap(self)
 
 
 ## Bodies lying about now, fading ones included.
@@ -211,12 +144,6 @@ func clear() -> void:
 		if is_instance_valid(prop):
 			prop.queue_free()
 	_props.clear()
-
-
-func _on_sound(id: StringName, at: Vector3, strength: float) -> void:
-	sound.emit(id, at, strength)
-	if sound_fn.is_valid():
-		var _played: Variant = sound_fn.call(id, at, strength)
 
 
 func describe() -> Dictionary:
