@@ -20,98 +20,7 @@ static func build(
 	p_death: GSPlayerDeath,
 	velocity: Vector3 = Vector3.ZERO
 ) -> GSPlayerRagdoll:
-	if figure == null or world == null or p_rules == null or not figure.is_inside_tree():
-		return null
-	# NaN from a bad peer or bot body would break every wall ray from this body.
-	velocity = GSPlayerRagdollMath.finite_or(velocity)
-	if p_death != null:
-		p_death.direction = GSPlayerRagdollMath.finite_or(p_death.direction)
-		p_death.damage = p_death.damage if is_finite(p_death.damage) else 0.0
-
-	var chosen_style := p_rules.effective_style()
-	if chosen_style == GSPlayerRagdollRules.Style.HIDE:
-		figure.visible = false
-		return null
-
-	var hidden := meshes_of(figure).is_empty()
-	var meshes := meshes_of(figure, hidden)
-	if meshes.is_empty():
-		return null
-
-	var made := GSPlayerRagdoll.new()
-	made.name = "Ragdoll"
-	made.rules = p_rules
-	made.reaction = p_reaction if p_reaction != null else GSPlayerDeathReactions.stock().find(GSPlayerDeathReactions.LIMP)
-	made.death = p_death if p_death != null else GSPlayerDeath.new()
-	# A NaN direction or damage from a game's kill message would normalise to NaN and freeze the body.
-	made.death.direction = GSPlayerRagdollMath.finite_or(made.death.direction)
-	made.death.damage = GSPlayerRagdollMath.finite_float(made.death.damage)
-
-	made._rng.seed = made.death.roll_seed
-	made._anchor = figure.global_position + Vector3.UP * 0.9
-	world.add_child(made)
-	made._note_flight(figure.global_position)
-
-	# A skinned figure: its skeleton is copied, and the parts carry bones rather than meshes. What
-	# else it holds (a gun on a hand bone) is copied as meshes and rides on the nearest part.
-	var skinned := skinned_meshes(figure, hidden)
-	if not skinned.is_empty():
-		var poser := poser_of(figure, skinned[0])
-		if poser != null:
-			made._bone_speeds = poser.call(&"bone_speeds")
-			if clip_drive and made.reaction.clip != &"" and poser.has_method(&"death_clip"):
-				made._clip = poser.call(&"death_clip", made.reaction.clip) as Animation
-		made._copy_skeleton(skinned)
-		meshes = meshes.filter(func(m: MeshInstance3D) -> bool: return not skinned.has(m))
-
-	for mesh in meshes:
-		made._source_roles[mesh] = role_of(figure, mesh)
-	var groups := group_by_role(figure, meshes)
-	var named_torso := made._skel != null or meshes.any(func(m: MeshInstance3D) -> bool: return role_of(figure, m) == Role.TORSO)
-	if chosen_style == GSPlayerRagdollRules.Style.RAGDOLL and not named_torso:
-		# Nothing to hang limbs off: one piece is the honest body.
-		chosen_style = GSPlayerRagdollRules.Style.STIFF
-	made.style = chosen_style
-
-	var forward := -figure.global_basis.z
-	forward.y = 0.0
-	forward = GSPlayerRagdollMath.unit(forward, Vector3.FORWARD)
-
-	match chosen_style:
-		GSPlayerRagdollRules.Style.RAGDOLL:
-			if made.reaction.pose == GSPlayerDeathReaction.Pose.FACE_PLANT:
-				# A plank until it has tipped well over (or lands), then jointed; tight joints on impact threw the figure away (docs/ragdolls.md).
-				made._build_one(meshes, figure, true)
-				made._jointed_on_land = true
-			else:
-				made._build_jointed(groups)
-			made._step_out_of_walls()
-			made._drive(forward, velocity)
-			if not made._jointed_on_land:
-				made._carry_animation()
-				if not made._in_flight:
-					made._build_clip_drive()
-		GSPlayerRagdollRules.Style.STIFF:
-			made._build_one(meshes, figure, true)
-			made._step_out_of_walls()
-			made._drive(forward, velocity)
-		_:
-			made._build_one(meshes, figure, false)
-			made._start_topple(figure, forward)
-
-	figure.visible = false
-	made._pose_bones()
-
-	if made.reaction.start_sound != &"":
-		# Deferred: whoever built this connects to [signal sound] after build returns.
-		made.sound.emit.call_deferred(made.reaction.start_sound, figure.global_position + Vector3.UP, 1.0)
-
-	GSLog.debug(CHANNEL, "body down", {
-		"style": GSPlayerRagdollRules.style_name(chosen_style),
-		"reaction": String(made.reaction.id),
-		"parts": made._parts.size(),
-	})
-	return made
+	return GSSimRagdollBodies.build(figure, world, p_rules, p_reaction, p_death, velocity)
 
 
 ## The visible skinned meshes under [param figure] drawn by one skeleton, or none.
@@ -140,138 +49,29 @@ static func group_by_role(figure: Node, meshes: Array[MeshInstance3D]) -> Dictio
 
 
 func _build_jointed(groups: Dictionary) -> void:
-	if _skel != null:
-		_build_jointed_skeletal(groups)
-		return
-
-	var share_total := 0.0
-	for role: int in groups:
-		share_total += float(MASS_SHARE.get(role, 0.05))
-
-	var torso: Part = null
-	for role: int in [Role.TORSO, Role.HEAD, Role.ARM_L, Role.ARM_R, Role.LEG_L, Role.LEG_R]:
-		if not groups.has(role):
-			continue
-		var list: Array[MeshInstance3D] = groups[role]
-		var frame := Transform3D(GSPlayerRagdollMath.ortho(list[0].global_basis), list[0].global_position)
-		var part := _make_body(role, list, frame, rules.mass * float(MASS_SHARE.get(role, 0.05)) / share_total)
-		if role == Role.TORSO:
-			torso = part
-	_finish_joints(torso)
+	GSSimRagdollBodies.build_jointed(self, groups)
 
 
 ## One piece holding every mesh: STIFF as a rigid body, TOPPLE as a plain node.
 func _build_one(meshes: Array[MeshInstance3D], figure: Node3D, physical: bool) -> void:
-	var frame := Transform3D(GSPlayerRagdollMath.ortho(figure.global_basis), figure.global_position)
-	if physical:
-		var made := _make_body(Role.TORSO, meshes, frame, rules.mass)
-		if _skel != null:
-			_carry_bones(made, range(_skel.get_bone_count()), _skeletal_points(), true, true)
-		return
-	var part := Part.new()
-	part.role = Role.TORSO
-	var holder := Node3D.new()
-	holder.name = "Body"
-	add_child(holder)
-	holder.global_transform = frame
-	part.body = holder
-	var bounds := _copy_meshes(part, meshes, frame)
-	part.size = bounds.size
-	part.local_centre = bounds.get_center()
-	_parts.append(part)
-	if _skel != null:
-		_carry_bones(part, range(_skel.get_bone_count()), _skeletal_points(), false)
-
-
-func _make_body(role: int, meshes: Array[MeshInstance3D], frame: Transform3D, part_mass: float) -> Part:
-	var part := _new_body(role, frame, part_mass)
-	var bounds := _copy_meshes(part, meshes, frame) if not meshes.is_empty() else AABB(Vector3.ZERO, Vector3.ONE * 0.08)
-	_give_box(part, bounds)
-	return part
+	GSSimRagdollBodies.build_one(self, meshes, figure, physical)
 
 
 ## A rigid body for one part, placed at [param frame], with no shape yet.
 func _new_body(role: int, frame: Transform3D, part_mass: float) -> Part:
-	var part := Part.new()
-	part.role = role
-
-	var body := RigidBody3D.new()
-	body.name = String(Role.keys()[role]).to_pascal_case()
-	body.collision_layer = 0
-	body.collision_mask = rules.collision_mask
-	body.mass = maxf(part_mass, 0.5)
-	body.linear_damp = rules.linear_damp
-	body.angular_damp = rules.angular_damp
-	body.gravity_scale = rules.gravity_scale
-	# A launched head moves a metre in a frame: without this it is through the floor.
-	body.continuous_cd = true
-	body.can_sleep = true
-	var material := PhysicsMaterial.new()
-	material.friction = FRICTION
-	material.bounce = 0.05
-	body.physics_material_override = material
-	add_child(body)
-	body.global_transform = frame
-	part.body = body
-
-	if role == Role.TORSO or role == Role.HEAD:
-		body.contact_monitor = true
-		body.max_contacts_reported = 2
-		var _c := body.body_entered.connect(_on_contact.bind(part))
-
-	_parts.append(part)
-	return part
+	return GSSimRagdollBodies.new_body(self, role, frame, part_mass)
 
 
 ## Gives [param part]'s body its box: [param bounds] in its own frame.
 # hot-script: builds shape nodes, once per part of a body as it dies, never per tick or frame
 func _give_box(part: Part, bounds: AABB) -> void:
-	var body := part.body
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	# Never thinner than 8 cm: a flat shape tunnels into a floor even with CCD on.
-	box.size = Vector3(maxf(bounds.size.x, 0.08), maxf(bounds.size.y, 0.08), maxf(bounds.size.z, 0.08))
-	if contact_ease > 0.0 and not _in_flight:
-		box.custom_solver_bias = contact_ease
-	shape.shape = box
-	shape.position = bounds.get_center()
-	body.add_child(shape)
-	part.size = box.size
-	part.local_centre = shape.position
+	GSSimRagdollBodies.give_box(self, part, bounds)
 
 
 ## Copies [param meshes] under [param part]'s node where they are now, and returns their
 ## bounds in [param frame]'s space.
 func _copy_meshes(part: Part, meshes: Array[MeshInstance3D], frame: Transform3D) -> AABB:
-	var holder := part.body
-	var inverse := frame.affine_inverse()
-	var bounds := AABB()
-	var seeded := false
-
-	for source in meshes:
-		var copy := MeshInstance3D.new()
-		copy.mesh = source.mesh
-		copy.name = source.name
-		copy.set_meta(&"gs_role", int(_source_roles.get(source, source.get_meta(&"gs_role", Role.OTHER))))
-		copy.material_override = source.material_override
-		copy.cast_shadow = source.cast_shadow
-		for i in range(source.get_surface_override_material_count()):
-			copy.set_surface_override_material(i, source.get_surface_override_material(i))
-		holder.add_child(copy)
-		# Instance uniforms are how a figure is tinted per player (game-fatal-contact's team colour);
-		# a copy without them is everybody in the stock colour.
-		for prop in source.get_property_list():
-			var prop_name := String(prop["name"])
-			if prop_name.begins_with("instance_shader_parameters/"):
-				copy.set(prop_name, source.get(prop_name))
-		# The scale lives on the copy: a RigidBody3D's own scale is reset by the physics server.
-		copy.transform = inverse * source.global_transform
-		var local := copy.transform * source.mesh.get_aabb()
-		bounds = local if not seeded else bounds.merge(local)
-		seeded = true
-		part.copies.append(copy)
-		part.copy_rest.append(copy.transform)
-	return bounds
+	return GSSimRagdollBodies.copy_meshes(self, part, meshes, frame)
 
 
 # One path for rigid and skinned figures: a skinned part carries bones, posed to its part after

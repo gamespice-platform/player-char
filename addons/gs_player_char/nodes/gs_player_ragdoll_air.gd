@@ -38,22 +38,6 @@ var _air_drop := 0.0
 var _air_plant := false
 
 
-## Settles whether the body whose feet are at [param feet] falls through the air. Folding knees and a stiff plank both
-## need a floor, so those reactions fall limp there.
-func _note_flight(feet: Vector3) -> void:
-	if not air_loose or rules.effective_style() != GSPlayerRagdollRules.Style.RAGDOLL:
-		return
-	var thrown := rules.exaggerate and reaction.pose == GSPlayerDeathReaction.Pose.LAUNCH and reaction.launch_up > 0.0
-	var space := get_world_3d().direct_space_state  # perf-lint: allow singleton_lookup once per death, never per frame
-	var under := GSPlayerRagdollMath.crossing(space, feet + Vector3.UP * 0.4, feet + Vector3.DOWN * AIR_DEEP, rules.collision_mask)
-	_air_drop = AIR_DEEP if under.is_empty() else maxf(feet.y - (under.position as Vector3).y, 0.0)
-	_in_flight = thrown or _air_drop > AIR_REACH
-	_limb_weight = air_weight if _in_flight else 1.0
-	_air_plant = _in_flight and reaction.pose == GSPlayerDeathReaction.Pose.FACE_PLANT
-	if _in_flight and reaction.pose in [GSPlayerDeathReaction.Pose.CRUMPLE, GSPlayerDeathReaction.Pose.FACE_PLANT]:
-		reaction = GSPlayerDeathReactions.stock().find(GSPlayerDeathReactions.LIMP)
-
-
 ## How fast a body leaving at [param rise] metres a second upward turns to lie down as it meets the floor. Killed above
 ## the floor it has only until its feet are down: a short fall timed by its middle landed on its shins.
 func _air_turn(rise: float) -> float:
