@@ -85,47 +85,13 @@ static func on(skeleton: Node) -> GSHumanoidWorn:
 ## A corpse wears what [param source] wore: a copy under [param skeleton] that follows it by itself, over
 ## [param covers], the corpse's own meshes, which it hides. False when nothing was worn.
 static func pass_on(source: Skeleton3D, skeleton: Skeleton3D, covers: Array[MeshInstance3D] = []) -> bool:
-	var worn := on(source)
-	if worn == null:
-		return false
-	worn._stand()
-	var made := make(worn.scene.duplicate() as Node3D, skeleton, worn._kit_tall)
-	worn.follow(source)
-	if not made.ok:
-		return false
-	var twin := made.value as GSHumanoidWorn
-	twin.live = true
-	skeleton.add_child(twin)
-	twin.follow(skeleton)
-	for mesh in covers:
-		mesh.visible = false
-	return true
+	return GSSimWornPose.pass_on(source, skeleton, covers)
 
 
 ## Takes the pose of [param skeleton] (the one it was made for, or a copy).
 # native-twin: GSSimWornPose.follow
 func follow(skeleton: Skeleton3D) -> void:
-	if skeleton == null:
-		return
-	if not _asked:
-		_asked = true
-		_native = _to_native()
-	if _native != null:
-		_native.call(&"follow", skeleton)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-
-
-## The fit handed to GameSpice Sim, or null without the library.
-func _to_native() -> RefCounted:
-	if not ClassDB.class_exists(NATIVE_CLASS):
-		return null
-	var ids := PackedInt64Array()
-	for node in _nodes:
-		ids.append(node.get_instance_id())
-	var twin: RefCounted = ClassDB.instantiate(NATIVE_CLASS)
-	twin.call(&"kit", _read, _read_parent, _thighs, _kit_feet, _kit_centre, _kit_ankle)
-	var fits: bool = twin.call(&"model", ids, _bone, _rest, _parent, _kit, _undo, _facing, _size, _hips,
-			PackedVector3Array([_hips_off, _centre]), _soles, PackedVector3Array(_sole_at), _sole_rest)
-	return twin if fits else null
+	GSSimWornPose.follow_worn(self, skeleton)
 
 
 ## The model's own nodes, handed back as the file has them; the caller owns them.
@@ -139,9 +105,7 @@ func take_scene() -> Node3D:
 
 ## Every node back where the file has it.
 func _stand() -> void:
-	for i in _rest.size():
-		if _bone[i] < 0:
-			_nodes[i].transform = _rest[i]
+	GSSimWornPose.stand_worn(self)
 
 
 func _fit(p_scene: Node3D, skeleton: Skeleton3D, kit_tall: float) -> String:
