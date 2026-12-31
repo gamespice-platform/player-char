@@ -32,34 +32,6 @@ var _strip_cut := Vector2.ZERO
 var _strip_arrays: Array = []  # perf-lint: allow untyped_array a surface-arrays list, untyped by the Mesh API
 
 
-## The build's first stage: the figure, with the head, hidden and finger bones found.
-func _build_figure() -> void:
-	var figure := GSHumanoidFigure.new()
-	figure.name = "Arms"
-	# Arms at the eye stand on no floor: the figure's feet hang under the camera, and a floor lift there would move
-	# the arms off their solved grips.
-	figure.floor_mask = 0
-	figure.at_eye = true
-	add_child(figure)
-	figure.build(drawn_look, height)
-	_arms = figure
-	var skeleton := figure.skeleton()
-
-	if skeleton != null:
-		_head = skeleton.find_bone("Head")
-
-		for bone in HIDDEN_BONES:
-			var i := skeleton.find_bone(bone)
-			if i >= 0:
-				_bones.append(i)
-
-		for root in FINGER_ROOTS:
-			for side in [".L", ".R"]:
-				var f := skeleton.find_bone(root + side)
-				if f >= 0:
-					_fingers.append(f)
-
-
 ## The build's second stage, after the strip ([method _strip_phase]): strays hidden, the palm measured, the arms' material.
 func _build_dress(figure: GSHumanoidFigure) -> void:
 	var skeleton := figure.skeleton()

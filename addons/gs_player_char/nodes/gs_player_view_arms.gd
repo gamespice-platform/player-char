@@ -23,74 +23,20 @@ static func not_arm(bone_name: StringName, _rest: Vector3) -> bool:
 
 ## Builds the arms (once; a new [param p_look] rebuilds). Hidden until [method set_downed] says otherwise.
 func build(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
-	build_begin(p_look, p_height)
-	if _build_stage == _BUILD_CLIPS: _build_stage = _BUILD_FIGURE  # the figure builds the clips itself; a worker wait would only spin
-	while not build_step():
-		pass
+	GSSimViewArms.build_rig(self, p_look, p_height)
 
 
 ## Starts a [method build] that [method build_step] finishes over several calls, one stage each (the figure, then its
 ## mesh strip and material, then the real hands, then the mode), so a host warming rigs off-screen spreads one rig's
 ## cost over frames. A factory's arms are made here whole. The result is the same as [method build]'s.
 func build_begin(p_look: GSHumanoidLook = null, p_height: float = 1.8) -> void:
-	own_look = p_look if p_look != null else GSHumanoidLook.stock(0)
-	look = _override if _override != null else own_look
-	drawn_look = look
-	if long_sleeves and sleeve_colour.a > 0.0 and not GSHumanoidLook.registered.has(look.body):
-		drawn_look = look.copy()  # perf-lint: allow alloc once per build
-		drawn_look.top = sleeve_colour
-	height = p_height
-	_clear()
-	_build_stage = _BUILD_CLIPS
-	_clips_asked = false
-
-	if arms_factory.is_valid():
-		_arms = arms_factory.call(look, height) as Node3D
-		if _arms is GSHumanoidFigure:
-			(_arms as GSHumanoidFigure).floor_mask = 0
-			(_arms as GSHumanoidFigure).at_eye = true
-		if _arms != null:
-			add_child(_arms)
-			_build_stage = _BUILD_FINISH
+	GSSimViewArms.begin_rig(self, p_look, p_height)
 
 
 ## Runs the next stage of a build started by [method build_begin]; true once the arms are built (and when no build is
 ## pending). [method tick] leaves the arms alone until then.
 func build_step() -> bool:
-	match _build_stage:
-		_BUILD_CLIPS:
-			# The clip set builds on a worker (one body a call with no threads), so the figure finds it ready, not a 280 ms stall.
-			if not _clips_asked:
-				_clips_asked = true
-				GSHumanoidAssets.prepare_libraries([drawn_look.body])
-			if GSHumanoidAssets.poll_libraries():
-				_build_stage = _BUILD_FIGURE
-		_BUILD_FIGURE:
-			_build_figure()
-			_build_stage = _BUILD_DRESS
-		_BUILD_DRESS:
-			# The mesh strip is the dearest stage of a first build: a piece of it a call (see [method _strip_begin]).
-			if not _strip_begun:
-				_strip_begin(_arms as GSHumanoidFigure)
-				_strip_begun = true
-			if _strip_phase():
-				_strip_begun = false
-				_build_dress(_arms as GSHumanoidFigure)
-				_build_stage = _BUILD_HANDS
-		_BUILD_HANDS:
-			var figure := _arms as GSHumanoidFigure
-			if real_hands and figure.skeleton() != null and figure.mesh() != null:
-				_make_hands(figure)
-			_build_stage = _BUILD_FINISH
-		_BUILD_FINISH:
-			_build_stage = _BUILD_DONE
-			_fitted = false
-			_ticks = 0
-			_apply_mode()
-			return true
-		_:
-			return true
-	return false
+	return GSSimViewArms.step_rig(self)
 
 
 ## Whether a build started by [method build_begin] still has stages to run.
@@ -226,26 +172,3 @@ func describe() -> Dictionary:
 	return {"built": _arms != null, "shown": shown, "held": _holding(), "custom": arms_factory.is_valid(), "hidden_bones": _bones.size(),
 		"overridden": _override != null, "detailed": _detail_on, "run": snappedf(run, 0.01),
 		"real_hands": _real_on(), "left_arm": _arms != null and shown and not _left_hidden(), "reach_extended": snappedf(maxf(reach_extended_right, reach_extended_left), 0.001)}
-
-
-func _clear() -> void:
-	_build_stage = _BUILD_DONE
-	if _arms != null:
-		remove_child(_arms)
-		_arms.queue_free()
-		_arms = null
-
-	for hand in _hands:
-		if is_instance_valid(hand):
-			remove_child(hand)
-			hand.queue_free()
-	_hands.clear()
-	_pass_moved = false
-	_two_arm_mesh = null
-	_one_arm_mesh = null
-	_bones.clear()
-	_fingers.clear()
-	_palm_x = 0.0
-	_detail_on = false
-	_arm_skeleton = null
-	_depth_sent = Vector4(NAN, 0.0, 0.0, 0.0)
