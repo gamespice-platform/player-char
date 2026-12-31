@@ -11,76 +11,28 @@ const State := preload("gs_player_ragdoll_state.gd")
 ## The visible skinned meshes under [param figure] that are drawn by one skeleton (the first one
 ## found), or none. A skinned figure falls by its bones: see [method _copy_skeleton].
 static func skinned_meshes(figure: Node, hidden := false) -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
-	var skeleton: Skeleton3D = null
-	for mesh in meshes_of(figure, hidden):
-		if mesh.skin == null or mesh.skeleton.is_empty():
-			continue
-		var bones := mesh.get_node_or_null(mesh.skeleton) as Skeleton3D
-		if bones == null or (skeleton != null and bones != skeleton):
-			continue
-		skeleton = bones
-		out.append(mesh)
-	return out
+	return GSSimRagdollBodies.scan(figure, hidden, true)
 
 
 ## Every visible mesh under [param figure], minus top_level subtrees (effects that do not move with it);
 ## [param hidden] keeps hidden ones too, for a first-person body hidden by set_drawn that still leaves a corpse.
 static func meshes_of(figure: Node, hidden := false) -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
-	_collect(figure, out, true, hidden)
-	return out
-
-
-static func _collect(node: Node, out: Array[MeshInstance3D], is_root: bool, hidden: bool) -> void:
-	# A worn model is copied by [method GSHumanoidWorn.pass_on], over the mesh it covers.
-	if node is GSHumanoidWorn:
-		return
-	if not is_root and node is Node3D and ((not (node as Node3D).visible and not hidden and not node.has_meta(GSHumanoidWorn.COVERED)) or (node as Node3D).top_level):
-		return
-	if node is MeshInstance3D:
-		var mesh := node as MeshInstance3D
-		if mesh.mesh != null and mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
-			out.append(mesh)
-	for child in node.get_children():
-		_collect(child, out, false, hidden)
+	return GSSimRagdollBodies.scan(figure, hidden, false)
 
 
 ## The role a mesh plays, from its own name and its ancestors' up to [param figure].
 static func role_of(figure: Node, mesh: Node) -> int:
-	var node: Node = mesh
-	while node != null:
-		var role := role_of_name(String(node.name))
-		if role != State.Role.OTHER:
-			return role
-		if node == figure:
-			break
-		node = node.get_parent()
-	return State.Role.OTHER
+	return GSSimRagdollBodies.role_of(figure, mesh)
 
 
 ## The role one name says, or OTHER. Case and separators do not matter.
 static func role_of_name(text: String) -> int:
-	var t := text.to_lower().replace("_", "-").replace(" ", "-").replace(".", "-")
-	var left := t.contains("left") or t.ends_with("-l") or t.begins_with("l-")
-	var right := t.contains("right") or t.ends_with("-r") or t.begins_with("r-")
-	if t.contains("head") or t.contains("skull"):
-		return State.Role.HEAD
-	if t.contains("arm") or t.contains("hand") or t.contains("shoulder") or t.contains("elbow"):
-		if left != right:
-			return State.Role.ARM_L if left else State.Role.ARM_R
-	if t.contains("leg") or t.contains("foot") or t.contains("thigh") or t.contains("shin") or t.contains("knee"):
-		if left != right:
-			return State.Role.LEG_L if left else State.Role.LEG_R
-	for word in ["torso", "chest", "spine", "pelvis", "hips", "trunk", "belly"]:
-		if t.contains(word):
-			return State.Role.TORSO
-	return State.Role.OTHER
+	return GSSimRagdollBodies.role_of_name(text)
 
 
 ## Meshes by role. An OTHER mesh joins the role whose meshes' centre is nearest its own.
 static func group_by_role(figure: Node, meshes: Array[MeshInstance3D]) -> Dictionary:
-	return group(meshes, func(mesh: MeshInstance3D) -> int: return role_of(figure, mesh))
+	return GSSimRagdollBodies.group_by_role(figure, meshes)
 
 
 ## Groups [param meshes] by the role [param role_fn] gives each; an OTHER mesh joins the nearest group.
