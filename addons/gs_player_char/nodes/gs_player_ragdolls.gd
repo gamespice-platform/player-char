@@ -33,6 +33,7 @@ var _live: Array[GSPlayerRagdoll] = []
 var _props: Array[RigidBody3D] = []
 # The native tick of every body here (GSSimRagdollYard), made with the first; null with an older library.
 var _yard: Node = null
+var _body_native := GSSimRagdollBodies.new()
 
 
 ## Four on a machine that simulates physics on its only thread or is a phone; 0 (unlimited,
@@ -100,88 +101,7 @@ func spawn(figure: Node3D, death: GSPlayerDeath, velocity: Vector3 = Vector3.ZER
 ## [member GSPlayerRagdollRules.weapon_lifetime]. Null when off or the model has no mesh.
 ## Presentation only: nothing collides with it.
 func drop_prop(model: Node3D, velocity: Vector3 = Vector3.ZERO) -> RigidBody3D:
-	if model == null or rules == null or not rules.weapon_drop or not model.is_inside_tree():
-		return null
-	var meshes: Array[MeshInstance3D] = []
-	for mesh in GSPlayerRagdoll.meshes_of(model):
-		if not _is_effect(mesh, model):
-			meshes.append(mesh)
-	if meshes.is_empty():
-		return null
-
-	var frame := Transform3D(GSPlayerRagdollMath.ortho(model.global_basis), model.global_position)
-	var to_local := frame.affine_inverse()
-	var bounds := AABB()
-	var first := true
-	for mesh in meshes:
-		var box := (to_local * mesh.global_transform) * mesh.get_aabb()
-		bounds = box if first else bounds.merge(box)
-		first = false
-
-	var body := RigidBody3D.new()
-	body.name = "DroppedWeapon"
-	body.collision_layer = 0
-	body.collision_mask = rules.collision_mask
-	body.mass = 4.0
-	body.gravity_scale = rules.gravity_scale
-	body.continuous_cd = true
-	body.linear_damp = rules.linear_damp
-	body.angular_damp = 0.5
-	var material := PhysicsMaterial.new()
-	material.friction = 0.8
-	material.bounce = 0.25
-	body.physics_material_override = material
-	add_child(body)
-	body.global_transform = frame
-
-	var shape := CollisionShape3D.new()
-	var box_shape := BoxShape3D.new()
-	box_shape.size = bounds.size.max(Vector3.ONE * 0.06)
-	shape.shape = box_shape
-	shape.position = bounds.get_center()
-	body.add_child(shape)
-	for mesh in meshes:
-		var copy := mesh.duplicate(0) as MeshInstance3D
-		body.add_child(copy)
-		copy.visible = true
-		copy.global_transform = mesh.global_transform
-
-	body.linear_velocity = velocity + Vector3.DOWN * 1.5
-	body.angular_velocity = Vector3(0.0, 0.0, 2.0) * (1.0 if velocity.x >= 0.0 else -1.0)
-
-	var prop_cap := cap()
-	while prop_cap > 0 and _props.size() >= prop_cap:
-		var oldest := _props.pop_front()
-		if is_instance_valid(oldest):
-			oldest.queue_free()
-	_props.append(body)
-	var timer := get_tree().create_timer(rules.weapon_lifetime)
-	var _t := timer.timeout.connect(_expire_prop.bind(body))
-	GSLog.debug(CHANNEL, "weapon dropped", {"life": rules.weapon_lifetime})
-	return body
-
-
-## True for a mesh under a muzzle flash (duck-typed: it can be fired and asked if it shows).
-## Copied into a prop it freezes at the muzzle and inflates the collider, so the gun stood on end.
-static func _is_effect(mesh: Node, root: Node) -> bool:
-	var n := mesh.get_parent()
-	while n != null and n != root:
-		if n.has_method("is_showing") and n.has_method("fire"):
-			return true
-		n = n.get_parent()
-	return false
-
-
-func _expire_prop(prop) -> void:
-	# Untyped and checked first: a freed object converts to no type, and erase() on a typed array converts.
-	if not is_instance_valid(prop):
-		return
-	_props.erase(prop)
-	var body := prop as RigidBody3D
-	body.freeze = true
-	var tween := body.create_tween()
-	tween.tween_property(body, "scale", Vector3.ONE * 0.01, 0.4)
-	tween.tween_callback(body.queue_free)
+	return _body_native.drop_prop(self, model, velocity)
 
 
 ## Applies a shot's impulse to the lying part nearest [param point] (within [param radius]); false
