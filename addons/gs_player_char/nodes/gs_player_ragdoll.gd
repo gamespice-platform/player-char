@@ -61,35 +61,6 @@ func _build_jointed(groups: Dictionary) -> void:
 ## Where the body is, per role: world points of the skinned vertices (every third, each by the bone that moves it
 ## most), and that bone per role. Falls back to the bones' own joints when the mesh's arrays are not readable.
 # hot-script: runs once per death as the body is built, never in a tick or frame
-func _start_topple(figure: Node3D, forward: Vector3) -> void:
-	var dir := death.direction
-	dir.y = 0.0
-	var fall := GSPlayerRagdollMath.unit(dir, (forward if reaction.pose == GSPlayerDeathReaction.Pose.FACE_PLANT else -forward))
-	if reaction.pose == GSPlayerDeathReaction.Pose.FACE_PLANT:
-		fall = forward
-	var holder := _parts[0].body
-	# Pivot about the edge of the footprint on the side it falls to, so it lands lying ON the
-	# floor rather than half through it.
-	var bounds := AABB()
-	var seeded := false
-	for copy in _parts[0].copies:
-		var b := holder.global_transform * copy.transform * copy.mesh.get_aabb()
-		bounds = b if not seeded else bounds.merge(b)
-		seeded = true
-	if _skel != null:
-		var box := holder.global_transform * AABB(_parts[0].local_centre - _parts[0].size * 0.5, _parts[0].size)
-		bounds = box if not seeded else bounds.merge(box)
-	var reach := absf(fall.x) * bounds.size.x * 0.5 + absf(fall.z) * bounds.size.z * 0.5
-	var centre := bounds.get_center()
-	_topple_pivot = Vector3(centre.x, bounds.position.y, centre.z) + fall * reach
-	var axis := Vector3.UP.cross(fall).normalized()
-	if axis == Vector3.ZERO:
-		axis = Vector3.RIGHT
-	_topple = ClassDB.instantiate(TOPPLE_CLASS) if native_step_available() else null
-	if _topple != null:
-		_topple.begin(holder, _topple_pivot, axis)
-
-
 # hot-script: a span round advance, whose step and pose are native
 ## What lies between [param a] and [param b], found from either end. Map collision is one-sided
 ## triangles and a ray that meets the back of one reports nothing, so one cast misses a wall

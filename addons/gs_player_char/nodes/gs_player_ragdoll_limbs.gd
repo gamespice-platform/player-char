@@ -120,45 +120,6 @@ static func poser_of(root: Node, skinned: Node) -> Node:
 	return null
 
 
-## Adds to each part the speed its animation was moving it at, so a body falls out of its stride
-## rather than out of a statue.
-func _carry_animation() -> void:
-	if _bone_speeds.size() != _bone_roles.size():
-		return
-	for part in _parts:
-		var body := part.body as RigidBody3D
-		if body == null:
-			continue
-		var at := PackedVector3Array()
-		var speed := PackedVector3Array()
-		for bone in part.bones:
-			if _lost.has(bone) or _has_word(_plain(bone), CONTROL_WORDS):
-				continue
-			at.append(_bone_at(bone))
-			speed.append(_bone_speeds[bone])
-			for child in _skel.get_bone_children(bone):
-				if _lost.has(child):
-					continue
-				at.append(_bone_at(child))
-				speed.append(_bone_speeds[child])
-		if at.is_empty():
-			continue
-		var middle := Vector3.ZERO
-		var drift := Vector3.ZERO
-		for i in at.size():
-			middle += at[i] / at.size()
-			drift += speed[i] / at.size()
-		var turn := Vector3.ZERO
-		var spread := 0.0
-		for i in at.size():
-			turn += (at[i] - middle).cross(speed[i] - drift)
-			spread += at[i].distance_squared_to(middle)
-		var spin := (turn / spread).limit_length(LIMB_SPIN_MAX) if spread > 0.0001 else Vector3.ZERO
-		var centre_at := body.global_transform * part.local_centre
-		body.linear_velocity += (drift + spin.cross(centre_at - middle)).limit_length(LIMB_SPEED_MAX)
-		body.angular_velocity += spin
-
-
 func _part(role: int) -> Part:
 	for part in _parts:
 		if part.role == role:

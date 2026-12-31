@@ -38,51 +38,6 @@ var _air_drop := 0.0
 var _air_plant := false
 
 
-## How fast a body leaving at [param rise] metres a second upward turns to lie down as it meets the floor. Killed above
-## the floor it has only until its feet are down: a short fall timed by its middle landed on its shins.
-func _air_turn(rise: float) -> float:
-	var pull := maxf(float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * rules.gravity_scale, 0.1)
-	var sink := 0.0 if _air_drop > AIR_REACH else AIR_SINK
-	var flight := (rise + sqrt(rise * rise + 2.0 * pull * (_air_drop + sink))) / pull
-	return clampf(AIR_LIE * _rng.randf_range(0.85, 1.15) / maxf(flight, 0.1), AIR_SLOWEST, AIR_FASTEST)
-
-
-## The way a body goes over: the way it travels, a face plant on its face, else [param shot].
-func _air_way(shot: Vector3, forward: Vector3, travel: Vector3) -> Vector3:
-	var flat := Vector3(travel.x, 0.0, travel.z)
-	if flat.length() > AIR_TRAVEL:
-		return flat.normalized()
-	return forward if _air_plant else shot
-
-
-## Turns the whole body at [param omega], each limb moving with the joint it hangs from but turning slower than the part
-## above it and swinging a little of its own. Only the turn: the body's middle goes on at the speed it had.
-func _throw_as_one(torso: Part, omega: Vector3) -> void:
-	var speeds: Dictionary[Part, Vector3] = {torso: Vector3.ZERO}
-	var turns: Dictionary[Part, Vector3] = {torso: omega}
-	var drift := Vector3.ZERO
-	var mass := (torso.body as RigidBody3D).mass
-	for part in _parts:  # an upper part always comes before what hangs from it
-		if part == torso:
-			continue
-		var upper := _part(UPPER_OF[part.role]) if UPPER_OF.has(part.role) else null
-		if upper == null or not turns.has(upper):
-			upper = torso
-		var at := part.pivot if part.pivot != Vector3.INF else part.body.global_transform * part.joint_local.origin
-		var swing := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * AIR_SWING
-		turns[part] = omega if part.role == Role.HEAD or part.role == Role.HIPS else turns[upper] * AIR_TRAIL + swing
-		speeds[part] = speeds[upper] + turns[upper].cross(at - _part_centre(upper)) + turns[part].cross(_part_centre(part) - at)
-		var body := part.body as RigidBody3D
-		drift += speeds[part] * body.mass
-		mass += body.mass
-	drift /= mass
-	for part: Part in turns:
-		var body := part.body as RigidBody3D
-		body.angular_damp = AIR_DAMP
-		body.angular_velocity += turns[part]
-		body.linear_velocity += speeds[part] - drift
-
-
 ## Whether a broken body's bone was shrunk to nothing ([GSPlayerBodyBreak]): the limb is gone, and so is its part.
 static func is_shrunk(pose: Transform3D, rest: Transform3D) -> bool:
 	return pose.basis.x.length_squared() < rest.basis.x.length_squared() * 0.0001
