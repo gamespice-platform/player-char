@@ -63,36 +63,6 @@ func _tie_native() -> void:
 	_ties_native = _poser.links(parents, children, in_parent, in_child)
 
 
-## A trunk with flesh on only one side of the waist is one part.
-func _fold_waist(points: Dictionary) -> void:
-	if points.has(Role.HIPS) == points.has(Role.TORSO) and _waist_point() != Vector3.INF:
-		return
-	if points.has(Role.HIPS):
-		var trunk: Array = points.get(Role.TORSO, [])
-		trunk.append_array(points[Role.HIPS] as Array)
-		points[Role.TORSO] = trunk
-		var _gone := points.erase(Role.HIPS)
-	for bone in _bone_roles.size():
-		if _bone_roles[bone] == Role.HIPS:
-			_bone_roles[bone] = Role.TORSO
-
-
-## Where the spine leaves the pelvis, or INF when no chest bone hangs from a hips one.
-func _waist_point() -> Vector3:
-	for bone in _bone_order:
-		var parent := _skel.get_bone_parent(bone)
-		if parent >= 0 and _bone_roles[bone] == Role.TORSO and _bone_roles[parent] == Role.HIPS:
-			return _bone_at(bone)
-	return Vector3.INF
-
-
-func _mass_share(role: int, points: Dictionary) -> float:
-	if role == Role.HIPS:
-		return float(MASS_SHARE[Role.TORSO]) * HIPS_SHARE
-	var share := super(role, points)
-	return share * (1.0 - HIPS_SHARE) if role == Role.TORSO and points.has(Role.HIPS) else share
-
-
 ## The part [param part]'s cone hangs from: the hips for a leg when the body has them, else [param torso].
 func _parent_of(part: Part, torso: Part) -> Part:
 	if part.role == Role.LEG_L or part.role == Role.LEG_R:

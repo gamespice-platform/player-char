@@ -12,7 +12,6 @@ const TOPPLE_CLASS := &"GSSimRagdollTopple"
 const THICK := 0.2
 static var _native_known := -1
 # One native instance for the box maths, which keeps nothing between calls.
-static var _native_boxes: Object = null
 # This body's native poser, planned from its parts' bones at its first step; dropped when the parts change ([method _carry_bones], [method _become_jointed]).
 var _poser: Object = null
 # Whether [member _poser] owns the parts' last places, speeds and rest clock.
@@ -99,21 +98,6 @@ func _hand_cones() -> bool:
 		spans.append(cone.swing)
 		spans.append(cone.twist)
 	return _poser.cones(parents, children, axes, alongs, rests, spans)
-
-
-## The points of every role in [param roles], in the order of the roles.
-static func _native_cloud(roles: Dictionary, points: Dictionary) -> PackedVector3Array:
-	var cloud := PackedVector3Array()
-	for role: int in roles:
-		cloud.append_array(PackedVector3Array(points.get(role, []) as Array))  # perf-lint: allow alloc once a body, as it is built
-	return cloud
-
-
-## The box round [param cloud] seen through [param inverse], without its farthest points unless [param whole].
-static func _native_box(cloud: PackedVector3Array, inverse: Transform3D, whole: bool) -> AABB:
-	if _native_boxes == null:
-		_native_boxes = ClassDB.instantiate(NATIVE_POSE_CLASS)
-	return _native_boxes.trimmed(cloud, inverse, whole)
 
 
 func _restart_rest() -> void:

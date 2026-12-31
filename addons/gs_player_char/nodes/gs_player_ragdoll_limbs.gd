@@ -86,68 +86,8 @@ static func _has_word(text: String, words: Array[String]) -> bool:
 	return false
 
 
-## A limb whose flesh is all on one side of its joint is one part: its lower bones go back to the upper.
-## [param points] is by role, so it changes with them.
-func _fold_limbs(points: Dictionary) -> void:
-	for lower: int in UPPER_OF:
-		var upper := UPPER_OF[lower]
-		if points.has(lower) == points.has(upper):
-			continue
-		if points.has(lower):
-			points[upper] = points[lower]
-			var _gone := points.erase(lower)
-		for bone in _bone_roles.size():
-			if _bone_roles[bone] == lower:
-				_bone_roles[bone] = upper
-
-
-## The share of the body's mass a part of [param role] carries among the parts in [param points].
-func _mass_share(role: int, points: Dictionary) -> float:
-	if UPPER_OF.has(role):
-		return float(MASS_SHARE[UPPER_OF[role]]) * (1.0 - UPPER_SHARE)
-	var share := float(MASS_SHARE.get(role, 0.05))
-	return share * UPPER_SHARE if LOWER_OF.has(role) and points.has(LOWER_OF[role]) else share
-
-
-## The meshes a limb holds (a gun), moved to its lower part when that has the bone nearest them.
-func _split_meshes(groups: Dictionary, points: Dictionary) -> Dictionary:
-	var out := {}
-	for role: int in groups:
-		for mesh: MeshInstance3D in groups[role]:
-			var to := role
-			if LOWER_OF.has(role) and points.has(LOWER_OF[role]) and _nearest_role(mesh.global_position, role) == LOWER_OF[role]:
-				to = LOWER_OF[role]
-			if not out.has(to):
-				out[to] = [] as Array[MeshInstance3D]
-			(out[to] as Array[MeshInstance3D]).append(mesh)
-	return out
-
-
-func _nearest_role(at: Vector3, upper: int) -> int:
-	var best := upper
-	var best_d := INF
-	for bone in _bone_roles.size():
-		if _bone_roles[bone] != upper and _bone_roles[bone] != LOWER_OF[upper]:
-			continue
-		var d := at.distance_squared_to(_bone_at(bone))
-		if d < best_d:
-			best_d = d
-			best = _bone_roles[bone]
-	return best
-
-
 func _bone_at(bone: int) -> Vector3:
 	return _skel_base * _skel.get_bone_global_pose(bone).origin
-
-
-## The knee or elbow: the lower limb's bone that hangs from the upper one, or INF when none does.
-func _bend_point(role: int) -> Vector3:
-	if UPPER_OF.has(role):
-		for bone in _bone_order:
-			var parent := _skel.get_bone_parent(bone)
-			if _bone_roles[bone] == role and parent >= 0 and _bone_roles[parent] == UPPER_OF[role]:
-				return _bone_at(bone)
-	return Vector3.INF
 
 
 ## Where a lower limb ends: its foot or hand bone, else the middle of [param part]'s box. A boot's
@@ -310,14 +250,6 @@ func lowest_point() -> float:
 				var b := copy.global_transform * copy.mesh.get_aabb()
 				lowest = minf(lowest, b.position.y)
 	return lowest
-
-
-## Centres a skinned leg's swing cone down the spine, tipped forward: a hip goes much further forward than back.
-## [param to_hip] runs from the torso to the hip; the centre is kept in the torso's frame.
-func _centre_hip(leg: Part, torso: Part, to_hip: Vector3, forward: Vector3) -> void:
-	var down := to_hip.slide(forward.cross(Vector3.UP).normalized()).normalized()
-	var fwd := forward.slide(down).normalized()
-	leg.swing_centre = torso.body.global_basis.inverse() * down.rotated(down.cross(fwd).normalized(), deg_to_rad(HIP_REST_DEG))
 
 
 ## A cone is centred on the pose its joint is made in: turns [param part] with a swing centre to it, so a leg caught
