@@ -118,20 +118,7 @@ func set_downed(on: bool) -> void:
 ## re-applying the mode each time looked the figure's clip up by a recursive find_child and re-keyed both arms' bones.
 # hot-script: hook runs when the held item or its fit changes, not each frame
 func set_held(grip: GSViewGrip) -> void:
-	if grip == _grip:
-		return
-	# A new weapon is a cut: the old gun's elbow side must not slew across 25 degrees a frame to the new one's (a 0.1 m a frame sweep).
-	_last_pole_right = Vector3.ZERO
-	_last_pole_left = Vector3.ZERO
-	_pole_speed_right = 0.0
-	_pole_speed_left = 0.0
-	# Nor keep its clearing turn: the scan eases from it, so a fresh draw starts its elbow scan from rest, not from the
-	# swivel the last weapon left.
-	_turn_right = 0.0
-	_turn_left = 0.0
-	_swap_cut = true
-	_grip = grip
-	_apply_mode()
+	GSSimViewArms.set_grip(self, grip)
 
 
 ## Added to the host's weapon mount (metres, in the yaw pivot's frame) so the weapon breathes and bobs with the shoulders; the hands reach for the grip either way.
@@ -155,33 +142,7 @@ func lensed(world: Transform3D) -> Transform3D:
 
 
 func _apply_mode() -> void:
-	var was := shown
-	shown = _downed or _grip != null
-
-	if _arms == null:
-		return
-
-	_arms.visible = shown and not hide_until_fitted
-	var held := _holding()
-	if not (shown and held):
-		for hand in _hands:
-			hand.visible = false
-
-	if _arms.has_method("set_motion"):
-		_arms.call("set_motion", {"downed": _downed, "propped": false})
-	if _arms.has_method("set_hold"):
-		_arms.call("set_hold", GSHumanoidFigure.Hold.GUN if _grip != null and not _downed else GSHumanoidFigure.Hold.NONE)
-
-	# Only a change of mode refits (the fit depends on nothing else): a refit on every weapon swap let two
-	# unfitted ticks lean from where the last frame left the arms, then snapped them back, and the elbow jumped.
-	if was != shown or held != _was_holding:
-		_fitted = false
-		_ticks = 0
-	if was != shown or _grip != null or not _right.is_empty():
-		_right.clear()
-		_left.clear()
-	_was_holding = held
-	_show_when_fitted()
+	GSSimViewArms.apply_mode(self)
 
 
 ## Advances the arms; [param speed] is the player's ground speed, which drives the crawl. The whole tick (the clip, the swap ease, sway,
