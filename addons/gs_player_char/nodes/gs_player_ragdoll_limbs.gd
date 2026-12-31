@@ -90,66 +90,6 @@ func _bone_at(bone: int) -> Vector3:
 	return _skel_base * _skel.get_bone_global_pose(bone).origin
 
 
-## Where a lower limb ends: its foot or hand bone, else the middle of [param part]'s box. A boot's
-## vertices are no guide, since most of them are in front of the ankle.
-func _limb_end(part: Part) -> Vector3:
-	for bone in part.bones:
-		var text := _plain(bone)
-		if not _has_word(text, CONTROL_WORDS) and (text.contains("foot") or text.contains("hand") or text.contains("wrist")):
-			return _bone_at(bone)
-	return part.body.global_transform * part.local_centre
-
-
-## Joins [param lower] to [param upper] with a hinge from straight to folded, about the axis the limb
-## is already bent round, or the way that joint bends when it is straight.
-func _join_hinge(upper: Part, lower: Part, forward: Vector3) -> void:
-	var leg := is_leg(lower.role)
-	var up_dir := GSPlayerRagdollMath.unit((lower.pivot - upper.pivot) * 10.0, Vector3.DOWN)
-	var low_dir := GSPlayerRagdollMath.unit((_limb_end(lower) - lower.pivot) * 10.0, up_dir)
-	var fold := -forward if leg else forward
-	var natural := up_dir.cross(fold)
-	if natural.length_squared() < 0.01:
-		natural = up_dir.cross(Vector3.DOWN if leg else Vector3.UP)
-	var bent := up_dir.cross(low_dir)
-	var axis := bent.normalized() if bent.length() > 0.26 else natural.normalized()
-	var now := up_dir.signed_angle_to(low_dir, axis)
-	var most := deg_to_rad(KNEE_DEG if leg else ELBOW_DEG)
-	var give := deg_to_rad(STRAIGHT_GIVE_DEG)
-
-	var joint := HingeJoint3D.new()
-	joint.name = "Bend%d" % lower.role
-	add_child(joint)
-	var x := (up_dir - axis * up_dir.dot(axis)).normalized()
-	joint.global_transform = Transform3D(Basis(x, axis.cross(x), axis), lower.pivot)
-	joint.set_flag(HingeJoint3D.FLAG_USE_LIMIT, true)
-	# The hinge counts its angle the other way round from a right-handed turn about its axis.
-	joint.set_param(HingeJoint3D.PARAM_LIMIT_LOWER, -maxf(most - now, give))
-	joint.set_param(HingeJoint3D.PARAM_LIMIT_UPPER, maxf(now, 0.0) + give)
-	joint.node_a = joint.get_path_to(upper.body)
-	joint.node_b = joint.get_path_to(lower.body)
-	lower.joint = joint
-	if is_arm(lower.role):
-		for part: Part in [upper, lower]:
-			(part.body as RigidBody3D).physics_material_override.friction = arm_friction
-	var bend_of := Bend.new()
-	bend_of.upper = upper.body as RigidBody3D
-	bend_of.lower = lower.body as RigidBody3D
-	bend_of.axis = (upper.body.global_basis.inverse() * axis).normalized()
-	bend_of.rest = (upper.body.global_basis.inverse() * lower.body.global_basis).inverse()
-	bend_of.start = now
-	bend_of.least = minf(now, deg_to_rad(BRAKE_SHORT_DEG))
-	bend_of.most = maxf(most, now + give)
-	_bends.append(bend_of)
-	if brake:
-		_weigh_down(lower)
-
-
-func _weigh_down(part: Part) -> void:
-	var body := part.body as RigidBody3D
-	var sides := part.size * part.size
-	body.inertia = Vector3(sides.y + sides.z, sides.x + sides.z, sides.x + sides.y) * body.mass / 12.0 * LIMB_INERTIA * _limb_weight
-
-
 ## Gives the native poser the bends, once for each poser.
 func _hand_bends() -> bool:
 	var uppers: Array[RigidBody3D] = []
@@ -250,21 +190,3 @@ func lowest_point() -> float:
 				var b := copy.global_transform * copy.mesh.get_aabb()
 				lowest = minf(lowest, b.position.y)
 	return lowest
-
-
-## A cone is centred on the pose its joint is made in: turns [param part] with a swing centre to it, so a leg caught
-## mid-stride cannot swing as far again and fold the body in half. It turns at most [param widest], so the pose it is
-## put back to lies inside the cone. Returns where the body was, to put it back after.
-func _turn_to_swing_centre(torso: Part, part: Part, widest: float) -> Transform3D:
-	var held := part.body.global_transform
-	if part.swing_centre != Vector3.ZERO:
-		var pivot := held * part.joint_local.origin
-		var along := (held.basis * part.joint_local.basis.x).normalized()
-		var way := Quaternion(along, (torso.body.global_basis * part.swing_centre).normalized())
-		if start_inside:
-			way = Quaternion.IDENTITY.slerp(way, minf(1.0, widest / maxf(way.get_angle(), 0.0001)))
-		var turn := Basis(way)
-		part.body.global_transform = Transform3D(turn * held.basis, pivot + turn * (held.origin - pivot))
-		# The joint reads where the server has the body, and a node's move reaches it late.
-		part.body.force_update_transform()
-	return held

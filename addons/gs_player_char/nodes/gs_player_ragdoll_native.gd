@@ -34,8 +34,7 @@ static func native_step_available() -> bool:
 ## Makes this body's native poser: its parts and the bones each carries.
 # native-twin: GSSimRagdollPose.plan_parts
 func _plan_native() -> void:
-	_poser = ClassDB.instantiate(NATIVE_POSE_CLASS)
-	var _writes: int = _poser.plan_parts(_parts, _plan_bodies, _plan_offsets, _bone_order)
+	GSSimRagdollBodies.plan(self)
 
 
 ## Forgets the native plan because the parts changed; the rest clock carries on into the next one.

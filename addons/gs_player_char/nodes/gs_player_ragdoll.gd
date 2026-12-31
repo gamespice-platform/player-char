@@ -61,16 +61,6 @@ func _build_jointed(groups: Dictionary) -> void:
 ## Where the body is, per role: world points of the skinned vertices (every third, each by the bone that moves it
 ## most), and that bone per role. Falls back to the bones' own joints when the mesh's arrays are not readable.
 # hot-script: runs once per death as the body is built, never in a tick or frame
-## Puts every carried bone where its part now is.
-# native-twin: GSSimRagdollPose.pose
-func _pose_bones() -> void:
-	if _skel == null or not native_step_available():
-		return
-	if _poser == null:
-		_plan_native()
-	_poser.pose(_skel, _skel_base.affine_inverse())
-
-
 func _start_topple(figure: Node3D, forward: Vector3) -> void:
 	var dir := death.direction
 	dir.y = 0.0
