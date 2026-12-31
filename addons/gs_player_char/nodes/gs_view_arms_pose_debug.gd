@@ -28,35 +28,4 @@ func _init() -> void:
 
 ## Redraws for this frame. [param pairs] holds [socket, target, hand bone] per hand, in world space.
 func draw(skeleton: Skeleton3D, pairs: Array) -> void:
-	global_transform = Transform3D.IDENTITY
-	_mesh.clear_surfaces()
-	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	for pair: Array in pairs:
-		_cross(pair[0], Color.YELLOW)
-		_cross(pair[1], Color.CYAN)
-		var hand := _bone(skeleton, pair[2]).origin
-		_line(pair[1], hand, Color.RED if hand.distance_to(pair[1]) > tolerance else Color.GREEN)
-	for bone in ARM_BONES:
-		if skeleton.find_bone(bone) < 0:
-			continue
-		var at := _bone(skeleton, bone)
-		_line(at.origin, at.origin + at.basis.x.normalized() * size, Color.RED)
-		_line(at.origin, at.origin + at.basis.y.normalized() * size, Color.GREEN)
-		_line(at.origin, at.origin + at.basis.z.normalized() * size, Color.BLUE)
-	_mesh.surface_end()
-
-
-func _bone(skeleton: Skeleton3D, bone: String) -> Transform3D:
-	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone))
-
-
-func _cross(at: Vector3, color: Color) -> void:
-	for axis in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
-		_line(at - axis * size * 0.5, at + axis * size * 0.5, color)
-
-
-func _line(from: Vector3, to: Vector3, color: Color) -> void:
-	_mesh.surface_set_color(color)
-	_mesh.surface_add_vertex(from)
-	_mesh.surface_set_color(color)
-	_mesh.surface_add_vertex(to)
+	GSSimViewArms.debug_pose(self, skeleton, pairs)
