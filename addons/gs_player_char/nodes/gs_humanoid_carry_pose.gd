@@ -1,5 +1,5 @@
 class_name GSHumanoidCarryPose
-extends RefCounted
+extends GSSimCarryPose
 
 ## The gun arm of a [GSHumanoidFigure] as others see it: the gun hand where a [GSHumanoidCarry] stance says, eased between
 ## stances and swaying with the gait, the other hand on the foregrip. Written after the legs; hit zones never follow it.
@@ -33,70 +33,10 @@ const GRIP_CLIP := &"ual_idle"
 const GRIP_ARMS: Array[String] = ["LowerArm.R", "LowerArm.L"]
 
 var style: GSHumanoidCarry = null  ## The style drawn, or null for none; until [method set_class] a gun is carried as a rifle.
-## Whether a game chose the style: only then does the other hand take the foregrip on its own.
-var explicit := false:
-	set(value):
-		if value != explicit:
-			explicit = value
-			_tell_flags()
 ## A game's own stance for a class, by [member GSHumanoidCarry.id] (&"rifle", ...): [method set_class] with that class (or a
 ## name read as it) draws this one instead of [method GSHumanoidCarry.for_class]'s; shared, never written.
 var class_styles: Dictionary[StringName, GSHumanoidCarry] = {}
 
-## How far the carry is drawn (0 to 1), and how far each stance is blended in.
-var weight := 0.0:
-	set(value):
-		if value != weight:
-			weight = value
-			_tell_eases()
-var aim := 0.0:
-	set(value):
-		if value != aim:
-			aim = value
-			_tell_eases()
-var reload := 0.0:
-	set(value):
-		if value != reload:
-			reload = value
-			_tell_eases()
-var swap := 0.0:
-	set(value):
-		if value != swap:
-			swap = value
-			_tell_eases()
-
-## Held raised (aiming down sights), reloading and changing weapon, as the game says.
-var raised := false:
-	set(value):
-		if value != raised:
-			raised = value
-			_tell_flags()
-var reloading := false:
-	set(value):
-		if value != reloading:
-			reloading = value
-			_tell_flags()
-var switching := false:
-	set(value):
-		if value != switching:
-			switching = value
-			_tell_flags()
-
-## How far a wall in front pulls the gun back along its barrel, in metres of the figure's frame (0 for no wall), so the muzzle stops at the wall. The game measures it (a ray from the shoulder along the barrel) and sets it each tick.
-var wall_pull := 0.0:
-	set(value):
-		if value != wall_pull:
-			wall_pull = value
-			if _state != null:
-				_state.call(&"wall", value)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-## Where the other hand goes this frame, in skeleton space; INF for nowhere. The last finite one is kept for [method free_hand], which lowers the hand from there.
-var support_grip := Vector3.INF:
-	set(value):
-		support_grip = value
-		if value.is_finite():
-			_last_grip = value
-var _last_grip := Vector3.INF
-var _turns: Array[Quaternion] = []
 var _bones: Dictionary = {}
 ## [member _bones] packed for the native carry, per Animation.
 var _bones_packed: Dictionary[Variant, PackedInt32Array] = {}
@@ -125,80 +65,15 @@ var _grip_bones := PackedInt32Array()
 var _grip_pose: Array[Quaternion] = []
 ## The `GSSimFigurePose` that last drew the arm natively, and whether it still needs the body and style.
 var _native: RefCounted = null
-var _native_stale := true
 ## When true, [method apply] leaves the finger, arm and spine ease to [method ease_due].
 var defer_ease := false
 ## What [method apply] left for [method ease_due]: 0 nothing, 1 the undrawn ease, 2 the drawn one.
 var _ease_due := 0
 ## The same ease in GameSpice Sim ([GSHumanoidNativeEase]), which then owns the last pose and the time left; null in script.
 var _ease: RefCounted = null
-## [method step] in GameSpice Sim ([GSHumanoidNativeCarry]), which owns the eases and clocks.
-var _state: RefCounted = GSHumanoidNativeCarry.make()
 ## Whether this frame's [method ease_due] (or [method ease_fingers]) turned the spine and gun arm off the pose the support hand was
 ## solved on: [member support_grip] has moved with the gun hand, and the support arm wants solving again (the figure does it).
 var eased := false
-
-
-func _tell_flags() -> void:
-	if _state == null:
-		return
-	var bits := (GSHumanoidNativeCarry.RAISED if raised else 0) | (GSHumanoidNativeCarry.RELOADING if reloading else 0) \
-			| (GSHumanoidNativeCarry.SWITCHING if switching else 0) | (GSHumanoidNativeCarry.STYLED if style != null else 0) \
-			| (GSHumanoidNativeCarry.EXPLICIT if explicit else 0)
-	_state.call(&"flags", bits)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-
-
-func _tell_eases() -> void:
-	if _state != null:
-		_state.call(&"put", weight, aim, reload, swap)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-
-
-## How the gun is carried: a class ([constant GSHumanoidCarry.CLASSES]: &"rifle", &"pistol", &"sniper", ...), a
-## [GSHumanoidCarry], or null for the clip's arms alone.
-func set_class(kind: Variant) -> void:
-	explicit = true
-	if kind is StringName or kind is String:
-		var stock := GSHumanoidCarry.for_class(StringName(kind))
-		_set_style(class_styles.get(stock.id, stock) if stock != null else null)
-	else:
-		_set_style(kind as GSHumanoidCarry)
-
-
-func _set_style(p_style: GSHumanoidCarry) -> void:
-	# A weapon swap to another class closes the hand on another grip: eased like a new clip, or the third-person
-	# fingers snapped at the swap frame (a stock style is made anew each call, so the id says whether it changed).
-	if p_style != style and (p_style == null or style == null or p_style.id != style.id):
-		if _ease != null:
-			_ease.call(&"restyled")
-	style = p_style
-	_tell_flags()
-	_turns.clear()
-	_native_stale = true
-	if style == null:
-		return
-	var turns: Array[Vector3] = [style.ready_turn, style.sprint_turn, style.aim_turn, style.reload_turn, style.swap_turn]
-	for turn in turns:
-		_turns.append(Quaternion.from_euler(turn * (PI / 180.0)))
-
-
-## A shot: the gun goes to the shoulder, kicks, and stays up for a moment.
-func fired() -> void:
-	if _state != null:
-		_state.call(&"fired", style.bolt if style != null else 0.0)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-
-
-var bash_seconds := 0.5  ## Seconds a gun bash ([method bashed]) takes; 0 for none.
-
-
-# native-twin: GSSimCarryState.bashed
-func bashed() -> void:
-	if _state != null and _state.has_method(&"bashed"): _state.call(&"bashed", bash_seconds)  # perf-lint: allow dynamic_call an older library has no such method
-
-
-# hot-script: told when the gun in hand changes: a multiplier on the style's kick, degrees of roll, seconds to settle
-func set_kick(strength: float, roll: float, seconds: float) -> void:
-	if _state != null and _state.has_method(&"set_kick"):  # perf-lint: allow dynamic_call an older library has no such method
-		_state.call(&"set_kick", strength, roll, seconds)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## The eases snapped to where they are heading, the next [method step] seeded like a first one: for a figure drawn again

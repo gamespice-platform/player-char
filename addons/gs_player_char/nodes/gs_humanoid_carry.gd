@@ -97,72 +97,7 @@ const KICKS := {&"rifle": Vector3(0.03, 13.0, 5.0), &"smg": Vector3(0.04, 6.0, 1
 ## A new carry for [param kind] (one of [constant CLASSES]; "smg", "carbine", "assault" and the like read as
 ## the nearest), or null for a class held in one hand without a stance (melee, thrown). Each call builds its own.
 static func for_class(kind: StringName) -> GSHumanoidCarry:
-	var c: GSHumanoidCarry = new()
-	match String(kind).to_lower():
-		"rifle", "assault", "carbine", "ar", "lmg":
-			c.id = &"rifle"
-			c.crouch_lift = 25.0
-		"smg":
-			c.id = &"smg"
-			c.crouch_lift = 20.0
-			c.ready_turn = Vector3(-8.0, 16.0, 0.0)
-			c.aim_grip = Vector3(0.08, 0.91, -0.12)
-			c.support = Vector3(0.0, -0.03, -0.22)
-		"shotgun":
-			c.id = &"shotgun"
-			c.ready_grip = Vector3(0.12, 0.85, -0.06)
-			c.aim_grip = Vector3(0.08, 0.91, -0.02)
-		"sniper", "marksman", "dmr":
-			c.id = &"sniper"
-			# Out, down and forward of the chest: nearer, a long scope's eyepiece went into a big head.
-			c.ready_grip = Vector3(0.11, 0.79, -0.10)
-			c.ready_turn = Vector3(-2.0, 8.0, 0.0)
-			c.sprint_grip = Vector3(0.13, 0.77, -0.28)
-			c.sprint_turn = Vector3(0.0, 14.0, -4.0)
-			c.aim_grip = Vector3(0.11, 0.78, -0.04)
-			c.support = Vector3(0.0, -0.03, -0.34)
-			c.bolt = 0.9
-			c.crouch_lift = 30.0
-		"heavy", "minigun", "launcher":
-			# A launcher is its own class (API 112), the heavy numbers but for where the gun is held, so a game
-			# can shoulder it in class_styles while a minigun stays at the hip; before 112 it read as "heavy".
-			c.id = &"launcher" if String(kind).to_lower() == "launcher" else &"heavy"
-			# A launcher's tube, as long as the body, ran through the head at the minigun's chest height: it rides
-			# outboard and under the chin.
-			c.ready_grip = Vector3(0.20, 0.78, -0.12) if c.id == &"launcher" else Vector3(0.10, 1.06, -0.04)
-			c.ready_turn = Vector3(-4.0, 4.0, 0.0)
-			c.aim_grip = Vector3(0.19, 0.82, -0.12) if c.id == &"launcher" else Vector3(0.09, 1.10, -0.04)
-			c.aim_turn = Vector3(0.0, 2.0, 0.0)
-			c.sprint_grip = Vector3(0.14, 0.66, -0.22)
-			c.sprint_turn = Vector3(-30.0, 30.0, -15.0)
-			c.support = Vector3(0.0, -0.05, -0.34)
-			c.follow = 0.6
-			# A heavy is reloaded low, where it is carried.
-			c.reload_grip = Vector3(0.12, 0.76, -0.28)
-			c.reload_turn = Vector3(-2.0, 15.0, 35.0)
-		"pistol", "handgun", "revolver":
-			c.id = &"pistol"
-			c.ready_grip = Vector3(0.06, 0.76, -0.30)
-			c.ready_turn = Vector3(-35.0, 5.0, 0.0)
-			c.aim_grip = Vector3(0.07, 0.90, -0.46)
-			c.aim_turn = Vector3(0.0, 0.0, 0.0)
-			c.sprint_grip = Vector3(0.25, 0.60, -0.14)
-			c.sprint_turn = Vector3(-65.0, 0.0, 0.0)
-			c.reload_grip = Vector3(0.08, 1.12, -0.30)
-			c.reload_turn = Vector3(5.0, 10.0, 20.0)
-			c.swap_grip = Vector3(0.24, 0.58, -0.14)
-			c.swap_turn = Vector3(-65.0, 0.0, 0.0)
-			c.support = Vector3(-0.04, -0.02, -0.01)
-			c.walk_sway = Vector3(0.008, 0.010, 2.0)
-			c.run_sway = Vector3(0.020, 0.018, 4.0)
-			c.follow = 0.4
-		_:
-			return null
-	var k: Vector3 = KICKS.get(c.id, Vector3(c.kick, c.kick_climb, c.body_kick))
-	c.kick = k.x
-	c.kick_climb = k.y
-	c.body_kick = k.z
-	return c
+	return GSHumanoidNativeCarry.words.for_class(kind) as GSHumanoidCarry if GSHumanoidNativeCarry.words != null else null
 
 
 ## The class and whether it is two-handed.
