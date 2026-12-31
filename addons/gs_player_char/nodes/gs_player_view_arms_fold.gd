@@ -55,60 +55,10 @@ var _trunk_hold := 0.0
 ## Takes the trunk's mean pose from the clip [param figure] plays and hands it to the native arms, once per clip.
 # hot-script: hook once per clip, asked by the native tick
 func _trunk_bind(skeleton: Skeleton3D, figure: GSHumanoidFigure) -> void:
-	_trunk_skeleton = skeleton
-	_trunk_clip = figure.clip
-	_trunk_means(skeleton, _clip_of(figure))
-	_trunk_send()
-
-
-## Gives the native arms the bones and means [method _trunk_means] took: four floats a mean.
-func _trunk_send() -> void:
-	var means := PackedFloat32Array()
-	for q in _trunk_mean:
-		means.append_array([q.x, q.y, q.z, q.w])
-	_poser.trunk_set(_trunk_bones, means, _trunk_place)
+	GSSimViewArms.bind_trunk(self, skeleton, figure)
 
 
 ## The clip [param figure] plays, or null.
 func _clip_of(figure: GSHumanoidFigure) -> Animation:
 	var player := figure.body_node().find_child("AnimationPlayer", true, false) as AnimationPlayer
 	return player.get_animation(figure.clip) if player != null and player.has_animation(figure.clip) else null
-
-
-## Each [constant HELD_TRUNK] bone [param clip] turns, with its rotation (and position, where keyed) averaged over the
-## clip; none without a clip.
-func _trunk_means(skeleton: Skeleton3D, clip: Animation) -> void:
-	_trunk_bones.clear()
-	_trunk_mean.clear()
-	_trunk_place.clear()
-	if clip == null:
-		return
-	for named in HELD_TRUNK:
-		var bone := skeleton.find_bone(named)
-		var track := _trunk_track(clip, named, Animation.TYPE_ROTATION_3D)
-		var moved := _trunk_track(clip, named, Animation.TYPE_POSITION_3D)
-		if bone < 0 or (track < 0 and moved < 0):
-			continue
-		var place := Vector3.ZERO
-		var sum := Vector4.ZERO
-		var first := clip.rotation_track_interpolate(track, 0.0) if track >= 0 else Quaternion.IDENTITY
-		for k in TRUNK_SAMPLES:
-			var at := clip.length * k / TRUNK_SAMPLES
-			if moved >= 0:
-				place += clip.position_track_interpolate(moved, at) / TRUNK_SAMPLES
-			if track >= 0:
-				var q := clip.rotation_track_interpolate(track, at)
-				q = -q if q.dot(first) < 0.0 else q
-				sum += Vector4(q.x, q.y, q.z, q.w)
-		sum = sum.normalized()
-		_trunk_bones.append(bone)
-		_trunk_place.append(place if moved >= 0 else Vector3.INF)
-		_trunk_mean.append(Quaternion(sum.x, sum.y, sum.z, sum.w))
-
-
-## [param clip]'s track of [param type] on the bone [param named], or -1.
-func _trunk_track(clip: Animation, named: String, type: Animation.TrackType) -> int:
-	for t in clip.get_track_count():
-		if clip.track_get_type(t) == type and String(clip.track_get_path(t)).ends_with(":" + named):  # perf-lint: allow string_build once per clip change
-			return t
-	return -1

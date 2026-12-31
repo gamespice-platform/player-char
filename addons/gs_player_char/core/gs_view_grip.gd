@@ -84,18 +84,4 @@ func hand_up_world(slot: int) -> Vector3:
 
 ## [member bounds], measured on first use when the host did not set it; empty when there is nothing to measure.
 func bounds_local() -> AABB:
-	if bounds.has_volume() or _measured or not is_valid():
-		return bounds
-	_measured = true
-	bounds = _measure(anchor, Transform3D.IDENTITY, AABB())
-	return bounds
-
-
-static func _measure(node: Node, to_anchor: Transform3D, box: AABB) -> AABB:
-	if node is MeshInstance3D and (node as MeshInstance3D).visible and (node as MeshInstance3D).get_aabb().has_volume():
-		var own := to_anchor * (node as MeshInstance3D).get_aabb()
-		box = own if not box.has_volume() else box.merge(own)
-	for child in node.get_children():
-		if child is Node3D:
-			box = _measure(child, to_anchor * (child as Node3D).transform, box)
-	return box
+	return GSSimViewArms.grip_bounds(self)

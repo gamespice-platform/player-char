@@ -159,11 +159,7 @@ func tick(speed: float, delta: float) -> void:
 ## The bones of both arms and their reach's scale, read by the native tick once per skeleton.
 # hot-script: hook once per skeleton, asked by the native tick
 func _bind_reach(skeleton: Skeleton3D, figure: GSHumanoidFigure) -> void:
-	var clip := _clip_of(figure)
-	_right = GSHumanoidIk.keyed_bones(skeleton, figure.body_node(), clip, ["UpperArm.R", "LowerArm.R", "Middle1.R"])
-	_left = GSHumanoidIk.keyed_bones(skeleton, figure.body_node(), clip, ["UpperArm.L", "LowerArm.L", "Middle1.L"])
-	_extend_scale = _arm_scale(skeleton, _right)
-	_pack_pass_bones()
+	GSSimViewArms.bind_reach(self, skeleton, figure)
 
 
 ## With [member hide_until_fitted], the arms show once fitted and posed one tick past [constant FIT_TICKS].
@@ -185,18 +181,7 @@ var _mitt_sent := NAN
 ## Seats the posed head bone at this node's origin; the clip already lies the person head toward -Z.
 # hot-script: hook runs when the held item or its fit changes, not each frame
 func _fit() -> void:
-	_fitted = true
-	var skeleton: Skeleton3D = (_arms as GSHumanoidFigure).skeleton() if _arms is GSHumanoidFigure else null
-
-	if skeleton == null or _head < 0:
-		return
-
-	_arms.transform = Transform3D.IDENTITY
-	var head := _arms.global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(_head)).origin
-	var eye := held_eye_from_head if _holding() else eye_from_head
-	var basis := Basis.from_scale(Vector3(held_scale * held_spread, held_scale, held_scale)) if _holding() else Basis.IDENTITY
-	_arms.transform = Transform3D(basis, -(basis * head + eye))
-	_base = _arms.position
+	GSSimViewArms.fit_head(self)
 
 
 ## Where each wrist (the kit's finger roots) goes on [param grip], world: [firing, support] (support INF for one hand).
