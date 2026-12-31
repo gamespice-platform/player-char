@@ -16,35 +16,15 @@ const LEAD_STEPS := 8.0
 
 # The native poser holding every part's place before the last step and after it; null while no step is kept.
 var _keeper: Object = null
+var _frame_cost: Script = GSFrameCost
 # Whether that poser has the rigid meshes too.
 var _keeper_copies := false
 # Physics steps noted since the body died; the lead runs out over them.
 var _steps_noted := 0
 
 
-func _process(_delta: float) -> void:
-	draw_between(_led(Engine.get_physics_interpolation_fraction()))
-
-
 ## [param fraction] with the lead added: [constant LEAD] steps at death, none after LEAD_STEPS.
 # hot-script: one sum a body a frame, handed to the library's pose_between; a call for it would cost more
-func _led(fraction: float) -> float:
-	if not seeded:
-		return fraction
-	return fraction + maxf(0.0, LEAD * (1.0 - (_steps_noted - 1 + fraction) / LEAD_STEPS))
-
-
-## Draws the body at [param fraction] of the way through its last physics step; past 1 it goes on as it moved.
-## The rigid meshes (a block figure's all, a skinned one's gun) move within their parts; the fade writes them itself.
-# native-twin: GSSimRagdollPose.pose_between
-func draw_between(fraction: float) -> void:
-	if not smooth or settled or _keeper == null:
-		return
-	var _drawn: bool = _keeper.pose_between(_skel, _skel_base.affine_inverse(), fraction)
-	if not expiring:
-		_keeper.copies_between(fraction)
-
-
 ## Notes where a physics step left the parts; the first note after a change of parts has no step before it.
 # hot-script: hook the first step of a set of parts and a body come to rest; GSSimRagdollStep notes every other step
 func _note_step() -> void:

@@ -47,7 +47,7 @@ func _step_join(steps: RefCounted) -> void:
 	_frame_armed = false
 
 
-## This frame's arms as one row for the figure's rig, drawn with every other figure's by [method GSHumanoidNativeRig.flush]; false
+## This frame's arms as one row for the figure's rig, drawn with every other figure's by the native figure batch; false
 ## for a frame it does not draw: a free hand, or a carry whose finger ease is not made yet.
 func _queue_rig(seen: bool, far: float, up: Vector3) -> bool:
 	var style := carry.style
@@ -203,14 +203,3 @@ func _bind_rig(held: Array, plan: Variant) -> void:  # perf-lint: allow untyped_
 	var support := _support_packed_for(clip)
 	_rig.call(&"clip", _anim.get_animation(clip).get_instance_id(), arm, keyed, aim, support,  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 		_support_chain_from(support[0]) if not support.is_empty() else _no_ints)
-
-
-## The rig's answer for this figure, from [param at] in [param out].
-func _rig_done(out: PackedFloat64Array, at: int) -> void:
-	var told := int(out[at + 3])
-	carry.support_grip = Vector3(out[at], out[at + 1], out[at + 2])
-	carry.eased = told & GSHumanoidNativeRig.EASED != 0
-	_wrap_w = out[at + 4]
-	_st_supported = told & GSHumanoidNativeRig.SUPPORTED != 0
-	if _st_held and carry.eased and _st_supported and told & GSHumanoidNativeRig.RESOLVED == 0:
-		_apply_support()

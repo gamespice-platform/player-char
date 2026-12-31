@@ -556,26 +556,6 @@ func _start_topple(figure: Node3D, forward: Vector3) -> void:
 
 
 # hot-script: a span round advance, whose step and pose are native
-func _physics_process(delta: float) -> void:
-	var since := GSFrameCost.now()
-	advance(delta)
-	GSFrameCost.add(&"ragdoll", since)
-
-
-## Ages the body by [param delta]: the topple, the land check, settling and the fade. Public so
-## a suite can step it. Without GameSpice Sim the body lies as it was made until its time is up.
-# native-twin: GSSimRagdollStep.advance
-func advance(delta: float) -> void:
-	if _stepper == null:
-		_stepper = ClassDB.instantiate(STEP_CLASS)
-	if _stepper != null:
-		_stepper.advance(self, delta)
-		return
-	age += delta
-	if rules != null and age >= rules.lifetime:
-		queue_free()
-
-
 ## What lies between [param a] and [param b], found from either end. Map collision is one-sided
 ## triangles and a ray that meets the back of one reports nothing, so one cast misses a wall
 ## crossed the wrong way.

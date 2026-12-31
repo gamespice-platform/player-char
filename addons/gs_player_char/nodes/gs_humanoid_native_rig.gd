@@ -7,9 +7,8 @@ extends RefCounted
 
 const RIG_CLASS := &"GSSimFigureRig"
 
-## Doubles in a figure's row, and in its answer: the grip (3), the bits and the wrap's weight.
+## Doubles in a figure's row.
 const ROW := 21
-const OUT := 5
 
 ## The row's bits.
 const AIM := 1
@@ -51,15 +50,3 @@ static func queue(figure: Object, rig: RefCounted, to_figure: Transform3D, row: 
 	_calls.append(to_figure)
 	_rows.append_array(row)
 	_figures.append(figure)
-
-
-## Draws every figure queued and tells each what came of it.
-static func flush(batch: RefCounted) -> void:
-	if _figures.is_empty():
-		return
-	var out: PackedFloat64Array = batch.call(&"rigs", _calls, _rows)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	for i in _figures.size():
-		_figures[i].call(&"_rig_done", out, i * OUT)  # perf-lint: allow dynamic_call naming the figure's class here is a cyclic reference
-	_calls.clear()
-	_rows.clear()
-	_figures.clear()

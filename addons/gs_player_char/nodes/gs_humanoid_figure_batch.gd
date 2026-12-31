@@ -48,24 +48,16 @@ func flush() -> int:
 ## [param count] limits it to the first that many (-1: all). A figure listed more than once (a game that carried its step over) counts each entry against its step rate
 ## but is posed once, over their summed time at the last speed: only the last pose would be drawn.
 static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, count: int = -1) -> void:
-	var n := figures.size() if count < 0 else mini(count, figures.size())
-	var batch := GSHumanoidNativeLegs.batch()
-	var steps := GSHumanoidNativeSteps.shared()
-	if batch == null or steps == null:
-		return
-	var live: Array[GSHumanoidFigure] = []
-	_open(steps, figures, speeds, deltas, n, live)
-	if live.is_empty():
-		return
-	if steps.upper_all(live, GSHumanoidNativeMind.STATES):
-		GSHumanoidNativeRig.flush(batch)
-	steps.lower_all(live, GSHumanoidNativeMind.STATES)
+	driver().animate(figures, speeds, deltas, count)
 
 
-# native-twin: GSSimFigureSteps.open
-## Counts every figure's entries and starts the step of those due, into [param live], their minds run and clips stepped, in GameSpice Sim: script runs only for a
-## figure whose action ended, whose grip changed or that may have settled ([method GSHumanoidFigureFrame.settle]).
-static func _open(steps: RefCounted, figures: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array, n: int, live: Array[GSHumanoidFigure]) -> void:  # perf-lint: allow untyped_array the callers' lists are Array
-	steps.tune_from(GSHumanoidFigure)
-	live.assign(steps.open(figures, speeds, deltas, n, GSHumanoidAssets.lod_distances, GSHumanoidFrames.watchers, GSHumanoidFigureFrame,
-			GSHumanoidClips.HIT, GSHumanoidFigure.BLEND_OUT, GSHumanoidNativeClips.threads, GSHumanoidNativeMind.STATES))
+static var _driver: GSSimFigureBatch
+
+
+static func driver() -> GSSimFigureBatch:
+	if _driver == null:
+		_driver = GSSimFigureBatch.new()
+		_driver.configure(GSHumanoidNativeSteps.shared(), GSHumanoidFigure, GSHumanoidAssets,
+				GSHumanoidFrames, GSHumanoidFigureFrame, GSHumanoidNativeClips, GSHumanoidNativeRig,
+				GSHumanoidNativeMind.STATES, GSHumanoidClips.HIT, GSHumanoidFigure.BLEND_OUT)
+	return _driver

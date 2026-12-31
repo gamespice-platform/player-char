@@ -22,6 +22,7 @@ var _tick_wanted := true
 var _central := false
 var _ticked_frame := -1
 var _own_tick := false
+var _ticker_type: Script = FigureTicks
 
 
 ## Starts or stops this figure's frame: `set_process` when it ticks itself, the ticker's skip when it is central.
@@ -43,49 +44,10 @@ func is_central() -> bool:
 
 func _ready() -> void:
 	if FigureTicks.batch == null:
-		FigureTicks.batch = load("res://addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd")
+		FigureTicks.batch = load("res://addons/gs_player_char/nodes/gs_humanoid_figure_batch.gd").driver()
 	# Always: between calls to [method GSHumanoidFigure.animate] (a far body's skipped frames) the drawn origin still
 	# moves, and the lift follows it.
 	set_process(true)
-
-
-# native-twin: GSSimFigureTicks.step
-func _process(delta: float) -> void:
-	_ticked_frame = Engine.get_process_frames()
-	if _own_frame != null:
-		_own_frame.step(self, delta, lift_range, FigureTicks.batch)
-	if central_tick and not _own_tick and not Engine.is_editor_hint():
-		_join_central()
-
-
-## Hands this figure to the tree's ticker and stops its own `_process`. A later `set_process(true)` brings it back
-## here for a frame; the stamp stops a double tick.
-func _join_central() -> void:
-	var ticks := _figure_ticks()
-	if ticks == null or ticks._native == null:
-		return
-	_tick_wanted = true
-	set_process(false)
-	if not _central:
-		_central = true
-		ticks.join(self)
-
-
-## The tree's ticker, made and parented at the end of the root on first use.
-static func _figure_ticks() -> Node:
-	var loop := Engine.get_main_loop() as SceneTree
-	if loop == null:
-		return null
-	if loop.has_meta(TICKS_META):
-		var held: Variant = loop.get_meta(TICKS_META)
-		if is_instance_valid(held):
-			return held
-	var made := FigureTicks.new()
-	made.name = "GSHumanoidFigureTicks"
-	made.process_mode = Node.PROCESS_MODE_ALWAYS
-	loop.root.add_child.call_deferred(made)
-	loop.set_meta(TICKS_META, made)
-	return made
 
 
 ## The ticker, or null before any figure joined it. For a suite.

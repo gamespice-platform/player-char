@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimHumanoidFigureNode
 
 ## [GSHumanoidFigure]'s distance tuning and bone names, at the bottom of its chain: the frame and aim helpers read
 ## them here (by path) instead of naming GSHumanoidFigure, which named them back, a parser cycle Godot 4.7 never

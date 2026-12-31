@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimPlayerRagdollNode
 
 ## [GSPlayerRagdoll]'s constants, part record and state, split out to keep each file small.
 

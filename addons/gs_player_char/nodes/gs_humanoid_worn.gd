@@ -2,7 +2,7 @@
 ## it hangs under the figure's skeleton, scaled to the figure's height, and takes that skeleton's pose each step.
 ## The figure keeps its own skeleton, so clips, aim, hand mounts and hit zones are unchanged; only its mesh is hidden.
 class_name GSHumanoidWorn
-extends Node3D
+extends GSSimHumanoidWornNode
 
 const Actions := preload("../core/gs_humanoid_actions.gd")
 const Upload := preload("../core/gs_humanoid_upload.gd")
@@ -100,14 +100,6 @@ static func pass_on(source: Skeleton3D, skeleton: Skeleton3D, covers: Array[Mesh
 	for mesh in covers:
 		mesh.visible = false
 	return true
-
-
-# hot-script: hook a live corpse copy only passes the frame on to follow()
-func _process(_delta: float) -> void:
-	if live:
-		follow(get_parent() as Skeleton3D)
-	else:
-		set_process(false)
 
 
 ## Takes the pose of [param skeleton] (the one it was made for, or a copy).

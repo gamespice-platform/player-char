@@ -4,13 +4,10 @@ extends "gs_player_ragdoll_push.gd"
 ## and the fade of a dying one.
 
 const FADE_CLASS := &"GSSimRagdollFade"
-const STEP_CLASS := &"GSSimRagdollStep"
 const YARD_CLASS := &"GSSimRagdollYard"
 ## False leaves every body to its own script's tick and draw ; a body the yard
 ## holds goes back to its script at the next step.
 static var yarded := true
-# The one stepper of every body its own script ticks ([method GSPlayerRagdoll.advance]).
-static var _stepper: Object = null
 # This body's native fade, made at its first faded tick; dropped when the parts change.
 var _fade: Object = null
 

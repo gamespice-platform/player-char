@@ -1,5 +1,5 @@
 class_name GSPlayerBodyBreak
-extends Node3D
+extends GSSimPlayerBodyBreakNode
 
 ## A body coming apart: the chosen meshes, copied into tumbling pieces that land, lie a while, and shrink away.
 ## See [GSPlayerBreakRules] for how much. Originals are copied and hidden (the player may be freed mid-flight);
@@ -435,42 +435,6 @@ func _add_piece(source: MeshInstance3D, centre: Vector3, along: Vector3, rng: Ra
 	_sizes.append(copy.scale)
 
 
-func _process(delta: float) -> void:
-	advance(delta)
-
-
-## Ages the pieces; public so a suite can drive it without waiting.
-func advance(delta: float) -> void:
-	_age += delta
-
-	if rules == null or _age < rules.lifetime:
-		return
-
-	var left := 1.0 - clampf((_age - rules.lifetime) / maxf(rules.fade, 0.01), 0.0, 1.0)
-
-	if left <= 0.0:
-		queue_free()
-		return
-
-	_shrink(left)
-
-
-# native-twin: GSSimRagdollFade.shrink
-func _shrink(left: float) -> void:
-	if _fade == null and ClassDB.class_exists(&"GSSimRagdollFade"):
-		_plan_fade()
-
-	if _fade != null:
-		_fade.shrink(left)
-
-
 # hot-script: runs once, at the pieces' first faded tick
-func _plan_fade() -> void:
-	var pieces: Array[Node3D]
-	pieces.assign(_pieces)
-	_fade = ClassDB.instantiate(&"GSSimRagdollFade")
-	_fade.pieces(pieces, PackedVector3Array(_sizes))
-
-
 func describe() -> Dictionary:
 	return {"pieces": _pieces.size(), "age": _age}
