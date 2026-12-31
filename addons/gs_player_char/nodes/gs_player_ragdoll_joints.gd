@@ -63,27 +63,6 @@ func _tie_native() -> void:
 	_ties_native = _poser.links(parents, children, in_parent, in_child)
 
 
-## Gives the pelvis, and the bones above it, their own part: what is below the first spine bone.
-func _split_waist() -> void:
-	if not bend or not waist:
-		return
-	var pelvis := -1
-	for bone in _bone_order:
-		var text := _plain(bone)
-		if _bone_roles[bone] == Role.TORSO and (text.contains("hips") or text.contains("pelvis")):
-			pelvis = bone
-			break
-	if pelvis < 0:
-		return
-	var above: Dictionary[int, bool] = {}
-	for bone in _bone_order:
-		var parent := _skel.get_bone_parent(bone)
-		if parent == pelvis or above.has(parent):
-			above[bone] = true
-		elif _bone_roles[bone] == Role.TORSO:
-			_bone_roles[bone] = Role.HIPS
-
-
 ## A trunk with flesh on only one side of the waist is one part.
 func _fold_waist(points: Dictionary) -> void:
 	if points.has(Role.HIPS) == points.has(Role.TORSO) and _waist_point() != Vector3.INF:

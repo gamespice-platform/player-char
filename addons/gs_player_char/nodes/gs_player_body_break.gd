@@ -47,17 +47,12 @@ static func break_apart(
 
 ## Copies of the stumps on [param from] onto [param to], a skeleton with the same bones (the ragdoll's).
 static func attach_stumps(from: Skeleton3D, to: Skeleton3D) -> void:
-	for child in from.get_children():
-		if child.has_meta(STUMP):
-			to.add_child(child.duplicate())
+	GSSimRagdollBodies.attach_stumps(from, to)
 
 
 ## Every stump off [param skeleton], for a body made whole.
 static func clear_stumps(skeleton: Skeleton3D) -> Skeleton3D:
-	for child in skeleton.get_children():
-		if child.has_meta(STUMP):
-			skeleton.remove_child(child)
-			child.queue_free()
+	GSSimRagdollBodies.clear_stumps(skeleton)
 	return skeleton
 
 

@@ -41,8 +41,6 @@ const SKINNED_ROLES: Array[int] = [
 	Role.TORSO, Role.HIPS, Role.HEAD, Role.ARM_L, Role.FOREARM_L, Role.ARM_R, Role.FOREARM_R,
 	Role.LEG_L, Role.SHIN_L, Role.LEG_R, Role.SHIN_R,
 ]
-const LOWER_WORDS: Array[String] = ["lowerarm", "forearm", "hand", "wrist", "lowerleg", "shin", "calf", "foot", "toe"]
-const UPPER_LEG_WORDS: Array[String] = ["upleg", "upperleg", "thigh"]
 ## Rig controls: they have a place but no flesh, so no limb is measured from them.
 const CONTROL_WORDS: Array[String] = ["ctrl", "ik", "roll", "pole"]
 ## An upper limb's share of the whole limb's mass.
@@ -77,20 +75,6 @@ static func is_leg(role: int) -> bool:
 	return role == Role.LEG_L or role == Role.LEG_R or role == Role.SHIN_L or role == Role.SHIN_R
 
 
-## Gives the bones past a knee or elbow the lower limb's role, parents first ([member _bone_order]).
-func _split_limbs() -> void:
-	if not bend:
-		return
-	for bone in _bone_order:
-		var role := _bone_roles[bone]
-		if not LOWER_OF.has(role):
-			continue
-		var parent := _skel.get_bone_parent(bone)
-		var under := parent >= 0 and _bone_roles[parent] == LOWER_OF[role]
-		if under or _is_lower(_plain(bone), _plain(parent) if parent >= 0 else ""):
-			_bone_roles[bone] = LOWER_OF[role]
-
-
 func _plain(bone: int) -> String:
 	return _skel.get_bone_name(bone).to_lower().replace("_", "").replace("-", "").replace(".", "").replace(" ", "")
 
@@ -100,12 +84,6 @@ static func _has_word(text: String, words: Array[String]) -> bool:
 		if text.contains(word):
 			return true
 	return false
-
-
-static func _is_lower(text: String, parent: String) -> bool:
-	if _has_word(text, LOWER_WORDS):
-		return true
-	return text.contains("leg") and not _has_word(text, UPPER_LEG_WORDS) and _has_word(parent, UPPER_LEG_WORDS)
 
 
 ## A limb whose flesh is all on one side of its joint is one part: its lower bones go back to the upper.
