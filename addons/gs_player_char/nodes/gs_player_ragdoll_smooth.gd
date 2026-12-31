@@ -28,89 +28,16 @@ var _steps_noted := 0
 ## Notes where a physics step left the parts; the first note after a change of parts has no step before it.
 # hot-script: hook the first step of a set of parts and a body come to rest; GSSimRagdollStep notes every other step
 func _note_step() -> void:
-	if settled:
-		if is_processing():
-			_forget_steps()
-			set_process(false)
-			for part in _parts:
-				for i in part.copies.size():
-					if not expiring:
-						part.copies[i].transform = part.copy_rest[i]
-		return
-	if not is_processing():
-		set_process(true)
-	_steps_noted += 1
-	if _keeper == null:
-		_start_steps()
-		if not seeded:
-			return
-	if _keeper != null:
-		_keeper.note_between()
+	GSSimRagdollBodies.note_step(self)
 
 
 ## Gives new parts a last step to be drawn within: [param carried] by the one piece they were, or where their own
 ## speed had them one and two steps ago. Unseeded, both ends are where they are.
 # hot-script: hook runs once, when a body starts falling or a face plant goes limp
-func _start_steps(carried: Array[Transform3D] = []) -> void:
-	_forget_steps()
-	if not native_step_available():
-		return
-	if _poser == null:
-		_plan_native()
-	_keeper = _poser
-	_hand_copies()
-	if not seeded:
-		_keeper.note_between()
-		return
-	var delta := 1.0 / Engine.physics_ticks_per_second
-	var from: Array[Transform3D] = []
-	var to: Array[Transform3D] = []
-	for part in _parts:
-		var now := part.body.global_transform
-		from.append(carried[0] * now if not carried.is_empty() else _step_back(part, 2.0 * delta))
-		to.append(carried[1] * now if not carried.is_empty() else _step_back(part, delta))
-	_keeper.seed_between(from, to)
-
-
-## What takes the one piece from where it is back to each end of its last step; empty before its first.
-func _carried_steps() -> Array[Transform3D]:
-	if not seeded or _keeper == null:
-		return []
-	var back := _parts[0].body.global_transform.affine_inverse()
-	return [_keeper.between_at(0, 0.0) * back, _keeper.between_at(0, 1.0) * back]
-
-
 ## Where [param part] was [param seconds] ago at the speed it has now.
 # hot-script: runs once a part, when a body starts falling
-func _step_back(part: Part, seconds: float) -> Transform3D:
-	var now := part.body.global_transform
-	var body := part.body as RigidBody3D
-	if body == null or seconds <= 0.0:
-		return now
-	var centre := now * part.local_centre
-	var turn := body.angular_velocity * -seconds
-	var basis := now.basis
-	if turn.length_squared() > 0.0:
-		basis = Basis(turn.normalized(), turn.length()) * basis
-	return Transform3D(basis, centre - body.linear_velocity * seconds - basis * part.local_centre)
-
-
 ## Gives [member _keeper] the rigid meshes and where each hangs on its part.
 # hot-script: runs once, when a body starts falling
-func _hand_copies() -> void:
-	var part_of := PackedInt32Array()
-	var meshes: Array[Node3D] = []
-	var rest: Array[Transform3D] = []
-	for p in _parts.size():
-		var part := _parts[p]
-		for i in part.copies.size():
-			part_of.append(p)
-			meshes.append(part.copies[i])
-			rest.append(part.copy_rest[i])
-	_keeper.plan_copies(part_of, meshes, rest)
-	_keeper_copies = true
-
-
 # hot-script: runs once, when a body stops falling
 func _forget_steps() -> void:
 	if _keeper != null:

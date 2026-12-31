@@ -47,14 +47,7 @@ func _drop_poser() -> void:
 
 ## Arms the poser for its steps: the anchor, the walls and what counts as landed, still and stalled.
 func _arm_native() -> void:
-	if _poser == null:
-		_plan_native()
-	if _poser == null or _armed:
-		return
-	_armed = _poser.arm(_skel, _skel_base.affine_inverse(), _anchor, rules.hold_walls, rules.collision_mask,
-		PackedFloat64Array([  # perf-lint: allow alloc once per set of parts
-			rules.settle_speed, rules.settle_time, rules.max_sim_time, reaction.land_speed,
-			PLANK_STALL_SECONDS, PLANK_GIVE_UP_AGE]), _still_for)
+	GSSimRagdollBodies.arm_body(self)
 
 
 ## Gives the native poser each part's ends and each joint's cone, once for each poser and again when a joint

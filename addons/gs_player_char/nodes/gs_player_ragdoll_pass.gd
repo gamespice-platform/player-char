@@ -31,13 +31,7 @@ func can_yard() -> bool:
 
 # hot-script: runs once, at a body's first faded tick
 func _plan_fade() -> void:
-	_fade = ClassDB.instantiate(FADE_CLASS)
-	if _fade == null:
-		return
-	for part in _parts:
-		_fade.part(part.body, part.copies, part.copy_rest)
-	if _skel != null:
-		_fade.skin(_skel, _skel_base, _skinned)
+	GSSimRagdollBodies.plan_fade(self)
 
 
 func _drop_poser() -> void:
