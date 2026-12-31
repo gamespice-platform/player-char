@@ -86,7 +86,7 @@ func _watch(seeded: bool) -> Seen:
 				continue
 			for half in 2:
 				var fraction := 0.25 + 0.5 * half
-				body.draw_between(body._led(fraction))
+				body.draw_between(fraction)
 				var head := _head(body)
 				var way := head.distance_to(at[b])
 				if way < moved[b] * STILL:

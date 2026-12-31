@@ -39,18 +39,18 @@ func run() -> void:
 		% [SPEED, extra, _list(moving), _list(still)])
 	var f := _figure(world)
 	f.set_support_grip(_fore_end(f))
-	var handed := f._support_target()
+	var handed := _target(f)
 	f.position += Vector3(1.0, 0.0, -1.0)
-	var shift := f._support_target().distance_to(handed)
+	var shift := _target(f).distance_to(handed)
 	suite._check(handed.is_finite() and shift < MAX_SHIFT,
 		"a handed-over foregrip is held relative to the body: moving it 1.4 m shifts the hand's target %.4f m (under %.3f)" % [shift, MAX_SHIFT])
 	# Handed over once and never again (a held weapon that stopped ticking): let go after a few drawn frames, the carry's own grip held.
 	for _i in GSHumanoidFigure.GRIP_FRESH_STEPS + 2:
 		f.animate(0.0, DT)
-	suite._check(not f._handed(), "a foregrip not handed over again for %d drawn frames is let go (the hand goes to the carry's own grip)"
+	suite._check(not bool(GSSimFigureSteps.figure_grip(f)["handed"]), "a foregrip not handed over again for %d drawn frames is let go (the hand goes to the carry's own grip)"
 		% (GSHumanoidFigure.GRIP_FRESH_STEPS + 2))
 	f.set_support_grip(_fore_end(f))
-	suite._check(f._handed(), "a foregrip handed over again is held at once")
+	suite._check(bool(GSSimFigureSteps.figure_grip(f)["handed"]), "a foregrip handed over again is held at once")
 	f.queue_free()
 	_node_checks(world, still)
 	world.queue_free()
@@ -72,7 +72,7 @@ func _node_checks(world: Node3D, still: Dictionary) -> void:
 		f.set_motion({"velocity": velocity})
 		f.animate(SPEED, DT)
 		var hand := _palm(f)
-		worst = maxf(worst, hand.distance_to(f.skeleton().global_transform * f._support_node_local()))
+		worst = maxf(worst, hand.distance_to(f.skeleton().global_transform * _target(f)))
 	f.queue_free()
 	var base := 0.0
 	for name: String in still:
@@ -84,9 +84,9 @@ func _node_checks(world: Node3D, still: Dictionary) -> void:
 	var point := _fore_end(g) + g.global_basis.z * SHORT
 	g.set_support_grip(point)
 	g.set_support_node(node)
-	var on_node := g._support_target()
+	var on_node := _target(g)
 	node.visible = false
-	var hidden := g._support_target()
+	var hidden := _target(g)
 	var wanted := g.skeleton().global_transform.affine_inverse() * point
 	suite._check(on_node.is_finite() and hidden.distance_to(wanted) < MAX_SHIFT and on_node.distance_to(wanted) > 0.1,
 		"the support hand targets the fore-end node when shown (%.3f m from the handed point) and the handed point when it is hidden (%.4f m)"
@@ -101,15 +101,15 @@ func _out_of_tree_check(world: Node3D, g: GSHumanoidFigure, node: Node3D) -> voi
 	node.visible = true
 	var loose := Node3D.new()
 	g.set_support_node(loose)
-	var no_node := g._support_node_at()
+	var no_node := bool(GSSimFigureSteps.figure_grip(g)["on_node"])
 	world.remove_child(g)
 	g.set_support_node(node)
 	g._support_local = Vector3.INF
-	var target := g._support_target()
+	var target := _target(g)
 	world.add_child(g)
 	loose.free()
-	suite._check(not no_node.is_finite() and target.is_finite(),
-		"a support node outside the tree gives no point (%s), and a figure outside it still has a target (%s)" % [no_node, target])
+	suite._check(not no_node and target.is_finite(),
+		"a support node outside the tree is not held (%s), and a figure outside it still has a target (%s)" % [no_node, target])
 
 
 ## A held gun that stops ticking (FC thins a far or unseen bot's gun) stops handing the foregrip over; the last point goes stale and is let go after [constant GSHumanoidFigure.GRIP_FRESH_STEPS].
@@ -130,11 +130,16 @@ func _stale_node_check(world: Node3D, base: float) -> void:
 		f.animate(SPEED, DT)
 		if i > GSHumanoidFigure.GRIP_FRESH_STEPS + 2:
 			# The node as the figure reads it, from this frame's gun-hand bone (its own global transform is a frame behind).
-			worst = maxf(worst, _palm(f).distance_to(f.skeleton().global_transform * f._support_node_local()))
+			worst = maxf(worst, _palm(f).distance_to(f.skeleton().global_transform * _target(f)))
 	f.queue_free()
 	suite._check(worst < base + MAX_EXTRA,
 		"a stale foregrip with the fore-end node set keeps the hand on the node: %.3f m off over a %d-frame run (in place, on the point: %.3f)"
 		% [worst, FRAMES, base])
+
+
+## Where [param f]'s support hand is sent, in its skeleton's space.
+func _target(f: GSHumanoidFigure) -> Vector3:
+	return GSSimFigureSteps.figure_grip(f)["target"]
 
 
 ## A fore-end node hung off the gun hand as a game's held weapon is: a [BoneAttachment3D] on the hand bone, the gun's
