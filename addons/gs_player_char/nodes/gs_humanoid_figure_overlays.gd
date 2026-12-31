@@ -23,17 +23,7 @@ var _struck_gun := false
 ## Starts the native stroke [param which] (a GSSimFigureStrike constant), [param entry] of its first pose drawn already.
 # hot-script: hook a strike, once per use
 func _begin_strike(which: String, entry: float) -> void:
-	var gun := which == "BASH"
-	if not native_strikes or (hold == Hold.GUN) != gun or downed or not ClassDB.class_exists(STRIKE_CLASS) \
-			or not ClassDB.class_has_integer_constant(STRIKE_CLASS, which):
-		return
-	if _strike_n == null:
-		_strike_n = ClassDB.instantiate(STRIKE_CLASS)
-		_strike_n.set(&"body", strike_body)  # perf-lint: allow dynamic_call once per figure; an older library ignores it
-	_strike_n.call(&"begin", ClassDB.class_get_integer_constant(STRIKE_CLASS, which), entry)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	_struck = true
-	_struck_gun = gun
-	arms.struck = not gun
+	GSSimFigureStrike.begin_figure(self, which, entry)
 
 
 ## [param source]'s upper-body bones, and the fingers of an action that poses the hands, as [index, track] pairs, looked up

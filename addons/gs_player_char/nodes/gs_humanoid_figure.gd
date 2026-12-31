@@ -115,10 +115,7 @@ func set_hold(kind: int) -> void:
 ## [constant GSHumanoidClips.STAB] or [constant GSHumanoidClips.PUNCH] for empty hands.
 # hot-script: hook a blow, told once per use
 func swing(which: StringName = &"") -> void:
-	if which == &"":
-		which = GSHumanoidClips.PUNCH if hold == Hold.NONE else GSHumanoidClips.SLASH
-	_start_overlay(which, 1.4)
-	_begin_strike(String(which).to_upper(), 0.0)
+	GSSimFigureStrike.swing_figure(self, which)
 
 
 ## The knife throw's meter as the game reports it (0 to 1 while winding up, below 0 when not): the throwing arm
@@ -130,9 +127,7 @@ func set_throw_charge(fraction: float) -> void:
 ## The throw itself: the arm whips forward from wherever the windup had it, and the chest turns through.
 # hot-script: hook a throw, told once per use
 func throw_release() -> void:
-	arms.charge = -1.0
-	arms.release()
-	_begin_strike("KNIFE_THROW" if throws_blade else "GRENADE_THROW", arms.release_from)
+	GSSimFigureStrike.release_figure(self)
 
 
 ## A strike with the gun in hand: both hands drive it forward and the weight goes in behind it.
