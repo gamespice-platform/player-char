@@ -245,7 +245,7 @@ func _sheet_compare(path: String) -> void:
 					anim.remove_animation_library(name)
 				var _e := anim.add_animation_library(&"", library)
 				# The figure's seat height, scaled from the clip body as the figure does it.
-				var seat: float = (made_sit if which == "made" else real_sit) * f.height / maxf(f._measure(), 0.01) if seated else 0.0
+				var seat: float = (made_sit if which == "made" else real_sit) * f.height / maxf(GSHumanoidFrames.measure(f._mesh, f._model), 0.01) if seated else 0.0
 				f.position = Vector3.ZERO
 				bench.visible = seated
 				var length := maxf(anim.get_animation(shown).length, 0.05)
