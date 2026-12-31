@@ -100,25 +100,6 @@ func _start_overlay(which: StringName, rate: float) -> void:
 ## Bends the waist and chest by [member aim_pitch] after the clip and the overlays, so what the arms
 ## do points up or down with the view; not while down, dead, swimming or climbing, and only on a
 ## bone the playing clip keys (see [GSHumanoidAim]).
-func _apply_aim() -> void:
-	var plan: Variant = _aim_plan()
-	if plan == null:
-		return
-	if _pose_n != null:
-		_pose_n.call(&"aim", _skeleton, plan, _to_figure(), aim_pitch, -SPRINT_DROP * sprint_blend)
-		return
-	GSHumanoidAim.apply_plan(_skeleton, plan, _to_figure(), aim_pitch, sprint_blend)
-
-
-## The plan [method _apply_aim] bends by this frame (flat for GameSpice Sim), or null when it bends nothing.
-func _aim_plan() -> Variant:
-	if _skeleton == null or (is_zero_approx(aim_pitch) and sprint_blend <= 0.0) or downed:
-		return null
-	if state == GSPlayerAnimState.DEAD or state == GSPlayerAnimState.SWIM or state == GSPlayerAnimState.CLIMB:
-		return null
-	return _clip_plan()
-
-
 ## The playing clip's aim plan, kept per animation, whether or not this frame bends by it.
 # hot-script: made once an animation, then one lookup; a steady figure's slot keeps it
 func _clip_plan() -> Variant:
@@ -147,20 +128,7 @@ static func _flat_plan(plan: Array) -> PackedFloat64Array:
 	return out
 
 
-## The aim, the legs' turn, the carry and the support hand queued as one native row ([method _queue_rig]); false leaves them to the four
-## native steps, while an ease out of a clip cut runs between the aim and the legs or a change of weapon has let the fore-end go.
-func _apply_upper(seen: bool, far: float, up: Vector3) -> bool:
-	if _ease.left > 0.0 or (carry.switching or carry.swap >= GSHumanoidCarryPose.FREE_FROM) and carry.explicit and carry.style != null and carry.style.two_handed:
-		return false
-	return _queue_rig(seen, far, up)
-
-
-## [code]gs_humanoid_figure_rig.gd[/code]'s arms in one native call; false for a frame they are not drawn that way.
-func _queue_rig(_seen: bool, _far: float, _up: Vector3) -> bool:
-	return false
-
-
-## [method _apply_carry]'s arm as `GSSimFigurePose` arguments ([method GSHumanoidCarryPose.native_args]), or empty.
+## The carry's arm as `GSSimFigurePose` arguments ([method GSHumanoidCarryPose.native_args]), or empty.
 func _carry_args() -> Array:
 	if clip == GSHumanoidClips.DEATH or clip == GSHumanoidClips.SWIM:
 		carry.support_grip = Vector3.INF
@@ -184,29 +152,10 @@ func _carry_sprint() -> float:
 	return maxf(_sprint, _climb)
 
 
-func _apply_carry() -> void:
-	if _skeleton == null or clip == GSHumanoidClips.DEATH or clip == GSHumanoidClips.SWIM:
-		carry.support_grip = Vector3.INF
-		return
-	carry.defer_ease = true
-	carry.apply(_skeleton, _model, _anim, _to_figure(), _anim.get_animation(clip), _stride_fraction(), _carry_pitch(),
-		height / 1.8, _carry_sprint(), _speed, _overlay_weight, _carry_n)
-
-
 ## Ends the playing action, easing out.
 # hot-script: rules an action ends on an event or once when its time runs out
 func stop_action() -> void:
-	_action_full = &""
-	_action_from = -1.0
-	_action_left = INF
-	if overlay != &"" and _overlay_loop and not _overlay_stopping:
-		_overlay_stopping = true
-		_stop_time = 0.0
-	elif action != &"" and overlay != &"" and not _overlay_loop:
-		# A one-shot gesture jumps to its fade-out: left to play on, the gun came back into hands the gesture still held.
-		var source := _anim.get_animation(overlay)
-		_overlay_time = maxf(_overlay_time, source.length - BLEND_OUT) if source != null else _overlay_time
-	action = &""
+	GSSimFigureSteps.figure_stop(self)
 
 
 ## Metres between the ladder rungs the climb pose steps by; 0 leaves the climb to the clip.
@@ -219,23 +168,7 @@ var _traverse_weight := 0.0
 
 ## The worn model in this step's pose. Its own player sees the kit's body in first person: that one can lose its head.
 func _worn_step() -> void:
-	var whole := first_person == GSHumanoidOwnView.THIRD and not hide_head
-	if _worn.visible != whole:
-		_worn.visible = whole
-	if _mesh != null and _mesh.visible == whole:
-		_mesh.visible = not whole
-	if whole:
-		_worn.follow(_skeleton)
-
-
-func _step_shut() -> void:
-	if _step_slot >= 0:
-		_step_native.shut(_step_slot)
-	else:
-		_grip_stale = false
-		_grip_age += 1
-	_frame_tf_on = false
-	_frame_tf_ok = false
+	GSSimFigureSteps.figure_worn(self)
 
 
 # hot-script: runs only on the frame after a setting changed
@@ -261,18 +194,6 @@ func _tell_limits() -> bool:
 ## The arm limit holds the support arm back from the gun: a cut between clips turns the solved arm with the clip's own roll (climb's raised arms, 40 degrees in a frame; sprint, crouch, slide, or the first frame after `resume`),
 ## and held back the hand sits well off the fore-end. So the hand goes back on the grip and the limit turns on from there.
 ## In a wall run it goes back every frame (the library moves the grip with the gun); without it only as the run eases out.
-func _regrip() -> void:
-	if not _st_seen or _st_far > SUPPORT_RANGE:
-		return
-	var blend := 1.0 if wall_run.rides_grip or _climb > 0.0 else 1.0 - clampf(wall_run.weight, 0.0, 1.0)
-	if blend <= 0.0 or _reach_weight() <= 0.0 or not (_turn_limit.turned() or wall_run.rides_grip and wall_run.weight > 0.0):
-		return
-	_regrip_blend = blend
-	_apply_support()
-	_regrip_blend = 1.0
-	_turn_limit.drawn_as(_skeleton)
-
-
 func _skeleton_up() -> Vector3:
 	return (_to_figure().basis.inverse() * Vector3.UP).normalized()
 
@@ -323,7 +244,7 @@ func _solve_unheld() -> void:
 	downed = false
 	# The player's own first-person body stands collapsed between steps: nothing to solve on.
 	_own.unshrink(_skeleton)
-	_apply_carry()
+	GSSimFigureSteps.figure_carry(self)
 	_apply_support()
 	_own.reshrink(_skeleton)
 	_support_weight = was_support

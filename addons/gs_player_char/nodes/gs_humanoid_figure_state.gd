@@ -372,13 +372,6 @@ signal sprint_shown_changed(shown: bool)
 var _sprint_shown := false
 
 
-func _tell_sprint() -> void:
-	var shown := sprint_blend > 0.0
-	if shown != _sprint_shown:
-		_sprint_shown = shown
-		sprint_shown_changed.emit(shown)
-
-
 ## The sprint blend as it is, 0 to 1, whether the figure draws the carry or not (unlike [member sprint_blend], which falls to 0 under the carry): for a held model that folds a part while its carrier sprints.
 var sprint_raw: float:
 	get:
@@ -503,7 +496,6 @@ var _wrap := preload("gs_humanoid_support_wrap.gd").new()
 var _wrap_w := 0.0
 ## The reach and wrap in GameSpice Sim ([GSHumanoidNativeSupport]), and this tick's row for it.
 var _hold_n: RefCounted = GSHumanoidNativeSupport.hand()
-var _hold_values := PackedFloat64Array()
 ## False after [method resume] until the next clip change, which is then cut to rather than crossfaded from the frozen one.
 var _clip_seeded := true
 ## True from [method resume] to the end of the next drawn frame: the handed foregrip is stale ([method _handed]).
@@ -679,27 +671,6 @@ var _st_held := false
 var _st_supported := false
 var _st_plan := 0
 var _floor_ankles: PackedFloat32Array = PackedFloat32Array()
-
-
-## Swimming lays the whole body forward, about the hips, and eases back out of it. The swim clip
-## is drawn upright ([method GSHumanoidClips._swimming]); this is what makes it horizontal.
-func _apply_swim(delta: float) -> void:
-	if _model == null:
-		return
-	# Upright and staying so, which is nearly everyone on nearly every step.
-	if _swim_pitch == 0.0 and _prop_pitch == 0.0 and _own_back == 0.0 and not propped \
-			and _own.mode == GSHumanoidOwnView.THIRD and state != GSPlayerAnimState.SWIM:
-		return
-	var wanted := SWIM_LEAN * lerpf(0.18, 1.0, smoothstep(0.2, 1.5, _speed)) if state == GSPlayerAnimState.SWIM and not downed else 0.0  # Upright treading.
-	var before := _swim_pitch + _prop_pitch + _own_back
-	_swim_pitch = move_toward(_swim_pitch, wanted, delta * 3.0)
-	_prop_pitch = move_toward(_prop_pitch, -PROP_LEAN if downed and propped else 0.0, delta * 3.0)
-	_own_back = _own.back_for(_view_pitch) * height / 1.8
-	var total := _swim_pitch + _prop_pitch
-	if is_equal_approx(before, total + _own_back) and total == 0.0 and _own_back == 0.0:
-		return
-	_model.transform = _model_transform()
-	_frame_tf_ok = false
 
 
 ## The model under the figure: laid forward or back about the hips, raised onto the floor, set back for its own view.

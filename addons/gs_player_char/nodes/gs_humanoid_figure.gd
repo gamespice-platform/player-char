@@ -58,27 +58,6 @@ func animate(speed: float, delta: float) -> void:
 
 # The stages [GSHumanoidFigureBatch] runs, one native call a stage for all figures; the `_st_` fields carry over.
 
-# hot-script: hook only a figure whose hold is not told to GameSpice Sim yet comes here, not every frame
-## The upper body of a figure whose slot does not keep its hold, as one native row ([method _apply_upper]) that tells the slot. While a cut is still eased out, or a change of weapon
-## has let the fore-end go, the four native steps run one by one, since each reads the pose the one before it left.
-func _upper_plain() -> void:
-	if _apply_upper(_st_seen, _st_far, _st_up):
-		return
-	if _st_seen:
-		_apply_aim()
-	_ease.step(_skeleton, _st_delta)
-	legs.apply(_skeleton, _st_up)
-	if _st_seen and _st_far <= ANIM_FAR:
-		_apply_carry()
-	if _st_seen and _st_far <= SUPPORT_RANGE:
-		_apply_support()
-	if _st_seen and _st_far <= ANIM_FAR:
-		carry.ease_due(_skeleton, _anim.get_animation(clip))
-		# The ease turned the spine and gun arm under the solved support hand: solve it again on the eased gun.
-		if carry.eased and _st_far <= SUPPORT_RANGE:
-			_apply_support()
-
-
 ## The physics space the wall probe casts into, taken once on entering the tree (a cold path) so the 8 Hz probe does no lookup.
 func _enter_tree() -> void:
 	_wall_space = get_world_3d().direct_space_state
