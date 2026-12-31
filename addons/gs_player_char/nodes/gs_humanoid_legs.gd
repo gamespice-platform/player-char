@@ -67,11 +67,6 @@ func restore(skeleton: Skeleton3D) -> void:
 		_n.call(&"restore", skeleton)  # perf-lint: allow dynamic_call the native legs are reached by name only
 
 
-## The `GSSimLegs` a fused `GSSimFigurePose.upper` call turns by [member twist], or null when there is no turn to make.
-func fused_twist(_up: Vector3) -> RefCounted:
-	return null if is_zero_approx(twist) else _n
-
-
 ## Turns the root by [member twist] about [param up] (skeleton space) and the hips back by as much. The turn pivots
 ## at the hips, so the upper body stays over the clip's spot: about the root's floor point, crouched hips (a hand
 ## behind it) swung the head sideways off its hit zone.

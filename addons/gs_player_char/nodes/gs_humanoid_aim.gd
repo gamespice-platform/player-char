@@ -7,16 +7,9 @@ const Tuning := preload("gs_humanoid_figure_tuning.gd")
 ## The view pitch bent into a figure's waist and chest, and its arms when it holds a gun.
 
 
-## Bends the waist and chest by [member pitch] about the figure's left-to-right axis, after the clip
-## and overlays. Not while down, dead, swimming or climbing, and only on bones the clip keys: an
-## unkeyed bone keeps last frame's pose and the bend would accumulate.
-static func apply(skeleton: Skeleton3D, model: Node3D, animation: Animation, to_figure: Transform3D, arm: bool, pitch: float, sprint_blend: float) -> void:
-	apply_plan(skeleton, plan(skeleton, model, animation, arm), to_figure, pitch, sprint_blend)
-
-
-## The bones [method apply] bends for [param animation]: per keyed bone its index, its parent, its
+## The bones the native aim bends for [param animation]: per keyed bone its index, its parent, its
 ## share and whether it is the arm, flat. Depends only on the rig and the clip, so a figure keeps one
-## per clip ([method GSHumanoidFigure._apply_aim]) instead of a path format and a track search per bone per frame.
+## per clip instead of a path format and a track search per bone per frame.
 static func plan(skeleton: Skeleton3D, model: Node3D, animation: Animation, arm: bool) -> Array:
 	var out := []
 	var prefix := String(model.get_path_to(skeleton))
@@ -29,33 +22,3 @@ static func plan(skeleton: Skeleton3D, model: Node3D, animation: Animation, arm:
 			continue
 		out.append_array([i, skeleton.get_bone_parent(i), float(shares[bone]), GSHumanoidClips.AIM_ARM.has(bone)])
 	return out
-
-
-## [method apply_plan]'s parent rotations, reused every call (main thread only).
-static var _parents: Array[Quaternion] = []
-
-
-## [method apply] with a [method plan] made earlier.
-static func apply_plan(skeleton: Skeleton3D, bones: Array, to_figure: Transform3D, pitch: float, sprint_blend: float) -> void:
-	# Figure right in skeleton space. A collapsed basis (a figure popping in or out) has no inverse:
-	# keep the clip's pose rather than hand Quaternion a zero or NaN axis.
-	var axis := Vector3.ZERO
-	if absf(to_figure.basis.determinant()) > 1e-9:
-		axis = (to_figure.basis.inverse() * Vector3.RIGHT).normalized()
-	if not axis.is_finite() or axis.length_squared() < 0.5:
-		return
-	# Parents are read before any bone turns; turns about one axis commute, so each share goes on
-	# through the parent's unturned frame: local' = P^-1 * turn * P * local. Use local poses up the
-	# chain, not get_bone_global_pose, which is last frame's (with last frame's bend in it).
-	var parents := _parents
-	parents.resize((bones.size() + 3) >> 2)  # one per four-entry row
-	for n in parents.size():
-		parents[n] = GSHumanoidIk.chain_rotation(skeleton, bones[n * 4 + 1])
-	for n in parents.size():
-		var k := n * 4
-		var i: int = bones[k]
-		var share: float = bones[k + 2]
-		var p := parents[n]
-		var drop := -Tuning.SPRINT_DROP * sprint_blend if bones[k + 3] else 0.0
-		var turn := Quaternion(axis, pitch * share + drop)
-		skeleton.set_bone_pose_rotation(i, (p.inverse() * turn * p * skeleton.get_bone_pose_rotation(i)).normalized())

@@ -29,12 +29,7 @@ func _apply_support() -> void:
 	GSSimFigureSteps.figure_support(self)
 
 
-## The bones from the root down to the support arm's parent, cached per arm.
-func _support_chain(bones: Array[int]) -> PackedInt32Array:
-	return _support_chain_from(bones[0])
-
-
-## [method _support_chain] by the support arm's upper-arm bone.
+## The bones from the root down to the support arm's parent, cached by the support arm's upper-arm bone.
 func _support_chain_from(first: int) -> PackedInt32Array:
 	var chain: Variant = _support_chains.get(first)
 	if chain == null:

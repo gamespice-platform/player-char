@@ -107,10 +107,6 @@ func piece_count() -> int:
 	return _pieces.size()
 
 
-func _add_piece(source: MeshInstance3D, centre: Vector3, along: Vector3, rng: RandomNumberGenerator) -> void:
-	GSSimRagdollBodies.add_piece(self, source, centre, along, rng)
-
-
 # hot-script: runs once, at the pieces' first faded tick
 func describe() -> Dictionary:
 	return {"pieces": _pieces.size(), "age": _age}

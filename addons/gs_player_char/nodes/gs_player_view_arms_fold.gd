@@ -56,9 +56,3 @@ var _trunk_hold := 0.0
 # hot-script: hook once per clip, asked by the native tick
 func _trunk_bind(skeleton: Skeleton3D, figure: GSHumanoidFigure) -> void:
 	GSSimViewArms.bind_trunk(self, skeleton, figure)
-
-
-## The clip [param figure] plays, or null.
-func _clip_of(figure: GSHumanoidFigure) -> Animation:
-	var player := figure.body_node().find_child("AnimationPlayer", true, false) as AnimationPlayer
-	return player.get_animation(figure.clip) if player != null and player.has_animation(figure.clip) else null
