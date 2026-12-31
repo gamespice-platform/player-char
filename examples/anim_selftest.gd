@@ -26,7 +26,7 @@ func _run() -> void:
 	_test_set()
 	await _test_driver()
 	await _test_sinks()
-	_test_foot_plant()
+	_test_blend_toward()
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])
@@ -532,47 +532,14 @@ func _test_sinks_player(
 	player.queue_free()
 
 
-func _test_foot_plant() -> void:
-	_section("foot plant")
+func _test_blend_toward() -> void:
+	_section("blend toward")
 
 	var drifted := Quaternion(Vector3.UP, 1.0)
 	drifted = Quaternion(drifted.x * 1.05, drifted.y * 1.05, drifted.z * 1.05, drifted.w * 1.05)
 	var gained := GSHumanoidBlend.toward(Quaternion.IDENTITY, drifted, 1.0, 1.5)
 	_check(absf(gained.length() - 1.0) < 0.001, "toward returns a unit rotation from a drifted target")
 	_check(absf(gained.get_angle() - 1.5) < 0.01, "toward still applies the gain from a drifted target")
-
-	var plant := GSFootPlant.new()
-	var velocity := Vector3(1.2, 0.0, 0.0)
-	var dt := 1.0 / 60.0
-	var still := 0.0
-	var apex := 0.0
-	var hop := 0.0
-	var touchdown_gap := 0.0
-	var last: Array[Vector3] = []
-	var was_planted := [true, true]
-	for frame in 180:
-		var t := frame * dt
-		var body := velocity * t
-		var feet := plant.step(t / 1.0, [body + Vector3(0, 0, -0.1), body + Vector3(0, 0, 0.1)] as Array[Vector3], velocity, 1.0)
-		for i in 2:
-			apex = maxf(apex, feet[i].y)
-			if not last.is_empty():
-				hop = maxf(hop, feet[i].distance_to(last[i]))
-				if plant.is_planted(i) and was_planted[i]:
-					still = maxf(still, feet[i].distance_to(last[i]))
-				elif plant.is_planted(i):
-					touchdown_gap = maxf(touchdown_gap, Vector2(feet[i].x - last[i].x, feet[i].z - last[i].z).length())
-			was_planted[i] = plant.is_planted(i)
-		last = feet
-	_check(still < 0.0001, "a planted foot stays where it landed while the body walks on (%.5f m)" % still)
-	_check(absf(apex - plant.lift) < 0.01, "a swing rises to the lift (%.3f m)" % apex)
-	_check(hop < 0.12, "no foot jumps between frames (%.3f m)" % hop)
-	_check(touchdown_gap < 0.02, "a foot lands where its swing was going (%.3f m)" % touchdown_gap)
-
-	var turned := plant.step(0.1, [Vector3(5, 0, 0), Vector3(5, 0, 0)] as Array[Vector3], velocity, 1.0)
-	_check(turned[0].distance_to(Vector3(5, 0, 0)) < plant.reach, "a body moved far away plants again under itself")
-	plant.reset()
-	_check(not plant.is_planted(0) and not plant.is_planted(1), "reset forgets every plant")
 
 
 func _section(title: String) -> void:

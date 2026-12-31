@@ -7,8 +7,6 @@ addons/gs_player_char/core/gs_downed_rules.gd::follow_cvars::hot_gdscript	11
 addons/gs_player_char/core/gs_downed_rules.gd::holstered::hot_gdscript	1
 addons/gs_player_char/core/gs_downed_rules.gd::kind_of_tier::hot_gdscript	1
 addons/gs_player_char/core/gs_downed_rules.gd::pose_for::hot_gdscript	1
-addons/gs_player_char/core/gs_foot_plant.gd::is_planted::hot_gdscript	1
-addons/gs_player_char/core/gs_foot_plant.gd::step::hot_gdscript	26
 addons/gs_player_char/core/gs_humanoid_actions.gd::_arm::hot_gdscript	12
 addons/gs_player_char/core/gs_humanoid_actions.gd::_bend::hot_gdscript	3
 addons/gs_player_char/core/gs_humanoid_actions.gd::_dance::hot_gdscript	11
