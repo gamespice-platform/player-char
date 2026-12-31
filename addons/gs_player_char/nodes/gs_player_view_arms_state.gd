@@ -307,7 +307,7 @@ static func _arm_scale(skeleton: Skeleton3D, bones: Array[int]) -> float:
 	if bones.size() < 2 or bones[0] < 0 or bones[1] < 0:
 		return 1.0
 	var upper := skeleton.get_bone_rest(bones[1]).origin.length()
-	return maxf(1.0, preload("gs_view_arms_cap.gd").KIT_UPPER_ARM / upper) if upper > 0.05 else 1.0
+	return maxf(1.0, 0.233 / upper) if upper > 0.05 else 1.0
 
 
 ## A bent arm's grip distance from the eye (metres, life size): a hand there is the life size [member hand_max_life] counts in.

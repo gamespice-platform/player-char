@@ -1,8 +1,5 @@
 extends "gs_player_view_arms_state.gd"
 
-const _SMOOTH := preload("gs_view_arms_smooth.gd")
-const _CAP := preload("gs_view_arms_cap.gd")
-
 ## The build-time half of [GSPlayerViewArms]: stripping the figure's mesh down to arms and hands.
 
 
