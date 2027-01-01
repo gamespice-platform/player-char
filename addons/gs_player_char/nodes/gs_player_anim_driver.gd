@@ -45,7 +45,7 @@ func _ready() -> void:
 
 	super()
 	if _native != null:
-		add_child(GSSimAnimDriveNode.new(), false, Node.INTERNAL_MODE_BACK)
+		add_child(GSSimAnimDriveNode.new(), false, Node.INTERNAL_MODE_FRONT)
 
 
 ## One frame. [param motion] is whatever the caller knows; see [GSPlayerAnimState].
