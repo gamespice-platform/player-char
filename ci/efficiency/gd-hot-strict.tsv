@@ -13,10 +13,8 @@ addons/gs_player_char/core/gs_humanoid_pose_math.gd::_tuck_pose::unported_gdscri
 addons/gs_player_char/core/gs_humanoid_run_stride.gd::_ankle::unported_gdscript	1
 addons/gs_player_char/core/gs_humanoid_run_stride.gd::_redraw::unported_gdscript	38
 addons/gs_player_char/core/gs_humanoid_run_stride.gd::foot_at::unported_gdscript	9
-addons/gs_player_char/core/gs_humanoid_run_stride.gd::leg_turn::unported_gdscript	4
 addons/gs_player_char/core/gs_humanoid_run_stride.gd::reshape::unported_gdscript	2
 addons/gs_player_char/core/gs_humanoid_side_step.gd::_stepped::unported_gdscript	21
-addons/gs_player_char/core/gs_humanoid_side_step.gd::along::unported_gdscript	3
 addons/gs_player_char/core/gs_humanoid_side_step.gd::base::unported_gdscript	1
 addons/gs_player_char/core/gs_humanoid_stand.gd::_bend_leg::unported_gdscript	18
 addons/gs_player_char/core/gs_humanoid_stand.gd::_write_poses::unported_gdscript	12
@@ -42,12 +40,10 @@ addons/gs_player_char/nodes/gs_humanoid_figure_native.gd::_set_clip_detail::unpo
 addons/gs_player_char/nodes/gs_humanoid_figure_rig.gd::_step_join::unported_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::_step_join::unported_gdscript	7
 addons/gs_player_char/nodes/gs_humanoid_figure_state.gd::_tick_follow::unported_gdscript	2
-addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_support_bones_for::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_support_chain_from::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_support_packed_for::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_figure_support.gd::_to_figure::unported_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd::count::unported_gdscript	1
-addons/gs_player_char/nodes/gs_humanoid_native_steps.gd::shared::unported_gdscript	5
 addons/gs_player_char/nodes/gs_humanoid_native_steps.gd::stands::unported_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_native_support.gd::hand::unported_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_native_support.gd::overlay::unported_gdscript	1
@@ -63,6 +59,4 @@ addons/gs_player_char/nodes/gs_player_ragdoll_limbs.gd::_part::unported_gdscript
 addons/gs_player_char/nodes/gs_player_ragdoll_math.gd::crossing::unported_gdscript	9
 addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::native_step_available::unported_gdscript	3
 addons/gs_player_char/nodes/gs_player_ragdoll_pass.gd::_plan_fade::unported_gdscript	1
-addons/gs_player_char/nodes/gs_player_view_arms_fold.gd::_holding::unported_gdscript	1
-addons/gs_player_char/nodes/gs_player_view_arms_reach.gd::_native_arms::unported_gdscript	8
 addons/gs_player_char/nodes/gs_view_arms_team_material.gd::camo_code::unported_gdscript	2

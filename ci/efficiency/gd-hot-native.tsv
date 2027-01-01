@@ -42,7 +42,6 @@ addons/gs_player_char/core/gs_humanoid_pose_math.gd::_about::hot_gdscript	1
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_back_to_locals::hot_gdscript	5
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_ease_legs::hot_gdscript	14
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_feet_on_legs::hot_gdscript	24
-addons/gs_player_char/core/gs_humanoid_pose_math.gd::_global_of::hot_gdscript	6
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_globals::hot_gdscript	5
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_leg_to::hot_gdscript	15
 addons/gs_player_char/core/gs_humanoid_pose_math.gd::_locals::hot_gdscript	13
@@ -63,21 +62,16 @@ addons/gs_player_char/core/gs_player_anim_clip.gd::sheet_duration::hot_gdscript	
 addons/gs_player_char/core/gs_player_break_rules.gd::breaks::hot_gdscript	3
 addons/gs_player_char/core/gs_player_break_rules.gd::cli_prefix::hot_gdscript	1
 addons/gs_player_char/core/gs_player_break_rules.gd::env_prefix::hot_gdscript	1
-addons/gs_player_char/core/gs_player_death.gd::seed_of::hot_gdscript	3
-addons/gs_player_char/core/gs_player_death_reaction.gd::qualifies::hot_gdscript	5
-addons/gs_player_char/core/gs_player_death_reactions.gd::_params_of::hot_gdscript	4
 addons/gs_player_char/core/gs_player_death_reactions.gd::add::hot_gdscript	8
 addons/gs_player_char/core/gs_player_death_reactions.gd::apply_weights::hot_gdscript	16
 addons/gs_player_char/core/gs_player_death_reactions.gd::find::hot_gdscript	4
 addons/gs_player_char/core/gs_player_death_reactions.gd::has::hot_gdscript	1
 addons/gs_player_char/core/gs_player_death_reactions.gd::silence_launches::hot_gdscript	3
 addons/gs_player_char/core/gs_player_death_reactions.gd::size::hot_gdscript	1
-addons/gs_player_char/core/gs_player_death_reactions.gd::weapon_power::hot_gdscript	2
 addons/gs_player_char/core/gs_player_ragdoll_rules.gd::cli_prefix::hot_gdscript	1
 addons/gs_player_char/core/gs_player_ragdoll_rules.gd::effective_style::hot_gdscript	5
 addons/gs_player_char/core/gs_player_ragdoll_rules.gd::env_prefix::hot_gdscript	1
 addons/gs_player_char/core/gs_player_ragdoll_rules.gd::follow_cvars::hot_gdscript	13
-addons/gs_player_char/core/gs_player_ragdoll_rules.gd::reactions::hot_gdscript	6
 addons/gs_player_char/core/gs_player_ragdoll_rules.gd::style_name::hot_gdscript	1
 addons/gs_player_char/core/gs_player_sprite_facing.gd::drawn_directions::hot_gdscript	7
 addons/gs_player_char/core/gs_view_grip.gd::bounds_local::hot_gdscript	1
@@ -118,7 +112,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure.gd::mesh::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::pose::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::seat_height::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::set_drawn::hot_gdscript	2
-addons/gs_player_char/nodes/gs_humanoid_figure.gd::set_hold::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::set_motion::hot_gdscript	8
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::set_throw_charge::hot_gdscript	1
 addons/gs_player_char/nodes/gs_humanoid_figure.gd::skeleton::hot_gdscript	1
@@ -151,7 +144,6 @@ addons/gs_player_char/nodes/gs_humanoid_figure_tuning.gd::_rate_ok::hot_gdscript
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::capsule::hot_gdscript	14
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::crown_local::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::forget_camera::hot_gdscript	1
-addons/gs_player_char/nodes/gs_humanoid_frames.gd::hand_frame::hot_gdscript	4
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::held_pose::hot_gdscript	19
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::measure::hot_gdscript	3
 addons/gs_player_char/nodes/gs_humanoid_frames.gd::to_model::hot_gdscript	6
@@ -242,8 +234,6 @@ addons/gs_player_char/nodes/gs_player_ragdoll.gd::role_of_name::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::skeleton_copy::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_ragdoll.gd::wake::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_ragdoll_math.gd::basis_along::hot_gdscript	7
-addons/gs_player_char/nodes/gs_player_ragdoll_math.gd::finite_float::hot_gdscript	1
-addons/gs_player_char/nodes/gs_player_ragdoll_math.gd::finite_or::hot_gdscript	1
 addons/gs_player_char/nodes/gs_player_ragdoll_math.gd::mean::hot_gdscript	6
 addons/gs_player_char/nodes/gs_player_ragdoll_math.gd::unit::hot_gdscript	6
 addons/gs_player_char/nodes/gs_player_ragdoll_state.gd::angle::hot_gdscript	2
@@ -290,5 +280,4 @@ addons/gs_player_char/nodes/gs_view_arms_material.gd::shader_code::hot_gdscript	
 addons/gs_player_char/nodes/gs_view_arms_pose_debug.gd::draw::hot_gdscript	1
 addons/gs_player_char/nodes/gs_view_hand.gd::curls::hot_gdscript	1
 addons/gs_player_char/nodes/gs_view_hand.gd::mesh_instance::hot_gdscript	1
-addons/gs_player_char/nodes/gs_view_hand.gd::pose::hot_gdscript	5
 addons/gs_player_char/nodes/gs_view_hand.gd::tip::hot_gdscript	5
