@@ -81,7 +81,6 @@ func _land(at: Vector3, strength: float) -> void:
 	GSSimRagdollBodies.land(self, at, strength)
 
 
-## Turns the one rigid piece into the jointed body where it lies, moving as it moved.
 # hot-script: runs once a body, when a face plant lets go
 ## The parts, for a suite or a game that wants to look: each a [Node3D] (a [RigidBody3D] unless
 ## the style is TOPPLE).

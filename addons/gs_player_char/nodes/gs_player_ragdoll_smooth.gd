@@ -23,21 +23,12 @@ var _keeper_copies := false
 var _steps_noted := 0
 
 
-## [param fraction] with the lead added: [constant LEAD] steps at death, none after LEAD_STEPS.
-# hot-script: one sum a body a frame, handed to the library's pose_between; a call for it would cost more
 ## Notes where a physics step left the parts; the first note after a change of parts has no step before it.
 # hot-script: hook the first step of a set of parts and a body come to rest; GSSimRagdollStep notes every other step
 func _note_step() -> void:
 	GSSimRagdollBodies.note_step(self)
 
 
-## Gives new parts a last step to be drawn within: [param carried] by the one piece they were, or where their own
-## speed had them one and two steps ago. Unseeded, both ends are where they are.
-# hot-script: hook runs once, when a body starts falling or a face plant goes limp
-## Where [param part] was [param seconds] ago at the speed it has now.
-# hot-script: runs once a part, when a body starts falling
-## Gives [member _keeper] the rigid meshes and where each hangs on its part.
-# hot-script: runs once, when a body starts falling
 # hot-script: runs once, when a body stops falling
 func _forget_steps() -> void:
 	if _keeper != null:
