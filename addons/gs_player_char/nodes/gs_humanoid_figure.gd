@@ -107,6 +107,7 @@ func seat_height() -> float:
 
 
 ## What the hand holds: [enum Hold].
+# hot-script: hook a game may override it: gs-sim writes/reads the fields itself and calls this only when a subclass overrides it. Per-tick work here: WRITE IT IN RUST.
 func set_hold(kind: int) -> void:
 	hold = kind
 

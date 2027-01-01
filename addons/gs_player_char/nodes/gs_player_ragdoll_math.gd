@@ -18,6 +18,7 @@ static func mean(list: Array, fallback: Vector3) -> Vector3:
 
 
 ## [param v], or [param fallback] when any component is NaN or infinite.
+# hot-script: rules runs on an event: per death. Per-tick work here: WRITE IT IN RUST.
 static func finite_or(v: Vector3, fallback: Vector3 = Vector3.ZERO) -> Vector3:
 	return v if is_finite(v.x) and is_finite(v.y) and is_finite(v.z) else fallback
 
@@ -44,6 +45,7 @@ static func basis_along(along: Vector3, forward: Vector3) -> Basis:
 
 
 ## [param x], or [param fallback] when it is NaN or infinite.
+# hot-script: rules runs on an event: per death. Per-tick work here: WRITE IT IN RUST.
 static func finite_float(x: float, fallback: float = 0.0) -> float:
 	return x if is_finite(x) else fallback
 

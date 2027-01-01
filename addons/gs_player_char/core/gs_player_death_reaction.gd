@@ -91,6 +91,7 @@ enum Pose {
 
 
 ## Whether a death with these facts may pick this reaction at all, ignoring its weight.
+# hot-script: rules runs on an event: per death. Per-tick work here: WRITE IT IN RUST.
 func qualifies(headshot: bool, power: float, damage: float, named: bool) -> bool:
 	if needs_headshot and not headshot:
 		return false

@@ -8,6 +8,7 @@ const SHOULDER_HIDE_MARGIN := 0.06
 
 
 ## Makes the native arms once; without GameSpice Sim the held arms do not reach.
+# hot-script: hook a game may override it: called only when a subclass overrides it. Per-tick work here: WRITE IT IN RUST.
 func _native_arms() -> void:
 	if _reacher_tried:
 		return

@@ -29,7 +29,7 @@ var parts: int = -1
 ## The server's decision for one kill. [param weapon_def] is the killing weapon's definition or null;
 ## [param power] overrides its [code]death_power[/code] when not negative, and [param named] its
 ## [code]death_reaction[/code] when not empty (a bus or a trap says what it wants directly).
-static func decide(
+static func decide(  # hot-script: rules runs on an event: one per kill event. Per-tick work here: WRITE IT IN RUST.
 	reactions: GSPlayerDeathReactions,
 	p_headshot: bool,
 	p_damage: float,
@@ -58,6 +58,7 @@ static func decide(
 
 ## A seed from things both ends know, for a game that has nothing better: the victim and the
 ## tick, mixed so neighbouring ticks do not give neighbouring rolls.
+# hot-script: rules runs on an event: one per kill event. Per-tick work here: WRITE IT IN RUST.
 static func seed_of(victim: int, tick: int) -> int:
 	var h := (victim * 0x9E3779B1 + tick * 0x85EBCA77) & 0x7fffffff
 	h = ((h ^ (h >> 15)) * 0x2C1B3C6D) & 0x7fffffff

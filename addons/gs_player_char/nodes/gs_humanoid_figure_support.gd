@@ -35,6 +35,7 @@ func _support_chain_from(first: int) -> PackedInt32Array:
 
 
 ## The support arm's bone indices if [param clip_id] keys them (a bone no track writes keeps last frame's pose), else empty; cached per clip.
+# hot-script: rules runs once at load or setup: bone lists and measures of a body, cached. Per-tick work here: WRITE IT IN RUST.
 func _support_bones_for(clip_id: StringName) -> Array[int]:
 	if _support_cache.has(clip_id):
 		return _support_cache[clip_id]

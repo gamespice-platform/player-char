@@ -296,6 +296,7 @@ func set_cvar(cvar_name: String, value: String) -> bool:
 
 ## These rules' weights laid over [param base], in place, or over a fresh stock set when it is
 ## null. A game that keeps its own catalogue and wants it untouched passes a fresh one.
+# hot-script: rules runs on an event: per death. Per-tick work here: WRITE IT IN RUST.
 func reactions(base: GSPlayerDeathReactions = null) -> GSPlayerDeathReactions:
 	var out := base if base != null else GSPlayerDeathReactions.stock()
 	if reaction_weights.strip_edges() != "":

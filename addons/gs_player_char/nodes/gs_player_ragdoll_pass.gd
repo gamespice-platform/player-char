@@ -25,6 +25,7 @@ static func open_yard(parent: Node) -> Node:
 
 
 ## The yard asks this of a body: whether it ticks and draws it. A toppling body moves by itself.
+# hot-script: hook a game may override it: native yard check unless overridden. Per-tick work here: WRITE IT IN RUST.
 func can_yard() -> bool:
 	return style != GSPlayerRagdollRules.Style.TOPPLE and native_step_available()
 

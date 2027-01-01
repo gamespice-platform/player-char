@@ -66,6 +66,7 @@ static func for_side(animation: Animation, skeleton: Skeleton3D) -> Animation:
 
 ## The leg turn, in radians a metre of ground covered, that keeps a planted foot of a reshaped [param animation] on its spot; 0 for any other clip, whose legs keep
 ## [member GSHumanoidFigure.limb_turn_rate] alone. FC's sprint (7.2 m/s over a 0.6 m leg) needs more than that limit's 700 degrees a second.
+# hot-script: rules runs once at load or setup: worked out once per clip and cached. Per-tick work here: WRITE IT IN RUST.
 static func leg_turn(animation: Animation, skeleton: Skeleton3D, to_figure: Transform3D) -> float:
 	var hip := skeleton.find_bone("UpperLeg.L")
 	if hip < 0 or not animation.has_meta(PACE):

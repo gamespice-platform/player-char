@@ -32,6 +32,7 @@ static func base(clip: StringName) -> StringName:
 
 
 ## The turn that lays [param clip]'s own direction of travel along the figure's forward, for its distance table.
+# hot-script: rules runs once at load or setup: worked out once per clip and cached. Per-tick work here: WRITE IT IN RUST.
 static func along(clip: StringName) -> Transform3D:
 	if not BASE.has(clip):
 		return Transform3D.IDENTITY

@@ -27,6 +27,7 @@ var _list: Array[GSPlayerDeathReaction] = []
 
 
 ## The stock set: limp, headshot launch, power launch, face plant, crumple.
+# hot-script: rules runs on an event: one per death, or once when the rules are built. Per-tick work here: WRITE IT IN RUST.
 static func stock() -> GSPlayerDeathReactions:
 	var out := GSPlayerDeathReactions.new()
 
@@ -213,7 +214,7 @@ func pick(
 ## The reaction a weapon definition names, or empty. Duck-typed over anything with a
 ## [code]params[/code] dictionary (GameSpice Weapon's [code]GSWeaponDef[/code]), so this addon names
 ## no weapon class.
-static func weapon_reaction(weapon_def: Object) -> StringName:
+static func weapon_reaction(weapon_def: Object) -> StringName:  # hot-script: rules runs on an event: one per death, or once when the rules are built. Per-tick work here: WRITE IT IN RUST.
 	var params := _params_of(weapon_def)
 	return StringName(str(params.get(PARAM_REACTION, ""))) if params.has(PARAM_REACTION) else &""
 
@@ -221,11 +222,12 @@ static func weapon_reaction(weapon_def: Object) -> StringName:
 ## How powerful a weapon is, 0 to 1, for [member GSPlayerDeathReaction.needs_power]: its def's
 ## [code]params.death_power[/code] when it has one, else 0. A game with no such field can pass
 ## its own number (damage over a threshold, say) to [method pick] instead.
-static func weapon_power(weapon_def: Object) -> float:
+static func weapon_power(weapon_def: Object) -> float:  # hot-script: rules runs on an event: one per death, or once when the rules are built. Per-tick work here: WRITE IT IN RUST.
 	var params := _params_of(weapon_def)
 	return clampf(float(params.get(PARAM_POWER, 0.0)), 0.0, 1.0)
 
 
+# hot-script: rules runs on an event: one per death, or once when the rules are built. Per-tick work here: WRITE IT IN RUST.
 static func _params_of(weapon_def: Object) -> Dictionary:
 	if weapon_def == null:
 		return {}

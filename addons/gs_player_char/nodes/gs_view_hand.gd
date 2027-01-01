@@ -93,6 +93,7 @@ func build() -> void:
 
 ## Closes the fingers to [param curls] (a [GSViewHandPoses] hand: finger name to Vector3 joint degrees, `spread` in
 ## degrees), easing at [param rate] (1 = at once) so a new grip folds in rather than snaps.
+# hot-script: rules for tools and reports: called only by checks and tools. Per-tick work here: WRITE IT IN RUST.
 func pose(curls: Dictionary, rate: float = 1.0) -> void:
 	if _skeleton == null:
 		build()

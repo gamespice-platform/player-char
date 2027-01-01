@@ -9,6 +9,7 @@ const Tuning := preload("gs_humanoid_figure_tuning.gd")
 
 ## The hand's frame in its bone's, from the held-gun pose: forward is the figure's forward and up
 ## is up there, so a weapon model made pointing down -Z points where the gun clips aim.
+# hot-script: rules runs once at load or setup: bone lists and measures of a body, cached. Per-tick work here: WRITE IT IN RUST.
 static func hand_frame(skeleton: Skeleton3D, anim: AnimationPlayer, model: Node3D, to_figure: Transform3D) -> Transform3D:
 	var bone_global := held_pose(skeleton, anim, model, skeleton.find_bone(Tuning.HAND_BONE))
 	var bone_in_figure := to_figure * bone_global

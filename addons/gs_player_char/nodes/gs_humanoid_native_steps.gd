@@ -14,6 +14,7 @@ static var _asked := false
 
 
 ## The shared native list, or null without GameSpice Sim: nothing is animated then.
+# hot-script: rules runs once at load or setup: shared native object made or fetched once. Per-tick work here: WRITE IT IN RUST.
 static func shared() -> RefCounted:
 	if not _asked:
 		_asked = true

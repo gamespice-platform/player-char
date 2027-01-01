@@ -4,6 +4,7 @@ extends "gs_player_view_arms_reach.gd"
 ## over [member swap_ease], and the state the native tick eases the arm bones across a cut with.
 
 
+# hot-script: hook a game may override it: called only when a subclass overrides it. Per-tick work here: WRITE IT IN RUST.
 func _holding() -> bool:
 	return _grip != null and not _downed
 

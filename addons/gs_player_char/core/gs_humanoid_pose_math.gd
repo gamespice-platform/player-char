@@ -281,6 +281,7 @@ static func _globals(locals: Array, skeleton: Skeleton3D) -> Array:
 	return out
 
 
+# hot-script: rules runs once at load or setup: converting an uploaded action clip or building clips. Per-tick work here: WRITE IT IN RUST.
 static func _global_of(i: int, locals: Array, skeleton: Skeleton3D, out: Array) -> Transform3D:
 	if out[i] != null:
 		return out[i]
