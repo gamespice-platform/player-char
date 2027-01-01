@@ -58,5 +58,4 @@ addons/gs_player_char/nodes/gs_player_ragdoll_joints.gd::_part_centre::unported_
 addons/gs_player_char/nodes/gs_player_ragdoll_limbs.gd::_part::unported_gdscript	4
 addons/gs_player_char/nodes/gs_player_ragdoll_math.gd::crossing::unported_gdscript	9
 addons/gs_player_char/nodes/gs_player_ragdoll_native.gd::native_step_available::unported_gdscript	3
-addons/gs_player_char/nodes/gs_player_ragdoll_pass.gd::_plan_fade::unported_gdscript	1
 addons/gs_player_char/nodes/gs_view_arms_team_material.gd::camo_code::unported_gdscript	2
