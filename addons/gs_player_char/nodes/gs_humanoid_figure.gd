@@ -206,7 +206,7 @@ func add_action_scene(id: StringName, scene: Node, clip: String, loop: bool = fa
 ## The node a held weapon hangs from: "right_hand" or "hand" ([constant HAND_BONE]), turned so its
 ## -Z is the way the figure faces holding a gun, +Y up, at metre scale. "head_top", "crest" or
 ## "hat" is the crown of the head, upright, following the head bone (hidden by [member hide_head]).
-func attachment(point: StringName) -> Node3D:
+func attachment(point: StringName) -> Node3D:  # hot-script: rules built once per figure. Per-tick work here: WRITE IT IN RUST.
 	if HEAD_MOUNTS.has(point):
 		return _crown_mount()
 	if point != &"right_hand" and point != &"hand":
@@ -220,6 +220,7 @@ func attachment(point: StringName) -> Node3D:
 	return _hand
 
 
+# hot-script: rules built once per figure. Per-tick work here: WRITE IT IN RUST.
 func _crown_mount() -> Node3D:
 	if _crown != null and is_instance_valid(_crown):
 		return _crown
@@ -230,6 +231,7 @@ func _crown_mount() -> Node3D:
 
 
 ## A node under a bone attachment, or under the figure at [param fallback] when there is no such bone.
+# hot-script: rules built once per figure. Per-tick work here: WRITE IT IN RUST.
 func _bone_mount(node_name: String, bone_name: String, fallback: Vector3) -> Node3D:
 	var node := Node3D.new()
 	node.name = node_name

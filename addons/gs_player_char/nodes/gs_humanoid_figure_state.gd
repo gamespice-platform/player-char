@@ -690,6 +690,7 @@ func _tick_follow() -> void:
 
 
 ## Tells the native list which body this figure draws, after it was built or cleared.
+# hot-script: rules runs once per figure. Per-tick work here: WRITE IT IN RUST.
 func _step_tell() -> void:
 	if _step_slot >= 0:
 		_step_native.body(_step_slot, _mesh, _details.size(), _anim != null, height)
@@ -698,6 +699,7 @@ func _step_tell() -> void:
 
 ## Hands the native list the bones it restores and lowers for this figure: again whenever the body, its fit or
 ## [member legs] changes. A null one (no body) unbinds.
+# hot-script: rules runs once per figure. Per-tick work here: WRITE IT IN RUST.
 func _step_bind() -> void:
 	_step_bound = false
 	_lower_tune = true

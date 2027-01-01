@@ -21,6 +21,7 @@ static func animate_all(figures: Array, speeds: PackedFloat64Array, deltas: Pack
 static var _driver: GSSimFigureBatch
 
 
+# hot-script: rules built once per figure. Per-tick work here: WRITE IT IN RUST.
 static func driver() -> GSSimFigureBatch:
 	if _driver == null:
 		_driver = GSSimFigureBatch.new()

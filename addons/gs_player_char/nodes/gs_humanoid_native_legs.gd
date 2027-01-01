@@ -25,6 +25,7 @@ static func turn_limit(names: Array[String], arm_names: Array[String]) -> RefCou
 
 
 ## A `GSSimFigurePose` for one [GSHumanoidFigure]'s aim, carry and support hand.
+# hot-script: rules runs once per figure. Per-tick work here: WRITE IT IN RUST.
 static func pose() -> RefCounted:
 	return ClassDB.instantiate(POSE_CLASS)
 

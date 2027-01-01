@@ -78,6 +78,7 @@ static func capsule(p_height: float, colour: Color) -> Node3D:
 
 
 ## The crown of the head in the head bone's frame: straight over it at the mesh's top, upright and metre scale.
+# hot-script: rules runs once per figure. Per-tick work here: WRITE IT IN RUST.
 static func crown_local(skeleton: Skeleton3D, to_figure: Transform3D, height: float) -> Transform3D:
 	var head_in_figure := to_figure * skeleton.get_bone_global_rest(skeleton.find_bone(Tuning.HEAD_BONE))
 	var top := Vector3(head_in_figure.origin.x, height, head_in_figure.origin.z)

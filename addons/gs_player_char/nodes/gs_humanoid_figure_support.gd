@@ -55,5 +55,6 @@ func _support_packed_for(clip_id: StringName) -> PackedInt32Array:
 
 ## Skeleton space to the figure's frame: the skeleton's own transform under the model, then the
 ## model's turn and scale.
+# hot-script: hook asked only for a figure that overrides it. Per-tick work here: WRITE IT IN RUST.
 func _to_figure() -> Transform3D:
 	return GSSimFigureSteps.figure_space(self)

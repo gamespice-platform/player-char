@@ -236,6 +236,7 @@ static func _air_pose(locals: Array, rest_g: Array, skeleton: Skeleton3D, legs: 
 
 ## Turns bone [param bone] (and everything under it) about its own origin so that
 ## [param from_dir] points along [param to_dir]: the shortest turn, in skeleton space. Returns it.
+# hot-script: rules runs once per clip library. Per-tick work here: WRITE IT IN RUST.
 static func _turn_subtree(g: Array, skeleton: Skeleton3D, bone: int, from_dir: Vector3, to_dir: Vector3) -> Basis:
 	var a := from_dir.normalized()
 	var b := to_dir.normalized()
@@ -310,6 +311,7 @@ static func _move_subtree(globals: Array, skeleton: Skeleton3D, bone: int, by: T
 
 
 ## A turn [param basis] about the point [param at].
+# hot-script: rules runs once per clip library. Per-tick work here: WRITE IT IN RUST.
 static func _about(at: Vector3, basis: Basis) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, at) * Transform3D(basis, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
 

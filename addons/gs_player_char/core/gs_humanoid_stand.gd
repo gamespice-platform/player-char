@@ -421,6 +421,7 @@ static func key_times(animation: Animation) -> Array:
 
 
 ## Leg [param leg] ([method leg_bones]) of [param g] bent so its ankle is at [param to], the knee over the foot, the foot and the pole target carried along.
+# hot-script: rules runs once per clip library. Per-tick work here: WRITE IT IN RUST.
 static func put_ankle(g: Array, skeleton: Skeleton3D, leg: Array, to: Vector3) -> void:
 	var knee_was: Vector3 = (g[leg[1]] as Transform3D).origin
 	var ankle: Vector3 = (g[leg[1]] as Transform3D) * (leg[2] as Vector3)
@@ -514,7 +515,7 @@ static func _stood(g: Array, skeleton: Skeleton3D, body: int, legs: Array, rest_
 ## Leg [param leg] ([thigh, knee, the shin's end in the knee's frame]) of [param g] (skeleton space, changed) bent again so the shin's end reaches
 ## [param ankle], the knee kept in the plane it was in; [param square] turns that plane upright through the hip and the ankle, so the knee bends straight
 ## forward over the foot, never out to the side (the gun run's swing knee stood 1.9 of the hips' width out of line: FC real match, military, a bow-legged squat).
-static func _bend_leg(g: Array, skeleton: Skeleton3D, leg: Array, ankle: Vector3, square := false) -> void:
+static func _bend_leg(g: Array, skeleton: Skeleton3D, leg: Array, ankle: Vector3, square := false) -> void:  # hot-script: rules runs once per clip library. Per-tick work here: WRITE IT IN RUST.
 	var thigh: int = leg[0]
 	var knee: int = leg[1]
 	var hip: Vector3 = (g[thigh] as Transform3D).origin

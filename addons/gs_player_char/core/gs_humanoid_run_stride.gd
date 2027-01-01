@@ -37,6 +37,7 @@ const PACE := &"gs_run_pace"
 
 ## Where a foot is [param phase] (0 to 1) of a cycle after the middle of its stance: x ahead of the hips and y over the ground, in leg lengths.
 ## [param follow] scales how far it swings on past [param reach].
+# hot-script: rules runs once per clip library. Per-tick work here: WRITE IT IN RUST.
 static func foot_at(phase: float, stance: float, reach: float, lift: float, follow: float) -> Vector2:
 	var at := fposmod(phase + stance * 0.5, 1.0)
 	var pace := 2.0 * reach / stance
@@ -50,12 +51,14 @@ static func foot_at(phase: float, stance: float, reach: float, lift: float, foll
 
 
 ## Redraws the legs of [param library]'s [param clip] (in place). The last of the leg passes but the run lane.
+# hot-script: rules runs once per clip library. Per-tick work here: WRITE IT IN RUST.
 static func reshape(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
 	if library != null and skeleton != null and library.has_animation(clip) and STANCE.has(clip):
 		_redraw(library.get_animation(clip), skeleton, STANCE[clip], REACH, LIFT[clip], 1.0)
 
 
 ## A copy of a reshaped run's [param animation] with the shorter reach its side steps are made from; any other clip comes back as it is.
+# hot-script: rules runs once per clip library. Per-tick work here: WRITE IT IN RUST.
 static func for_side(animation: Animation, skeleton: Skeleton3D) -> Animation:
 	if not animation.has_meta(PACE):
 		return animation
@@ -117,5 +120,6 @@ static func _redraw(animation: Animation, skeleton: Skeleton3D, stance: float, r
 	animation.set_meta(PACE, 2.0 * reach * leg_len / stance)
 
 
+# hot-script: rules runs once per clip library. Per-tick work here: WRITE IT IN RUST.
 static func _ankle(g: Array, leg: Array) -> Vector3:
 	return (g[leg[1]] as Transform3D) * (leg[2] as Vector3)

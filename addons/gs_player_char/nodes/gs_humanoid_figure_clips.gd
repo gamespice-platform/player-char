@@ -86,5 +86,5 @@ func _worn_step() -> void:
 ## The arm limit holds the support arm back from the gun: a cut between clips turns the solved arm with the clip's own roll (climb's raised arms, 40 degrees in a frame; sprint, crouch, slide, or the first frame after `resume`),
 ## and held back the hand sits well off the fore-end. So the hand goes back on the grip and the limit turns on from there.
 ## In a wall run it goes back every frame (the library moves the grip with the gun); without it only as the run eases out.
-func _skeleton_up() -> Vector3:
+func _skeleton_up() -> Vector3:  # hot-script: hook the stock up is read in Rust; asked only for a figure that overrides it. Per-tick work here: WRITE IT IN RUST.
 	return (_to_figure().basis.inverse() * Vector3.UP).normalized()

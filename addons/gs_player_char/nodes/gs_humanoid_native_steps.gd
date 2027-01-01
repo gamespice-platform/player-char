@@ -24,6 +24,7 @@ static func shared() -> RefCounted:
 
 
 ## Tells the list how the model of the figure in [param slot] was built ([param base]), for its floor plan.
+# hot-script: rules runs once per figure. Per-tick work here: WRITE IT IN RUST.
 static func stands(slot: int, base: Transform3D) -> void:
 	shared().call(&"stand_body", slot, base)
 

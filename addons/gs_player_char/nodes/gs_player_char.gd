@@ -152,6 +152,7 @@ func eye_height() -> float:
 	return _def.eye_for(_crouched) if _def != null else 1.65
 
 
+# hot-script: hook for scripts; the native game reads the definition. Per-tick work here: WRITE IT IN RUST.
 func mass() -> float:
 	return _def.mass if _def != null else 80.0
 

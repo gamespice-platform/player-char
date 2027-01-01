@@ -38,6 +38,7 @@ const FINGERS: Array[StringName] = [&"thumb", &"index", &"middle", &"ring", &"pi
 
 
 ## [param pose] copied at hand [param size] (the sniper's rear hand sits nearest the eye and read 2.5x the support hand).
+# hot-script: rules fills the pose table once. Per-tick work here: WRITE IT IN RUST.
 static func _sized(pose: Dictionary, size: float) -> Dictionary:  # perf-lint: allow untyped_array a hand pose row
 	var out := pose.duplicate()  # perf-lint: allow alloc once per hand pose built, not per frame
 	out[&"size"] = size
@@ -46,6 +47,7 @@ static func _sized(pose: Dictionary, size: float) -> Dictionary:  # perf-lint: a
 
 ## The sniper's rear hand: the stock-wrist pose at 0.8 size with the fingers turned down round the wrist's underside and the index
 ## laid forward on the trigger (palm down on top of the stock read as a block, FC judge).
+# hot-script: rules fills the pose table once. Per-tick work here: WRITE IT IN RUST.
 static func _sniper_wrist(wrist: Dictionary) -> Dictionary:  # perf-lint: allow untyped_array a hand pose row
 	var out := _sized(wrist, 0.8)
 	out[&"fingers"] = Vector3(0.0, -0.9, 0.45)
@@ -54,6 +56,7 @@ static func _sniper_wrist(wrist: Dictionary) -> Dictionary:  # perf-lint: allow 
 
 
 ## The stock grips, a fresh copy each call.
+# hot-script: rules fills the pose table once. Per-tick work here: WRITE IT IN RUST.
 static func table() -> Dictionary:
 	# The firing hand on a pistol grip raked back about 20 degrees, index along the trigger guard; the other three wrap a 45 x 30 mm grip skin to skin (closed further, tips go through it).
 	# The thumb closes over the grip's left side and the pinky round its heel, fingers a little apart so each reads on its own:
@@ -113,6 +116,7 @@ static func table() -> Dictionary:
 
 
 ## The shotgun and the launcher: the stock wrist and trigger poses with the thumb and fingers closed further.
+# hot-script: rules fills the pose table once. Per-tick work here: WRITE IT IN RUST.
 static func _add_shotgun_launcher(out: Dictionary, trigger: Dictionary, wrist: Dictionary) -> void:  # perf-lint: allow untyped_array a hand pose row
 	# The shotgun's wrist hand with the thumb closed over the top and the index hooked onto the trigger: in the stock wrist pose both stand off the gun, an open glove at the hip.
 	var shotgun_firing := wrist.duplicate()  # perf-lint: allow alloc once per hand pose built, not per frame
@@ -141,6 +145,7 @@ static func _add_shotgun_launcher(out: Dictionary, trigger: Dictionary, wrist: D
 
 
 ## The grenade, knives, bolt knob and fists: a hand round a held item.
+# hot-script: rules fills the pose table once. Per-tick work here: WRITE IT IN RUST.
 static func _add_held_items(out: Dictionary) -> void:  # perf-lint: allow untyped_array a hand pose row
 	# A ball in the fingers, the hand under and behind it.
 	out[GRENADE] = {&"firing": {&"fingers": Vector3(-0.25, 0.55, 0.8), &"palm": Vector3(-0.55, 0.55, -0.35), &"centre": Vector3(0.0, 0.088, 0.036),  # perf-lint: allow alloc a pose table built once
@@ -163,6 +168,7 @@ static func _add_held_items(out: Dictionary) -> void:  # perf-lint: allow untype
 
 ## The sword, haft, shield, bow and crossbow grips. A left (support) hand is written for the left: its palm +x
 ## faces right, its thumb follows mirrored.
+# hot-script: rules fills the pose table once. Per-tick work here: WRITE IT IN RUST.
 static func _add_melee(out: Dictionary) -> void:
 	# A fist round a handle that runs along the weapon's forward: fingers down and a little forward, palm in.
 	var fist := {&"fingers": Vector3(0.0, -1.0, 0.2), &"palm": Vector3(-1.0, 0.0, 0.0), &"centre": Vector3(0.0, 0.072, 0.026),
