@@ -25,6 +25,7 @@ static var _scratch := PackedInt32Array()
 
 
 ## The bones from the root down to [param bone], for [method chain_pose] (a caller posing every frame keeps it).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func chain_to(skeleton: Skeleton3D, bone: int) -> PackedInt32Array:
 	var chain := PackedInt32Array()
 	while bone >= 0:
@@ -35,6 +36,7 @@ static func chain_to(skeleton: Skeleton3D, bone: int) -> PackedInt32Array:
 
 
 ## The indices of [param names] in [param skeleton], or empty when one is missing or (all but the last) is not rotated by a track of [param animation].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func keyed_bones(skeleton: Skeleton3D, model: Node, animation: Animation, names: Array[String]) -> Array[int]:
 	var bones: Array[int] = []
 	if animation == null:

@@ -20,6 +20,7 @@ static func hand_frame(skeleton: Skeleton3D, anim: AnimationPlayer, model: Node3
 
 ## Bone [param bone]'s pose in skeleton space at the held-gun pose (the first key of
 ## [constant GSHumanoidClips.IDLE_GUN]; the rest pose for a bone it does not key).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func held_pose(skeleton: Skeleton3D, anim: AnimationPlayer, model: Node3D, bone: int) -> Transform3D:
 	var library := anim.get_animation_library(&"")
 	var gun := library.get_animation(GSHumanoidClips.IDLE_GUN) if library != null and library.has_animation(GSHumanoidClips.IDLE_GUN) else null
@@ -51,6 +52,7 @@ static func measure(mesh: MeshInstance3D, model: Node3D) -> float:
 
 
 ## [param node]'s frame to [param model]'s, from the local transforms between them (no tree needed).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func to_model(node: Node, model: Node3D) -> Transform3D:
 	var out := Transform3D.IDENTITY
 	while node != null and node != model:

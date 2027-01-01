@@ -42,6 +42,7 @@ var _shadow: Skeleton3D = null
 ## Hides, caps and shadows what this view asks for, after the clip: a clip may key a scale, so the figure's native step
 ## does the same every frame while something is hidden.
 # native-twin: GSSimOwnView.apply
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func apply(skeleton: Skeleton3D, mesh: MeshInstance3D) -> void:
 	if skeleton != null and _native != null:
 		_native.apply(self, skeleton, mesh)

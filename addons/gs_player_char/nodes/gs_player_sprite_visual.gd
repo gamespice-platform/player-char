@@ -145,6 +145,7 @@ func frame() -> int:
 	return _frame
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func facing() -> GSPlayerSpriteFacing.Facing:
 	return _facing
 

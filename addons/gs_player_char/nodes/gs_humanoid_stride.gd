@@ -12,6 +12,7 @@ const AIRBORNE_M := 0.06
 ## Metres over the ground at each of [constant SAMPLES] steps through [param animation]: the lower
 ## foot's backward travel in the figure's frame. Floored at a third of the mean (and in flight at a
 ## stance step) so the clip does not race through a moment the foot stands still.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func table_for(animation: Animation, skeleton: Skeleton3D, model: Node3D, to_figure: Transform3D) -> PackedFloat32Array:
 	var table := PackedFloat32Array()
 	var feet := PackedInt32Array([skeleton.find_bone("Foot.L"), skeleton.find_bone("Foot.R")])

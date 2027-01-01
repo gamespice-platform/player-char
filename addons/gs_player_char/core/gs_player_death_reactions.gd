@@ -107,6 +107,7 @@ static func stock() -> GSPlayerDeathReactions:
 
 
 ## Adds [param reaction], replacing one with the same id. False for an empty id.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func add(reaction: GSPlayerDeathReaction) -> bool:
 	if reaction == null or reaction.id == &"":
 		return false
@@ -118,6 +119,7 @@ func add(reaction: GSPlayerDeathReaction) -> bool:
 	return true
 
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func find(id: StringName) -> GSPlayerDeathReaction:
 	for reaction in _list:
 		if reaction.id == id:
@@ -144,6 +146,7 @@ func size() -> int:
 ## Sets weights from text like [code]"headshot_launch=6,face_plant=0"[/code] ([code]sv_ragdoll_reactions[/code]).
 ## Unnamed ids keep their weight; an unknown id or a non-number is skipped and reported. Returns how many it set.
 ## Zero turns one off: it is never drawn and a weapon naming it falls through to the draw.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func apply_weights(text: String) -> int:
 	var set_count := 0
 	for item in text.split(",", false):
@@ -164,6 +167,7 @@ func apply_weights(text: String) -> int:
 
 
 ## Gives every launch reaction weight 0: the default, a drop with no throw.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func silence_launches() -> void:
 	for reaction in _list:
 		if reaction.pose == GSPlayerDeathReaction.Pose.LAUNCH:
@@ -181,6 +185,7 @@ func weights_text() -> String:
 ## The reaction for one death. Pure in its arguments; see the class note for the rule.
 ## [param weapon_named] is the id a weapon asked for (see [method weapon_reaction]), or empty.
 ## [param power] is 0 to 1 (see [method weapon_power]).
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func pick(
 	headshot: bool, power: float, damage: float, weapon_named: StringName, p_seed: int
 ) -> StringName:

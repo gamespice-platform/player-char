@@ -171,6 +171,7 @@ func pose(at: Vector3, yaw_radians: float, speed: float, batch: GSHumanoidFigure
 
 
 ## Turns the figure to face [param yaw_radians], for a figure that is carried rather than posed.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func face(yaw_radians: float) -> void:
 	rotation = Vector3(0.0, yaw_radians, 0.0)
 

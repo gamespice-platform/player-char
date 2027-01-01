@@ -10,6 +10,7 @@ const Tuning := preload("gs_humanoid_figure_tuning.gd")
 ## The bones the native aim bends for [param animation]: per keyed bone its index, its parent, its
 ## share and whether it is the arm, flat. Depends only on the rig and the clip, so a figure keeps one
 ## per clip instead of a path format and a track search per bone per frame.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func plan(skeleton: Skeleton3D, model: Node3D, animation: Animation, arm: bool) -> Array:
 	var out := []
 	var prefix := String(model.get_path_to(skeleton))

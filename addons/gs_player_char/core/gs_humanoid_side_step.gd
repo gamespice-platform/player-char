@@ -27,6 +27,7 @@ const SECONDS := 0.15
 
 
 ## The stride [param clip] is a side step of, or [param clip] itself.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func base(clip: StringName) -> StringName:
 	return BASE.get(clip, clip)
 
@@ -40,6 +41,7 @@ static func along(clip: StringName) -> Transform3D:
 
 
 ## Adds both side steps of every stride clip [param library] has. Knees bend forward over the feet; hips and everything above stay.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func make(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
 	if library == null or skeleton == null:
 		return
@@ -63,6 +65,7 @@ static func make(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
 
 ## A copy of [param animation] with each ankle's fore-and-aft swing turned by [param yaw] about the middle of the swing. The sideways offset under
 ## each hip stays, so the stance is as wide as the clip's and the planted foot still travels back in a straight line.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _stepped(animation: Animation, times: Array, read: Array, skeleton: Skeleton3D, legs: Array, yaw: float) -> Animation:
 	var made: Animation = animation.duplicate(true)
 	var poses: Array = []

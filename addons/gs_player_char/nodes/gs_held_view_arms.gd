@@ -44,6 +44,7 @@ static func grip_for(old: GSViewGrip, anchor: Node3D, grip: Vector3, fore: Vecto
 
 
 ## Gives [param rig] the family's first-person arms ([constant TUNING]). Call before [method GSPlayerViewArms.build].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func tune(rig: GSPlayerViewArms) -> void:
 	for key in TUNING:
 		rig.set(key, TUNING[key])

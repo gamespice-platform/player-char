@@ -25,6 +25,7 @@ var _cones_native := false
 
 
 ## Whether the gs_sim extension is loaded, without which no body falls; asked once.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func native_step_available() -> bool:
 	if _native_known < 0:
 		_native_known = 1 if ClassDB.class_exists(NATIVE_POSE_CLASS) else 0

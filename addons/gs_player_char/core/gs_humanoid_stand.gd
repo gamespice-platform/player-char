@@ -32,6 +32,7 @@ const STRIDE_LIMITED: Array[StringName] = [GSHumanoidClips.SPRINT, GSHumanoidCli
 
 ## [param library]'s [constant STANDING] clips (in place) with the hips raised [param amount] of the way from each key's height back to the rest's, and the legs
 ## solved again so every ankle stays where it was. The kit's people stand on bent knees, which a cartoon body carries but a body with real proportions draws as a squat.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func stand(library: AnimationLibrary, skeleton: Skeleton3D, amount: float) -> void:
 	var body := skeleton.find_bone("Body") if skeleton != null else -1
 	if library == null or body < 0 or amount <= 0.0:
@@ -55,6 +56,7 @@ static func stand(library: AnimationLibrary, skeleton: Skeleton3D, amount: float
 ## [param library]'s sprint clip (in place) with its trunk leaned no further than [constant SPRINT_MAX_LEAN] as a person holding a gun is drawn (the gun clip's
 ## abdomen to head over the clip's hips, which is what the figure plays): where a frame leans more, the hips are pitched back by the excess. The thighs hang off
 ## the body, not the hips, so the legs and their planted feet stay where the clip put them. Once per body, on the clip build.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func upright_sprint(library: AnimationLibrary, skeleton: Skeleton3D) -> void:
 	if library == null or skeleton == null or not library.has_animation(GSHumanoidClips.SPRINT):
 		return
@@ -98,6 +100,7 @@ static func upright_sprint(library: AnimationLibrary, skeleton: Skeleton3D) -> v
 ## [param library]'s [param clip] (in place; sprint by default, gun run and run too, [constant STRIDE_LIMITED]) with its stride drawn shorter: every key's feet pulled toward the pelvis along the stride
 ## (fore and back only, no sideways splay) by one factor, so the stance foot plants within [constant SPRINT_REACH] of a leg ([constant RUN_REACH] for a run), each leg re-bent with the knee squared over it (`_bend_leg` square). The IK foot
 ## controls move (the boot is skinned to them) and the shin follows. The kit's long stride otherwise splits the legs and sits the hips down (a run squat). Once per body, on the clip build.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func limit_sprint_reach(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName = GSHumanoidClips.SPRINT) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
 		return
@@ -179,6 +182,7 @@ const GAIT_CLEARANCE := 0.06
 ## [param library]'s [param clip] (in place) with level hips: the feet's flight held to [constant GAIT_FLIGHT], the hips' travel to [constant GAIT_BOB], as high as
 ## the lower leg reaches. A run keeps its own hip curve, scaled (it sinks into each stance); a walk's hips ride over the standing leg. Every key gets the same rule, so
 ## nothing jumps where the feet swap. Registered bodies only, the last of the leg passes; once per body, on the clip build.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func level_gait(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
 		return
@@ -231,6 +235,7 @@ static func level_gait(library: AnimationLibrary, skeleton: Skeleton3D, clip: St
 
 
 ## The body bone's height per key for [method level_gait]; [param ankles] (changed) come down with the flight, the lowest onto [param ground].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _gait_hips(hips: PackedFloat32Array, lows: PackedFloat32Array, ankles: Array, thighs: Array, leg_len: float, clip: StringName, ground: float) -> PackedFloat32Array:
 	var lowest: float = Array(lows).min()
 	var flight: float = Array(lows).max() - lowest
@@ -309,6 +314,7 @@ const FEET_CLEAR := 0.6
 
 ## [param library]'s [param clips] (in place, every one it has) with each key's legs bent again to the same ankles, the knee squared over the foot
 ## ([method _bend_leg] square), the pole targets carried with the knees. Feet, hips and upper body stay. Registered bodies only; once per body, on the clip build.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func square_knees(library: AnimationLibrary, skeleton: Skeleton3D, clips: Array[StringName] = SQUARED) -> void:
 	if library == null or skeleton == null:
 		return
@@ -349,6 +355,7 @@ const RUN_LANE := 0.155
 
 ## [param library]'s [param clip] (in place) with each ankle moved out to [constant RUN_LANE] where its mean over the clip is nearer the middle: one shift per leg for
 ## every key, so the stride keeps its shape. Wide-hipped bodies are left alone. Registered bodies' walks and runs only; once per body, on the clip build.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func keep_run_lane(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
 		return
@@ -384,6 +391,7 @@ static func keep_run_lane(library: AnimationLibrary, skeleton: Skeleton3D, clip:
 
 
 ## Both legs as [thigh, knee, the shin's end in the knee's frame, foot, pole target (-1 without one)]; empty when a bone is missing.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func leg_bones(skeleton: Skeleton3D) -> Array:
 	var legs: Array = []
 	for side in [".L", ".R"]:
@@ -398,6 +406,7 @@ static func leg_bones(skeleton: Skeleton3D) -> Array:
 
 
 ## The tracks [method put_ankle] changes, for [method _write_poses].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func leg_tracks(legs: Array) -> Array:
 	var written: Array = []
 	for leg: Array in legs:
@@ -410,6 +419,7 @@ static func leg_tracks(legs: Array) -> Array:
 
 
 ## Every time any track of [param animation] has a key at, in order.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func key_times(animation: Animation) -> Array:
 	var at := {}
 	for track in animation.get_track_count():
@@ -433,6 +443,7 @@ static func put_ankle(g: Array, skeleton: Skeleton3D, leg: Array, to: Vector3) -
 
 
 ## Replaces the [param written] tracks' keys with [param poses] (one local pose per time of [param times]).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _write_poses(animation: Animation, prefix: String, skeleton: Skeleton3D, written: Array, times: Array, poses: Array) -> void:
 	for w: Array in written:
 		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(w[0])])
@@ -450,6 +461,7 @@ static func _write_poses(animation: Animation, prefix: String, skeleton: Skeleto
 
 ## [param library]'s [param clip] (in place, the sprint by default) with each foot's rotation held within [constant SPRINT_MAX_ANKLE] of its rest pose, so the trailing
 ## boot never folds flat behind the shin (the gun run's pitched its toe 85 degrees down and past: FC real match, military and swat).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func limit_sprint_ankles(library: AnimationLibrary, skeleton: Skeleton3D, clip: StringName = GSHumanoidClips.SPRINT) -> void:
 	if library == null or skeleton == null or not library.has_animation(clip):
 		return
@@ -468,6 +480,7 @@ static func limit_sprint_ankles(library: AnimationLibrary, skeleton: Skeleton3D,
 				animation.track_set_key_value(t, k, rest.slerp(q, deg_to_rad(SPRINT_MAX_ANKLE) / angle).normalized())
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _stand_clip(animation: Animation, skeleton: Skeleton3D, body: int, legs: Array, rest_y: float, amount: float) -> void:
 	var prefix := _skeleton_prefix(animation)
 	var written: Array = [[body, Animation.TYPE_POSITION_3D]]
@@ -491,6 +504,7 @@ static func _stand_clip(animation: Animation, skeleton: Skeleton3D, body: int, l
 
 ## The local pose of [param g] (skeleton space, changed) stood up as [method stand] does: the hips raised, but no higher than lets each leg reach
 ## its ankle at [constant STAND_REACH] of its length, and each leg bent again in the plane its knee was in.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _stood(g: Array, skeleton: Skeleton3D, body: int, legs: Array, rest_y: float, amount: float) -> Array:
 	var rise := (rest_y - (g[body] as Transform3D).origin.y) * amount
 	var ankles: Array[Vector3] = []

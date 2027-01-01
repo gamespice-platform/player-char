@@ -77,6 +77,7 @@ static func leg_turn(animation: Animation, skeleton: Skeleton3D, to_figure: Tran
 	return TURN_SPARE / maxf((to_figure * skeleton.get_bone_global_rest(hip)).origin.y, 0.1)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _redraw(animation: Animation, skeleton: Skeleton3D, stance: float, reach: float, lift: float, follow: float) -> void:
 	var body := skeleton.find_bone("Body")
 	var legs := GSHumanoidStand.leg_bones(skeleton)

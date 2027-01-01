@@ -258,6 +258,7 @@ static func _point_bone(g: Array, skeleton: Skeleton3D, bone: String, child: Str
 
 ## The local pose of every bone of [param skeleton] in [param animation] at [param time]: the
 ## clip's keys where it has them, the rest where it does not. Indexed by bone.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _locals(animation: Animation, time: float, skeleton: Skeleton3D) -> Array:
 	var prefix := _skeleton_prefix(animation)
 	var out := []
@@ -274,6 +275,7 @@ static func _locals(animation: Animation, time: float, skeleton: Skeleton3D) -> 
 	return out
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _globals(locals: Array, skeleton: Skeleton3D) -> Array:
 	var out := []
 	out.resize(locals.size())
@@ -292,6 +294,7 @@ static func _global_of(i: int, locals: Array, skeleton: Skeleton3D, out: Array) 
 	return g
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _back_to_locals(globals: Array, skeleton: Skeleton3D) -> Array:
 	var out := []
 	for i in globals.size():
@@ -301,6 +304,7 @@ static func _back_to_locals(globals: Array, skeleton: Skeleton3D) -> Array:
 
 
 ## [param by] applied to bone [param bone] and everything under it, in skeleton space.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _move_subtree(globals: Array, skeleton: Skeleton3D, bone: int, by: Transform3D) -> void:
 	for i in globals.size():
 		var j := i
@@ -333,6 +337,7 @@ static func _write_pose(made: Animation, like: Animation, locals: Array, skeleto
 
 ## The node path in front of the bone names in [param animation]'s tracks
 ## (`CharacterArmature/Skeleton3D`).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _skeleton_prefix(animation: Animation) -> String:
 	for t in animation.get_track_count():
 		var path := animation.track_get_path(t)

@@ -55,6 +55,7 @@ func _clip_plan() -> Variant:
 
 
 ## [param plan] (index, parent, share, arm flag per bone) as numbers for `GSSimFigurePose.aim`.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _flat_plan(plan: Array) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	out.resize(plan.size())

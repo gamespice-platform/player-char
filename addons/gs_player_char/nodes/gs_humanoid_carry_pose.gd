@@ -71,6 +71,7 @@ func resume() -> void:
 
 # native-twin: GSSimCarryWords.step_pose
 ## Eases the blends by [param delta]; [param active] says whether the carry is drawn at all.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func step(delta: float, active: bool) -> void:
 	if GSHumanoidNativeCarry.words != null:
 		GSHumanoidNativeCarry.words.step_pose(self, delta, active, GSHumanoidCarry)
@@ -116,6 +117,7 @@ func _measure(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_fig
 
 
 ## The finger segments (each finger root's descendants, both hands) and their closed pose in [constant GRIP_CLIP].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _measure_grip(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer) -> void:
 	_grip_bones.clear()
 	_grip_pose.clear()
