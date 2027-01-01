@@ -2,6 +2,8 @@
 
 What a player looks like. It has four parts in one addon:
 
+Requires Godot 4.7+.
+
 | Part | What it gives you |
 | --- | --- |
 | Character | Body metrics (height, eye height, crouch height, radius, hitbox scale), a customisation document a server can validate without loading art, and a catalogue. |
@@ -21,7 +23,7 @@ git clone https://github.com/gamespice-platform/player-char
 cp -r player-char/addons/gs_player_char your-project/addons/   # then enable the plugin (copy gs_player, gs_animation and gs_core too)
 ```
 
-Needs Godot 4.7 or newer.
+Needs Godot 4.7+.
 
 ## What it does
 
