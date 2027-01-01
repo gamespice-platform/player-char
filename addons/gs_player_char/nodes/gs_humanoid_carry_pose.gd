@@ -79,6 +79,7 @@ func step(delta: float, active: bool) -> void:
 
 ## The chest and shoulder bones, and the hand's and chest's frames at the held-gun pose, once per body. A body
 ## whose gun arm does not hang off its chest by one shoulder bone gets no carry.
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 func _measure(skeleton: Skeleton3D, model: Node3D, anim: AnimationPlayer, to_figure: Transform3D) -> void:
 	_skeleton_id = skeleton.get_instance_id()
 	_last_grip = Vector3.INF

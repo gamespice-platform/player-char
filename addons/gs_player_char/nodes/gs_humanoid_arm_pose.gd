@@ -65,6 +65,7 @@ func describe() -> Dictionary:
 	}
 
 
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 func _measure_fist(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer) -> void:
 	_fist_bones.clear()
 	_fist_pose.clear()

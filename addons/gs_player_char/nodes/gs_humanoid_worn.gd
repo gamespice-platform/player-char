@@ -265,6 +265,7 @@ func _need(skeleton: Skeleton3D, bone: int, at: Dictionary) -> int:
 
 
 ## The meshes' box in the kit's frame, at rest.
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 func _bounds(p_scene: Node3D, _rest_places: Array[Transform3D]) -> AABB:
 	var out := AABB()
 	var first := true

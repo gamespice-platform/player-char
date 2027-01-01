@@ -85,6 +85,7 @@ func _name_bones() -> void:
 			_bones[bone] = i
 
 
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 func mark_used() -> void:
 	var used := {}
 	for bone: String in _bones:

@@ -158,6 +158,7 @@ func describe() -> String:
 	return "%s: %d slots, %d colours" % [String(char_id), choices.size(), colours.size()]
 
 
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 func _names(list: Array[StringName]) -> PackedStringArray:
 	var out := PackedStringArray()
 

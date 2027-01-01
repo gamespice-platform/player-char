@@ -263,6 +263,7 @@ static func _gait_hips(hips: PackedFloat32Array, lows: PackedFloat32Array, ankle
 
 ## [param ankles] (changed) of one leg let down along the leg ahead of each landing and lifted early behind each push-off, so its knee opens no faster than [constant GAIT_KNEE_OPENING],
 ## the swinging ankle let down no lower than [param least].
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 static func _open_early(times: Array, thighs: PackedVector3Array, ankles: PackedVector3Array, least: float, upper: float, lower: float) -> void:
 	var last := times.size() - 1
 	var knees: PackedFloat32Array = []
@@ -293,6 +294,7 @@ static func _open_early(times: Array, thighs: PackedVector3Array, ankles: Packed
 
 
 ## The angle of the knee, in radians, of a leg whose hip and ankle are at [param hip] and [param ankle].
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 static func _knee_angle(hip: Vector3, ankle: Vector3, upper: float, lower: float) -> float:
 	var far := hip.distance_to(ankle)
 	return acos(clampf((upper * upper + lower * lower - far * far) / (2.0 * upper * lower), -1.0, 1.0))

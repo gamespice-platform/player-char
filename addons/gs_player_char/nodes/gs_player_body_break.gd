@@ -31,6 +31,7 @@ var _fade: Object = null
 ##
 ## [param parts] is what the server said comes off ([member GSPlayerDeath.parts]): exactly those, 0 for nothing,
 ## whatever [param critical] and the seed say. -1, a game that decides no parts, has the seed pick.
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 static func break_apart(
 	body: Node3D,
 	world: Node,

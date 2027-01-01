@@ -234,6 +234,7 @@ func _fit_to_height() -> void:
 
 
 ## Remembers the upper-body bones the aim and overlay clips drive.
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 func _index_bones() -> void:
 	for bone in GSHumanoidClips.UPPER_BONES:
 		var i := _skeleton.find_bone(bone) if _skeleton != null else -1

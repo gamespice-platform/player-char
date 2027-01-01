@@ -19,6 +19,7 @@ static var _sets := {}
 
 ## A clip player for [param anim]'s library on [param skeleton], or null for the [AnimationPlayer]
 ## path. Plays nothing yet.
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 static func player_for(anim: AnimationPlayer, skeleton: Skeleton3D) -> RefCounted:
 	if anim == null or skeleton == null or not ClassDB.class_exists(SET_CLASS):
 		return null
