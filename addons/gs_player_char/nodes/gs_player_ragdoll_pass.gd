@@ -30,7 +30,7 @@ func can_yard() -> bool:
 	return style != GSPlayerRagdollRules.Style.TOPPLE and native_step_available()
 
 
-# hot-script: runs once, at a body's first faded tick
+# hot-script: rules runs once, at a body's first faded tick. Per-tick work here: WRITE IT IN RUST.
 func _plan_fade() -> void:
 	GSSimRagdollBodies.plan_fade(self)
 
