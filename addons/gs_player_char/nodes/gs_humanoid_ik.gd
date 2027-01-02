@@ -25,14 +25,9 @@ static var _scratch := PackedInt32Array()
 
 
 ## The bones from the root down to [param bone], for [method chain_pose] (a caller posing every frame keeps it).
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.chain_to
 static func chain_to(skeleton: Skeleton3D, bone: int) -> PackedInt32Array:
-	var chain := PackedInt32Array()
-	while bone >= 0:
-		chain.append(bone)
-		bone = skeleton.get_bone_parent(bone)
-	chain.reverse()
-	return chain
+	return ClassDB.class_call_static(&"GSSimClipPose", &"chain_to", skeleton, bone)
 
 
 ## The indices of [param names] in [param skeleton], or empty when one is missing or (all but the last) is not rotated by a track of [param animation].

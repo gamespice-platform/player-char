@@ -208,19 +208,15 @@ func _apply_frame() -> void:
 	_drive.draw(self)
 
 
-# hot-script: hook only when the row, frame or facing changes
+# native-twin: GSSimClipPose.show_layers
 func _apply_layer_visibility() -> void:
 	if _def == null:
 		return
 
-	for key: Variant in _layers.keys():
-		var slot := key as StringName
-		var sprite := _layers[key] as Sprite2D
-		var chosen := _look.chosen(slot) if _look != null else &""
-
-		# A slot set to "none" is the ordinary way of wearing nothing, and hiding the
-		# layer is cheaper and more reversible than rebuilding without it.
-		sprite.visible = chosen != &"" and chosen != &"none"
+	# A slot set to "none" is the ordinary way of wearing nothing, and hiding the
+	# layer is cheaper and more reversible than rebuilding without it.
+	var choices: Variant = null if _look == null else _look.choices
+	ClassDB.class_call_static(&"GSSimClipPose", &"show_layers", _layers, choices)
 
 
 func _apply_tints() -> void:

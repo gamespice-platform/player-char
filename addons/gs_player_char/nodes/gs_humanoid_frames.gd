@@ -20,27 +20,12 @@ static func hand_frame(skeleton: Skeleton3D, anim: AnimationPlayer, model: Node3
 
 ## Bone [param bone]'s pose in skeleton space at the held-gun pose (the first key of
 ## [constant GSHumanoidClips.IDLE_GUN]; the rest pose for a bone it does not key).
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.held_pose
 static func held_pose(skeleton: Skeleton3D, anim: AnimationPlayer, model: Node3D, bone: int) -> Transform3D:
 	var library := anim.get_animation_library(&"")
 	var gun := library.get_animation(GSHumanoidClips.IDLE_GUN) if library != null and library.has_animation(GSHumanoidClips.IDLE_GUN) else null
-	var chain: Array[int] = []
-	var i := bone
-	while i >= 0:
-		chain.push_front(i)
-		i = skeleton.get_bone_parent(i)
-	var global := Transform3D.IDENTITY
-	for b in chain:
-		var local := skeleton.get_bone_rest(b)
-		if gun != null:
-			var path := NodePath("%s:%s" % [model.get_path_to(skeleton), skeleton.get_bone_name(b)])
-			var rt := gun.find_track(path, Animation.TYPE_ROTATION_3D)
-			var pt := gun.find_track(path, Animation.TYPE_POSITION_3D)
-			var q := local.basis.get_rotation_quaternion() if rt < 0 else gun.rotation_track_interpolate(rt, 0.0)
-			var p := local.origin if pt < 0 else gun.position_track_interpolate(pt, 0.0)
-			local = Transform3D(Basis(q).scaled(local.basis.get_scale()), p)
-		global = global * local
-	return global
+	var prefix := "" if gun == null else String(model.get_path_to(skeleton))
+	return ClassDB.class_call_static(&"GSSimClipPose", &"held_pose", skeleton, gun, prefix, bone)
 
 
 ## The body's height at rest, from its mesh (the unposed bind shape, which is standing).
@@ -52,14 +37,9 @@ static func measure(mesh: MeshInstance3D, model: Node3D) -> float:
 
 
 ## [param node]'s frame to [param model]'s, from the local transforms between them (no tree needed).
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.to_model
 static func to_model(node: Node, model: Node3D) -> Transform3D:
-	var out := Transform3D.IDENTITY
-	while node != null and node != model:
-		if node is Node3D:
-			out = (node as Node3D).transform * out
-		node = node.get_parent()
-	return out
+	return ClassDB.class_call_static(&"GSSimClipPose", &"to_model", node, model)
 
 
 static func capsule(p_height: float, colour: Color) -> Node3D:

@@ -756,20 +756,14 @@ static func _ground(animation: Animation, rest_y: float) -> void:
 			animation.track_set_key_value(tracks[i], k, drops[i][k])
 
 
+# native-twin: GSSimClipPose.body_track
 static func _body_track(animation: Animation) -> int:
-	for t in animation.get_track_count():
-		if animation.track_get_type(t) == Animation.TYPE_POSITION_3D \
-				and String(animation.track_get_path(t).get_concatenated_subnames()) == "Body":
-			return t
-	return -1
+	return ClassDB.class_call_static(&"GSSimClipPose", &"body_track", animation)
 
 
+# native-twin: GSSimClipPose.body_height
 static func _body_height(animation: Animation, time: float) -> float:
-	for t in animation.get_track_count():
-		if animation.track_get_type(t) == Animation.TYPE_POSITION_3D \
-				and String(animation.track_get_path(t).get_concatenated_subnames()) == "Body":
-			return animation.position_track_interpolate(t, time).y
-	return INF
+	return ClassDB.class_call_static(&"GSSimClipPose", &"body_height", animation, time)
 
 
 ## The time in [param animation] at which the body is lowest (its `Body` bone's height), or the

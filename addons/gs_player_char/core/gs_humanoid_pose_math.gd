@@ -258,60 +258,25 @@ static func _point_bone(g: Array, skeleton: Skeleton3D, bone: String, child: Str
 
 ## The local pose of every bone of [param skeleton] in [param animation] at [param time]: the
 ## clip's keys where it has them, the rest where it does not. Indexed by bone.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.locals
 static func _locals(animation: Animation, time: float, skeleton: Skeleton3D) -> Array:
-	var prefix := _skeleton_prefix(animation)
-	var out := []
-	for i in skeleton.get_bone_count():
-		var rest := skeleton.get_bone_rest(i)
-		var path := NodePath("%s:%s" % [prefix, skeleton.get_bone_name(i)])
-		var rt := animation.find_track(path, Animation.TYPE_ROTATION_3D)
-		var pt := animation.find_track(path, Animation.TYPE_POSITION_3D)
-		var st := animation.find_track(path, Animation.TYPE_SCALE_3D)
-		var q := rest.basis.get_rotation_quaternion() if rt < 0 else animation.rotation_track_interpolate(rt, time)
-		var p := rest.origin if pt < 0 else animation.position_track_interpolate(pt, time)
-		var s := rest.basis.get_scale() if st < 0 else animation.scale_track_interpolate(st, time)
-		out.append(Transform3D(Basis(q).scaled(s), p))
-	return out
+	return ClassDB.class_call_static(&"GSSimClipPose", &"locals", animation, time, skeleton)
 
 
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.globals
 static func _globals(locals: Array, skeleton: Skeleton3D) -> Array:
-	var out := []
-	out.resize(locals.size())
-	for i in locals.size():
-		_global_of(i, locals, skeleton, out)
-	return out
+	return ClassDB.class_call_static(&"GSSimClipPose", &"globals", locals, skeleton)
 
 
-# hot-script: rules runs once at load or setup: converting an uploaded action clip or building clips. Per-tick work here: WRITE IT IN RUST.
-static func _global_of(i: int, locals: Array, skeleton: Skeleton3D, out: Array) -> Transform3D:
-	if out[i] != null:
-		return out[i]
-	var parent := skeleton.get_bone_parent(i)
-	var g: Transform3D = locals[i] if parent < 0 else _global_of(parent, locals, skeleton, out) * (locals[i] as Transform3D)
-	out[i] = g
-	return g
-
-
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.back_to_locals
 static func _back_to_locals(globals: Array, skeleton: Skeleton3D) -> Array:
-	var out := []
-	for i in globals.size():
-		var parent := skeleton.get_bone_parent(i)
-		out.append(globals[i] if parent < 0 else (globals[parent] as Transform3D).affine_inverse() * (globals[i] as Transform3D))
-	return out
+	return ClassDB.class_call_static(&"GSSimClipPose", &"back_to_locals", globals, skeleton)
 
 
 ## [param by] applied to bone [param bone] and everything under it, in skeleton space.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.move_subtree
 static func _move_subtree(globals: Array, skeleton: Skeleton3D, bone: int, by: Transform3D) -> void:
-	for i in globals.size():
-		var j := i
-		while j >= 0 and j != bone:
-			j = skeleton.get_bone_parent(j)
-		if j == bone:
-			globals[i] = by * (globals[i] as Transform3D)
+	ClassDB.class_call_static(&"GSSimClipPose", &"move_subtree", globals, skeleton, bone, by)
 
 
 ## A turn [param basis] about the point [param at].
@@ -337,13 +302,9 @@ static func _write_pose(made: Animation, like: Animation, locals: Array, skeleto
 
 ## The node path in front of the bone names in [param animation]'s tracks
 ## (`CharacterArmature/Skeleton3D`).
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.skeleton_prefix
 static func _skeleton_prefix(animation: Animation) -> String:
-	for t in animation.get_track_count():
-		var path := animation.track_get_path(t)
-		if path.get_subname_count() > 0:
-			return String(path.get_concatenated_names())
-	return "Skeleton3D"
+	return ClassDB.class_call_static(&"GSSimClipPose", &"skeleton_prefix", animation)
 
 
 ## Puts every key of [param animation]'s foot controls on the end of its own leg as the clip draws it (in place, once, when the clips are made). The foot bones are IK controls off the root

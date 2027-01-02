@@ -55,14 +55,9 @@ func _clip_plan() -> Variant:
 
 
 ## [param plan] (index, parent, share, arm flag per bone) as numbers for `GSSimFigurePose.aim`.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimClipPose.flat_plan
 static func _flat_plan(plan: Array) -> PackedFloat64Array:
-	var out := PackedFloat64Array()
-	out.resize(plan.size())
-	for k in plan.size():
-		var v: Variant = plan[k]
-		out[k] = (1.0 if v else 0.0) if v is bool else float(v)
-	return out
+	return ClassDB.class_call_static(&"GSSimClipPose", &"flat_plan", plan)
 
 
 ## Ends the playing action, easing out.

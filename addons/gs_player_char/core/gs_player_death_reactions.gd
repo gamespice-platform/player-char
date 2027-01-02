@@ -107,24 +107,22 @@ static func stock() -> GSPlayerDeathReactions:
 
 
 ## Adds [param reaction], replacing one with the same id. False for an empty id.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimDeathList.index_of
 func add(reaction: GSPlayerDeathReaction) -> bool:
 	if reaction == null or reaction.id == &"":
 		return false
-	for i in range(_list.size()):
-		if _list[i].id == reaction.id:
-			_list[i] = reaction
-			return true
-	_list.append(reaction)
+	var i := int(ClassDB.class_call_static(&"GSSimDeathList", &"index_of", _list, reaction.id))
+	if i < 0:
+		_list.append(reaction)
+	else:
+		_list[i] = reaction
 	return true
 
 
-# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimDeathList.index_of
 func find(id: StringName) -> GSPlayerDeathReaction:
-	for reaction in _list:
-		if reaction.id == id:
-			return reaction
-	return null
+	var i := int(ClassDB.class_call_static(&"GSSimDeathList", &"index_of", _list, id))
+	return null if i < 0 else _list[i]
 
 
 func has(id: StringName) -> bool:
@@ -146,32 +144,15 @@ func size() -> int:
 ## Sets weights from text like [code]"headshot_launch=6,face_plant=0"[/code] ([code]sv_ragdoll_reactions[/code]).
 ## Unnamed ids keep their weight; an unknown id or a non-number is skipped and reported. Returns how many it set.
 ## Zero turns one off: it is never drawn and a weapon naming it falls through to the draw.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimDeathList.apply_weights
 func apply_weights(text: String) -> int:
-	var set_count := 0
-	for item in text.split(",", false):
-		var pair := item.strip_edges().split("=", false)
-		if pair.size() != 2:
-			pair = item.strip_edges().split(":", false)
-		if pair.size() != 2:
-			GSLog.warn(CHANNEL, "a reaction weight is not id=number; skipped", {"item": item})
-			continue
-		var reaction := find(StringName(pair[0].strip_edges()))
-		var value := pair[1].strip_edges()
-		if reaction == null or not value.is_valid_float():
-			GSLog.warn(CHANNEL, "unknown reaction or bad weight; skipped", {"item": item})
-			continue
-		reaction.weight = clampf(value.to_float(), 0.0, 100.0)
-		set_count += 1
-	return set_count
+	return int(ClassDB.class_call_static(&"GSSimDeathList", &"apply_weights", self, text, GSLog, String(CHANNEL)))
 
 
 ## Gives every launch reaction weight 0: the default, a drop with no throw.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimDeathList.silence
 func silence_launches() -> void:
-	for reaction in _list:
-		if reaction.pose == GSPlayerDeathReaction.Pose.LAUNCH:
-			reaction.weight = 0.0
+	ClassDB.class_call_static(&"GSSimDeathList", &"silence", _list, GSPlayerDeathReaction.Pose.LAUNCH)
 
 
 ## The weights as [method apply_weights] reads them, in [method ids] order.
