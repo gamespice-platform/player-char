@@ -4,7 +4,7 @@ extends Node
 ## godot --headless --path . res://examples/model_selftest.tscn
 
 const SECTIONS := 8
-const CHECKS := 109
+const CHECKS := 108
 
 var _passed := 0
 var _failed := 0

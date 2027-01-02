@@ -551,7 +551,7 @@ func _test_figure_mounts(f: GSHumanoidFigure) -> void:
 			next_tick += 1.0 / 128.0
 			walker.position.x += 3.0 / 128.0
 		var was := walker.clip
-		walker._process(1.0 / 355.0)
+		GSSimFigureTicks.step(walker, 1.0 / 355.0, GSHumanoidFigure.lift_range, load("res://addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd").batch)
 		switches += 1 if frame > 60 and walker.clip != was else 0
 	_check(walker.clip == GSHumanoidClips.WALK and switches == 0,
 		"a body moved in ticks between frames walks steadily, no clip flicker (%s, %d switches)" % [walker.clip, switches])
@@ -560,7 +560,7 @@ func _test_figure_mounts(f: GSHumanoidFigure) -> void:
 	# Standing still at frames a hair under 1/60 (a recorded or vsynced 60 Hz frame is never exact): posed on each, not skipped then double stepped.
 	posed = walker._frame
 	for frame in 120:
-		walker._process(1.0 / 60.0 - 0.00001)
+		GSSimFigureTicks.step(walker, 1.0 / 60.0 - 0.00001, GSHumanoidFigure.lift_range, load("res://addons/gs_player_char/nodes/gs_humanoid_figure_ticks.gd").batch)
 	posed = walker._frame - posed
 	_check(posed >= 118, "a still body at 60 Hz frames a hair short of 1/60 is posed every frame, not every other (%d of 120)" % posed)
 	walker.free()
